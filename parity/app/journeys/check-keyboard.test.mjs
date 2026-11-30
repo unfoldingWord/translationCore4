@@ -89,10 +89,10 @@ browserTest('check_keyboard_picker_guided_fix_and_rail', async () => {
     await until('End selects the last row', () => activeIs(page, `[data-rail-index="${last}"][aria-current="true"]`));
     await page.keyboard.press('Home');
     await until('Home selects the first row', () => activeIs(page, '[data-testid="check-list"] button[data-rail-index]:first-of-type[aria-current="true"]'));
-    // Tab leaves the list at once: "Back to translating" is out of the Tab order.
+    // Tab leaves the list at once: the check rail has no footer link in the Tab order.
     await page.keyboard.press('Tab');
     assert.equal(await activeIs(page, '[data-testid="check-list"] *'), false, 'Tab leaves the list');
-    assert.equal(await activeIs(page, '[data-testid="check-to-draft"]'), false);
+    assert.equal(await page.getByTestId('check-to-draft').count(), 0);
 
     // 7 · Back gives the focus to the card that opened the session.
     await page.getByTestId('check-back').focus();

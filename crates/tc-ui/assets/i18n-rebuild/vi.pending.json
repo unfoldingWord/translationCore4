@@ -1,1 +1,5 @@
-[]
+[
+  "check.comment.edit",
+  "check.comment.short",
+  "check.editInDraft"
+]

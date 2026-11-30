@@ -35,6 +35,7 @@ use wasm_bindgen_futures::spawn_local;
 
 use super::app_ctx::{Actions, Dialog};
 use super::js;
+use super::leave::LeaveTo;
 use super::question::{self, Question};
 use super::saves::{FieldWriter, LocalBoxFuture, WriteCap};
 use super::{Api, ListenerId};
@@ -449,19 +450,45 @@ impl Actions {
     }
 
     /// "← All checking tools" (tC4 `closeCheckTool`): the picker, whose card of this tool gets
-    /// the focus back.
+    /// the focus back. Words no mark saved are asked about once, before the tool closes (#853).
     pub fn close_check_tool(&self) {
-        self.close_check_tool_to(None);
-    }
-
-    /// "← All checking tools", then a mode tab when `then` names one. Words no mark saved are
-    /// asked about once, before the tool closes (#853).
-    pub fn close_check_tool_to(&self, then: Option<shell::View>) {
         self.after_words(move |this| {
             this.close_tool();
-            if let Some(view) = then {
-                this.go(view);
+        });
+    }
+
+    /// Switches to Draft while keeping the open checking tool active, and opens the check's
+    /// chapter or story frame so the translator lands near the verse they are checking.
+    pub fn edit_check_in_draft(&self, target: Option<crate::app::check::DraftTarget>) {
+        let this = self.clone();
+        spawn_local(async move {
+            if !this.leave(LeaveTo::Tab(shell::View::Draft)).await {
+                return;
             }
+            let s = this.s();
+            match target {
+                Some(crate::app::check::DraftTarget::Chapter(chapter)) => {
+                    if s.u.chapter.get_untracked() != chapter {
+                        s.u.helps_hover.try_set(None);
+                        s.u.helps_active.try_set(None);
+                        s.u.chapter.try_set(chapter);
+                    }
+                }
+                Some(crate::app::check::DraftTarget::Story { story, frame }) => {
+                    if s.u.chapter.get_untracked() != story {
+                        s.u.helps_hover.try_set(None);
+                        s.u.helps_active.try_set(None);
+                        s.u.article.try_set(None);
+                        s.u.chapter.try_set(story);
+                    }
+                    s.u.story_frame.try_set(Some(frame));
+                }
+                None => {}
+            }
+            s.view_error.try_set(None);
+            s.u.opening.try_set(None);
+            s.review.try_set(None);
+            s.view.try_set(shell::View::Draft);
         });
     }
 

@@ -168,11 +168,14 @@ browserTest('j4_the_way_back_to_all_checking_tools_reads_as_a_button_in_every_to
       assert.ok(metrics.top >= 0 && metrics.bottom <= 800 && metrics.left >= 0 && metrics.right <= 1280, `${id}: visible without scrolling at 1280x800`);
       assert.ok(metrics.asideTop !== null && metrics.top - metrics.asideTop <= 30, `${id}: at the top of the rail`);
       assert.ok(metrics.asideLeft !== null && metrics.left - metrics.asideLeft <= 30, `${id}: at inline-start of the rail in LTR`);
-      if (id !== 'community-checking') {
+      if (id === 'align') {
         const foot = page.getByRole('button', { name: en['check.backToTranslating'], exact: true });
         assert.equal(await foot.count(), 1, `${id}: keeps Back to translating`);
         const footBox = await foot.boundingBox();
         assert.ok(footBox && footBox.y > metrics.bottom, `${id}: Back to translating stays at the rail's foot`);
+      } else if (id !== 'community-checking') {
+        assert.equal(await page.getByTestId('check-to-draft').count(), 0, `${id}: no redundant rail Back to translating footer`);
+        assert.equal(await page.getByTestId('check-edit-draft').count(), 1, `${id}: offers Edit in Draft in the check header`);
       }
 
       await back.focus();

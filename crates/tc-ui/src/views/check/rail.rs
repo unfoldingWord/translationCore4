@@ -13,12 +13,10 @@ use super::picker::{dropped_note, rung_key, tool_name};
 use crate::app::check::{
     Line, RailLayout, VIRTUAL_FROM, bar_value, min_fill, place_parts, rail_key, tab_stop,
 };
-use crate::app::shell::View;
 use crate::app::web::check::{Rail, Session};
 use crate::app::web::{Actions, AppState};
-use crate::attrs::Attrs;
 use crate::css::Css;
-use crate::ds::{Button, ButtonVariant, Overline, ProgressBar, Size, Tone};
+use crate::ds::{Overline, ProgressBar, Tone};
 use crate::i18n::{keys, t, t_dyn};
 
 fn centered(child: AnyView) -> AnyView {
@@ -470,12 +468,6 @@ fn check_rail(
     let back = {
         let actions = actions.clone();
         Callback::new(move |_| actions.close_check_tool())
-    };
-    let to_draft = {
-        let actions = actions.clone();
-        Callback::new(move |_| {
-            actions.close_check_tool_to(Some(View::Draft));
-        })
     };
     let chips = {
         let (c, actions) = (c.clone(), actions.clone());
@@ -951,11 +943,6 @@ fn check_rail(
             >
                 {list}
                 {nothing}
-            </div>
-            <div style="padding: 12px 16px; border-top: var(--stroke-hair) solid var(--border-hair);">
-                <Button variant=ButtonVariant::Ghost size=Size::Sm attrs=Attrs::from([("data-testid", "check-to-draft"), ("tabindex", "-1")]) on_click=to_draft style=crate::css! { "padding": 0 }>
-                    {t(keys::check::BACK_TO_TRANSLATING, &[])}
-                </Button>
             </div>
         </aside>
     }

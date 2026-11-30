@@ -45,7 +45,7 @@ function switchingChecks(tool) {
       await page.getByTestId('sort-byVerse').click();
       await page.locator('[data-testid="check-list"] [data-rail-index="0"]').click();
       await waitForCheck(page, 0);
-      const ids = ['check-quote', 'compare-card', 'check-prev', 'check-next'];
+      const ids = ['check-quote', 'compare-card', 'bookmark', 'comment-toggle', 'check-prev', 'check-next'];
       await page.evaluate((ids) => {
         const nodes = ids.map((id) => document.querySelector(`[data-testid="${id}"]`));
         if (nodes.some((node) => !node)) throw new Error('INV-CHECK-SWITCH-NO-FLICKER: the initial detail is incomplete');
@@ -222,21 +222,23 @@ for (const locale of ['en', 'ar']) {
         await page.getByTestId('check-next').click();
         await until('Next moves to the second check', async () => (await shownIndex(page)) === '1');
         await until('the second check is drawn', () => page.getByTestId('check-prev').isEnabled());
-        const ids = ['check-prev', 'mark-valid', 'mark-invalid', 'mark-todo', 'check-next'];
-        const row = page.getByTestId('check-prev').locator('..');
+        const ids = ['mark-valid', 'mark-invalid', 'mark-todo', 'history-toggle', 'check-prev', 'check-next'];
+        const row = page.getByTestId('check-action-bar');
         assert.equal(await row.locator('button').count(), ids.length);
         assert.deepEqual(await row.locator('button').evaluateAll((b) => b.map((x) => x.getAttribute('data-testid'))), ids);
         const boxes = await boxesOf(row);
         for (let i = 1; i < boxes.length; i++) {
           assert.ok(Math.abs((boxes[i].y + boxes[i].bottom) / 2 - (boxes[0].y + boxes[0].bottom) / 2) < 1, 'one line');
           const gap = rtl ? boxes[i - 1].x - boxes[i].right : boxes[i].x - boxes[i - 1].right;
-          assert.ok(gap >= 10, `a gap of ${gap}`);
+          assert.ok(gap >= 7.5, `a gap of ${gap}`);
         }
-        const last = boxes.length - 1;
-        const first = rtl ? boxes[0].x - boxes[1].right : boxes[1].x - boxes[0].right;
-        const end = rtl ? boxes[last - 1].x - boxes[last].right : boxes[last].x - boxes[last - 1].right;
-        assert.ok(Math.abs(first - 14) < 0.5 && Math.abs(end - 14) < 0.5, `the row's end gaps are ${first} and ${end}`);
-        for (const [index, which] of [[0, 'prev'], [last, 'next']]) {
+        const prevIdx = ids.indexOf('check-prev');
+        const nextIdx = ids.indexOf('check-next');
+        const navGap = rtl ? boxes[prevIdx].x - boxes[nextIdx].right : boxes[nextIdx].x - boxes[prevIdx].right;
+        const splitGap = rtl ? boxes[prevIdx - 1].x - boxes[prevIdx].right : boxes[prevIdx].x - boxes[prevIdx - 1].right;
+        assert.ok(Math.abs(navGap - 8) < 1, `Previous and Next are grouped with an 8 px gap (${navGap})`);
+        assert.ok(splitGap > navGap, `decisions+History sit on inline-start and Previous+Next on inline-end (${splitGap})`);
+        for (const [index, which] of [[prevIdx, 'prev'], [nextIdx, 'next']]) {
           const button = page.getByTestId(ids[index]);
           assert.equal(await button.getAttribute('title'), c[`check.${which}Item`]);
           const arrow = (which === 'prev') === rtl ? '→' : '←';
@@ -246,14 +248,38 @@ for (const locale of ['en', 'ar']) {
           assert.equal(look.height, '30px');
           assert.ok(look.radius > 100, 'a pill');
         }
-        // From the enabled Previous, Tab follows the painted row.
+        // Tab follows the painted action bar from the first triage button through Next.
         await page.getByTestId(ids[0]).focus();
         for (const id of ids.slice(1)) {
           await page.keyboard.press('Tab');
           assert.equal(await testidOfFocus(page), id);
         }
-        // The header holds no button: Previous and Next are in the marking row (#726).
-        assert.equal(await page.getByTestId('check-item-counter').locator('..').locator('button').count(), 0);
+        // The header holds Edit in Draft, never Previous or Next.
+        assert.deepEqual(
+          await page.getByTestId('check-item-counter').locator('..').locator('button').evaluateAll((b) => b.map((x) => x.getAttribute('data-testid'))),
+          ['check-edit-draft'],
+        );
+        // C1: Bookmark and Comment sit at inline-end of the Your translation header as SVG icons.
+        const headerPlacement = await page.getByTestId('compare-translation').evaluate((card) => {
+          const marks = card.querySelector('[data-testid="check-marks"]');
+          const header = marks?.parentElement;
+          const overline = header?.firstElementChild;
+          if (!marks || !overline) return null;
+          const mr = marks.getBoundingClientRect();
+          const or = overline.getBoundingClientRect();
+          const ids = [...marks.querySelectorAll('button')].map((b) => b.getAttribute('data-testid'));
+          const svgs = [...marks.querySelectorAll('button svg')].length;
+          return { ids, svgs, text: marks.textContent, m: { x: mr.x, y: mr.y, right: mr.right, bottom: mr.bottom }, o: { x: or.x, y: or.y, right: or.right, bottom: or.bottom } };
+        });
+        assert.ok(headerPlacement, 'check-marks sits in the Your translation header');
+        assert.deepEqual(headerPlacement.ids, ['bookmark', 'comment-toggle']);
+        assert.equal(headerPlacement.svgs, 2, 'both header controls render inline SVG icons');
+        assert.equal(headerPlacement.text.includes('✎'), false, 'Comment never uses a pencil glyph');
+        const mMid = (headerPlacement.m.y + headerPlacement.m.bottom) / 2;
+        const oMid = (headerPlacement.o.y + headerPlacement.o.bottom) / 2;
+        assert.ok(Math.abs(mMid - oMid) < 4, 'header overline and icon marks share one row');
+        if (rtl) assert.ok(headerPlacement.m.right <= headerPlacement.o.x + 1, 'RTL places marks at inline-end (left)');
+        else assert.ok(headerPlacement.m.x >= headerPlacement.o.right - 1, 'LTR places marks at inline-end (right)');
         await page.getByTestId('check-prev').click();
         await until('Previous returns to the first check', async () => (await shownIndex(page)) === '0');
         await until('the first check is drawn', () => page.getByTestId('check-prev').isDisabled());
@@ -338,11 +364,6 @@ browserTest('check_keyboard_detail_drawer_words_marks_and_comment', async () => 
     await page.keyboard.press('Tab');
     assert.equal(await testidOfFocus(page), 'check-clear-selection');
 
-    // The marking row: Previous (skipped while disabled), the three marks, Next.
-    if (await page.getByTestId('check-prev').isEnabled()) {
-      await page.keyboard.press('Tab');
-      assert.equal(await testidOfFocus(page), 'check-prev');
-    }
     // Next is off, and no Tab stop, while the selected words wait for a mark (#853).
     assert.equal(await page.getByTestId('check-next').isDisabled(), true);
     for (const id of ['mark-valid', 'mark-invalid', 'mark-todo']) {
@@ -366,10 +387,34 @@ browserTest('check_keyboard_detail_drawer_words_marks_and_comment', async () => 
     assert.ok(await activeIs(page, '[data-testid="mark-valid"]'), 'Mark valid keeps the focus after its reads');
     assert.equal(await pressed(1), 'true');
 
-    // A comment; Done returns the focus to the comment button.
-    await tabTo(page, (id) => id === 'comment-toggle');
+    // A comment in the Your translation header; opening it does not shift target words vertically,
+    // Done returns focus to the button, and a 1-line clickable preview appears at the card's foot.
+    const bookmark = page.getByTestId('bookmark');
+    assert.equal(await bookmark.getAttribute('data-i'), 'quiet');
+    assert.equal((await bookmark.textContent()).trim(), '', 'idle bookmark is icon-only');
+    await bookmark.click();
+    await until('active bookmark shows outline interaction and label', async () => (await bookmark.getAttribute('data-active')) === '1');
+    assert.equal(await bookmark.getAttribute('data-i'), 'outline');
+    assert.notEqual((await bookmark.textContent()).trim(), '', 'active bookmark shows a compact label');
+    await bookmark.click();
+    await until('bookmark returns to idle icon-only', async () => (await bookmark.getAttribute('data-active')) === '0');
+    assert.equal(await bookmark.getAttribute('data-i'), 'quiet');
+
+    const commentBtn = page.getByTestId('comment-toggle');
+    assert.equal(await commentBtn.getAttribute('data-i'), 'quiet');
+    assert.equal((await commentBtn.textContent()).trim(), '', 'idle comment button is icon-only');
+    const wordOffset = async () => (await page.getByTestId('tw-0').boundingBox()).y - (await page.getByTestId('compare-translation').boundingBox()).y;
+    const wordYBefore = await wordOffset();
+
+    await tabTo(page, (id) => id === 'comment-toggle', 60, true);
     await page.keyboard.press('Enter');
-    await page.keyboard.press('Tab');
+    await page.getByTestId('comment-editor').waitFor();
+    assert.equal(await commentBtn.getAttribute('data-i'), 'fill');
+    assert.notEqual((await commentBtn.textContent()).trim(), '', 'open comment button shows label');
+    const wordYOpen = await wordOffset();
+    assert.ok(Math.abs(wordYOpen - wordYBefore) <= 1, `opening comment editor keeps target words still (${wordYBefore} -> ${wordYOpen})`);
+
+    await tabTo(page, (id) => id === 'comment-text', 20);
     assert.equal(await testidOfFocus(page), 'comment-text');
     await page.keyboard.type('Checked with the keyboard.');
     await page.keyboard.press('Tab');
@@ -377,6 +422,41 @@ browserTest('check_keyboard_detail_drawer_words_marks_and_comment', async () => 
     await page.keyboard.press('Enter');
     await page.getByTestId('comment-editor').waitFor({ state: 'detached' });
     await until('the focus is back on the comment button', () => activeIs(page, '[data-testid="comment-toggle"]'));
+    const preview = page.getByTestId('compare-translation').getByTestId('comment-preview');
+    await preview.waitFor();
+    assert.equal(await commentBtn.getAttribute('data-i'), 'outline');
+    assert.notEqual((await commentBtn.textContent()).trim(), '', 'written comment button keeps label');
+    assert.equal(await preview.getAttribute('data-i'), 'outline');
+    const targetBox = await page.getByTestId('check-target').boundingBox();
+    const previewBox = await preview.boundingBox();
+    assert.ok(previewBox.y >= targetBox.y + targetBox.height - 1, 'comment preview sits below target words');
+    const wordYAfter = await wordOffset();
+    assert.ok(Math.abs(wordYAfter - wordYBefore) <= 1, `comment preview keeps target words still (${wordYBefore} -> ${wordYAfter})`);
+    const previewLook = await preview.evaluate((btn) => {
+      const snippet = btn.querySelector('[dir="auto"]');
+      const s = snippet ? getComputedStyle(snippet) : null;
+      return s ? { whiteSpace: s.whiteSpace, overflow: s.overflow, textOverflow: s.textOverflow } : null;
+    });
+    assert.deepEqual(previewLook, { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
+    assert.ok((await preview.textContent()).includes('Checked with the keyboard.'));
+
+    await tabTo(page, (id) => id === 'comment-preview', 20);
+    await page.keyboard.press('Enter');
+    await page.getByTestId('comment-editor').waitFor();
+    await until('opening from the preview moves focus to the comment box', () => activeIs(page, '[data-testid="comment-text"]'));
+    await page.getByTestId('comment-done').click();
+    await page.getByTestId('comment-editor').waitFor({ state: 'detached' });
+    await until('Done returns focus to the comment button', () => activeIs(page, '[data-testid="comment-toggle"]'));
+
+    // Check History keeps the 8 px gap under check-action-bar when opened.
+    await page.getByTestId('history-toggle').click();
+    await page.getByTestId('conflict-history-list').waitFor();
+    const barBox = await page.getByTestId('check-action-bar').boundingBox();
+    const barBottom = barBox.y + barBox.height;
+    const histTop = (await page.getByTestId('conflict-history-list').boundingBox()).y;
+    assert.ok(Math.abs((histTop - barBottom) - 8) <= 1, `History sits 8 px below the action bar (${histTop - barBottom})`);
+    await page.getByTestId('history-toggle').click();
+    await page.getByTestId('conflict-history-list').waitFor({ state: 'detached' });
     const commented = await until('the comment is stored', async () => {
       const view = await item(env, 'translationWords', index);
       return view.decision.value.comment ? view : null;
@@ -1471,5 +1551,94 @@ browserTest('j4_the_check_tab_asks_about_unsaved_words_and_waits_for_a_mark_save
     await storedAs(env, savedIndex, 'valid', []);
     await checkTab.click();
     await page.getByTestId('open-translationNotes').waitFor({ timeout: 5_000 });
+  }, { scenario: 'en-pins' });
+});
+
+browserTest('j4_edit_in_draft_opens_the_checks_chapter_and_keeps_the_tool_open', async () => {
+  await withApp(async ({ page, env }) => {
+    await openTool(page, 'translationNotes');
+    await page.getByTestId('tw-4').waitFor();
+    const index = Number(await shownIndex(page));
+    const current = await item(env, 'translationNotes', index);
+    const expectedChapter = current.place.split(' ').pop().split(':')[0];
+
+    // Switch Draft away to another chapter so Edit in Draft must actually jump to the check's chapter.
+    const draftTab = page.getByTestId('mode-switch').getByRole('tab', { name: catalog('en')['nav.draft'], exact: true });
+    const checkTab = page.getByTestId('mode-switch').getByRole('tab', { name: catalog('en')['nav.check'], exact: true });
+    const otherChapter = expectedChapter === '3' ? '2' : '3';
+    await draftTab.click();
+    await page.getByRole('button', { name: otherChapter, exact: true }).click();
+    await page.getByRole('heading', { name: `Titus ${otherChapter}` }).waitFor({ timeout: 5_000 });
+    await checkTab.click();
+    await page.getByTestId('tw-4').waitFor({ timeout: 5_000 });
+
+    // Unsaved words still ask Stay or Leave without them before jumping to Draft.
+    await page.getByTestId('tw-1').click();
+    await page.getByTestId('check-edit-draft').click();
+    await question(page).waitFor();
+    await answer(page, 'check.leave.stay');
+    await question(page).waitFor({ state: 'detached' });
+    assert.equal(Number(await shownIndex(page)), index);
+
+    await page.getByTestId('check-edit-draft').click();
+    await question(page).waitFor();
+    await answer(page, 'check.leave.leave');
+    await until('Draft tab is selected', async () => (await draftTab.getAttribute('aria-selected')) === 'true');
+    await page.getByRole('heading', { name: `Titus ${expectedChapter}` }).waitFor({ timeout: 5_000 });
+
+    // Returning to Check keeps the open checking tool session instead of showing the picker.
+    await checkTab.click();
+    await page.getByTestId('check-progress').waitFor({ timeout: 5_000 });
+    assert.equal(await page.getByTestId('open-translationNotes').count(), 0);
+  }, { scenario: 'en-pins' });
+});
+
+browserTest('j22_edit_in_draft_on_a_story_targets_title_and_scrolls_to_frame', async () => {
+  await withApp(async ({ page, env }) => {
+    const obsCard = page.getByTestId(`project-${env.projectId('_local_/_local_/sample_burrito_obs')}`);
+    await obsCard.getByTestId('story-tile-1').click();
+    await page.getByTestId('story-understand').waitFor();
+
+    const draftTab = page.getByTestId('mode-switch').getByRole('tab', { name: catalog('en')['nav.draft'], exact: true });
+    const checkTab = page.getByTestId('mode-switch').getByRole('tab', { name: catalog('en')['nav.check'], exact: true });
+
+    // Visit frame 5 in Draft so stale story_frame state would surface if frame 0 were dropped.
+    await draftTab.click();
+    await page.getByTestId('story-draft').waitFor();
+    await page.getByTestId('frame-marker-5').click();
+    await until('frame 5 is focused', async () => (await page.getByTestId('story-frame-5').getAttribute('data-focused')) === 'true');
+
+    await checkTab.click();
+    await page.getByTestId('open-translationNotes').click();
+    await page.getByTestId('check-session').waitFor();
+    await page.getByTestId('check-quote').waitFor();
+
+    // First note of Story 1 is on the story title (frame 0).
+    await page.getByTestId('check-edit-draft').click();
+    await page.getByTestId('story-draft').waitFor({ timeout: 5_000 });
+    await until('title unit gets focus rather than stale frame 5', async () => (await page.getByTestId('story-title').getAttribute('data-focused')) === 'true');
+    assert.equal(await page.getByTestId('story-frame-5').getAttribute('data-focused'), null);
+
+    // Returning to Check keeps the session open; pick the last note (a later frame) and jump again.
+    await checkTab.click();
+    await page.getByTestId('check-progress').waitFor({ timeout: 5_000 });
+    assert.equal(await page.getByTestId('open-translationNotes').count(), 0);
+
+    const indices = await page.locator('[data-testid="check-list"] button[data-rail-index]').evaluateAll((b) => b.map((x) => Number(x.getAttribute('data-rail-index'))));
+    const lastIndex = Math.max(...indices);
+    await page.locator(`[data-testid="check-list"] [data-rail-index="${lastIndex}"]`).click();
+    await waitForCheck(page, lastIndex);
+    const placeText = (await page.getByTestId('check-item-counter').locator('..').locator('span').first().textContent()).trim();
+    const frameNumber = Number(placeText.split(':').pop());
+    assert.ok(frameNumber >= 10, `expected late frame in Story 1, got "${placeText}"`);
+
+    await page.getByTestId('check-edit-draft').click();
+    await page.getByTestId('story-draft').waitFor({ timeout: 5_000 });
+    const targetRow = page.getByTestId(`story-frame-${frameNumber}`);
+    await until(`frame ${frameNumber} gets focus`, async () => (await targetRow.getAttribute('data-focused')) === 'true');
+    await until(`frame ${frameNumber} scrolls into view`, async () => targetRow.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top >= -1 && r.top < window.innerHeight;
+    }));
   }, { scenario: 'en-pins' });
 });

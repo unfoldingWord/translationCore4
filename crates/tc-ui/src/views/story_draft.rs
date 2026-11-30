@@ -161,7 +161,10 @@ fn loaded_screen(
                             let actions = actions.clone();
                             Callback::new(move |n: u16| {
                                 actions.set_story_frame(n);
-                                scroll_to(&format!("story-frame-{n}"));
+                                scroll_to(
+                                    &crate::app::story::unit_test_id(n),
+                                    web_sys::ScrollLogicalPosition::Start,
+                                );
                             })
                         };
                         story_rail(&s, &actions, rows, story, view.get(), on_frame)
@@ -276,6 +279,14 @@ fn loaded_screen(
                 story=panel
             />
     };
+    if let Some(initial) = frame.get_untracked() {
+        request_animation_frame(move || {
+            scroll_to(
+                &crate::app::story::unit_test_id(initial),
+                web_sys::ScrollLogicalPosition::Nearest,
+            );
+        });
+    }
     let editing = s.editing.clone();
     html::div()
         .attr("style", root.to_style())
@@ -294,11 +305,13 @@ fn loaded_screen(
         .into_any()
 }
 
-/// Brings a unit into view, as a rail frame button brings its unit.
-fn scroll_to(test_id: &str) {
+/// Brings a unit into view with the requested vertical block alignment.
+fn scroll_to(test_id: &str, block: web_sys::ScrollLogicalPosition) {
     let selector = format!("[data-testid=\"{test_id}\"]");
     if let Some(el) = document().query_selector(&selector).ok().flatten() {
-        el.scroll_into_view();
+        let opts = web_sys::ScrollIntoViewOptions::new();
+        opts.set_block(block);
+        el.scroll_into_view_with_scroll_into_view_options(&opts);
     }
 }
 
