@@ -152,6 +152,26 @@ pub fn place_parts(place: &CheckPlace) -> (String, String) {
     }
 }
 
+/// Where a check item sits when jumping into Draft without leaving the checking session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DraftTarget {
+    Chapter(u16),
+    Story { story: u16, frame: u16 },
+}
+
+/// Resolves a check's place into the chapter or story frame that Draft opens.
+pub fn draft_target(place: &CheckPlace) -> Option<DraftTarget> {
+    match place {
+        CheckPlace::Verse { chapter, .. } => {
+            chapter.as_str().parse().ok().map(DraftTarget::Chapter)
+        }
+        CheckPlace::Frame { story, frame } => Some(DraftTarget::Story {
+            story: u16::from(story.get()),
+            frame: *frame,
+        }),
+    }
+}
+
 /// The share a check bar fills, 0 to 100.
 pub fn bar_value(done: u32, total: u32) -> f64 {
     if total == 0 {
@@ -401,6 +421,44 @@ mod tests {
                 Line::Header(1),
                 HEADER_HEIGHT + 2.0 * ROW_HEIGHT + GROUP_GAP
             ))
+        );
+    }
+
+    #[test]
+    fn draft_target_maps_verses_and_story_frames() {
+        use tc_api::ids::{RefPart, StoryNo};
+        use tc_core::BookId;
+
+        let verse = CheckPlace::Verse {
+            book: BookId::Titus,
+            chapter: RefPart::try_from("2".to_owned()).unwrap(),
+            verse: RefPart::try_from("1".to_owned()).unwrap(),
+        };
+        assert_eq!(draft_target(&verse), Some(DraftTarget::Chapter(2)));
+
+        let front = CheckPlace::Verse {
+            book: BookId::Titus,
+            chapter: RefPart::try_from("front".to_owned()).unwrap(),
+            verse: RefPart::try_from("intro".to_owned()).unwrap(),
+        };
+        assert_eq!(draft_target(&front), None);
+
+        let frame = CheckPlace::Frame {
+            story: StoryNo::new(3).unwrap(),
+            frame: 4,
+        };
+        assert_eq!(
+            draft_target(&frame),
+            Some(DraftTarget::Story { story: 3, frame: 4 })
+        );
+
+        let title = CheckPlace::Frame {
+            story: StoryNo::new(3).unwrap(),
+            frame: 0,
+        };
+        assert_eq!(
+            draft_target(&title),
+            Some(DraftTarget::Story { story: 3, frame: 0 })
         );
     }
 }

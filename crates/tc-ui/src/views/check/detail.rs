@@ -1,9 +1,11 @@
 //! The detail column of a tool's session (tC4 `CheckDetail`, `CompareCard`, `OrigPane`,
 //! `UltPane`, `StoryPane`, `TargetWords`, `CheckMarks`, `CheckSessionNotices`, `AcademyDrawer`;
-//! units B5b and C4): the check's place and counter, its quote, "What to check", the Academy
-//! link, the compare card, the marking row with Previous and Next (#726), the bookmark and the
-//! check comment. The compare card is tC4's (#762: the source texts as cards in a wrapping row and
-//! "Your translation" a card of its own), for a book and a story alike since tC4 rc.2.
+//! units B5b and C4): the check's place with `Edit in Draft`, its counter, quote, "What to
+//! check", the Academy link, the compare card with Bookmark and Comment controls in the
+//! "Your translation" header (and comment preview/editor at its footer), and the split action
+//! bar (triage + History on inline-start, Previous + Next on inline-end). The compare card is
+//! tC4's (#762: the source texts as cards in a wrapping row and "Your translation" a card of its
+//! own), for a book and a story alike since tC4 rc.2.
 //!
 //! The detail is built once for a tool session and then follows its reads in place, so the focus on a
 //! word, a button or the comment box survives the read that a mark makes. The words are the one
@@ -22,8 +24,9 @@ use tc_api::helps::ArticleView;
 use tc_api::shown::Direction as TextDir;
 use wasm_bindgen::JsCast;
 
+use super::icons;
 use super::rail::category_name;
-use crate::app::check::place_parts;
+use crate::app::check::{draft_target, place_parts};
 use crate::app::check_item::{self, MarkFailure, WordKey, WordNav, WordStep};
 use crate::app::save::Source;
 use crate::app::understand::{bible_name, simplified_label};
@@ -34,7 +37,7 @@ use crate::css::Css;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, Drawer, Overline, OverlineTone, Size,
 };
-use crate::i18n::{TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t};
+use crate::i18n::{Key, TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t};
 use crate::views::helps_panel::{
     block_text, expandable_note, list_indent, number_mark, quoted, with_tables,
 };
@@ -313,9 +316,8 @@ fn triage_style(active: bool, tone: &'static str) -> Css {
     }
 }
 
-/// tC4's `ItemNavButton` (#726): a quiet pill that reads as "move", apart from the buttons
-/// that record a decision. Each sits 4 px further from them than the row gap, and its arrow
-/// follows the interface direction.
+/// Quiet navigation pill for Previous and Next in the check action bar (#726). Its arrow follows
+/// the interface direction.
 fn item_nav_button(
     prev: bool,
     target: Signal<Option<u32>>,
@@ -342,14 +344,6 @@ fn item_nav_button(
     };
     let style = Signal::derive(move || {
         let mut style = Css::new();
-        style.set(
-            if prev {
-                "margin-inline-end"
-            } else {
-                "margin-inline-start"
-            },
-            4,
-        );
         if target.get().is_some() {
             style.set("color", "var(--accent)");
         }
@@ -682,11 +676,29 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
         }
     });
     let history_reference = Memo::new(move |_| format!("{} · {}", reference.get(), quote.get()));
-    let history = check_history(s, actions, history_reference.into());
+    let pending = {
+        let actions = send_wrapper::SendWrapper::new(actions.clone());
+        Memo::new(move |_| actions.check_item_pending())
+    };
+    let edit_target = Memo::new({
+        let detail = detail.clone();
+        move |_| {
+            detail.with(|d| match d {
+                Some(Detail::Ready(view)) => draft_target(&view.place),
+                _ => None,
+            })
+        }
+    });
 
     // ---- the header
     let header = {
-        let row = crate::css! { "display": "flex", "align-items": "center", "gap": 10, "margin-bottom": 14 };
+        let row = crate::css! {
+            "display": "flex",
+            "align-items": "center",
+            "gap": 10,
+            "flex-wrap": "wrap",
+            "margin-bottom": 14,
+        };
         let place = crate::css! {
             "font-size": "var(--fs-ui-sm)",
             "font-weight": "var(--fw-bold)",
@@ -728,12 +740,35 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                 })
             }
         };
+        let has_edit_target = Memo::new(move |_| edit_target.get().is_some());
+        let edit_draft = {
+            let actions = actions.clone();
+            move || {
+                has_edit_target.get().then(|| {
+                    let actions = actions.clone();
+                    view! {
+                        <Button
+                            variant=ButtonVariant::Ghost
+                            size=Size::Sm
+                            disabled=Signal::derive(move || pending.get())
+                            attrs=Attrs::from([("data-testid", "check-edit-draft")])
+                            on_click=Callback::new(move |_| {
+                                actions.edit_check_in_draft(edit_target.get_untracked());
+                            })
+                        >
+                            {t(keys::check::EDIT_IN_DRAFT, &[])}
+                        </Button>
+                    }
+                })
+            }
+        };
         view! {
             <div style=row.to_style()>
                 <span style=place.to_style()>
                     {move || reference.get()}
                 </span>
                 {marker}
+                {edit_draft}
                 <div style=fill.to_style()></div>
                 <span data-testid="check-item-counter" style=counter.to_style()>
                     {move || t(keys::check::ITEM_OF, &[("n", &(index.get() + 1).to_string()), ("total", &total.get().to_string())])}
@@ -793,10 +828,6 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             </div>
         }
         })
-    };
-    let pending = {
-        let actions = send_wrapper::SendWrapper::new(actions.clone());
-        Memo::new(move |_| actions.check_item_pending())
     };
     let learn_more = {
         let detail = detail.clone();
@@ -935,6 +966,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             target_words(&s, &actions, words, direction, saving)
         }
     };
+    let comment_toggle_ref: NodeRef<html::Button> = NodeRef::new();
     let compare = {
         let column = crate::css! { "display": "flex", "flex-direction": "column", "gap": 24 };
         let row = crate::css! {
@@ -952,6 +984,13 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             "border-radius": "var(--radius-xl)",
             "box-shadow": "var(--shadow-card)",
         };
+        let card_header = crate::css! {
+            "display": "flex",
+            "align-items": "center",
+            "justify-content": "space-between",
+            "gap": 10,
+            "flex-wrap": "wrap",
+        };
         let hint_row = crate::css! {
             "display": "flex",
             "align-items": "center",
@@ -966,12 +1005,17 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             "margin": 0,
         };
         let selection = c.selection.clone();
-        let actions = send_wrapper::SendWrapper::new(actions.clone());
+        let clear_actions = send_wrapper::SendWrapper::new(actions.clone());
+        let header_marks = target_header_marks(s, actions, comment_toggle_ref);
+        let footer = comment_footer(s, actions, comment_toggle_ref);
         view! {
         <div data-testid="compare-card" style=column.to_style()>
             <div data-testid="compare-sources" style=row.to_style()>{sources}</div>
             <div data-testid="compare-translation" style=yours.to_style()>
-                <Overline tone=OverlineTone::Accent>{t(keys::check::YOUR_TRANSLATION, &[])}</Overline>
+                <div style=card_header.to_style()>
+                    <Overline tone=OverlineTone::Accent>{t(keys::check::YOUR_TRANSLATION, &[])}</Overline>
+                    {header_marks}
+                </div>
                 {translation}
                 <div style=hint_row.to_style()>
                     <p style=hint.to_style()>{t(keys::check::SELECT_HINT, &[])}</p>
@@ -981,20 +1025,21 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                         attrs=Attrs::from([("data-testid", "check-clear-selection")])
                         disabled=Signal::derive(move || saving.get() || selection.with(BTreeSet::is_empty))
                         on_click=Callback::new(move |_| {
-                            actions.select_words(BTreeSet::new());
-                            actions.words_changed();
+                            clear_actions.select_words(BTreeSet::new());
+                            clear_actions.words_changed();
                         })
                     >
                         {t(keys::check::CLEAR_SELECTION, &[])}
                     </Button>
                 </div>
+                {footer}
             </div>
         </div>
     }
     .into_any()
     };
 
-    // ---- the marking row (#726)
+    // ---- the bottom action bar (#726) + History (H5)
     let status = Memo::new({
         let detail = detail.clone();
         move |_| {
@@ -1007,7 +1052,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
     let active = c.active.clone();
     let nav = Memo::new(move |_| check_item::item_nav(active.get().unwrap_or(0), total.get()));
     let cap = write_cap(actions);
-    let saving = {
+    let words_saving = {
         let actions = send_wrapper::SendWrapper::new(actions.clone());
         Memo::new(move |_| actions.words_saving())
     };
@@ -1015,13 +1060,32 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
         let actions = send_wrapper::SendWrapper::new(actions.clone());
         Memo::new(move |_| actions.read_only_words())
     };
-    let marking_row = {
-        let row = crate::css! {
+    let (history_has_record, history) = check_history(s, actions, history_reference.into());
+    let bottom = {
+        let action_bar = crate::css! {
+            "display": "flex",
+            "align-items": "center",
+            "justify-content": "space-between",
+            "gap": 12,
+            "margin-top": 22,
+            "flex-wrap": "wrap",
+        };
+        let triage_group = crate::css! {
             "display": "flex",
             "align-items": "center",
             "gap": 10,
-            "margin-top": 22,
             "flex-wrap": "wrap",
+        };
+        let nav_group = crate::css! {
+            "display": "flex",
+            "align-items": "center",
+            "gap": 8,
+        };
+        let sep = crate::css! {
+            "width": 1,
+            "height": 20,
+            "background": "var(--border)",
+            "flex": "none",
         };
         let triage = |testid: &'static str,
                       tone: &'static str,
@@ -1035,15 +1099,15 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                     disabled=move || cap.get().is_none()
                     // Off while a mark is being saved, but still the focus's place: a disabled
                     // button would drop the keyboard focus the mark was pressed with.
-                    aria-disabled=move || if saving.get() { "true" } else { "false" }
+                    aria-disabled=move || if words_saving.get() { "true" } else { "false" }
                     on:click=move |_| {
-                        if !saving.get_untracked() {
+                        if !words_saving.get_untracked() {
                             on.run(());
                         }
                     }
                     style=move || {
                         let mut css = triage_style(status.get() == Some(which), tone);
-                        if cap.get().is_none() || saving.get() {
+                        if cap.get().is_none() || words_saving.get() {
                             css.extend(&off_look());
                         }
                         css.to_style()
@@ -1082,7 +1146,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
         // Previous and Next wait for a mark being saved, so one that fails finds the person
         // still on the check (#995).
         let nav = Memo::new(move |_| {
-            if saving.get() {
+            if words_saving.get() {
                 check_item::ItemNav {
                     prev: None,
                     next: None,
@@ -1091,19 +1155,25 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                 nav.get()
             }
         });
-        view! {
-            <div style=row.to_style()>
-                {item_nav_button(true, Signal::derive(move || nav.get().prev), held, &prev_actions, "check-prev")}
-                {triage("mark-valid", "valid", DecisionStatus::Valid, t(keys::check::MARK_VALID, &[]), valid)}
-                {triage("mark-invalid", "invalid", DecisionStatus::Invalid, t(keys::check::MARK_INVALID, &[]), invalid)}
-                {triage("mark-todo", "todo", DecisionStatus::Todo, t(keys::check::MARK_TODO, &[]), todo)}
-                {item_nav_button(false, Signal::derive(move || nav.get().next), held, &next_actions, "check-next")}
-            </div>
-        }
+        history.into_stack(|toggle| {
+            view! {
+                <div data-testid="check-action-bar" style=action_bar.to_style()>
+                    <div style=triage_group.to_style()>
+                        {triage("mark-valid", "valid", DecisionStatus::Valid, t(keys::check::MARK_VALID, &[]), valid)}
+                        {triage("mark-invalid", "invalid", DecisionStatus::Invalid, t(keys::check::MARK_INVALID, &[]), invalid)}
+                        {triage("mark-todo", "todo", DecisionStatus::Todo, t(keys::check::MARK_TODO, &[]), todo)}
+                        {move || history_has_record.get().then(|| view! { <span aria-hidden="true" style=sep.to_style()></span> })}
+                        {toggle}
+                    </div>
+                    <div data-testid="check-nav-group" style=nav_group.to_style()>
+                        {item_nav_button(true, Signal::derive(move || nav.get().prev), held, &prev_actions, "check-prev")}
+                        {item_nav_button(false, Signal::derive(move || nav.get().next), held, &next_actions, "check-next")}
+                    </div>
+                </div>
+            }
+            .into_any()
+        })
     };
-
-    // ---- the bookmark and the comment
-    let marks = check_marks(s, actions);
 
     let page = crate::css! { "padding": "28px 32px 60px" };
     view! {
@@ -1115,9 +1185,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             {notices}
             {compare}
             {move || read_only.get().map(|text| red_notice("check-read-only", text))}
-            {marking_row}
-            {marks}
-            {history}
+            {bottom}
         </div>
     }
     .into_any()
@@ -1133,31 +1201,95 @@ fn write_cap(actions: &Actions) -> Memo<Option<WriteCap>> {
     })
 }
 
-/// A chip button of the marks (tC4's `railChip` with the marks' padding).
-fn mark_chip(active: bool) -> Css {
-    crate::css! {
-        "border": "var(--stroke) solid",
-        "cursor": "pointer",
-        "font-family": "inherit",
-        "font-weight": "var(--fw-bold)",
-        "letter-spacing": "var(--track-11)",
-        "white-space": "nowrap",
-        "background": if active { "var(--uw-ocean)" } else { "var(--surface-card)" },
-        "color": if active { "var(--text-inverse)" } else { "var(--text-secondary)" },
-        "border-color": if active { "var(--uw-ocean)" } else { "var(--border-input)" },
-        "font-size": "var(--fs-ui-sm)",
-        "padding": "8px 14px",
-        "border-radius": "var(--radius-md)",
-        "display": "inline-flex",
-        "align-items": "center",
-        "gap": 6,
+/// State of the check comment icon button on "Your translation".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CommentControl {
+    Empty,
+    Written,
+    Open,
+}
+
+impl CommentControl {
+    fn of(open: bool, written: bool) -> Self {
+        if open {
+            Self::Open
+        } else if written {
+            Self::Written
+        } else {
+            Self::Empty
+        }
+    }
+
+    fn aria_label_key(self) -> Key {
+        match self {
+            Self::Empty => keys::check::comment::ADD,
+            Self::Written => keys::check::comment::WRITTEN,
+            Self::Open => keys::check::comment::HIDE,
+        }
+    }
+
+    fn shows_label(self) -> bool {
+        !matches!(self, Self::Empty)
+    }
+
+    fn interaction(self) -> &'static str {
+        match self {
+            Self::Empty => "quiet",
+            Self::Written => "outline",
+            Self::Open => "fill",
+        }
+    }
+
+    fn button_style(self) -> Css {
+        let (bg, fg, border) = match self {
+            Self::Empty => ("transparent", "var(--text-secondary)", "transparent"),
+            Self::Written => (
+                "var(--surface-card)",
+                "var(--uw-ocean)",
+                "var(--accent-ring)",
+            ),
+            Self::Open => ("var(--uw-ocean)", "var(--text-inverse)", "var(--uw-ocean)"),
+        };
+        card_icon_chip(self.shows_label(), bg, fg, border)
     }
 }
 
-/// tC4's `CheckMarks`: the bookmark on the left, the check comment's button right-aligned, and
-/// the inline comment editor. Both write the decision's record like a triage click; neither
-/// moves progress.
-fn check_marks(s: &AppState, actions: &Actions) -> AnyView {
+fn card_icon_chip(labelled: bool, bg: &'static str, fg: &'static str, border: &'static str) -> Css {
+    crate::css! {
+        "display": "inline-flex",
+        "align-items": "center",
+        "justify-content": "center",
+        "gap": 6,
+        "height": 30,
+        "padding": if labelled { "0 10px" } else { "0 8px" },
+        "border-radius": "var(--radius-md)",
+        "border": format!("var(--stroke) solid {border}"),
+        "background": bg,
+        "color": fg,
+        "cursor": "pointer",
+        "font-family": "inherit",
+        "font-size": "var(--fs-caption)",
+        "font-weight": "var(--fw-bold)",
+        "letter-spacing": "var(--track-11)",
+        "white-space": "nowrap",
+    }
+}
+
+fn bookmark_button_style(active: bool) -> Css {
+    if active {
+        card_icon_chip(
+            true,
+            "var(--tc-warn-surface)",
+            "var(--tc-warn-text)",
+            "var(--tc-warn-border)",
+        )
+    } else {
+        card_icon_chip(false, "transparent", "var(--text-secondary)", "transparent")
+    }
+}
+
+/// Bookmark and Comment icon controls on the inline-end of the "Your translation" header.
+fn target_header_marks(s: &AppState, actions: &Actions, toggle: NodeRef<html::Button>) -> AnyView {
     let detail = s.c.detail.clone();
     let open = s.c.comment_open.clone();
     let bookmarked = Memo::new({
@@ -1178,7 +1310,10 @@ fn check_marks(s: &AppState, actions: &Actions) -> AnyView {
             })
         }
     });
-    let toggle: NodeRef<html::Button> = NodeRef::new();
+    let comment_state = {
+        let open = open.clone();
+        Memo::new(move |_| CommentControl::of(open.get(), written.get()))
+    };
     let cap = write_cap(actions);
     // The check's words refuse a bookmark while a mark or a restore is being saved, so the
     // button is off then: a press it would drop must not look taken (#853).
@@ -1187,17 +1322,22 @@ fn check_marks(s: &AppState, actions: &Actions) -> AnyView {
         Memo::new(move |_| actions.words_saving())
     };
     let off = Signal::derive(move || cap.get().is_none() || saving.get());
-    let wrap = crate::css! { "margin-top": 16 };
-    let row =
-        crate::css! { "display": "flex", "align-items": "center", "gap": 10, "flex-wrap": "wrap" };
-    let fill = crate::css! { "flex": 1 };
+    let pending = {
+        let actions = send_wrapper::SendWrapper::new(actions.clone());
+        Memo::new(move |_| actions.check_item_pending())
+    };
+    let row = crate::css! { "display": "flex", "align-items": "center", "gap": 6 };
     let bookmark = {
         let actions = actions.clone();
         view! {
             <button
                 type="button"
                 data-testid="bookmark"
+                data-i=move || if bookmarked.get() { "outline" } else { "quiet" }
+                data-tone="warn"
                 data-active=move || if bookmarked.get() { "1" } else { "0" }
+                aria-pressed=move || if bookmarked.get() { "true" } else { "false" }
+                aria-label=move || t(if bookmarked.get() { keys::check::bookmark::ON } else { keys::check::bookmark::OFF }, &[])
                 title=move || t(if bookmarked.get() { keys::check::bookmark::REMOVE_HINT } else { keys::check::bookmark::HINT }, &[])
                 disabled=move || off.get()
                 on:click=move |_| {
@@ -1206,21 +1346,17 @@ fn check_marks(s: &AppState, actions: &Actions) -> AnyView {
                     }
                 }
                 style=move || {
-                    let mut css = mark_chip(bookmarked.get());
+                    let mut css = bookmark_button_style(bookmarked.get());
                     if off.get() {
                         css.extend(&off_look());
                     }
                     css.to_style()
                 }
             >
-                <span aria-hidden="true">{t(keys::check::glyph::BOOKMARK, &[])}</span>
-                {move || t(if bookmarked.get() { keys::check::bookmark::ON } else { keys::check::bookmark::OFF }, &[])}
+                {move || icons::bookmark_icon(bookmarked.get())}
+                {move || bookmarked.get().then(|| view! { <span>{t(keys::check::bookmark::ON, &[])}</span> })}
             </button>
         }
-    };
-    let pending = {
-        let actions = send_wrapper::SendWrapper::new(actions.clone());
-        Memo::new(move |_| actions.check_item_pending())
     };
     let comment_button = {
         let (open, actions) = (open.clone(), actions.clone());
@@ -1229,41 +1365,159 @@ fn check_marks(s: &AppState, actions: &Actions) -> AnyView {
                 type="button"
                 node_ref=toggle
                 data-testid="comment-toggle"
+                data-i=move || comment_state.get().interaction()
+                data-tone="accent"
                 disabled=move || pending.get()
                 data-written=move || if written.get() { "1" } else { "0" }
                 data-open={let open = open.clone(); move || if open.get() { "1" } else { "0" }}
+                aria-expanded={let open = open.clone(); move || if open.get() { "true" } else { "false" }}
+                aria-label=move || t(comment_state.get().aria_label_key(), &[])
+                title=move || t(comment_state.get().aria_label_key(), &[])
                 on:click=move |_| actions.toggle_comment()
-                style={let open = open.clone(); move || mark_chip(open.get()).to_style()}
+                style=move || {
+                    let mut css = comment_state.get().button_style();
+                    if pending.get() {
+                        css.extend(&off_look());
+                    }
+                    css.to_style()
+                }
             >
-                <span aria-hidden="true">{t(keys::check::glyph::COMMENT, &[])}</span>
-                {let open = open.clone(); move || t(
-                    if open.get() { keys::check::comment::HIDE } else if written.get() { keys::check::comment::WRITTEN } else { keys::check::comment::ADD },
-                    &[],
-                )}
+                {move || icons::comment_icon(comment_state.get() != CommentControl::Empty)}
+                {move || comment_state.get().shows_label().then(|| view! {
+                    <span>{t(keys::check::comment::SHORT, &[])}</span>
+                })}
             </button>
         }
     };
-    let editor = {
-        let actions = actions.clone();
-        move || open.get().then(|| comment_editor(&actions, toggle))
-    };
     view! {
-        <div data-testid="check-marks" style=wrap.to_style()>
-            <div style=row.to_style()>
-                {bookmark}
-                <div style=fill.to_style()></div>
-                {comment_button}
-            </div>
-            {editor}
+        <div data-testid="check-marks" style=row.to_style()>
+            {bookmark}
+            {comment_button}
         </div>
     }
+    .into_any()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OpenFocus {
+    KeepToggle,
+    Textarea,
+}
+
+/// Foot of the "Your translation" card: a 1-line clickable preview when a comment is saved and
+/// closed, or the inline comment editor when open. Keeping this at the card's bottom stops the
+/// target words from shifting when a comment is opened.
+fn comment_footer(s: &AppState, actions: &Actions, toggle: NodeRef<html::Button>) -> AnyView {
+    let detail = s.c.detail.clone();
+    let open = s.c.comment_open.clone();
+    let comment_text = Memo::new(move |_| {
+        detail.with(|d| match d {
+            Some(Detail::Ready(view)) => view
+                .decision
+                .value
+                .comment
+                .as_deref()
+                .filter(|text| !text.is_empty())
+                .map(str::to_owned),
+            _ => None,
+        })
+    });
+    let pending = {
+        let actions = send_wrapper::SendWrapper::new(actions.clone());
+        Memo::new(move |_| actions.check_item_pending())
+    };
+    let preview_style = crate::css! {
+        "margin-top": 12,
+        "width": "100%",
+        "display": "flex",
+        "align-items": "center",
+        "gap": 8,
+        "padding": "8px 12px",
+        "border-radius": "var(--radius-md)",
+        "border": "var(--stroke) solid var(--accent-ring)",
+        "background": "var(--surface-card)",
+        "color": "var(--text-body)",
+        "font-family": "inherit",
+        "font-size": "var(--fs-caption)",
+        "text-align": "start",
+        "cursor": "pointer",
+    };
+    let icon_wrap = crate::css! {
+        "color": "var(--uw-ocean)",
+        "display": "inline-flex",
+        "flex": "none",
+    };
+    let lead = crate::css! {
+        "color": "var(--uw-ocean)",
+        "font-weight": "var(--fw-bold)",
+        "flex": "none",
+    };
+    let snippet = crate::css! {
+        "flex": 1,
+        "min-width": 0,
+        "overflow": "hidden",
+        "text-overflow": "ellipsis",
+        "white-space": "nowrap",
+    };
+    let edit_hint = crate::css! {
+        "color": "var(--text-accent)",
+        "font-weight": "var(--fw-bold)",
+        "flex": "none",
+    };
+    let focus_on_open = ArcRwSignal::new(OpenFocus::KeepToggle);
+    let actions = actions.clone();
+    (move || {
+        if open.get() {
+            let initial = focus_on_open.get_untracked();
+            focus_on_open.try_set(OpenFocus::KeepToggle);
+            return Some(comment_editor(&actions, toggle, initial));
+        }
+        let focus_on_open = focus_on_open.clone();
+        comment_text.get().map(|text| {
+            let actions = actions.clone();
+            let focus_on_open = focus_on_open.clone();
+            view! {
+                <button
+                    type="button"
+                    data-testid="comment-preview"
+                    data-i="outline"
+                    data-tone="accent"
+                    disabled=move || pending.get()
+                    on:click=move |_| {
+                        focus_on_open.try_set(OpenFocus::Textarea);
+                        actions.toggle_comment();
+                    }
+                    style={
+                        let preview_style = preview_style.clone();
+                        move || {
+                            let mut css = preview_style.clone();
+                            if pending.get() {
+                                css.extend(&off_look());
+                            }
+                            css.to_style()
+                        }
+                    }
+                >
+                    <span style=icon_wrap.to_style()>{icons::comment_icon(true)}</span>
+                    <span style=lead.to_style()>{t(keys::check::comment::SHORT, &[])}":"</span>
+                    <span dir="auto" style=snippet.to_style()>{text}</span>
+                    <span style=edit_hint.to_style()>{t(keys::check::comment::EDIT, &[])}</span>
+                </button>
+            }
+            .into_any()
+        })
+    })
     .into_any()
 }
 
 /// The inline comment editor. Its text is a field of the save machine: it saves on Done and on
 /// leaving the check while the editor is open (A-10), and a draft of it is kept in the buffer
 /// between. Done and Delete give the focus back to the button that opened it (#42).
-fn comment_editor(actions: &Actions, toggle: NodeRef<html::Button>) -> AnyView {
+fn comment_editor(
+    actions: &Actions,
+    toggle: NodeRef<html::Button>,
+    initial_focus: OpenFocus,
+) -> AnyView {
     let Some((key, pair, scope)) = actions.comment_field() else {
         return ().into_any();
     };
@@ -1325,6 +1579,13 @@ fn comment_editor(actions: &Actions, toggle: NodeRef<html::Button>) -> AnyView {
     };
     // What is typed is in the box: the field's signal holds only what the machine put there.
     let area_ref: NodeRef<html::Textarea> = NodeRef::new();
+    if initial_focus == OpenFocus::Textarea {
+        request_animation_frame(move || {
+            if let Some(area) = area_ref.get_untracked() {
+                let _ = area.focus();
+            }
+        });
+    }
     let typed_now = move || {
         area_ref
             .get_untracked()
@@ -1361,10 +1622,8 @@ fn comment_editor(actions: &Actions, toggle: NodeRef<html::Button>) -> AnyView {
     };
     let boxed = crate::css! {
         "margin-top": 12,
-        "background": "var(--surface-card)",
-        "border": "var(--stroke) solid var(--border)",
-        "border-radius": "var(--radius-lg)",
-        "padding": "14px 16px",
+        "padding-top": 12,
+        "border-top": "var(--stroke) solid var(--accent-ring)",
     };
     let area = crate::css! {
         "width": "100%",
@@ -1377,7 +1636,7 @@ fn comment_editor(actions: &Actions, toggle: NodeRef<html::Button>) -> AnyView {
         "font-size": "var(--fs-ui-md)",
         "line-height": "var(--lh-body)",
         "color": "var(--text-body)",
-        "background": "var(--surface-app)",
+        "background": "var(--surface-card)",
         "resize": "vertical",
     };
     let actions_row =
@@ -1555,13 +1814,25 @@ fn article_body(state: &Academy) -> AnyView {
     }
 }
 
-/// The check's History under its marks (owner ruling H5); a decision in conflict has its review.
-fn check_history(s: &AppState, actions: &Actions, reference: Signal<String>) -> AnyView {
+/// The check's History (owner ruling H5) split into its inline toggle and expandable body; a
+/// decision in conflict has its review instead.
+fn check_history(
+    s: &AppState,
+    actions: &Actions,
+    reference: Signal<String>,
+) -> (Memo<bool>, crate::views::history::HistoryParts) {
     let Some(at) = s
         .project
         .with_untracked(|p| p.as_ref().map(|p| p.at.clone()))
     else {
-        return ().into_any();
+        return (
+            Memo::new(|_| false),
+            crate::views::history::HistoryParts {
+                test_id: "check-history",
+                toggle: ().into_any(),
+                body: ().into_any(),
+            },
+        );
     };
     let c = s.c.clone();
     let detail = c.detail.clone();
@@ -1573,6 +1844,7 @@ fn check_history(s: &AppState, actions: &Actions, reference: Signal<String>) -> 
             _ => None,
         })
     });
+    let has_record = Memo::new(move |_| shown.get().is_some());
     let (restoring, failed) = (c.restoring.clone(), c.restore_failed.clone());
     // The check's words refuse a restore while a mark or a restore is being saved, until the
     // restored check is on screen: Restore is off then, not pressed for nothing (#853).
@@ -1581,14 +1853,18 @@ fn check_history(s: &AppState, actions: &Actions, reference: Signal<String>) -> 
         Memo::new(move |_| actions.words_saving() || actions.check_item_pending())
     };
     let actions = actions.clone();
-    crate::views::history::record_history(crate::views::history::RecordHistory {
-        test_id: "check-history",
-        at,
-        shown: shown.into(),
-        open: c.history_open.clone(),
-        busy: Signal::derive(move || restoring.get() || saving.get()),
-        failed: Signal::derive(move || failed.get()),
-        reference,
-        restore: Callback::new(move |from| actions.restore_check(from)),
-    })
+    let parts = crate::views::history::history_parts(
+        crate::views::history::RecordHistory {
+            test_id: "check-history",
+            at,
+            shown: shown.into(),
+            open: c.history_open.clone(),
+            busy: Signal::derive(move || restoring.get() || saving.get()),
+            failed: Signal::derive(move || failed.get()),
+            reference,
+            restore: Callback::new(move |from| actions.restore_check(from)),
+        },
+        Some(icons::history_icon),
+    );
+    (has_record, parts)
 }

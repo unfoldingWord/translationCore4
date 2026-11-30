@@ -116,6 +116,16 @@ pub struct StoryUnit {
     pub image: Option<String>,
 }
 
+/// The `data-testid` a story unit row carries (`story-title`, or `story-frame-{n}`).
+#[must_use]
+pub fn unit_test_id(frame: u16) -> String {
+    if frame == 0 {
+        "story-title".to_owned()
+    } else {
+        format!("story-frame-{frame}")
+    }
+}
+
 /// The key a focus on `frame` has (`title`, or `f3`).
 pub fn focus_key(frame: u16) -> String {
     if frame == 0 {
@@ -128,7 +138,7 @@ pub fn focus_key(frame: u16) -> String {
 fn title_unit(view: &StoryView) -> StoryUnit {
     StoryUnit {
         key: focus_key(0),
-        test_id: "story-title".to_owned(),
+        test_id: unit_test_id(0),
         frame: Some(0),
         label: t(keys::story_draft::TITLE, &[]),
         pill: t(keys::story_draft::DRAFT_TITLE, &[]),
@@ -144,10 +154,11 @@ fn frame_units(view: &StoryView) -> Vec<StoryUnit> {
         .enumerate()
         .map(|(at, frame)| {
             let n = at + 1;
+            let frame_no = u16::try_from(n).unwrap_or(u16::MAX);
             let number = n.to_string();
             StoryUnit {
-                key: focus_key(u16::try_from(n).unwrap_or(u16::MAX)),
-                test_id: format!("story-frame-{n}"),
+                key: focus_key(frame_no),
+                test_id: unit_test_id(frame_no),
                 frame: u16::try_from(n).ok(),
                 label: t(keys::story_draft::FRAME_LABEL, &[("n", &number)]),
                 pill: t(keys::story_draft::DRAFT_FRAME, &[("n", &number)]),

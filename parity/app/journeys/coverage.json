@@ -204,6 +204,7 @@
           "previous_and_next_are_off_while_selected_words_are_not_saved",
           "leaving_a_check_with_selected_words_not_saved_asks_first",
           "j4_the_check_tab_asks_about_unsaved_words_and_waits_for_a_mark_save",
+          "j4_edit_in_draft_opens_the_checks_chapter_and_keeps_the_tool_open",
           "a_check_restored_from_history_shows_its_restored_words",
           "the_words_and_marks_are_off_until_a_restore_is_answered",
           "the_words_and_marks_are_off_until_a_restores_read_lands",
@@ -470,6 +471,12 @@
         "file": "parity/app/journeys/story.test.mjs",
         "tests": [
           "j22_a_story_check_session_reads_its_quote_and_moves_with_previous_and_next"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/check-detail.test.mjs",
+        "tests": [
+          "j22_edit_in_draft_on_a_story_targets_title_and_scrolls_to_frame"
         ]
       }
     ],
@@ -837,6 +844,12 @@
         "file": "parity/app/journeys/story.test.mjs",
         "tests": [
           "j22_a_story_check_session_reads_its_quote_and_moves_with_previous_and_next"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/check-detail.test.mjs",
+        "tests": [
+          "j22_edit_in_draft_on_a_story_targets_title_and_scrolls_to_frame"
         ]
       }
     ],
