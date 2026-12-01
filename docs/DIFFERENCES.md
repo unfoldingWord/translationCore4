@@ -10,9 +10,8 @@ reference version (`docs/rulings/2026-10-27-p7-review.md`). That comparison is r
 below is a place where the app chose otherwise than tC4, so a person who knows tC4 can find what
 changed and why.
 
-When you change a screen or a behavior that came from tC4, add an entry here in the same pull
-request. End it with the issue or the owner's answer in parentheses, for example `(#701)` or
-`(Q3)`.
+This file is a record. A change adds no entry here
+(`docs/rulings/2026-12-01-no-differences-list.md`).
 
 ## The reference version
 

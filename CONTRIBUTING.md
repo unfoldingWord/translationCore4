@@ -143,7 +143,6 @@ Every fact has one home. Other places link to it by id or path and never restate
 | A rule that code can enforce | Code (a type, a private constructor), else a check (`tc-arch`, a lint, a test) |
 | What a person does or sees | `docs/JOURNEYS.md`, the journey's entry |
 | A product trade-off | `docs/VISION.md` (only with the owner) |
-| A change to a screen or behavior that came from tC4, with its reason | `docs/DIFFERENCES.md` |
 | A new guarantee the app keeps | `docs/PLAN.md` (with the owner) |
 | How data, merge or exchange works | `docs/STORAGE.md` |
 | A crate, a boundary, a process | `docs/ARCHITECTURE.md` |
