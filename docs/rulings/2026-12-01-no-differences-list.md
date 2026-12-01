@@ -3,8 +3,8 @@
 - Asked: 2026-12-01, during the v4.1.1 release (#1055). The pick of #1079 to `release/4.1`
   (#1090) carries two entries of `docs/DIFFERENCES.md`. That file lists where this app, the Rust
   build, differs from tC4 4.0, the JavaScript (React) build on branch `legacy-4.0`. Rule 3 of
-  `docs/rulings/2026-10-29-tc4-is-history.md` asked every change to a screen or behavior that
-  came from tC4 to add an entry there.
+  `docs/rulings/2026-10-29-tc4-is-history.md` said a change to a screen that came from tC4 "is
+  listed in `docs/DIFFERENCES.md`".
 - Answer: 2026-12-01, the owner: "If differences is showing the differences between the old React
   build and the new Rust build, then we need to get rid of the differences requirement. That's an
   old requirement that was droped with the release of 4.1.0."
@@ -14,8 +14,6 @@
 1. A change to a screen or behavior that came from tC4 needs no entry in `docs/DIFFERENCES.md`
    and no "Differs from tC4" line in its journey. This replaces rule 3 of
    `docs/rulings/2026-10-29-tc4-is-history.md`. The rest of that ruling stands.
-2. `docs/DIFFERENCES.md` stays as a record. Its entries, the journeys' "Differs from tC4" lines
-   and the code comments that cite it are not rewritten.
 
 ## Changes
 
