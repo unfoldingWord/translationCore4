@@ -729,3 +729,48 @@ browserTest('j18_edit_a_story_frame_version_before_keeping_it', async () => {
     await page.getByText(MIXED).first().waitFor();
   });
 });
+
+browserTest('j18_keep_all_while_editing_clears_edit_and_shows_no_orphan_editor', async () => {
+  await withApp(async ({ page, env }) => {
+    await page.getByTestId(`share-${FOLDER}`).waitFor();
+    await teammatesSynced(page, env);
+    await toast(page).getByTestId('sync-dismiss').click();
+
+    const later = ['Con la esperanza, versión del compañero 1.', 'Con la esperanza, versión del compañero 2.'];
+    await env.call('test/script', {
+      request: newRequestId(),
+      next: { type: 'sync', value: { project: env.projectId(BIBLE), outcome: { type: 'synced', value: { teammates: { book: 'TIT', chapter: 1, verse: 2, texts: later }, restored: 0 } } } },
+    });
+    await page.getByTestId(`share-${FOLDER}`).click();
+    await toast(page).getByTestId('sync-review').click();
+    await review(page).waitFor();
+    await versions(page).nth(1).waitFor();
+
+    // Open an edit card and type, then press Keep all: confirming Leave must discard the edit
+    // card instead of leaving orphan_editing visible once Keep all resolves the conflicts.
+    await page.getByTestId('conflict-edit').first().click();
+    const field = page.getByTestId('conflict-edit-field');
+    await field.waitFor();
+    await field.fill('Cambio por descartar al conservar todo');
+
+    const bulk = page.locator('[data-testid="conflict-keep-all"][data-who="Teammate(1)"]');
+    const sent = requests(page, 'resolveBulk');
+    await bulk.click();
+    const ask = page.getByRole('alertdialog');
+    await ask.waitFor();
+    assert.equal(sent.length, 0);
+    await ask.getByRole('button', { name: en['review.editLeave.stay'], exact: true }).click();
+    await ask.waitFor({ state: 'detached' });
+    assert.equal(sent.length, 0);
+    assert.equal(await field.inputValue(), 'Cambio por descartar al conservar todo');
+
+    await bulk.click();
+    await ask.waitFor();
+    await ask.getByRole('button', { name: en['review.editLeave.leave'], exact: true }).click();
+    await ask.waitFor({ state: 'detached' });
+    await page.getByTestId('conflict-kept-all').waitFor({ timeout: 30_000 });
+    await page.getByTestId('conflict-none').waitFor();
+    assert.equal(await field.count(), 0);
+    assert.equal(sent.length, 1);
+  }, opts);
+});

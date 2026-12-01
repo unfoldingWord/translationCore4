@@ -869,4 +869,22 @@ fn version_edit_tracks_dirty_choice_and_clears_on_navigation() {
     state.show(entries[1].conflict.clone(), 1);
     assert_eq!(state.pick, ReviewPick::None);
     assert!(!state.has_unsaved_edit());
+
+    // `clear_editing` removes an active edit without disturbing a card selection.
+    state.select(v.change.clone());
+    state.clear_editing();
+    assert_eq!(state.selected(), Some(&v.change));
+    state.start_edit(VersionEdit {
+        conflict: entries[0].conflict.clone(),
+        record: entries[0].record.clone(),
+        version: v.clone(),
+        reference: "Titus 1:1".into(),
+        tokens: SeenTokens::AtOpen(Vec::new()),
+        initial: "Pablo".into(),
+        text: "Pablo edited".into(),
+    });
+    assert!(state.is_editing_any());
+    state.clear_editing();
+    assert_eq!(state.pick, ReviewPick::None);
+    assert!(!state.is_editing_any());
 }

@@ -241,7 +241,6 @@ impl Actions {
         let Some(request) = request else {
             return;
         };
-        let made = matches!(press, Press::Keep { .. });
         let req = build(project.at, request);
         let this = self.clone();
         spawn_local(async move {
@@ -254,7 +253,7 @@ impl Actions {
             let reply = keep_reply(answer.into(), reply);
             this.update_review(|r| {
                 r.keep.reply(request, reply);
-                if kept_it && made {
+                if kept_it {
                     r.clear_pick();
                 } else if look_again {
                     r.mark_edit_stale();
@@ -377,7 +376,11 @@ impl Actions {
     /// *Restore this version* (#78): the old version kept over every version of its record;
     /// the others stay in History.
     pub fn restore_version(&self, entry: ConflictEntry, position: usize, from: ChangeRef) {
+        if self.review_busy() {
+            return;
+        }
         self.after_review_edit(move |this| {
+            this.update_review(ReviewState::clear_editing);
             this.choose(&entry, position, KeepChoice::Restore { from });
         });
     }
@@ -385,8 +388,15 @@ impl Actions {
     /// *Keep all of Maria's* over every conflict the tab lists: the reply says how many
     /// were left for a choice of their own.
     pub fn keep_all(&self, person: &PersonLabel, entries: Vec<ConflictEntry>) {
+        if self.review_busy() {
+            return;
+        }
         let person = person.clone();
         self.after_review_edit(move |this| {
+            if this.review_busy() {
+                return;
+            }
+            this.update_review(ReviewState::clear_editing);
             let label = person.clone();
             let who = person.who;
             let sent = u32::try_from(entries.len()).unwrap_or(u32::MAX);

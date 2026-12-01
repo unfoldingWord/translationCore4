@@ -470,6 +470,13 @@ impl ReviewState {
         self.pick = ReviewPick::None;
     }
 
+    /// Discards an open inline edit without disturbing a selected card.
+    pub fn clear_editing(&mut self) {
+        if self.is_editing_any() {
+            self.pick = ReviewPick::None;
+        }
+    }
+
     pub fn start_edit(&mut self, edit: VersionEdit) {
         self.pick = ReviewPick::Editing(Box::new(edit));
     }
