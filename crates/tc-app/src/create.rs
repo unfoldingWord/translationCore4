@@ -9,9 +9,9 @@
 
 use serde_json::{Value, json};
 use tc_api::create::{
-    AddBlankBooks, AddUsfmBooks, Bible, BooksAdded, BurritoFound, Claims, Created, Details,
-    GuessUsfm, Obs, ReadBurrito, ReviewUsfm, UsfmAdded, UsfmFile, UsfmOutcome, UsfmProblem,
-    UsfmRow, UsfmVerdict,
+    AddBlankBooks, AddUsfmBooks, Bible, BooksAdded, BurritoCreate, BurritoFound, BurritoMeta,
+    Claims, Created, Details, GuessUsfm, Obs, ReadBurrito, ReviewUsfm, UsfmAdded, UsfmFile,
+    UsfmOutcome, UsfmProblem, UsfmRow, UsfmVerdict,
 };
 use tc_api::ids::{ProjectRef, WallMs};
 use tc_api::jobs::{OpenPhase, Phase};
@@ -181,7 +181,7 @@ impl App {
         kind: ProjectKind,
         versification: Option<StandardScheme>,
         mut texts: Vec<tc_store::BookText>,
-        burrito: Option<(Burrito, String)>,
+        burrito: Option<(Burrito, String, BurritoMeta)>,
     ) -> Result<Created, ApiError> {
         let folder = details
             .folder()
@@ -212,16 +212,25 @@ impl App {
         .map_err(create_failed)?;
         let mut carried = Vec::new();
         let mut cause = None;
-        if let Some((burrito, file_name)) = burrito {
-            records = burrito.records(&details, records);
+        if let Some((burrito, file_name, meta)) = burrito {
+            records = burrito
+                .records(&details, &meta, records)
+                .map_err(|refusal| ApiError::Refused(Refusal::Create(refusal)))?;
+            carried = burrito.carried_with_edits(&meta)?;
             texts.extend(burrito.texts);
-            carried = burrito.carried;
             cause = Some(tc_journal::Cause::Import(
                 tc_journal::ImportSource::Burrito {
                     file_name: file_name.as_str().into(),
                 },
             ));
         }
+        let languages_value = records.iter().find_map(|record| match record {
+            Record::ProjectMeta {
+                field: MetaField::Languages,
+                value: Some(json),
+            } => serde_json::from_slice::<Value>(&json.to_canonical()).ok(),
+            _ => None,
+        });
         let spec = NewProjectSpec {
             folder: folder.clone(),
             kind,
@@ -239,12 +248,21 @@ impl App {
             Ok(()) => {}
             Err(CreateFailure::NameExists) => return Err(name_in_use()),
             Err(CreateFailure::NotHeld(reason)) => {
-                return Err(ApiError::Refused(Refusal::Create(
+                let burrito_kind = match kind {
+                    ProjectKind::Bible => tc_burrito::ProjectKind::BibleText,
+                    ProjectKind::Stories => tc_burrito::ProjectKind::OpenBibleStories,
+                };
+                let bad_code = languages_value.is_some_and(|value| {
+                    tc_burrito::check_field(burrito_kind, "languages", &value).is_err()
+                });
+                return Err(ApiError::Refused(Refusal::Create(if bad_code {
                     CreateRefusal::CodeNotHeld {
                         code: details.code.trim().to_owned(),
                         reason,
-                    },
-                )));
+                    }
+                } else {
+                    CreateRefusal::MetadataNotHeld { reason }
+                })));
             }
             Err(CreateFailure::Failed(reason)) => return Err(create_failed(reason)),
             Err(CreateFailure::Unavailable) => {
@@ -421,17 +439,17 @@ impl Handle<Bible> for App {
         // gives the files back for the next press.
         let (mut held, texts) = self.new_books(&req.files).await?;
         let burrito = match &req.burrito {
-            Some(upload) => {
+            Some(BurritoCreate { upload, meta }) => {
                 let (upload, burrito) = self.read_burrito(upload).await?;
                 let name = upload.name().to_owned();
                 held.push(upload);
-                Some((burrito, name))
+                Some((burrito, name, meta.clone()))
             }
             None => None,
         };
         // A Burrito's own versification is one of its records; the chosen one is not written.
         let scheme = match &burrito {
-            Some((burrito, _)) if burrito.found.guess.is_none() => None,
+            Some((burrito, _, _)) if burrito.found.guess.is_none() => None,
             _ => Some(scheme),
         };
         let created = self

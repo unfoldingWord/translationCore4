@@ -22,12 +22,13 @@ use tc_api::shown::Direction;
 
 use super::language_name_field::LanguageNameField;
 use crate::app::forms::{
-    BurritoPick, CodeOffer, NewKind, NewProjectForm, NewStart, NewStep, SCRIPT_FONTS, code_offer,
+    BurritoPick, CodeOffer, CopyrightKind, LicenseKind, NewKind, NewProjectForm, NewStart, NewStep,
+    SCRIPT_FONTS, code_offer,
 };
 use crate::app::web::{Actions, AppCtx, use_app, use_runtime};
 use crate::ds::{
     Attrs, Button, ButtonVariant, Callout, CalloutTone, DropZone, FilterChip, OptionCard, Overline,
-    Select, SelectOption, Text, TextField, TextRole, TextTone,
+    Select, SelectOption, Text, TextArea, TextField, TextRole, TextTone,
 };
 use crate::i18n::{book_name, keys, t};
 
@@ -213,7 +214,10 @@ fn new_project(kind: NewKind) -> AnyView {
                 .collect();
             let own =
                 np.with_untracked(|np| np.as_ref().is_some_and(NewProjectForm::own_versification));
+            let is_burrito =
+                np.with_untracked(|np| np.as_ref().is_some_and(|np| np.burrito_found().is_some()));
             let versification = (bible && !own).then(|| versification(&actions, &np));
+            let burrito_fields = is_burrito.then(|| burrito_meta_fields(&actions, &np));
             let in_use = move || {
                 name_in_use.get().then(|| {
                     let abbr = np.with(|np| {
@@ -273,6 +277,7 @@ fn new_project(kind: NewKind) -> AnyView {
                     options=fonts
                 />
                 {versification}
+                {burrito_fields}
                 {from_files(&np)}
                 {from_burrito(&np)}
                 {error}
@@ -459,6 +464,472 @@ fn burrito_step(actions: &Actions, np: &Signal<Option<NewProjectForm>>) -> impl 
             />
             {status}
         </div>
+    }
+}
+
+/// Abbreviation, copyright and carried license files of a Scripture Burrito (#951).
+fn burrito_meta_fields(
+    actions: &Actions,
+    np: &Signal<Option<NewProjectForm>>,
+) -> impl IntoView + use<> {
+    let np_signal = *np;
+    let abbr = Signal::derive(move || {
+        np_signal.with(|np| {
+            np.as_ref()
+                .and_then(NewProjectForm::burrito_meta)
+                .map(|meta| meta.abbreviation.clone())
+                .unwrap_or_default()
+        })
+    });
+    let on_abbr = {
+        let actions = actions.clone();
+        Callback::new(move |e: web_sys::Event| {
+            let value = event_target_value(&e);
+            actions.patch_np(|np| {
+                if let Some(meta) = np.burrito_meta_mut() {
+                    meta.abbreviation = value;
+                }
+            });
+        })
+    };
+    let kind_chip = |kind: CopyrightKind, label: crate::i18n::Key, testid: &'static str| {
+        let (actions, np) = (actions.clone(), np_signal);
+        let selected = Signal::derive(move || {
+            np.with(|np| {
+                np.as_ref()
+                    .and_then(NewProjectForm::burrito_meta)
+                    .is_some_and(|meta| meta.copyright_kind == kind)
+            })
+        });
+        view! {
+            <FilterChip
+                selected=selected
+                style=crate::css! { "border-radius": "var(--radius-md)" }
+                attrs=Attrs::from([("data-testid", testid)])
+                on_click=Callback::new(move |_| {
+                    actions.patch_np(|np| {
+                        if let Some(meta) = np.burrito_meta_mut() {
+                            meta.copyright_kind = kind;
+                        }
+                    });
+                })
+            >
+                {move || t(label, &[])}
+            </FilterChip>
+        }
+    };
+    let copyright_kind = Memo::new(move |_| {
+        np_signal.with(|np| {
+            np.as_ref()
+                .and_then(NewProjectForm::burrito_meta)
+                .map(|meta| meta.copyright_kind)
+        })
+    });
+    let copyright_body = {
+        let actions = actions.clone();
+        move || {
+            match copyright_kind.get()? {
+            CopyrightKind::ShortStatements => {
+                Some(burrito_statements(&actions, np_signal).into_any())
+            }
+            CopyrightKind::Licenses => Some(burrito_licenses(&actions, np_signal).into_any()),
+            CopyrightKind::PublicDomain => Some(
+                view! {
+                    <div style="margin-top: 8px;">
+                        <Text role=TextRole::Caption tone=TextTone::Muted attrs=Attrs::from([("data-testid", "nb-copyright-pd-note")])>
+                            {move || t(keys::new_bible::COPYRIGHT_PUBLIC_DOMAIN_NOTE, &[])}
+                        </Text>
+                    </div>
+                }
+                .into_any(),
+            ),
+        }
+        }
+    };
+    view! {
+        <TextField
+            id="nb-abbreviation"
+            label=Signal::derive(move || t(keys::new_bible::ABBREVIATION, &[]))
+            value=abbr
+            placeholder=untrack(|| t(keys::new_bible::ABBREVIATION_PLACEHOLDER, &[]))
+            attrs=Attrs::from([("data-testid", "nb-abbreviation")])
+            on_change=on_abbr
+        />
+        <div>
+            <Overline tag="span" style=crate::css! { "display": "block", "margin-bottom": 6 }>
+                {move || t(keys::new_bible::COPYRIGHT, &[])}
+            </Overline>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                {kind_chip(CopyrightKind::ShortStatements, keys::new_bible::COPYRIGHT_STATEMENTS, "nb-copyright-statements")}
+                {kind_chip(CopyrightKind::Licenses, keys::new_bible::COPYRIGHT_LICENSES, "nb-copyright-licenses")}
+                {kind_chip(CopyrightKind::PublicDomain, keys::new_bible::COPYRIGHT_PUBLIC_DOMAIN, "nb-copyright-public-domain")}
+            </div>
+            {copyright_body}
+        </div>
+        {burrito_license_files(actions, np_signal)}
+    }
+}
+
+fn burrito_statements(
+    actions: &Actions,
+    np_signal: Signal<Option<NewProjectForm>>,
+) -> impl IntoView + use<> {
+    let ids = Memo::new(move |_| {
+        np_signal.with(|np| {
+            np.as_ref()
+                .and_then(NewProjectForm::burrito_meta)
+                .map(|meta| meta.statements.iter().map(|r| r.id).collect::<Vec<_>>())
+                .unwrap_or_default()
+        })
+    });
+    let can_remove = Memo::new(move |_| ids.with(|rows| rows.len() > 1));
+    let actions = actions.clone();
+    let add = actions.clone();
+    view! {
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">
+            <For
+                each=move || ids.get()
+                key=|id| *id
+                children=move |id: u32| {
+                    let value = Signal::derive(move || {
+                        np_signal.with(|np| {
+                            np.as_ref()
+                                .and_then(NewProjectForm::burrito_meta)
+                                .and_then(|meta| {
+                                    meta.statements
+                                        .iter()
+                                        .find(|r| r.id == id)
+                                        .map(|r| r.statement.clone())
+                                })
+                                .unwrap_or_default()
+                        })
+                    });
+                    let lang = np_signal.with_untracked(|np| {
+                        np.as_ref()
+                            .and_then(NewProjectForm::burrito_meta)
+                            .and_then(|meta| {
+                                meta.statements
+                                    .iter()
+                                    .find(|r| r.id == id)
+                                    .and_then(|r| r.lang.clone())
+                            })
+                    });
+                    let label = Signal::derive(move || match &lang {
+                        Some(lang) => t(
+                            keys::new_bible::COPYRIGHT_STATEMENT_LANG,
+                            &[("lang", lang)],
+                        ),
+                        None => t(keys::new_bible::COPYRIGHT_STATEMENT, &[]),
+                    });
+                    let on_change = {
+                        let actions = actions.clone();
+                        Callback::new(move |e: web_sys::Event| {
+                            let value = event_target_value(&e);
+                            actions.patch_np(|np| {
+                                if let Some(meta) = np.burrito_meta_mut() {
+                                    meta.set_statement(id, value);
+                                }
+                            });
+                        })
+                    };
+                    let remove = {
+                        let actions = actions.clone();
+                        move || {
+                            let actions = actions.clone();
+                            can_remove.get().then(|| {
+                                view! {
+                                    <Button
+                                        variant=ButtonVariant::Ghost
+                                        attrs=Attrs::new()
+                                            .with("aria-label", untrack(|| t(keys::new_bible::COPYRIGHT_REMOVE_STATEMENT, &[])))
+                                            .with("data-testid", format!("nb-copyright-statement-remove-{id}"))
+                                        on_click=Callback::new(move |_| {
+                                            actions.patch_np(|np| {
+                                                if let Some(meta) = np.burrito_meta_mut() {
+                                                    meta.remove_statement(id);
+                                                }
+                                            });
+                                        })
+                                    >
+                                        "×"
+                                    </Button>
+                                }
+                            })
+                        }
+                    };
+                    view! {
+                        <div style="display: flex; gap: 8px; align-items: flex-end;">
+                            <div style="flex: 1;">
+                                <TextField
+                                    id=format!("nb-copyright-statement-{id}")
+                                    label=label
+                                    value=value
+                                    placeholder=untrack(|| t(keys::new_bible::COPYRIGHT_STATEMENT_PLACEHOLDER, &[]))
+                                    attrs=Attrs::new().with("data-testid", format!("nb-copyright-statement-{id}"))
+                                    on_change=on_change
+                                />
+                            </div>
+                            {remove}
+                        </div>
+                    }
+                }
+            />
+            <Button
+                variant=ButtonVariant::Ghost
+                style=crate::css! { "align-self": "flex-start" }
+                attrs=Attrs::from([("data-testid", "nb-copyright-add-statement")])
+                on_click=Callback::new(move |_| {
+                    add.patch_np(|np| {
+                        if let Some(meta) = np.burrito_meta_mut() {
+                            meta.add_statement();
+                        }
+                    });
+                })
+            >
+                {move || t(keys::new_bible::COPYRIGHT_ADD_STATEMENT, &[])}
+            </Button>
+        </div>
+    }
+}
+
+fn burrito_licenses(
+    actions: &Actions,
+    np_signal: Signal<Option<NewProjectForm>>,
+) -> impl IntoView + use<> {
+    let ids = Memo::new(move |_| {
+        np_signal.with(|np| {
+            np.as_ref()
+                .and_then(NewProjectForm::burrito_meta)
+                .map(|meta| meta.licenses.iter().map(|r| r.id).collect::<Vec<_>>())
+                .unwrap_or_default()
+        })
+    });
+    let can_remove = Memo::new(move |_| ids.with(|rows| rows.len() > 1));
+    let actions = actions.clone();
+    let add = actions.clone();
+    view! {
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">
+            <For
+                each=move || ids.get()
+                key=|id| *id
+                children=move |id: u32| {
+                    let kind_value = Signal::derive(move || {
+                        np_signal.with(|np| {
+                            np.as_ref()
+                                .and_then(NewProjectForm::burrito_meta)
+                                .and_then(|meta| {
+                                    meta.licenses
+                                        .iter()
+                                        .find(|r| r.id == id)
+                                        .map(|r| r.kind.as_str().to_owned())
+                                })
+                        })
+                    });
+                    let is_ingredient = Memo::new(move |_| {
+                        kind_value.with(|k| k.as_deref() == Some("ingredient"))
+                    });
+                    let value = Signal::derive(move || {
+                        np_signal.with(|np| {
+                            np.as_ref()
+                                .and_then(NewProjectForm::burrito_meta)
+                                .and_then(|meta| {
+                                    meta.licenses
+                                        .iter()
+                                        .find(|r| r.id == id)
+                                        .map(|r| r.value.clone())
+                                })
+                                .unwrap_or_default()
+                        })
+                    });
+                    let options = vec![
+                        SelectOption {
+                            value: LicenseKind::Url.as_str().to_owned(),
+                            label: untrack(|| t(keys::new_bible::COPYRIGHT_LICENSE_URL_KIND, &[])),
+                            ..Default::default()
+                        },
+                        SelectOption {
+                            value: LicenseKind::Ingredient.as_str().to_owned(),
+                            label: untrack(|| t(keys::new_bible::COPYRIGHT_LICENSE_FILE_KIND, &[])),
+                            ..Default::default()
+                        },
+                    ];
+                    let on_kind = {
+                        let actions = actions.clone();
+                        Callback::new(move |val: String| {
+                            if let Some(kind) = LicenseKind::parse(&val) {
+                                actions.patch_np(|np| {
+                                    if let Some(meta) = np.burrito_meta_mut() {
+                                        meta.set_license_kind(id, kind);
+                                    }
+                                });
+                            }
+                        })
+                    };
+                    let on_value = {
+                        let actions = actions.clone();
+                        Callback::new(move |e: web_sys::Event| {
+                            let value = event_target_value(&e);
+                            actions.patch_np(|np| {
+                                if let Some(meta) = np.burrito_meta_mut() {
+                                    meta.set_license_value(id, value);
+                                }
+                            });
+                        })
+                    };
+                    let label = Signal::derive(move || {
+                        t(
+                            if is_ingredient.get() {
+                                keys::new_bible::COPYRIGHT_LICENSE_FILE
+                            } else {
+                                keys::new_bible::COPYRIGHT_LICENSE_URL
+                            },
+                            &[],
+                        )
+                    });
+                    let placeholder = untrack(|| {
+                        t(
+                            if is_ingredient.get_untracked() {
+                                keys::new_bible::COPYRIGHT_LICENSE_FILE_PLACEHOLDER
+                            } else {
+                                keys::new_bible::COPYRIGHT_LICENSE_URL_PLACEHOLDER
+                            },
+                            &[],
+                        )
+                    });
+                    let remove = {
+                        let actions = actions.clone();
+                        move || {
+                            let actions = actions.clone();
+                            can_remove.get().then(|| {
+                                view! {
+                                    <Button
+                                        variant=ButtonVariant::Ghost
+                                        attrs=Attrs::new()
+                                            .with("aria-label", untrack(|| t(keys::new_bible::COPYRIGHT_REMOVE_LICENSE, &[])))
+                                            .with("data-testid", format!("nb-copyright-license-remove-{id}"))
+                                        on_click=Callback::new(move |_| {
+                                            actions.patch_np(|np| {
+                                                if let Some(meta) = np.burrito_meta_mut() {
+                                                    meta.remove_license(id);
+                                                }
+                                            });
+                                        })
+                                    >
+                                        "×"
+                                    </Button>
+                                }
+                            })
+                        }
+                    };
+                    view! {
+                        <div style="display: flex; gap: 8px; align-items: flex-end;">
+                            <div style="width: 110px;">
+                                <Select
+                                    id=format!("nb-license-kind-{id}")
+                                    label=Signal::derive(move || t(keys::new_bible::COPYRIGHT_LICENSE_KIND, &[]))
+                                    value=kind_value
+                                    options=options
+                                    attrs=Attrs::new().with("data-testid", format!("nb-license-kind-{id}"))
+                                    on_change=on_kind
+                                />
+                            </div>
+                            <div style="flex: 1;">
+                                <TextField
+                                    id=format!("nb-copyright-license-{id}")
+                                    label=label
+                                    value=value
+                                    placeholder=placeholder
+                                    attrs=Attrs::new().with("data-testid", format!("nb-copyright-license-{id}"))
+                                    on_change=on_value
+                                />
+                            </div>
+                            {remove}
+                        </div>
+                    }
+                }
+            />
+            <Button
+                variant=ButtonVariant::Ghost
+                style=crate::css! { "align-self": "flex-start" }
+                attrs=Attrs::from([("data-testid", "nb-copyright-add-license")])
+                on_click=Callback::new(move |_| {
+                    add.patch_np(|np| {
+                        if let Some(meta) = np.burrito_meta_mut() {
+                            meta.add_license();
+                        }
+                    });
+                })
+            >
+                {move || t(keys::new_bible::COPYRIGHT_ADD_LICENSE, &[])}
+            </Button>
+        </div>
+    }
+}
+
+fn burrito_license_files(
+    actions: &Actions,
+    np_signal: Signal<Option<NewProjectForm>>,
+) -> impl IntoView + use<> {
+    let file_paths = Memo::new(move |_| {
+        np_signal.with(|np| {
+            np.as_ref()
+                .and_then(NewProjectForm::burrito_meta)
+                .map(|meta| {
+                    meta.license_files
+                        .iter()
+                        .map(|f| f.path.clone())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        })
+    });
+    let file_actions = actions.clone();
+    let each_file =
+        move || -> Vec<(usize, String)> { file_paths.get().into_iter().enumerate().collect() };
+    view! {
+        <For
+            each=each_file
+            key=|(_, path)| path.clone()
+            children=move |entry: (usize, String)| {
+                let (idx, path) = entry;
+                let path_for_val = path.clone();
+                let path_for_change = path.clone();
+                let path_for_label = path;
+                let value = Signal::derive(move || {
+                    np_signal.with(|np| {
+                        np.as_ref()
+                            .and_then(NewProjectForm::burrito_meta)
+                            .and_then(|meta| {
+                                meta.license_files
+                                    .iter()
+                                    .find(|f| f.path == path_for_val)
+                                    .map(|f| f.text.clone())
+                            })
+                            .unwrap_or_default()
+                    })
+                });
+                let actions = file_actions.clone();
+                let on_change = Callback::new(move |e: web_sys::Event| {
+                    let value = event_target_value(&e);
+                    let target_path = path_for_change.clone();
+                    actions.patch_np(|np| {
+                        if let Some(meta) = np.burrito_meta_mut() {
+                            meta.set_license_file(&target_path, value);
+                        }
+                    });
+                });
+                view! {
+                    <TextArea
+                        id=format!("nb-license-file-{idx}")
+                        label=Signal::derive(move || t(keys::new_bible::LICENSE_FILE, &[("path", &path_for_label)]))
+                        rows=4
+                        value=value
+                        attrs=Attrs::new().with("data-testid", format!("nb-license-file-{idx}"))
+                        on_change=on_change
+                    />
+                }
+            }
+        />
     }
 }
 

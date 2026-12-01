@@ -154,6 +154,21 @@
     "wire": {
       "type": "create",
       "value": {
+        "type": "metadataNotHeld",
+        "value": {
+          "reason": "copyright statement must not be empty"
+        }
+      }
+    },
+    "code": null,
+    "key": "newBible.metadataNotHeld",
+    "vars": {},
+    "detail": "copyright statement must not be empty"
+  },
+  {
+    "wire": {
+      "type": "create",
+      "value": {
         "type": "failed",
         "value": {
           "reason": "No space left on device (os error 28)"

@@ -849,6 +849,20 @@ impl Example for tc_api::create::BurritoFound {
     fn example() -> Self {
         tc_api::create::BurritoFound {
             details: details(),
+            meta: tc_api::create::BurritoMeta {
+                abbreviation: "kr_ulb".into(),
+                copyright: tc_api::create::BurritoCopyright::ShortStatements(vec![
+                    tc_api::create::CopyrightStatement {
+                        statement: "CC BY-SA 4.0".into(),
+                        lang: None,
+                        mimetype: None,
+                    },
+                ]),
+                license_files: vec![tc_api::create::BurritoLicenseFile {
+                    path: "ingredients/LICENSE.md".into(),
+                    text: "# License\n\nCC BY-SA 4.0\n".into(),
+                }],
+            },
             guess: None,
             books: vec![BookId::Titus, BookId::Jonah],
             carried: vec!["ingredients/LICENSE.md".into()],

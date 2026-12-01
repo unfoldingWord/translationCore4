@@ -10,7 +10,10 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use tc_api::ApiError;
 use tc_api::Refusal;
-use tc_api::create::{Bible, BurritoFound, Details, ReadBurrito};
+use tc_api::create::{
+    Bible, BurritoCopyright, BurritoCreate, BurritoFound, BurritoLicenseFile, BurritoMeta,
+    CopyrightLicense, CopyrightStatement, Details, ReadBurrito,
+};
 use tc_api::event::CheckpointOutcome;
 use tc_api::home::List;
 use tc_api::ids::{ProjectRef, UploadId};
@@ -120,13 +123,16 @@ fn uploaded(dir: &Path, id: &UploadId) -> bool {
     dir.join("app-data/uploads").join(id.as_str()).exists()
 }
 
-fn create(n: u8, details: Details, burrito: UploadId) -> Bible {
+fn create(n: u8, details: Details, burrito: UploadId, meta: BurritoMeta) -> Bible {
     Bible {
         request: rid(n),
         details,
         versification: "eng".to_owned(),
         files: Vec::new(),
-        burrito: Some(burrito),
+        burrito: Some(BurritoCreate {
+            upload: burrito,
+            meta,
+        }),
     }
 }
 
@@ -199,15 +205,33 @@ async fn a_bible_from_a_burrito_keeps_its_books_sidecars_metadata_and_files() {
             font: "Noto Sans (default)".to_owned(),
         }
     );
+    assert_eq!(
+        found.meta,
+        BurritoMeta {
+            abbreviation: "ejemplo_tj".to_owned(),
+            copyright: BurritoCopyright::ShortStatements(vec![CopyrightStatement {
+                statement: "CC BY-SA 4.0, Equipo Ejemplo".to_owned(),
+                lang: None,
+                mimetype: None,
+            }]),
+            license_files: vec![BurritoLicenseFile {
+                path: "ingredients/LICENSE.md".to_owned(),
+                text: String::from_utf8(license.to_vec()).unwrap(),
+            }],
+        }
+    );
     assert_eq!(found.guess, None, "the Burrito's own versification is kept");
     assert_eq!(found.books, [BookId::Jonah, BookId::Titus]);
     assert_eq!(found.carried, ["ingredients/LICENSE.md"]);
     assert_eq!(listed(&t).await, before, "reading writes nothing");
     assert!(uploaded(dir.path(), &id), "the file stays for Create");
 
-    let created = post(&t.app, &create(1, found.details.clone(), id.clone()))
-        .await
-        .unwrap();
+    let created = post(
+        &t.app,
+        &create(1, found.details.clone(), id.clone(), found.meta.clone()),
+    )
+    .await
+    .unwrap();
     let folder = world.folder(&created.project);
     let on_disk = files(&world.fs, &folder);
     for path in [
@@ -250,7 +274,9 @@ async fn a_changed_field_is_written_and_the_rest_as_the_burrito_has_it() {
         direction: Direction::Rtl,
         ..found.details.clone()
     };
-    let created = post(&t.app, &create(1, chosen, id)).await.unwrap();
+    let created = post(&t.app, &create(1, chosen, id, found.meta))
+        .await
+        .unwrap();
     assert_eq!(created.project.as_str(), "equipo_tito");
     let made = metadata_of(&files(&world.fs, &world.folder(&created.project)));
     let given = metadata_of(&source);
@@ -333,9 +359,12 @@ async fn what_the_fields_cannot_show_is_kept_until_its_field_changes() {
     for (n, (edit, change, languages, door43_language)) in (1u8..).zip(cases) {
         let (dir, t, world) = app().await;
         let id = upload(dir.path(), n, &zip(&source));
-        let mut chosen = read(&t, &id).await.unwrap().details;
+        let found = read(&t, &id).await.unwrap();
+        let mut chosen = found.details;
         change(&mut chosen);
-        let created = post(&t.app, &create(n, chosen, id)).await.unwrap();
+        let created = post(&t.app, &create(n, chosen, id, found.meta))
+            .await
+            .unwrap();
         let on_disk = files(&world.fs, &world.folder(&created.project));
         let made = metadata_of(&on_disk);
         let settings: Value = serde_json::from_slice(&on_disk[settings_path]).unwrap();
@@ -365,7 +394,9 @@ async fn a_burrito_with_no_versification_imports_and_saves_and_checkpoints() {
         .clone()
         .expect("a guess when the Burrito has none");
     assert_eq!(guess.scheme, "eng");
-    let created = post(&t.app, &create(1, found.details, id)).await.unwrap();
+    let created = post(&t.app, &create(1, found.details, id, found.meta))
+        .await
+        .unwrap();
     let handle = world.open(&created.project);
     let key = RecordKey::Setting(tc_journal::keys::SettingKey::parse("textFont").unwrap());
     handle
@@ -449,9 +480,12 @@ async fn what_is_not_a_bible_burrito_is_refused_in_words_and_nothing_is_written(
             direction: Direction::Ltr,
             font: "Noto Sans (default)".to_owned(),
         };
-        let error = post(&t.app, &create(n, details, id.clone()))
-            .await
-            .unwrap_err();
+        let error = post(
+            &t.app,
+            &create(n, details, id.clone(), BurritoMeta::default()),
+        )
+        .await
+        .unwrap_err();
         assert!(expected(&refused(error)), "case {n}: Create refuses too");
         assert!(
             uploaded(dir.path(), &id),
@@ -463,6 +497,351 @@ async fn what_is_not_a_bible_burrito_is_refused_in_words_and_nothing_is_written(
         world
             .fs
             .files_under(&world.folder(&ProjectRef::parse("refused_1").unwrap()))
+            .is_empty()
+    );
+}
+
+/// #951 (P9, STORAGE §3.4): abbreviation, copyright (multiple statements, licenses, or public
+/// domain) and carried license files are filled from the Burrito, stay verbatim until changed,
+/// and write edited values as a valid Scripture Burrito.
+#[tokio::test]
+async fn abbreviation_copyright_and_license_file_stay_verbatim_until_edited() {
+    // Case 1: multi-locale abbreviation, multi-statement copyright with lang/mimetype, and CRLF
+    // license file — untouched keeps every detail verbatim; edited writes the changes.
+    let mut multi = sample();
+    let mut meta = metadata_of(&multi);
+    meta["identification"]["abbreviation"] = json!({ "en": "ej", "es-419": "ej_es" });
+    meta["copyright"] = json!({
+        "shortStatements": [
+            { "statement": "© 2026 Equipo", "lang": "es-419", "mimetype": "text/plain" },
+            { "statement": "CC BY-SA 4.0" }
+        ]
+    });
+    multi.insert(
+        "metadata.json".to_owned(),
+        serde_json::to_vec_pretty(&meta).unwrap(),
+    );
+    let crlf_license = b"# License\r\n\r\nCC BY-SA 4.0\r\n";
+    set_file(&mut multi, "ingredients/LICENSE.md", Some(crlf_license));
+
+    // Untouched
+    {
+        let (dir, t, world) = app().await;
+        let id = upload(dir.path(), 1, &zip(&multi));
+        let found = read(&t, &id).await.unwrap();
+        assert_eq!(found.meta.abbreviation, "ej");
+        assert_eq!(
+            found.meta.copyright,
+            BurritoCopyright::ShortStatements(vec![
+                CopyrightStatement {
+                    statement: "© 2026 Equipo".to_owned(),
+                    lang: Some("es-419".to_owned()),
+                    mimetype: Some("text/plain".to_owned()),
+                },
+                CopyrightStatement {
+                    statement: "CC BY-SA 4.0".to_owned(),
+                    lang: None,
+                    mimetype: None,
+                },
+            ])
+        );
+        assert_eq!(
+            found.meta.license_files,
+            vec![BurritoLicenseFile {
+                path: "ingredients/LICENSE.md".to_owned(),
+                text: "# License\r\n\r\nCC BY-SA 4.0\r\n".to_owned(),
+            }]
+        );
+        let created = post(&t.app, &create(1, found.details, id, found.meta))
+            .await
+            .unwrap();
+        let folder = world.folder(&created.project);
+        let on_disk = files(&world.fs, &folder);
+        let made = metadata_of(&on_disk);
+        assert_eq!(
+            made["identification"]["abbreviation"],
+            json!({ "en": "ej", "es-419": "ej_es" })
+        );
+        assert_eq!(made["copyright"], meta["copyright"]);
+        assert_eq!(
+            on_disk["ingredients/LICENSE.md"], crlf_license,
+            "unchanged license file keeps CRLF bytes verbatim"
+        );
+        assert_valid_burrito(&world.fs, &folder);
+    }
+
+    // Edited: abbreviation, 2nd statement + 3rd added, license file edited; folder slug unchanged
+    {
+        let (dir, t, world) = app().await;
+        let id = upload(dir.path(), 2, &zip(&multi));
+        let found = read(&t, &id).await.unwrap();
+        let mut details = found.details;
+        details.name = "Edited Project".to_owned();
+        let mut edited_meta = found.meta;
+        edited_meta.abbreviation = "NEW".to_owned();
+        if let BurritoCopyright::ShortStatements(ref mut stmts) = edited_meta.copyright {
+            stmts[1].statement = "CC BY 4.0".to_owned();
+            stmts.push(CopyrightStatement {
+                statement: "All rights reserved".to_owned(),
+                lang: None,
+                mimetype: None,
+            });
+        }
+        edited_meta.license_files[0].text = "# Updated License\n".to_owned();
+
+        let created = post(&t.app, &create(2, details, id, edited_meta))
+            .await
+            .unwrap();
+        assert_eq!(created.project.as_str(), "edited_project");
+        let folder = world.folder(&created.project);
+        let on_disk = files(&world.fs, &folder);
+        let made = metadata_of(&on_disk);
+        assert_eq!(
+            made["identification"]["abbreviation"],
+            json!({ "en": "NEW" })
+        );
+        assert_eq!(
+            made["copyright"],
+            json!({
+                "shortStatements": [
+                    { "statement": "© 2026 Equipo", "lang": "es-419", "mimetype": "text/plain" },
+                    { "statement": "CC BY 4.0" },
+                    { "statement": "All rights reserved" }
+                ]
+            })
+        );
+        assert_eq!(
+            on_disk["ingredients/LICENSE.md"], b"# Updated License\n",
+            "edited license file replaces bytes"
+        );
+        assert_valid_burrito(&world.fs, &folder);
+    }
+
+    // Case 2: Burrito with NO abbreviation keeps it omitted when untouched; clearing an existing
+    // abbreviation omits it too; switching copyright to PublicDomain writes publicDomain: true.
+    {
+        let mut no_abbr = sample();
+        let mut meta = metadata_of(&no_abbr);
+        meta["identification"]
+            .as_object_mut()
+            .unwrap()
+            .remove("abbreviation");
+        no_abbr.insert(
+            "metadata.json".to_owned(),
+            serde_json::to_vec_pretty(&meta).unwrap(),
+        );
+        let (dir, t, world) = app().await;
+        let id = upload(dir.path(), 3, &zip(&no_abbr));
+        let found = read(&t, &id).await.unwrap();
+        assert_eq!(found.meta.abbreviation, "");
+        let created = post(&t.app, &create(3, found.details, id, found.meta))
+            .await
+            .unwrap();
+        let folder = world.folder(&created.project);
+        let made = metadata_of(&files(&world.fs, &folder));
+        assert!(
+            made["identification"].get("abbreviation").is_none(),
+            "absent abbreviation stays omitted (P9): {made}"
+        );
+        assert_valid_burrito(&world.fs, &folder);
+    }
+    {
+        let (dir, t, world) = app().await;
+        let id = upload(dir.path(), 4, &zip(&multi));
+        let found = read(&t, &id).await.unwrap();
+        let mut edited_meta = found.meta;
+        edited_meta.abbreviation = "   ".to_owned();
+        edited_meta.copyright = BurritoCopyright::PublicDomain;
+        let created = post(&t.app, &create(4, found.details, id, edited_meta))
+            .await
+            .unwrap();
+        let folder = world.folder(&created.project);
+        let made = metadata_of(&files(&world.fs, &folder));
+        assert!(
+            made["identification"].get("abbreviation").is_none(),
+            "cleared abbreviation is omitted: {made}"
+        );
+        assert_eq!(made["copyright"], json!({ "publicDomain": true }));
+        assert_valid_burrito(&world.fs, &folder);
+    }
+
+    // Case 3: copyright.licenses (URL + ingredient), untouched vs edited.
+    let mut with_licenses = sample();
+    let mut meta = metadata_of(&with_licenses);
+    meta["copyright"] = json!({
+        "licenses": [
+            { "url": "https://creativecommons.org/licenses/by-sa/4.0/" },
+            { "ingredient": "ingredients/LICENSE.md" }
+        ]
+    });
+    with_licenses.insert(
+        "metadata.json".to_owned(),
+        serde_json::to_vec_pretty(&meta).unwrap(),
+    );
+    set_file(
+        &mut with_licenses,
+        "ingredients/LICENSE.md",
+        Some(b"Local license\n"),
+    );
+    {
+        let (dir, t, world) = app().await;
+        let id = upload(dir.path(), 5, &zip(&with_licenses));
+        let found = read(&t, &id).await.unwrap();
+        assert_eq!(
+            found.meta.copyright,
+            BurritoCopyright::Licenses(vec![
+                CopyrightLicense::Url("https://creativecommons.org/licenses/by-sa/4.0/".to_owned()),
+                CopyrightLicense::Ingredient("ingredients/LICENSE.md".to_owned()),
+            ])
+        );
+        let created = post(&t.app, &create(5, found.details, id, found.meta))
+            .await
+            .unwrap();
+        let folder = world.folder(&created.project);
+        let made = metadata_of(&files(&world.fs, &folder));
+        assert_eq!(made["copyright"], meta["copyright"]);
+        assert_valid_burrito(&world.fs, &folder);
+    }
+    {
+        let (dir, t, world) = app().await;
+        let id = upload(dir.path(), 6, &zip(&with_licenses));
+        let found = read(&t, &id).await.unwrap();
+        let mut edited_meta = found.meta;
+        edited_meta.copyright = BurritoCopyright::Licenses(vec![CopyrightLicense::Url(
+            "https://creativecommons.org/licenses/by/4.0/".to_owned(),
+        )]);
+        let created = post(&t.app, &create(6, found.details, id, edited_meta))
+            .await
+            .unwrap();
+        let folder = world.folder(&created.project);
+        let made = metadata_of(&files(&world.fs, &folder));
+        assert_eq!(
+            made["copyright"],
+            json!({ "licenses": [{ "url": "https://creativecommons.org/licenses/by/4.0/" }] })
+        );
+        assert_valid_burrito(&world.fs, &folder);
+    }
+}
+
+/// #951 (STORAGE §3.4 "build_metadata is total"): invalid abbreviation, copyright or license edits
+/// are refused with `MetadataNotHeld` (not `CodeNotHeld`), write nothing, and give the upload back.
+/// An invalid language code still returns `CodeNotHeld`.
+#[tokio::test]
+async fn invalid_burrito_abbreviation_or_copyright_is_refused_and_nothing_is_written() {
+    let (dir, t, world) = app().await;
+    let mut source = sample();
+    set_file(&mut source, "ingredients/LICENSE.md", Some(b"License\n"));
+    let before = listed(&t).await;
+    let bytes = zip(&source);
+
+    type MutateMeta = Box<dyn FnOnce(&mut BurritoMeta)>;
+    let mut bad_cases: Vec<(&str, MutateMeta)> = vec![
+        (
+            "statement over 500 chars",
+            Box::new(|m| {
+                m.copyright = BurritoCopyright::ShortStatements(vec![CopyrightStatement {
+                    statement: "a".repeat(501),
+                    lang: None,
+                    mimetype: None,
+                }]);
+            }),
+        ),
+        (
+            "empty statements",
+            Box::new(|m| m.copyright = BurritoCopyright::ShortStatements(Vec::new())),
+        ),
+        (
+            "blank statement",
+            Box::new(|m| {
+                m.copyright = BurritoCopyright::ShortStatements(vec![CopyrightStatement {
+                    statement: "   ".to_owned(),
+                    lang: None,
+                    mimetype: None,
+                }]);
+            }),
+        ),
+        (
+            "bad license URL",
+            Box::new(|m| {
+                m.copyright =
+                    BurritoCopyright::Licenses(vec![CopyrightLicense::Url("not a url".to_owned())]);
+            }),
+        ),
+        (
+            "bad license ingredient path",
+            Box::new(|m| {
+                m.copyright = BurritoCopyright::Licenses(vec![CopyrightLicense::Ingredient(
+                    "../outside.md".to_owned(),
+                )]);
+            }),
+        ),
+        (
+            "newline in abbreviation",
+            Box::new(|m| m.abbreviation = "ab\nc".to_owned()),
+        ),
+    ];
+
+    for (n, (label, mutate)) in (1u8..).zip(bad_cases.drain(..)) {
+        let id = upload(dir.path(), n, &bytes);
+        let found = read(&t, &id).await.unwrap();
+        let mut details = found.details;
+        details.name = format!("Bad Meta {n}");
+        let mut meta = found.meta;
+        mutate(&mut meta);
+        let err = post(&t.app, &create(n, details, id.clone(), meta))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(refused(err), CreateRefusal::MetadataNotHeld { .. }),
+            "{label}: expected MetadataNotHeld"
+        );
+        assert!(uploaded(dir.path(), &id), "{label}: upload kept");
+    }
+
+    // Unknown license file path -> BadRequest
+    {
+        let id = upload(dir.path(), 20, &bytes);
+        let found = read(&t, &id).await.unwrap();
+        let mut meta = found.meta;
+        meta.license_files.push(BurritoLicenseFile {
+            path: "ingredients/OTHER.md".to_owned(),
+            text: "x".to_owned(),
+        });
+        let err = post(&t.app, &create(20, found.details, id.clone(), meta))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                ApiError::BadRequest { ref field, .. } if field == "burrito.meta.licenseFiles"
+            ),
+            "unknown license file: {err:?}"
+        );
+        assert!(uploaded(dir.path(), &id));
+    }
+
+    // Invalid language code still returns CodeNotHeld
+    {
+        let id = upload(dir.path(), 21, &bytes);
+        let found = read(&t, &id).await.unwrap();
+        let mut details = found.details;
+        details.name = "Bad Code".to_owned();
+        details.code = "invalid-longsubtag".to_owned();
+        let err = post(&t.app, &create(21, details, id.clone(), found.meta))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(refused(err), CreateRefusal::CodeNotHeld { .. }),
+            "expected CodeNotHeld"
+        );
+        assert!(uploaded(dir.path(), &id));
+    }
+
+    assert_eq!(listed(&t).await, before, "nothing was written");
+    assert!(
+        world
+            .fs
+            .files_under(&world.folder(&ProjectRef::parse("bad_meta_1").unwrap()))
             .is_empty()
     );
 }

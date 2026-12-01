@@ -10,6 +10,7 @@
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app node --test parity/app/journeys/j09d-from-burrito.test.mjs
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -111,5 +112,78 @@ browserTest('J9d 2. A Burrito that is work for a project, or not a Bible, is ref
     await page.getByTestId('nb-burrito-receive').click();
     await page.getByText(en['exchange.receive.title'], { exact: true }).first().waitFor();
     assert.deepEqual(listed(env), before, 'nothing was written');
+  });
+});
+
+browserTest('J9d 3. From a Scripture Burrito: abbreviation, copyright (multiple statements or licenses) and license file open filled, refuse invalid values, and save edits as a valid Burrito', async () => {
+  const source = filesOf(SAMPLE);
+  const licenseBytes = Buffer.from('# License\n\nCC BY-SA 4.0\n');
+  const metaDoc = JSON.parse(source['metadata.json']);
+  metaDoc.identification.name = { en: 'Equipo J9d Meta' };
+  metaDoc.identification.abbreviation = { en: 'ej' };
+  metaDoc.copyright = {
+    shortStatements: [
+      { statement: '© 2026 Equipo', lang: 'es-419', mimetype: 'text/plain' },
+      { statement: 'CC BY-SA 4.0' },
+    ],
+  };
+  metaDoc.ingredients['ingredients/LICENSE.md'] = {
+    checksum: { md5: crypto.createHash('md5').update(licenseBytes).digest('hex') },
+    mimeType: 'text/markdown',
+    size: licenseBytes.length,
+  };
+  const custom = {
+    ...source,
+    'metadata.json': Buffer.from(JSON.stringify(metaDoc)),
+    'ingredients/LICENSE.md': licenseBytes,
+  };
+  await withApp(async ({ page, env }) => {
+    const before = listed(env);
+    await pick(page, zipped('meta.zip', custom));
+    const abbr = page.getByTestId('nb-abbreviation');
+    await abbr.waitFor();
+    assert.equal(await abbr.inputValue(), 'ej');
+    const stmt1 = page.getByTestId('nb-copyright-statement-1');
+    const stmt2 = page.getByTestId('nb-copyright-statement-2');
+    const licenseFile = page.getByTestId('nb-license-file-0');
+    assert.equal(await stmt1.inputValue(), '© 2026 Equipo');
+    assert.equal(await stmt2.inputValue(), 'CC BY-SA 4.0');
+    assert.equal(await licenseFile.inputValue(), '# License\n\nCC BY-SA 4.0\n');
+
+    await abbr.fill('ej_v2');
+    await stmt2.fill('CC BY 4.0');
+    await licenseFile.fill('# Updated License\n');
+
+    // Invalid copyright (bad license URL) refuses and writes nothing.
+    await page.getByTestId('nb-copyright-licenses').click();
+    const licInput = page.getByTestId('nb-copyright-license-3');
+    await licInput.waitFor();
+    await licInput.fill('not a url');
+    const create = page.getByRole('button', { name: en['newBible.create'] });
+    await create.click();
+    const alert = page.locator('[role="alert"]');
+    await alert.waitFor();
+    assert.ok((await alert.textContent()).includes(en['newBible.metadataNotHeld']));
+    assert.deepEqual(listed(env), before, 'invalid metadata wrote nothing');
+
+    // Switching back keeps earlier statement edits, then Create saves them.
+    await page.getByTestId('nb-copyright-statements').click();
+    await stmt1.waitFor();
+    assert.equal(await stmt1.inputValue(), '© 2026 Equipo');
+    assert.equal(await stmt2.inputValue(), 'CC BY 4.0');
+    await create.click();
+
+    await page.getByRole('button', { name: en['addBook.blankTitle'] }).waitFor();
+    const made = listed(env).filter((entry) => !before.includes(entry));
+    assert.deepEqual(made, ['equipo_j9d_meta']);
+    const savedMeta = JSON.parse(read(env, 'equipo_j9d_meta', 'metadata.json'));
+    assert.deepEqual(savedMeta.identification.abbreviation, { en: 'ej_v2' });
+    assert.deepEqual(savedMeta.copyright, {
+      shortStatements: [
+        { statement: '© 2026 Equipo', lang: 'es-419', mimetype: 'text/plain' },
+        { statement: 'CC BY 4.0' },
+      ],
+    });
+    assert.equal(read(env, 'equipo_j9d_meta', 'ingredients', 'LICENSE.md').toString('utf8'), '# Updated License\n');
   });
 });

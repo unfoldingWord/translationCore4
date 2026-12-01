@@ -4,7 +4,10 @@
 
 use std::collections::BTreeSet;
 
-use tc_api::create::{BurritoFound, Claims, Details, UsfmFile, UsfmProblem, UsfmVerdict};
+use tc_api::create::{
+    BurritoCopyright, BurritoCreate, BurritoFound, BurritoLicenseFile, BurritoMeta, Claims,
+    CopyrightLicense, CopyrightStatement, Details, UsfmFile, UsfmProblem, UsfmVerdict,
+};
 use tc_api::home::{HomeCard, LanguageSuggestion};
 use tc_api::ids::{ProjectRef, RequestId, UploadId};
 use tc_api::import::SchemeGuess;
@@ -105,11 +108,255 @@ pub enum BurritoPick {
         error: String,
         receive: bool,
     },
-    /// Read: its fields filled the form, and Create sends it.
+    /// Read: its fields filled the form, and Create sends it with any metadata edits.
     Read {
         upload: UploadId,
         found: Box<BurritoFound>,
+        meta: BurritoMetaForm,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyrightKind {
+    ShortStatements,
+    Licenses,
+    PublicDomain,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LicenseKind {
+    Url,
+    Ingredient,
+}
+
+impl LicenseKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Url => "url",
+            Self::Ingredient => "ingredient",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "url" => Some(Self::Url),
+            "ingredient" => Some(Self::Ingredient),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatementRow {
+    pub id: u32,
+    pub statement: String,
+    pub lang: Option<String>,
+    pub mimetype: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LicenseRow {
+    pub id: u32,
+    pub kind: LicenseKind,
+    pub value: String,
+}
+
+/// Editable abbreviation, copyright and license files of a Scripture Burrito (#951).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BurritoMetaForm {
+    pub abbreviation: String,
+    pub copyright_kind: CopyrightKind,
+    pub statements: Vec<StatementRow>,
+    pub licenses: Vec<LicenseRow>,
+    pub license_files: Vec<BurritoLicenseFile>,
+    next_row: u32,
+}
+
+impl BurritoMetaForm {
+    pub fn from_found(found: &BurritoMeta) -> Self {
+        let mut next_row = 1u32;
+        let mut take_id = || {
+            let id = next_row;
+            next_row += 1;
+            id
+        };
+        let (copyright_kind, statements, licenses) = match &found.copyright {
+            BurritoCopyright::PublicDomain => (
+                CopyrightKind::PublicDomain,
+                vec![StatementRow {
+                    id: take_id(),
+                    statement: String::new(),
+                    lang: None,
+                    mimetype: None,
+                }],
+                vec![LicenseRow {
+                    id: take_id(),
+                    kind: LicenseKind::Url,
+                    value: String::new(),
+                }],
+            ),
+            BurritoCopyright::ShortStatements(items) => {
+                let statements = if items.is_empty() {
+                    vec![StatementRow {
+                        id: take_id(),
+                        statement: String::new(),
+                        lang: None,
+                        mimetype: None,
+                    }]
+                } else {
+                    items
+                        .iter()
+                        .map(|item| StatementRow {
+                            id: take_id(),
+                            statement: item.statement.clone(),
+                            lang: item.lang.clone(),
+                            mimetype: item.mimetype.clone(),
+                        })
+                        .collect()
+                };
+                (
+                    CopyrightKind::ShortStatements,
+                    statements,
+                    vec![LicenseRow {
+                        id: take_id(),
+                        kind: LicenseKind::Url,
+                        value: String::new(),
+                    }],
+                )
+            }
+            BurritoCopyright::Licenses(items) => {
+                let licenses = if items.is_empty() {
+                    vec![LicenseRow {
+                        id: take_id(),
+                        kind: LicenseKind::Url,
+                        value: String::new(),
+                    }]
+                } else {
+                    items
+                        .iter()
+                        .map(|item| {
+                            let (kind, value) = match item {
+                                CopyrightLicense::Url(u) => (LicenseKind::Url, u.clone()),
+                                CopyrightLicense::Ingredient(p) => {
+                                    (LicenseKind::Ingredient, p.clone())
+                                }
+                            };
+                            LicenseRow {
+                                id: take_id(),
+                                kind,
+                                value,
+                            }
+                        })
+                        .collect()
+                };
+                (
+                    CopyrightKind::Licenses,
+                    vec![StatementRow {
+                        id: take_id(),
+                        statement: String::new(),
+                        lang: None,
+                        mimetype: None,
+                    }],
+                    licenses,
+                )
+            }
+        };
+        Self {
+            abbreviation: found.abbreviation.clone(),
+            copyright_kind,
+            statements,
+            licenses,
+            license_files: found.license_files.clone(),
+            next_row,
+        }
+    }
+
+    pub fn to_meta(&self) -> BurritoMeta {
+        let copyright = match self.copyright_kind {
+            CopyrightKind::PublicDomain => BurritoCopyright::PublicDomain,
+            CopyrightKind::ShortStatements => BurritoCopyright::ShortStatements(
+                self.statements
+                    .iter()
+                    .map(|row| CopyrightStatement {
+                        statement: row.statement.clone(),
+                        lang: row.lang.clone(),
+                        mimetype: row.mimetype.clone(),
+                    })
+                    .collect(),
+            ),
+            CopyrightKind::Licenses => BurritoCopyright::Licenses(
+                self.licenses
+                    .iter()
+                    .map(|row| match row.kind {
+                        LicenseKind::Url => CopyrightLicense::Url(row.value.clone()),
+                        LicenseKind::Ingredient => CopyrightLicense::Ingredient(row.value.clone()),
+                    })
+                    .collect(),
+            ),
+        };
+        BurritoMeta {
+            abbreviation: self.abbreviation.clone(),
+            copyright,
+            license_files: self.license_files.clone(),
+        }
+    }
+
+    pub fn set_statement(&mut self, id: u32, text: String) {
+        if let Some(row) = self.statements.iter_mut().find(|r| r.id == id) {
+            row.statement = text;
+        }
+    }
+
+    pub fn add_statement(&mut self) {
+        let id = self.next_row;
+        self.next_row += 1;
+        self.statements.push(StatementRow {
+            id,
+            statement: String::new(),
+            lang: None,
+            mimetype: None,
+        });
+    }
+
+    pub fn remove_statement(&mut self, id: u32) {
+        if self.statements.len() > 1 {
+            self.statements.retain(|row| row.id != id);
+        }
+    }
+
+    pub fn set_license_kind(&mut self, id: u32, kind: LicenseKind) {
+        if let Some(row) = self.licenses.iter_mut().find(|r| r.id == id) {
+            row.kind = kind;
+        }
+    }
+
+    pub fn set_license_value(&mut self, id: u32, value: String) {
+        if let Some(row) = self.licenses.iter_mut().find(|r| r.id == id) {
+            row.value = value;
+        }
+    }
+
+    pub fn add_license(&mut self) {
+        let id = self.next_row;
+        self.next_row += 1;
+        self.licenses.push(LicenseRow {
+            id,
+            kind: LicenseKind::Url,
+            value: String::new(),
+        });
+    }
+
+    pub fn remove_license(&mut self, id: u32) {
+        if self.licenses.len() > 1 {
+            self.licenses.retain(|row| row.id != id);
+        }
+    }
+
+    pub fn set_license_file(&mut self, path: &str, text: String) {
+        if let Some(file) = self.license_files.iter_mut().find(|f| f.path == path) {
+            file.text = text;
+        }
+    }
 }
 
 /// The steps of New Bible (J9c).
@@ -247,9 +494,11 @@ impl NewProjectForm {
                     self.show_advanced = true;
                 }
                 self.guess = found.guess.clone();
+                let meta = BurritoMetaForm::from_found(&found.meta);
                 self.burrito = BurritoPick::Read {
                     upload,
                     found: Box::new(found),
+                    meta,
                 };
                 self.step = NewStep::Details;
             }
@@ -272,10 +521,29 @@ impl NewProjectForm {
         }
     }
 
-    /// The Burrito Create sends.
-    pub fn burrito_upload(&self) -> Option<UploadId> {
+    /// The Burrito's editable abbreviation, copyright and license files, once read.
+    pub fn burrito_meta(&self) -> Option<&BurritoMetaForm> {
         match &self.burrito {
-            BurritoPick::Read { upload, .. } => Some(upload.clone()),
+            BurritoPick::Read { meta, .. } => Some(meta),
+            _ => None,
+        }
+    }
+
+    /// Mutable access to the Burrito's editable metadata fields.
+    pub fn burrito_meta_mut(&mut self) -> Option<&mut BurritoMetaForm> {
+        match &mut self.burrito {
+            BurritoPick::Read { meta, .. } => Some(meta),
+            _ => None,
+        }
+    }
+
+    /// The Burrito and its edited metadata Create sends.
+    pub fn burrito_create(&self) -> Option<BurritoCreate> {
+        match &self.burrito {
+            BurritoPick::Read { upload, meta, .. } => Some(BurritoCreate {
+                upload: upload.clone(),
+                meta: meta.to_meta(),
+            }),
             _ => None,
         }
     }

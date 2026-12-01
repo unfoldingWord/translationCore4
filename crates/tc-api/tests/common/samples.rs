@@ -40,6 +40,9 @@ pub fn create() -> Vec<CreateRefusal> {
             code: s("acm-x-lebarabic"),
             reason: s("a language tag part is longer than eight letters"),
         },
+        CreateRefusal::MetadataNotHeld {
+            reason: s("copyright statement must not be empty"),
+        },
         CreateRefusal::Failed {
             reason: s("No space left on device (os error 28)"),
         },

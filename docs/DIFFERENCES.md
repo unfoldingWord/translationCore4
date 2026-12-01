@@ -607,13 +607,15 @@ And this (#845):
   anything is written: work for a project is sent to Receive work from a file, a translationCore
   4 project with a journal and a Burrito that is not a Bible translation are refused in words,
   and a damaged or invalid Burrito says why. The New Bible fields then open filled from its
-  `metadata.json` (name, language, code, direction); a Burrito with its own `vrs.json` keeps it
+  `metadata.json` (name, abbreviation, language, code, direction, copyright and license, plus
+  any carried UTF-8 license file); a Burrito with its own `vrs.json` keeps it
   and shows no versification choice (ruling H13), one without gets the versification its books
   fit. The books and the other files it keeps are listed, and a name already in use is flagged
   with Create off (#436). Create makes the project with its books, alignments, decisions, its
   other files and every metadata field as written, in one write; a field the translator changes
-  is remade whole from the fields, as for USFM files (ruling H23). Abbreviation, copyright
-  and license are kept as the Burrito wrote them and are not shown as fields. tC4 4.0 imports a Burrito only through Import, whose Burrito kind 4.1.0 left out (J9d,
+  is remade whole from the fields, as for USFM files (ruling H23; #951 adds abbreviation,
+  copyright and license file editing, preserving multi-statement and license-list metadata
+  until changed). tC4 4.0 imports a Burrito only through Import, whose Burrito kind 4.1.0 left out (J9d,
   owner 2026-11-06).
 
 And this (#965):

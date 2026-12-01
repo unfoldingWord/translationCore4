@@ -85,7 +85,90 @@ pub struct Bible {
     /// read it: its books, sidecars, metadata and other files, made with the project in one
     /// write. A Burrito with its own versification keeps it, and `versification` is not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub burrito: Option<UploadId>,
+    pub burrito: Option<BurritoCreate>,
+}
+
+/// The Burrito upload and the edited abbreviation, copyright and license files sent at Create.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BurritoCreate {
+    pub upload: UploadId,
+    pub meta: BurritoMeta,
+}
+
+/// What a Scripture Burrito lets the translator see and edit in New Bible (#951): its
+/// abbreviation, its copyright (statements, license links/files, or public domain), and any
+/// carried license files.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BurritoMeta {
+    pub abbreviation: String,
+    pub copyright: BurritoCopyright,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub license_files: Vec<BurritoLicenseFile>,
+}
+
+/// `copyright` of a Scripture Burrito: mutually exclusive in SB 1.0 (`publicDomain: true`,
+/// `shortStatements`, or `licenses`).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum BurritoCopyright {
+    #[default]
+    PublicDomain,
+    ShortStatements(
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::some_few()"))]
+        Vec<CopyrightStatement>,
+    ),
+    Licenses(
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::some_few()"))]
+        Vec<CopyrightLicense>,
+    ),
+}
+
+/// One entry of `copyright.shortStatements`, keeping its optional language tag and MIME type.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CopyrightStatement {
+    pub statement: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mimetype: Option<String>,
+}
+
+/// One entry of `copyright.licenses`: either a URL or an ingredient path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum CopyrightLicense {
+    Url(String),
+    Ingredient(String),
+}
+
+/// One carried UTF-8 license file shown for editing in New Bible from a Scripture Burrito.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BurritoLicenseFile {
+    pub path: String,
+    pub text: String,
 }
 
 /// `create/readBurrito`: New Bible from a Scripture Burrito (J9d) opens, checks and reads the
@@ -104,6 +187,7 @@ pub struct ReadBurrito {
 #[serde(rename_all = "camelCase")]
 pub struct BurritoFound {
     pub details: Details,
+    pub meta: BurritoMeta,
     /// The versification the books fit, which the person can change (H13); `None` when the
     /// Burrito has its own `vrs.json`, which is kept byte for byte and offers no choice.
     pub guess: Option<crate::import::SchemeGuess>,
