@@ -52,6 +52,15 @@ pub(super) fn has_bridge() -> bool {
     shell().is_some()
 }
 
+/// The desktop shell's `process.platform` (`"darwin"`, `"win32"`, `"linux"`), when running inside
+/// Electronite.
+pub(super) fn platform() -> Option<String> {
+    Reflect::get(&shell()?, &JsValue::from_str("platform"))
+        .ok()?
+        .as_string()
+        .filter(|s| !s.is_empty())
+}
+
 pub(super) fn buffer_changed(line: &str) {
     if let Some((shell, function)) = method("bufferChanged") {
         let _ = function.call1(&shell, &JsValue::from_str(line));

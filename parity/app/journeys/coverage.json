@@ -148,6 +148,14 @@
           "book_names_follow_the_interface_language",
           "an_english_interface_names_books_in_english_whatever_the_project"
         ]
+      },
+      {
+        "file": "parity/app/journeys/view-keys.test.mjs",
+        "tests": [
+          "view_keys_switch_between_understand_translate_and_check_and_name_their_shortcuts",
+          "view_keys_do_nothing_under_an_open_dialog_or_while_editing",
+          "view_keys_use_meta_on_macos"
+        ]
       }
     ],
     "J3": [
@@ -229,6 +237,15 @@
         "tests": [
           "book_names_follow_the_interface_language",
           "an_english_interface_names_books_in_english_whatever_the_project"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/view-keys.test.mjs",
+        "tests": [
+          "view_keys_switch_between_understand_translate_and_check_and_name_their_shortcuts",
+          "view_keys_ask_about_unsaved_check_words_and_ignore_keys_while_dialog_shows",
+          "view_keys_do_nothing_under_an_open_dialog_or_while_editing",
+          "view_keys_use_meta_on_macos"
         ]
       }
     ],
@@ -413,6 +430,14 @@
           "book_names_follow_the_interface_language",
           "an_english_interface_names_books_in_english_whatever_the_project",
           "a_language_switch_renames_the_open_book_in_place"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/view-keys.test.mjs",
+        "tests": [
+          "view_keys_switch_between_understand_translate_and_check_and_name_their_shortcuts",
+          "view_keys_do_nothing_under_an_open_dialog_or_while_editing",
+          "view_keys_use_meta_on_macos"
         ]
       }
     ],

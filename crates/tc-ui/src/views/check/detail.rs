@@ -491,13 +491,13 @@ fn target_words(
         }
     };
     let on_blur = move |e: web_sys::FocusEvent| {
-        let stays = root
-            .get_untracked()
-            .zip(
-                e.related_target()
-                    .and_then(|t| t.dyn_into::<web_sys::Node>().ok()),
-            )
-            .is_some_and(|(line, to)| line.contains(Some(&to)));
+        let Some(line) = root.try_get_untracked().flatten() else {
+            return;
+        };
+        let stays = e
+            .related_target()
+            .and_then(|t| t.dyn_into::<web_sys::Node>().ok())
+            .is_some_and(|to| line.contains(Some(&to)));
         if !stays {
             nav.try_update_value(WordNav::left_the_line);
         }
