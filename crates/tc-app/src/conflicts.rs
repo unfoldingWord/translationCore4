@@ -24,6 +24,7 @@ use tc_journal::command::Choice;
 use tc_journal::fold::{Anomaly, Conflict, ConflictId, ConflictKind as Kind, Notice};
 use tc_journal::record::{BookPresence, ChapterFront, CheckValue, VerseValue};
 use tc_journal::{Cause, ChangeId, DeviceId, DeviceKind, Record, RecordKey, WallTime};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::app::App;
 use crate::backend::{CommandError, ReviewToken, StoreCommand, StoreNotice, StoreReply};
@@ -432,6 +433,22 @@ fn by_computer(
     }
 }
 
+/// The editor text of a conflict candidate that can be edited in review before keeping (#1014):
+/// verse text (with poem/break editor normalization) and story frames.
+fn editable_of(kind: &Kind, record: &Record) -> Option<String> {
+    match (kind, record) {
+        (
+            Kind::VerseText,
+            Record::Verse {
+                value: VerseValue::Text { words, .. },
+                ..
+            },
+        ) => Some(tc_usfm::poem::editor_text(words)),
+        (Kind::Frame, Record::Frame { value, .. }) => Some(value.clone()),
+        _ => None,
+    }
+}
+
 /// The versions of a conflict, newest first: each candidate by who made it, the version
 /// the screens show marked.
 fn versions(
@@ -455,6 +472,7 @@ fn versions(
                     clock_ahead: clock_ahead(c.at, now),
                     shown: c.head == conflict.provisional || c.also.contains(&conflict.provisional),
                     value: value_of(&c.value),
+                    editable: editable_of(&conflict.kind, &c.value),
                 },
             ))
         })
@@ -617,6 +635,7 @@ impl App {
                     clock_ahead: clock_ahead(body.at, now),
                     shown: shown == Some(id),
                     value: value_of(&body.record),
+                    editable: None,
                 };
                 Some(((body.device, version), cause_of(&body.cause)))
             })
@@ -685,8 +704,119 @@ fn choose(
             })?;
             Choice::Values(vec![body.record])
         }
+        KeepChoice::Edited { from, text } => edited_choice(read, conflict, from, text)?,
     };
     Ok(StoreCommand::resolve(conflict, review, choice))
+}
+
+fn edited_choice(
+    read: &CountingSnapshot,
+    conflict: ConflictId,
+    from: &ChangeRef,
+    text: &str,
+) -> Result<Choice, ApiError> {
+    let head = change_id(from)?;
+    // Validate against the open conflict when it is still listed; when it is no longer listed
+    // (already resolved, or an A-27 retry of a completed request), pass the built command to
+    // `handle.submit` so the reply cache replays the first Ack or the store returns LookAgain.
+    if let Some(entry) = read.conflict(&conflict) {
+        if !matches!(entry.kind, Kind::VerseText | Kind::Frame) {
+            return Err(ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
+                reason: "this conflict cannot be edited here".to_owned(),
+            })));
+        }
+        if !entry
+            .candidates
+            .iter()
+            .any(|c| c.head == head || c.also.contains(&head))
+        {
+            return Err(ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
+                reason: "the chosen version is not one of the conflict's versions".to_owned(),
+            })));
+        }
+    }
+    let body = read.body(&head).ok_or_else(|| {
+        ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
+            reason: "this version cannot be read on this computer yet".to_owned(),
+        }))
+    })?;
+    match body.record {
+        Record::Verse {
+            book,
+            chapter,
+            verse,
+            value:
+                VerseValue::Text {
+                    marker,
+                    words,
+                    layout,
+                    last,
+                    from: anchor_from,
+                },
+        } => {
+            let new_words: String = tc_usfm::poem::words_from_editor_text(text, &words)
+                .nfc()
+                .collect();
+            let old_words: String = words.nfc().collect();
+            if new_words == old_words {
+                Ok(Choice::Candidate { head })
+            } else {
+                Ok(Choice::Values(vec![Record::Verse {
+                    book,
+                    chapter,
+                    verse,
+                    value: VerseValue::Text {
+                        marker,
+                        words: new_words,
+                        layout,
+                        last,
+                        from: anchor_from,
+                    },
+                }]))
+            }
+        }
+        Record::Frame {
+            story,
+            frame,
+            value,
+        } => {
+            let (line, check_problem): (
+                tc_api::story::StoryLine,
+                fn(&str) -> Option<tc_obs::TextProblem>,
+            ) = if frame == tc_journal::FrameNo::TITLE {
+                (
+                    tc_api::story::StoryLine::Title,
+                    tc_obs::story::title_text_problem,
+                )
+            } else {
+                (
+                    tc_api::story::StoryLine::Frame,
+                    tc_obs::story::frame_text_problem,
+                )
+            };
+            let cleaned: String = tc_api::story::stored_text(line, text).nfc().collect();
+            if let Some(problem) = check_problem(&cleaned) {
+                return Err(ApiError::NotSaved(NotSaved::Refused(
+                    SaveRefusal::InvalidText {
+                        reason: crate::story::story_text_problem(problem, false).to_owned(),
+                    },
+                )));
+            }
+            let old_value: String = value.nfc().collect();
+            if cleaned == old_value {
+                Ok(Choice::Candidate { head })
+            } else {
+                Ok(Choice::Values(vec![Record::Frame {
+                    story,
+                    frame,
+                    value: cleaned,
+                }]))
+            }
+        }
+        _ => Err(ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
+            reason: "this version cannot be edited here".to_owned(),
+        }))),
+    }
 }
 
 impl App {

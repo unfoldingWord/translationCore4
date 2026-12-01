@@ -60,6 +60,7 @@ fn version(c: char, by: MadeBy) -> Version {
         clock_ahead: false,
         shown: false,
         value: VersionValue::Text("Pablo".into()),
+        editable: None,
     }
 }
 
@@ -186,17 +187,17 @@ fn the_review_shows_the_conflict_asked_for_and_steps_clear_the_selection() {
     let mut state = ReviewState::at(ReviewTab::Text, Some(conflict('2')));
     assert_eq!(state.shown(&entries), Some(1));
     assert_eq!(state.shown(&[]), None, "no conflict: nothing shows");
-    state.selected = Some(change('a'));
+    state.select(change('a'));
     state.history = Some(entries[1].record.clone());
     state.show(conflict('2'), 1);
     assert_eq!(
-        state.selected,
-        Some(change('a')),
+        state.selected(),
+        Some(&change('a')),
         "the same conflict keeps its selection"
     );
     state.show(conflict('4'), 2);
     assert_eq!(state.shown(&entries), Some(2));
-    assert_eq!((state.selected, state.history), (None, None));
+    assert_eq!((state.selected(), state.history.as_ref()), (None, None));
 }
 
 /// tC4 "after it the conflict leaves the list": once kept, the conflict now at its place
@@ -383,7 +384,7 @@ fn the_tab_strip_shows_only_when_another_kind_holds_something() {
         ]
     );
     let mut state = ReviewState::at(ReviewTab::Text, Some(conflict('1')));
-    state.selected = Some(change('a'));
+    state.select(change('a'));
     state.choose_tab(ReviewTab::Alignments);
     assert_eq!(state, ReviewState::at(ReviewTab::Alignments, None));
 }
@@ -803,4 +804,69 @@ fn restore_prompt_builds_confirmation_only_for_unshown_versions() {
         prompt_many.consequence,
         "This version replaces the other 2 versions. They stay in the project history."
     );
+}
+
+/// #1014: editing one version card is exclusive with selecting another, keeps dirty state
+/// distinct from an unchanged edit (which sends KeepChoice::Candidate), and clears on
+/// step/tab/cancel.
+#[test]
+fn version_edit_tracks_dirty_choice_and_clears_on_navigation() {
+    use tc_ui::app::review::{ReviewPick, SeenTokens, VersionEdit, edited_kept_name};
+
+    let entries = three();
+    let v = Version {
+        editable: Some("Pablo".into()),
+        ..entries[0].versions[1].clone()
+    };
+    let mut state = ReviewState::at(ReviewTab::Text, Some(entries[0].conflict.clone()));
+    assert!(!state.has_unsaved_edit());
+    assert!(!state.is_editing_any());
+
+    state.select(v.change.clone());
+    assert_eq!(state.selected(), Some(&v.change));
+
+    let edit = VersionEdit {
+        conflict: entries[0].conflict.clone(),
+        record: entries[0].record.clone(),
+        version: v.clone(),
+        reference: "Titus 1:1".into(),
+        tokens: SeenTokens::AtOpen(Vec::new()),
+        initial: "Pablo".into(),
+        text: "Pablo".into(),
+    };
+    state.start_edit(edit);
+    assert_eq!(state.selected(), None, "editing replaces selection");
+    assert!(state.is_editing(&v.change));
+    assert!(!state.has_unsaved_edit());
+    assert_eq!(
+        state.editing().unwrap().keep_choice(),
+        KeepChoice::Candidate {
+            change: v.change.clone()
+        }
+    );
+    assert_eq!(edited_kept_name(&v, false), "Your version");
+
+    state.set_edit_text("Pablo, siervo".into());
+    assert!(state.has_unsaved_edit());
+    assert_eq!(
+        state.editing().unwrap().keep_choice(),
+        KeepChoice::Edited {
+            from: v.change.clone(),
+            text: "Pablo, siervo".into(),
+        }
+    );
+    assert_eq!(edited_kept_name(&v, true), "Your edited version");
+
+    // Mark stale preserves typed text.
+    state.mark_edit_stale();
+    assert!(matches!(
+        state.editing().unwrap().tokens,
+        SeenTokens::NeedsRefresh(_)
+    ));
+    assert_eq!(state.editing().unwrap().text, "Pablo, siervo");
+
+    // Stepping to another conflict clears the edit.
+    state.show(entries[1].conflict.clone(), 1);
+    assert_eq!(state.pick, ReviewPick::None);
+    assert!(!state.has_unsaved_edit());
 }

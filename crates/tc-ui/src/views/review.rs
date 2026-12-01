@@ -29,13 +29,16 @@ use crate::app::outside::{KeptOffer, kept_import_label, kept_line, kept_offer, w
 use crate::app::q9::{Q9Body, Q9Question, Q9Review, Q9Row, Q9Screen};
 use crate::app::review::{
     BackTo, Choices, KeepOutcome, Owner, RestorePrompt, back_label, cause_label, choices,
-    consequence, group_others, keep_all_label, keep_passage_label, kept_all_text, kept_name,
-    made_by, notice_text, persons, place_label, restore_prompt, tab_label, tabs_shown,
+    consequence, edited_kept_name, group_others, keep_all_label, keep_passage_label, kept_all_text,
+    kept_name, made_by, notice_text, persons, place_label, restore_prompt, tab_label, tabs_shown,
     version_text,
 };
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
-use crate::ds::{Button, ButtonVariant, Callout, CalloutTone, Overline, OverlineTone, Size};
+use crate::ds::{
+    Button, ButtonVariant, Callout, CalloutTone, ConfirmDialog, ConfirmDialogProps, IconButton,
+    IconButtonVariant, Overline, OverlineTone, Size,
+};
 use crate::i18n::{keys, t};
 
 /// tC4's `MEASURE`.
@@ -56,6 +59,35 @@ fn icon(paths: &[&'static str], size: u32, width: &'static str) -> AnyView {
         </svg>
     }
     .into_any()
+}
+
+fn pencil_icon() -> AnyView {
+    icon(
+        &["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"],
+        15,
+        "2",
+    )
+}
+
+/// The question before leaving an unkept inline edit in Review conflicts (#1014). Escape stays.
+fn review_leave_question(s: &AppState, actions: &Actions) -> impl IntoView + use<> {
+    let asking = s.review_leave_ask.clone();
+    let (stay, go) = (actions.clone(), actions.clone());
+    ConfirmDialog(ConfirmDialogProps {
+        open: Signal::derive(move || asking.get()),
+        title: t(keys::review::edit_leave::TITLE, &[]),
+        description: Some(t(keys::review::edit_leave::BODY, &[])),
+        consequence: None,
+        confirm_label: Some(t(keys::review::edit_leave::LEAVE, &[])),
+        cancel_label: Some(t(keys::review::edit_leave::STAY, &[])),
+        destructive: true,
+        on_confirm: Some(Callback::new(move |()| {
+            go.answer_review_edit_leave(true);
+        })),
+        on_cancel: Some(Callback::new(move |()| {
+            stay.answer_review_edit_leave(false);
+        })),
+    })
 }
 
 /// tC4's `versionDate`: the machine's locale, with the year and the time, as the Home card
@@ -130,7 +162,10 @@ pub fn ConflictReview() -> impl IntoView {
         })
     };
     (move || match read.get() {
-        Some((at, tab)) => review_tab(&s, &actions, at, tab).into_any(),
+        Some((at, tab)) => {
+            view! { {review_tab(&s, &actions, at, tab)}{review_leave_question(&s, &actions)} }
+                .into_any()
+        }
         None => ().into_any(),
     })
     .into_any()
@@ -250,13 +285,37 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
             })
         }
     };
-    let body = {
+    // Kept in its own Memo so keystrokes in an inline edit card never rebuild `body` and
+    // drop textarea focus.
+    let outcome = {
+        let review = review.clone();
+        Memo::new(move |_| review.with(|r| r.as_ref().and_then(|r| r.keep.outcome())))
+    };
+    let editing_record: Memo<Option<tc_api::ids::RecordRef>> = {
+        let review = review.clone();
+        Memo::new(move |_| {
+            review.with(|r| {
+                r.as_ref()
+                    .and_then(|r| r.editing())
+                    .map(|e| e.record.clone())
+            })
+        })
+    };
+    let error = move || outcome.get().map(outcome_callout);
+    let content = {
         let (s, actions, at) = (s.clone(), actions.clone(), at.clone());
         let outside = outside.clone();
         move || {
-            let outcome = review.with(|r| r.as_ref().and_then(|r| r.keep.outcome()));
-            let error = outcome.map(outcome_callout);
-            let content = view.with(|v| match v.as_ref().map(|v| &v.entries) {
+            let orphan = editing_record.get().filter(|rec| {
+                shown
+                    .get()
+                    .as_ref()
+                    .is_none_or(|(_, entry, _)| &entry.record != rec)
+            });
+            if orphan.is_some() {
+                return orphan_editing(&s, &actions, busy);
+            }
+            view.with(|v| match v.as_ref().map(|v| &v.entries) {
                 Some(ReviewEntries::Conflicts(entries)) => match shown.get() {
                     Some((i, entry, _)) => conflict_versions(
                         &s,
@@ -284,8 +343,7 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
                     notices(&actions, &outside(), &mode, refused, entries).into_any()
                 }
                 None => ().into_any(),
-            });
-            (error, content)
+            })
         }
     };
     let scroll = crate::css! {
@@ -295,8 +353,17 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
         "padding": "22px 24px",
     };
     let footer = {
-        let actions = actions.clone();
+        let (s, actions) = (s.clone(), actions.clone());
         move || {
+            let orphan = editing_record.get().filter(|rec| {
+                shown
+                    .get()
+                    .as_ref()
+                    .is_none_or(|(_, entry, _)| &entry.record != rec)
+            });
+            if orphan.is_some() {
+                return Some(keep_bar_for_orphan(&s).into_any());
+            }
             shown.get().map(|(i, entry, _)| match offered(tab, &entry) {
                 Choices::Candidate => keep_bar(&actions, &entry, i, busy).into_any(),
                 Choices::PassageSides => passage_bar(&actions, &entry, i, busy).into_any(),
@@ -319,7 +386,7 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
                 {navigator}
             </div>
             {tabs}
-            <div style=scroll.to_style()>{body}</div>
+            <div style=scroll.to_style()>{error}{content}</div>
             {footer}
         </main>
     }
@@ -610,7 +677,17 @@ fn conflict_versions(
     let notes = entry_notes(entry, together);
     let selected = {
         let review = s.review.clone();
-        Memo::new(move |_| review.with(|r| r.as_ref().and_then(|r| r.selected.clone())))
+        Memo::new(move |_| review.with(|r| r.as_ref().and_then(|r| r.selected().cloned())))
+    };
+    let editing_change = {
+        let review = s.review.clone();
+        Memo::new(move |_| {
+            review.with(|r| {
+                r.as_ref()
+                    .and_then(|r| r.editing())
+                    .map(|e| e.version.change.clone())
+            })
+        })
     };
     let choosable = matches!(
         offered(tab, entry),
@@ -624,7 +701,19 @@ fn conflict_versions(
         .iter()
         .map(|v| {
             let place = (v.place != entry.place).then(|| place_label(&v.place));
-            version_card(actions, v.clone(), place, selected, choosable, dir)
+            version_card(
+                s,
+                actions,
+                entry,
+                position,
+                v.clone(),
+                place,
+                selected,
+                editing_change,
+                choosable,
+                busy,
+                dir,
+            )
         })
         .collect_view();
     let history = {
@@ -763,76 +852,239 @@ fn ult_reference(s: &AppState, at: &Scope, place: &ReviewPlace) -> Option<AnyVie
     )
 }
 
-/// tC4's `VersionCard`. Only the Text tab's verse versions are choices; the others show who
-/// made what when, and their choices come with C7b.
-fn version_card(
+/// Shared card shell chrome and inline editor when editing a version card (#1014).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "renders the editing card for both live and orphan states"
+)]
+fn edit_version_card(
     actions: &Actions,
     version: Version,
     place: Option<String>,
-    selected: Memo<Option<tc_api::ids::ChangeRef>>,
-    choosable: bool,
+    reference: String,
+    initial_text: String,
+    current: Option<(ConflictEntry, usize)>,
+    busy: Signal<bool>,
     dir: &'static str,
 ) -> AnyView {
     let owner = Owner::of(&version.by);
     let label = made_by(&version.by);
     let date = version_date(version.at.0);
-    let change = version.change.clone();
-    let is_selected = {
-        let change = change.clone();
-        Memo::new(move |_| selected.with(|s| s.as_ref() == Some(&change)))
+    let card = crate::css! {
+        "box-sizing": "border-box",
+        "width": "100%",
+        "text-align": "start",
+        "font-family": "var(--font-ui)",
+        "background": owner.fill(),
+        "border": "2px solid var(--uw-ocean)",
+        "border-radius": "var(--radius-lg)",
+        "padding": "15px 19px",
+        "box-shadow": "var(--shadow-hover)",
+        "display": "flex",
+        "gap": 14,
+        "align-items": "flex-start",
     };
-    let faded = Memo::new(move |_| selected.with(Option::is_some) && !is_selected.get());
-    let style = move || {
-        let on = is_selected.get();
-        crate::css! {
-            "box-sizing": "border-box",
-            "width": "100%",
-            "text-align": "start",
-            "cursor": if choosable { "pointer" } else { "default" },
-            "font-family": "var(--font-ui)",
-            "background": owner.fill(),
-            "border": format!("2px solid {}", if on { "var(--uw-ocean)" } else { "transparent" }),
-            "border-radius": "var(--radius-lg)",
-            "padding": "15px 19px",
-            "box-shadow": if on { "var(--shadow-hover)" } else { "none" },
-            "display": "flex",
-            "gap": 14,
-            "align-items": "flex-start",
+    let ring = crate::css! {
+        "width": 22,
+        "height": 22,
+        "border-radius": "var(--radius-pill)",
+        "background": "var(--uw-ocean)",
+        "color": "var(--text-inverse)",
+        "display": "inline-flex",
+        "align-items": "center",
+        "justify-content": "center",
+    };
+    let pill = owner_pill_css(owner);
+    let date_style = crate::css! {
+        "font-size": "var(--fs-caption)",
+        "font-weight": "var(--fw-bold)",
+        "color": "var(--uw-ink)",
+    };
+    let clock = version.clock_ahead.then(|| {
+        let style = crate::css! {
+            "font-size": "var(--fs-caption)",
+            "font-weight": "var(--fw-bold)",
+            "color": "var(--tc-warn-text)",
+        };
+        view! { <span data-testid="conflict-clock" style=style.to_style()>{t(keys::review::CLOCK_AHEAD, &[])}</span> }
+    });
+    let place = place.map(|place| {
+        view! { <span data-testid="conflict-version-place" style=date_style.to_style()>{place}</span> }
+    });
+    let area: NodeRef<leptos::html::Textarea> = NodeRef::new();
+    Effect::new(move |_| {
+        if let Some(el) = area.get() {
+            let _ = el.focus();
         }
-        .to_style()
+    });
+    let mut field = crate::css! {
+        "width": "100%",
+        "box-sizing": "border-box",
+        "border": 0,
+        "outline": "none",
+        "resize": "vertical",
+        "color": "var(--text-scripture)",
+        "background": "transparent",
     };
-    let mark = move || {
-        if is_selected.get() {
-            let ring = crate::css! {
-                "width": 22,
-                "height": 22,
-                "border-radius": "var(--radius-pill)",
-                "background": "var(--uw-ocean)",
-                "color": "var(--text-inverse)",
-                "display": "inline-flex",
-                "align-items": "center",
-                "justify-content": "center",
-            };
-            view! { <span style=ring.to_style()>{icon(&["M5 12.5l4.5 4.5L19 7.5"], 14, "2.6")}</span> }
-                .into_any()
-        } else {
-            let edge = if faded.get() {
-                "var(--uw-slate)"
-            } else {
-                "var(--uw-steel)"
-            };
-            let ring = crate::css! {
-                "display": "block",
-                "width": 22,
-                "height": 22,
-                "box-sizing": "border-box",
-                "border-radius": "var(--radius-pill)",
-                "border": format!("var(--stroke-selected) solid {edge}"),
-                "background": "var(--surface-card)",
-            };
-            view! { <span style=ring.to_style()></span> }.into_any()
+    field.extend(&super::translate::target_type());
+    let editor_box = crate::css! {
+        "background": "var(--surface-card)",
+        "border": "var(--stroke-hair) solid var(--border-input)",
+        "border-radius": "var(--radius-md)",
+        "padding": "10px 12px",
+    };
+    let field_label = t(keys::review::EDIT_FIELD_LABEL, &[("ref", &reference)]);
+    let on_input = {
+        let actions = actions.clone();
+        move |_: leptos::ev::Event| {
+            if let Some(el) = area.get_untracked() {
+                actions.set_edit_text(el.value());
+            }
         }
     };
+    let cancel = {
+        let actions = actions.clone();
+        Callback::new(move |_| actions.cancel_edit_version())
+    };
+    let keep = {
+        let actions = actions.clone();
+        Callback::new(move |_| actions.keep_edited_version(current.clone()))
+    };
+    view! {
+        <div data-testid="conflict-version" data-editing="true" data-owner=owner.attr()
+            data-ts=version.change.as_str().to_owned() style=card.to_style()>
+            <span style="padding-top: 1px;">
+                <span style=ring.to_style()>{icon(&["M5 12.5l4.5 4.5L19 7.5"], 14, "2.6")}</span>
+            </span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
+                <span style="display: flex; align-items: center; gap: 10px;">
+                    <span data-testid="conflict-owner" style=pill.to_style()>{label}</span>
+                    <span data-testid="conflict-date" style=date_style.to_style()>{date}</span>
+                    {place}
+                </span>
+                {clock}
+                <div style=editor_box.to_style()>
+                    <textarea
+                        node_ref=area
+                        data-testid="conflict-edit-field"
+                        aria-label=field_label
+                        dir=dir
+                        rows="3"
+                        disabled=move || busy.get()
+                        style=field.to_style()
+                        on:input=on_input
+                    >
+                        {initial_text}
+                    </textarea>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px;">
+                    <Button variant=ButtonVariant::Secondary disabled=busy on_click=cancel
+                        attrs=Attrs::new().with("data-testid", "conflict-edit-cancel")>
+                        {t(keys::conflicts::CANCEL, &[])}
+                    </Button>
+                    <Button disabled=busy on_click=keep
+                        attrs=Attrs::new().with("data-testid", "conflict-edit-keep")>
+                        {t(keys::conflicts::KEEP, &[])}
+                    </Button>
+                </div>
+            </span>
+        </div>
+    }
+    .into_any()
+}
+
+/// Shown when the conflict being edited left the list during a sync while typing, so the typed
+/// text stays visible for copying, Cancel, or Keep (`LookAgain`).
+fn orphan_editing(s: &AppState, actions: &Actions, busy: Signal<bool>) -> AnyView {
+    let Some(edit) = s
+        .review
+        .with_untracked(|r| r.as_ref().and_then(|r| r.editing().cloned()))
+    else {
+        return none(t(keys::conflicts::NONE, &[])).into_any();
+    };
+    let group = measure().merge(&crate::css! {
+        "display": "flex",
+        "flex-direction": "column",
+        "gap": 12,
+    });
+    let h2 = crate::css! {
+        "margin": 0,
+        "font-size": "var(--fs-h2)",
+        "letter-spacing": "var(--track-22)",
+        "font-weight": "var(--fw-black)",
+        "color": "var(--text-heading)",
+    };
+    let dir = dir_of(s);
+    let card = edit_version_card(
+        actions,
+        edit.version,
+        None,
+        edit.reference.clone(),
+        edit.text,
+        None,
+        busy,
+        dir,
+    );
+    let label = t(keys::conflicts::VERSIONS_OF, &[("ref", &edit.reference)]);
+    view! {
+        <div role="group" aria-label=label style=group.to_style()>
+            <h2 data-testid="conflict-ref" style=h2.to_style()>{edit.reference}</h2>
+            {card}
+        </div>
+    }
+    .into_any()
+}
+
+fn keep_bar_for_orphan(s: &AppState) -> AnyView {
+    let review = s.review.clone();
+    let editing = Memo::new(move |_| {
+        review.with(|r| {
+            r.as_ref()
+                .and_then(|r| r.editing())
+                .map(|e| (e.version.clone(), e.is_dirty()))
+        })
+    });
+    let bar = crate::css! {
+        "flex": "none",
+        "box-sizing": "border-box",
+        "height": 68,
+        "display": "flex",
+        "align-items": "center",
+        "padding": "0 24px",
+        "background": "var(--surface-card)",
+        "border-top": HAIR,
+    };
+    let inner = measure().merge(&crate::css! {
+        "width": "100%",
+        "display": "flex",
+        "align-items": "center",
+        "gap": 12,
+    });
+    let line = move || {
+        editing.get().map(|(version, dirty)| {
+            let (before, after) = consequence(2);
+            let style = crate::css! {
+                "font-size": "var(--fs-ui-sm)",
+                "line-height": 1.45,
+                "font-weight": "var(--fw-medium)",
+                "color": "var(--uw-ink)",
+            };
+            view! {
+                <span data-testid="conflict-consequence" style=style.to_style()>
+                    {before}<strong style="font-weight: var(--fw-heavy);">{edited_kept_name(&version, dirty)}</strong>{after}
+                </span>
+            }
+        })
+    };
+    view! {
+        <div style=bar.to_style()>
+            <div style=inner.to_style()>{line}</div>
+        </div>
+    }
+    .into_any()
+}
+
+fn owner_pill_css(owner: Owner) -> crate::css::Css {
     let mut pill = crate::css! {
         "display": "inline-flex",
         "align-items": "center",
@@ -853,77 +1105,243 @@ fn version_card(
             "border": "var(--stroke-hair) solid var(--border-input)",
         },
     });
-    let date_style = crate::css! {
-        "font-size": "var(--fs-caption)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--uw-ink)",
-    };
-    let text_style = move || {
-        let faded = faded.get();
-        crate::css! {
-            "font-family": "var(--font-scripture)",
-            "font-size": if faded { "var(--fs-verse)" } else { "var(--fs-verse-md)" },
-            "line-height": if faded { "var(--lh-verse)" } else { "var(--lh-verse-md)" },
-            "color": if faded { "var(--uw-slate)" } else { "var(--text-scripture)" },
-            "white-space": "pre-wrap",
-        }
-        .to_style()
-    };
-    let text = version_text(&version.value);
-    let text = text.map(|text| {
-        view! { <span data-testid="conflict-text" dir=dir style=text_style>{text}</span> }
-    });
-    let clock = version.clock_ahead.then(|| {
-        let style = crate::css! {
-            "font-size": "var(--fs-caption)",
-            "font-weight": "var(--fw-bold)",
-            "color": "var(--tc-warn-text)",
-        };
-        view! { <span data-testid="conflict-clock" style=style.to_style()>{t(keys::review::CLOCK_AHEAD, &[])}</span> }
-    });
-    let aria = t(
-        keys::conflicts::VERSION_LABEL,
-        &[("version", &label), ("date", &date)],
-    );
-    // A passage's versions are of several verses: each names its own.
-    let place = place.map(|place| {
-        view! { <span data-testid="conflict-version-place" style=date_style.to_style()>{place}</span> }
-    });
-    let inner = view! {
-        <span style="padding-top: 1px;">{mark}</span>
-        <span style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
-            <span style="display: flex; align-items: center; gap: 10px;">
-                <span data-testid="conflict-owner" style=pill.to_style()>{label}</span>
-                <span data-testid="conflict-date" style=date_style.to_style()>{date}</span>
-                {place}
-            </span>
-            {clock}
-            {text}
-        </span>
-    };
-    let on_click = {
-        let actions = actions.clone();
-        move |_| {
-            if choosable {
-                actions.select_version(change.clone());
-            }
-        }
-    };
-    leptos::html::button()
-        .attr("type", "button")
-        .attr("aria-pressed", move || is_selected.get().to_string())
-        .attr("aria-label", aria)
-        .attr("data-testid", "conflict-version")
-        .attr("data-owner", owner.attr())
-        .attr("data-ts", version.change.as_str().to_owned())
-        .attr("disabled", (!choosable).then_some(""))
-        .attr("style", style)
-        .on(leptos::ev::click, on_click)
-        .child(inner)
-        .into_any()
+    pill
 }
 
-/// tC4's `KeepBar`: the hint, or what Keep this version does with the selected version.
+/// tC4's `VersionCard`. Only the Text tab's verse versions are choices; the others show who
+/// made what when, and their choices come with C7b.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "draws either a selectable version card or its inline editor from shared conflict context"
+)]
+fn version_card(
+    s: &AppState,
+    actions: &Actions,
+    entry: &ConflictEntry,
+    position: usize,
+    version: Version,
+    place: Option<String>,
+    selected: Memo<Option<tc_api::ids::ChangeRef>>,
+    editing_change: Memo<Option<tc_api::ids::ChangeRef>>,
+    choosable: bool,
+    busy: Signal<bool>,
+    dir: &'static str,
+) -> AnyView {
+    let change = version.change.clone();
+    let is_editing = {
+        let change = change.clone();
+        Memo::new(move |_| editing_change.with(|c| c.as_ref() == Some(&change)))
+    };
+    let any_editing = Memo::new(move |_| editing_change.with(Option::is_some));
+    let is_selected = {
+        let change = change.clone();
+        Memo::new(move |_| selected.with(|s| s.as_ref() == Some(&change)))
+    };
+    let faded = Memo::new(move |_| {
+        (selected.with(Option::is_some) || any_editing.get())
+            && !is_selected.get()
+            && !is_editing.get()
+    });
+    let s_for_edit = s.clone();
+    let actions = actions.clone();
+    let entry = entry.clone();
+    (move || {
+        if is_editing.get() {
+            let initial_text = s_for_edit
+                .review
+                .with_untracked(|r| {
+                    r.as_ref()
+                        .and_then(|r| r.editing())
+                        .map(|e| e.text.clone())
+                })
+                .or_else(|| version.editable.clone())
+                .unwrap_or_default();
+            return edit_version_card(
+                &actions,
+                version.clone(),
+                place.clone(),
+                place_label(&entry.place),
+                initial_text,
+                Some((entry.clone(), position)),
+                busy,
+                dir,
+            );
+        }
+        let owner = Owner::of(&version.by);
+        let label = made_by(&version.by);
+        let date = version_date(version.at.0);
+        let card_style = move || {
+            let on = is_selected.get();
+            crate::css! {
+                "box-sizing": "border-box",
+                "width": "100%",
+                "background": owner.fill(),
+                "border": format!("2px solid {}", if on { "var(--uw-ocean)" } else { "transparent" }),
+                "border-radius": "var(--radius-lg)",
+                "padding": "15px 19px",
+                "box-shadow": if on { "var(--shadow-hover)" } else { "none" },
+                "display": "flex",
+                "gap": 12,
+                "align-items": "flex-start",
+            }
+            .to_style()
+        };
+        let mark = move || {
+            if is_selected.get() {
+                let ring = crate::css! {
+                    "width": 22,
+                    "height": 22,
+                    "border-radius": "var(--radius-pill)",
+                    "background": "var(--uw-ocean)",
+                    "color": "var(--text-inverse)",
+                    "display": "inline-flex",
+                    "align-items": "center",
+                    "justify-content": "center",
+                };
+                view! { <span style=ring.to_style()>{icon(&["M5 12.5l4.5 4.5L19 7.5"], 14, "2.6")}</span> }
+                    .into_any()
+            } else {
+                let edge = if faded.get() {
+                    "var(--uw-slate)"
+                } else {
+                    "var(--uw-steel)"
+                };
+                let ring = crate::css! {
+                    "display": "block",
+                    "width": 22,
+                    "height": 22,
+                    "box-sizing": "border-box",
+                    "border-radius": "var(--radius-pill)",
+                    "border": format!("var(--stroke-selected) solid {edge}"),
+                    "background": "var(--surface-card)",
+                };
+                view! { <span style=ring.to_style()></span> }.into_any()
+            }
+        };
+        let pill = owner_pill_css(owner);
+        let date_style = crate::css! {
+            "font-size": "var(--fs-caption)",
+            "font-weight": "var(--fw-bold)",
+            "color": "var(--uw-ink)",
+        };
+        let text_style = move || {
+            let faded = faded.get();
+            crate::css! {
+                "font-family": "var(--font-scripture)",
+                "font-size": if faded { "var(--fs-verse)" } else { "var(--fs-verse-md)" },
+                "line-height": if faded { "var(--lh-verse)" } else { "var(--lh-verse-md)" },
+                "color": if faded { "var(--uw-slate)" } else { "var(--text-scripture)" },
+                "white-space": "pre-wrap",
+            }
+            .to_style()
+        };
+        let text = version_text(&version.value).map(|text| {
+            view! { <span data-testid="conflict-text" dir=dir style=text_style>{text}</span> }
+        });
+        let clock = version.clock_ahead.then(|| {
+            let style = crate::css! {
+                "font-size": "var(--fs-caption)",
+                "font-weight": "var(--fw-bold)",
+                "color": "var(--tc-warn-text)",
+            };
+            view! { <span data-testid="conflict-clock" style=style.to_style()>{t(keys::review::CLOCK_AHEAD, &[])}</span> }
+        });
+        let aria = t(
+            keys::conflicts::VERSION_LABEL,
+            &[("version", &label), ("date", &date)],
+        );
+        let place_view = place.clone().map(|place| {
+            view! { <span data-testid="conflict-version-place" style=date_style.to_style()>{place}</span> }
+        });
+        let inner = view! {
+            <span style="padding-top: 1px;">{mark}</span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
+                <span style="display: flex; align-items: center; gap: 10px;">
+                    <span data-testid="conflict-owner" style=pill.to_style()>{label}</span>
+                    <span data-testid="conflict-date" style=date_style.to_style()>{date}</span>
+                    {place_view}
+                </span>
+                {clock}
+                {text}
+            </span>
+        };
+        let main_part = if any_editing.get() {
+            let div_style = crate::css! {
+                "flex": 1,
+                "min-width": 0,
+                "display": "flex",
+                "gap": 14,
+                "align-items": "flex-start",
+                "user-select": "text",
+            };
+            view! {
+                <div data-testid="conflict-version" data-owner=owner.attr()
+                    data-ts=version.change.as_str().to_owned() style=div_style.to_style()>
+                    {inner}
+                </div>
+            }
+            .into_any()
+        } else {
+            let btn_style = crate::css! {
+                "flex": 1,
+                "min-width": 0,
+                "text-align": "start",
+                "cursor": if choosable { "pointer" } else { "default" },
+                "font-family": "var(--font-ui)",
+                "background": "transparent",
+                "border": 0,
+                "padding": 0,
+                "display": "flex",
+                "gap": 14,
+                "align-items": "flex-start",
+            };
+            let on_click = {
+                let (actions, change) = (actions.clone(), change.clone());
+                move |_| {
+                    if choosable {
+                        actions.select_version(change.clone());
+                    }
+                }
+            };
+            leptos::html::button()
+                .attr("type", "button")
+                .attr("aria-pressed", move || is_selected.get().to_string())
+                .attr("aria-label", aria)
+                .attr("data-testid", "conflict-version")
+                .attr("data-owner", owner.attr())
+                .attr("data-ts", version.change.as_str().to_owned())
+                .attr("disabled", (!choosable).then_some(""))
+                .attr("style", btn_style.to_style())
+                .on(leptos::ev::click, on_click)
+                .child(inner)
+                .into_any()
+        };
+        let pencil = (choosable && version.editable.is_some()).then(|| {
+            let (actions, entry, version) = (actions.clone(), entry.clone(), version.clone());
+            let ts = version.change.as_str().to_owned();
+            let on_click = Callback::new(move |_| {
+                actions.start_edit_version(entry.clone(), version.clone());
+            });
+            view! {
+                <IconButton variant=IconButtonVariant::Outline size=28.0 disabled=busy
+                    title=t(keys::review::EDIT_VERSION, &[]) on_click=on_click
+                    attrs=Attrs::new().with("data-testid", "conflict-edit").with("data-ts", ts)>
+                    {pencil_icon()}
+                </IconButton>
+            }
+        });
+        view! {
+            <div style=card_style>
+                {main_part}
+                {pencil}
+            </div>
+        }
+        .into_any()
+    })
+    .into_any()
+}
+
+/// tC4's `KeepBar`: the hint, or what Keep this version does with the selected or edited version.
 fn keep_bar(
     actions: &Actions,
     entry: &ConflictEntry,
@@ -935,8 +1353,18 @@ fn keep_bar(
     let kept = {
         let review = s.review.clone();
         Memo::new(move |_| {
-            let selected = review.with(|r| r.as_ref().and_then(|r| r.selected.clone()))?;
+            let selected = review.with(|r| r.as_ref().and_then(|r| r.selected().cloned()))?;
             versions.iter().find(|v| v.change == selected).cloned()
+        })
+    };
+    let editing = {
+        let review = s.review.clone();
+        Memo::new(move |_| {
+            review.with(|r| {
+                r.as_ref()
+                    .and_then(|r| r.editing())
+                    .map(|e| (e.version.clone(), e.is_dirty()))
+            })
         })
     };
     let n = entry.versions.len();
@@ -956,8 +1384,8 @@ fn keep_bar(
         "align-items": "center",
         "gap": 12,
     });
-    let line = move || match kept.get() {
-        Some(version) => {
+    let line = move || {
+        if let Some((version, dirty)) = editing.get() {
             let (before, after) = consequence(n);
             let style = crate::css! {
                 "font-size": "var(--fs-ui-sm)",
@@ -965,50 +1393,80 @@ fn keep_bar(
                 "font-weight": "var(--fw-medium)",
                 "color": "var(--uw-ink)",
             };
-            view! {
+            return view! {
                 <span data-testid="conflict-consequence" style=style.to_style()>
-                    {before}<strong style="font-weight: var(--fw-heavy);">{kept_name(&version)}</strong>{after}
+                    {before}<strong style="font-weight: var(--fw-heavy);">{edited_kept_name(&version, dirty)}</strong>{after}
                 </span>
+            }
+            .into_any();
+        }
+        match kept.get() {
+            Some(version) => {
+                let (before, after) = consequence(n);
+                let style = crate::css! {
+                    "font-size": "var(--fs-ui-sm)",
+                    "line-height": 1.45,
+                    "font-weight": "var(--fw-medium)",
+                    "color": "var(--uw-ink)",
+                };
+                view! {
+                    <span data-testid="conflict-consequence" style=style.to_style()>
+                        {before}<strong style="font-weight: var(--fw-heavy);">{kept_name(&version)}</strong>{after}
+                    </span>
+                }
+                .into_any()
+            }
+            None => {
+                let style = crate::css! {
+                    "font-size": "var(--fs-ui-sm)",
+                    "font-weight": "var(--fw-bold)",
+                    "color": "var(--uw-slate)",
+                };
+                view! { <span style=style.to_style()>{t(keys::conflicts::HINT, &[])}</span> }
+                    .into_any()
+            }
+        }
+    };
+    let buttons = {
+        let (actions, entry) = (actions.clone(), entry.clone());
+        move || {
+            if editing.with(Option::is_some) {
+                return ().into_any();
+            }
+            let cancel = {
+                let actions = actions.clone();
+                move || {
+                    kept.get().map(|_| {
+                        let actions = actions.clone();
+                        view! {
+                            <Button variant=ButtonVariant::Secondary on_click=Callback::new(move |_| actions.cancel_selection())
+                                attrs=Attrs::new().with("data-testid", "conflict-cancel")>
+                                {t(keys::conflicts::CANCEL, &[])}
+                            </Button>
+                        }
+                    })
+                }
+            };
+            let off = Signal::derive(move || kept.with(Option::is_none) || busy.get());
+            let keep = {
+                let (actions, entry) = (actions.clone(), entry.clone());
+                Callback::new(move |_| actions.keep_version(entry.clone(), position))
+            };
+            view! {
+                {cancel}
+                <Button disabled=off on_click=keep attrs=Attrs::new().with("data-testid", "conflict-keep")>
+                    {t(keys::conflicts::KEEP, &[])}
+                </Button>
             }
             .into_any()
         }
-        None => {
-            let style = crate::css! {
-                "font-size": "var(--fs-ui-sm)",
-                "font-weight": "var(--fw-bold)",
-                "color": "var(--uw-slate)",
-            };
-            view! { <span style=style.to_style()>{t(keys::conflicts::HINT, &[])}</span> }.into_any()
-        }
-    };
-    let cancel = {
-        let actions = actions.clone();
-        move || {
-            kept.get().map(|_| {
-                let actions = actions.clone();
-                view! {
-                    <Button variant=ButtonVariant::Secondary on_click=Callback::new(move |_| actions.cancel_selection())
-                        attrs=Attrs::new().with("data-testid", "conflict-cancel")>
-                        {t(keys::conflicts::CANCEL, &[])}
-                    </Button>
-                }
-            })
-        }
-    };
-    let off = Signal::derive(move || kept.with(Option::is_none) || busy.get());
-    let keep = {
-        let (actions, entry) = (actions.clone(), entry.clone());
-        Callback::new(move |_| actions.keep_version(entry.clone(), position))
     };
     view! {
         <div style=bar.to_style()>
             <div style=inner.to_style()>
                 {line}
                 <span style="flex: 1;"></span>
-                {cancel}
-                <Button disabled=off on_click=keep attrs=Attrs::new().with("data-testid", "conflict-keep")>
-                    {t(keys::conflicts::KEEP, &[])}
-                </Button>
+                {buttons}
             </div>
         </div>
     }
@@ -1094,7 +1552,7 @@ fn structure_bar(
     // and a press without one would come back refused.
     let picked = {
         let review = actions.s().review.clone();
-        Memo::new(move |_| review.with(|r| r.as_ref().is_some_and(|r| r.selected.is_some())))
+        Memo::new(move |_| review.with(|r| r.as_ref().is_some_and(|r| r.selected().is_some())))
     };
     let off = Signal::derive(move || busy.get() || !picked.get());
     let joined = {

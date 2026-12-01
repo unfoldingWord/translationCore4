@@ -197,6 +197,10 @@ pub struct Version {
     /// The version the screens show until one is kept.
     pub shown: bool,
     pub value: VersionValue,
+    /// Editable text for the editor field when this version can be edited in review
+    /// (a verse's `editor_text(words)` or a story frame's text), else `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editable: Option<String>,
 }
 
 /// Who made a version: a person, by the one label of the review and the sync result
@@ -427,6 +431,9 @@ pub enum KeepChoice {
     /// every version of its record, so the conflict is settled on it and every other version
     /// stays in History.
     Restore { from: ChangeRef },
+    /// Edit a verse or story frame version before keeping it (#1014): `from` names the
+    /// candidate version the translator started from, and `text` is the editor text.
+    Edited { from: ChangeRef, text: String },
 }
 
 /// `conflicts/resolve`: one choice on a conflict (C7a; B11 on scripted outcomes). The tokens

@@ -290,6 +290,8 @@ pub struct AppState {
     pub a: super::align::AlignState,
     /// The conflict review over Translate (B11, tC4 `conflictReview`).
     pub review: ArcRwSignal<Option<crate::app::review::ReviewState>>,
+    /// The question before leaving a dirty inline edit in Review conflicts (#1014).
+    pub review_leave_ask: ArcRwSignal<bool>,
     /// `/ui/<build>/`, where the logo and the catalogs are.
     pub base: Arc<str>,
     /// What the server holds: the internet switch, the account, the saved language, the
@@ -522,6 +524,7 @@ impl AppState {
             c: super::check::CheckState::new(),
             a: super::align::AlignState::new(),
             review: ArcRwSignal::new(None),
+            review_leave_ask: ArcRwSignal::new(false),
             base: Arc::from(base),
             server,
         }
@@ -665,9 +668,11 @@ impl Actions {
     /// Home, with no project. `close` ends the screen's session on the server (B3); after a
     /// restart there is none to end.
     fn leave_project(&self, close: bool) {
+        self.answer_review_edit_leave(false);
         let s = self.s();
         s.view_error.try_set(None);
         s.editing.try_set(Editing::None);
+        s.review_leave_ask.try_set(false);
         s.review.try_set(None);
         let project = s.project.get_untracked();
         s.project.try_set(None);
