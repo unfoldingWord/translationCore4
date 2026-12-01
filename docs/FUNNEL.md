@@ -158,8 +158,7 @@ Resource parsers get tests against real fixtures from tC4, Door43 and Aquifer.
 
 - A comment explains a non-obvious reason. It never narrates what the code does.
 - A rule goes in `AGENTS.md` only when no check can hold it, and then in one line.
-- Design documents record decisions and declared differences from tC4. When the code changes a
-  declared difference, the same pull request changes the document.
+- Design documents record decisions.
 - Issues and pull requests record what was done, with evidence. They are not proof: the checks
   are.
 

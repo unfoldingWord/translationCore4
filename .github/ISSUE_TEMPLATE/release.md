@@ -55,7 +55,6 @@ release. -->
 
 ### Scope
 
-- [ ] Every screen or behavior changed from tC4 4.0 has its entry in `docs/DIFFERENCES.md`.
 - [ ] `docs/P-LEDGER.md` names a job and tests for each of P1–P10 that this release claims
       (`scripts/tools/claims.test.mjs` passes).
 - [ ] *(public only)* The project format this release writes is frozen (H9,

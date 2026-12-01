@@ -39,7 +39,7 @@ translator's needs decide every trade-off.
 | V5 | **Show the writing system correctly.** | Right-to-left and complex scripts edit and print correctly, including SIL Graphite fonts. The interface itself runs right to left in Arabic. |
 | V6 | **Keep projects portable.** | Every project on disk, and every project that leaves the app, is a valid Scripture Burrito. USFM, Markdown and PDF are deliverables. Projects open in later versions. |
 | V7 | **Understand, Translate, Check.** | The three activities (UTC). Translators move among them freely. See below. |
-| V8 | **Feel like tC4.** | Every screen, new or old, is built from tC4's design system: its look, components and the style of its words, so a translator who knows tC4 needs no new training. tC4 4.0's behavior does not bind: where it works against what a feature is for, follow what the translator needs, and list a change to anything that came from tC4 in `docs/DIFFERENCES.md`. |
+| V8 | **Feel like tC4.** | Every screen, new or old, is built from tC4's design system: its look, components and the style of its words, so a translator who knows tC4 needs no new training. tC4 4.0's behavior does not bind: where it works against what a feature is for, follow what the translator needs. |
 
 ### V7 in detail: Understand, Translate, Check
 
