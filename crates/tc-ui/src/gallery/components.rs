@@ -481,6 +481,7 @@ fn switcher(p: Props) -> AnyView {
             label: field_of(o, "label").unwrap_or_default(),
             count: field_of(o, "count"),
             disabled: flag_in(o.get("disabled")),
+            key_shortcuts: field_of(o, "keyShortcuts"),
         })
         .collect();
     Switcher(SwitcherProps {

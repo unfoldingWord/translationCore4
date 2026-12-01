@@ -85,11 +85,14 @@ pub fn CommentBox(
     let blur = {
         let (saves, key, shown) = (SendWrapper::new(saves.clone()), key.clone(), shown.clone());
         move |_: leptos::ev::FocusEvent| {
-            if emptied.get_untracked() {
+            let Some(is_emptied) = emptied.try_get_untracked() else {
+                return;
+            };
+            if is_emptied {
                 let text = saves.revert_comment(&key);
-                clear_refused.set(!js_trim(&text).is_empty());
+                clear_refused.try_set(!js_trim(&text).is_empty());
                 shown.try_set(text);
-                emptied.set(false);
+                emptied.try_set(false);
             }
             saves.blur(&key);
         }

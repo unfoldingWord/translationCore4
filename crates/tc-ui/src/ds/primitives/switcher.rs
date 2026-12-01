@@ -21,6 +21,8 @@ pub struct SwitcherOption {
     /// May change while the option is on screen: tC4 turns Understand and Check off while an
     /// editing card is open in Translate (#698), and the tab stays the same node.
     pub disabled: Signal<bool>,
+    /// Keyboard shortcut advertised to assistive technology (`aria-keyshortcuts`, #569).
+    pub key_shortcuts: Option<String>,
 }
 
 impl SwitcherOption {
@@ -30,12 +32,19 @@ impl SwitcherOption {
             label: label.into(),
             count: None,
             disabled: Signal::from(false),
+            key_shortcuts: None,
         }
     }
 
     #[must_use]
     pub fn disabled(mut self, disabled: impl Into<Signal<bool>>) -> Self {
         self.disabled = disabled.into();
+        self
+    }
+
+    #[must_use]
+    pub fn key_shortcuts(mut self, shortcuts: impl Into<String>) -> Self {
+        self.key_shortcuts = Some(shortcuts.into());
         self
     }
 }
@@ -178,6 +187,7 @@ pub fn Switcher(
                         type="button"
                         role="tab"
                         aria-selected=move || if on() { "true" } else { "false" }
+                        aria-keyshortcuts=o.key_shortcuts.clone()
                         tabindex=move || if on_tab() || (idx().is_none() && i == 0) { "0" } else { "-1" }
                         disabled=move || disabled.get()
                         data-i=move || {

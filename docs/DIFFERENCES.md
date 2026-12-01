@@ -25,6 +25,13 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
 
 ## Where the rebuild differs from tC4 4.0 on purpose
 
+- Inside an open project, `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd+1`, `Cmd+2` and `Cmd+3` on macOS)
+  switch between Understand, Translate and Check through the same navigation path as clicking the
+  header tabs (honoring the editing lock and the Check unsaved-words prompt, returning to All
+  checking tools on `Ctrl+3` inside a tool, and doing nothing while a modal dialog is open). Each
+  header tab declares its key with `aria-keyshortcuts`. tC4 4.0 has no view-switching shortcuts
+  (#569).
+
 - Desktop zoom shortcuts use the character from the active keyboard layout. Unshifted
   plus and numeric keypad signs work alongside the existing menu commands (#976).
 
