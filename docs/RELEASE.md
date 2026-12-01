@@ -173,10 +173,10 @@ An app language names its help language in `LOCALES` (`help`, `crates/tc-ui/src/
 language with no help on the site shows the English help. To add a help language with its app
 language, add it to `LANGS` in `vendor-help.sh` and to that `Locale`, then refresh.
 
-A help translation is reviewed by native readers in translationCore-Suite-website, whose
-`docs/native-review.md` says which languages have had that review. Move the pin to the commit
-that holds the reviewed translations when a review is done (#1036). The release issue asks for
-it.
+Native readers review the help translations in translationCore-Suite-website when readers can be
+found. Its `docs/native-review.md` lists the languages that have had a review. A refresh does not
+wait for a review, and a review that lands comes in with the next refresh (ruling
+`docs/rulings/2026-11-30-help-native-review.md`).
 
 ## Signing (H4)
 
