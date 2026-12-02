@@ -1,6 +1,5 @@
 [
   "check.comment.edit",
   "check.comment.short",
-  "check.editInDraft",
-  "export.saveDialogTitle"
+  "check.editInDraft"
 ]

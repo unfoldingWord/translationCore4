@@ -97,6 +97,7 @@
   "export.frameConflictsOne": "1 khung hình có hai phiên bản. Việc xuất sẽ sử dụng phiên bản được hiển thị. Xem lại trước?",
   "export.markupKept": "Các câu này nằm trong tập tin như đã lưu, cùng với đánh dấu căn chỉnh của chúng, vì ứng dụng không thể tách ra: {refs}",
   "export.review": "Xem lại",
+  "export.saveDialogTitle": "Lưu tập tin",
   "export.skipped": "Căn chỉnh của bạn cho các câu này không có trong tập tin. Hãy kiểm tra chúng trong Căn chỉnh: {refs}",
   "feedback.attachmentEnglish": "Tệp đính kèm này bằng tiếng Anh để bàn trợ giúp có thể đọc được.",
   "feedback.attachmentFailed": "translationCore không thể thu thập các chi tiết này ({reason}), vì vậy nút Gửi vẫn tắt. Hãy đóng cửa sổ này và mở lại để thử lại.",
