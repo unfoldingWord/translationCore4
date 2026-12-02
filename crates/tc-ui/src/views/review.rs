@@ -300,7 +300,7 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
                 review.with(|r| {
                     r.as_ref()
                         .and_then(|r| r.editing())
-                        .is_some_and(|e| e.has_no_card(entry))
+                        .is_some_and(|e| e.is_orphan(entry))
                 })
             })
         })
@@ -311,7 +311,7 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
         let outside = outside.clone();
         move || {
             if orphan.get() {
-                return orphan_editing(&s, &actions, shown.get(), busy);
+                return orphan_editing(&s, &actions, busy);
             }
             view.with(|v| match v.as_ref().map(|v| &v.entries) {
                 Some(ReviewEntries::Conflicts(entries)) => match shown.get() {
@@ -688,6 +688,48 @@ fn conflict_versions(
     let bulk = (all.len() > 1 && offered(tab, entry) != Choices::Later)
         .then(|| bulk_row(actions, entry, all, busy));
     let dir = dir_of(s);
+    // When a sync replaced the opened candidate on this record while typing, no live card matches
+    // `editing_change`; render the draft editor above the refreshed cards so typed text,
+    // Cancel, and Keep stay visible alongside all live versions.
+    let detached_edit = {
+        let versions = entry.versions.clone();
+        let entry_record = entry.record.clone();
+        let review = s.review.clone();
+        Memo::new(move |_| {
+            review.with(|r| {
+                r.as_ref().and_then(|r| r.editing()).is_some_and(|e| {
+                    e.record == entry_record
+                        && versions.iter().all(|v| v.change != e.version.change)
+                })
+            })
+        })
+    };
+    let detached_editor = {
+        let s = s.clone();
+        let actions = actions.clone();
+        let entry = entry.clone();
+        move || {
+            if !detached_edit.get() {
+                return ().into_any();
+            }
+            let Some(edit) = s
+                .review
+                .with_untracked(|r| r.as_ref().and_then(|r| r.editing().cloned()))
+            else {
+                return ().into_any();
+            };
+            edit_version_card(
+                &actions,
+                edit.version,
+                None,
+                place_label(&entry.place),
+                edit.text,
+                Some((entry.clone(), position)),
+                busy,
+                dir,
+            )
+        }
+    };
     let cards = entry
         .versions
         .iter()
@@ -726,7 +768,7 @@ fn conflict_versions(
             {notes}
             {bulk}
             {ult}
-            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 4px;">{cards}</div>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 4px;">{detached_editor}{cards}</div>
             {history}
         </div>
     }
@@ -985,24 +1027,15 @@ fn edit_version_card(
     .into_any()
 }
 
-/// Shown when a sync while typing took the edited version's card away (the conflict left the
-/// list, or its version was replaced), so the typed text stays visible for copying, Cancel, or
-/// Keep. When the record is still in conflict, Keep after a `LookAgain` uses its live tokens.
-fn orphan_editing(
-    s: &AppState,
-    actions: &Actions,
-    shown: Option<(usize, ConflictEntry, usize)>,
-    busy: Signal<bool>,
-) -> AnyView {
+/// Shown when the conflict being edited left the list during a sync while typing, so the
+/// typed text stays visible for copying, Cancel, or Keep (`LookAgain`).
+fn orphan_editing(s: &AppState, actions: &Actions, busy: Signal<bool>) -> AnyView {
     let Some(edit) = s
         .review
         .with_untracked(|r| r.as_ref().and_then(|r| r.editing().cloned()))
     else {
         return none(t(keys::conflicts::NONE, &[])).into_any();
     };
-    let current = shown
-        .filter(|(_, entry, _)| entry.record == edit.record)
-        .map(|(i, entry, _)| (entry, i));
     let group = measure().merge(&crate::css! {
         "display": "flex",
         "flex-direction": "column",
@@ -1022,7 +1055,7 @@ fn orphan_editing(
         None,
         edit.reference.clone(),
         edit.text,
-        current,
+        None,
         busy,
         dir,
     );

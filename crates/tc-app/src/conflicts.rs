@@ -716,30 +716,35 @@ fn edited_choice(
     text: &str,
 ) -> Result<Choice, ApiError> {
     let head = change_id(from)?;
-    // Validate against the open conflict when it is still listed; when it is no longer listed
-    // (already resolved, or an A-27 retry of a completed request), pass the built command to
-    // `handle.submit` so the reply cache replays the first Ack or the store returns LookAgain.
-    if let Some(entry) = read.conflict(&conflict) {
-        if !matches!(entry.kind, Kind::VerseText | Kind::Frame) {
-            return Err(ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
-                reason: "this conflict cannot be edited here".to_owned(),
-            })));
-        }
-        if !entry
-            .candidates
-            .iter()
-            .any(|c| c.head == head || c.also.contains(&head))
-        {
-            return Err(ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
-                reason: "the chosen version is not one of the conflict's versions".to_owned(),
-            })));
-        }
-    }
     let body = read.body(&head).ok_or_else(|| {
         ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
             reason: "this version cannot be read on this computer yet".to_owned(),
         }))
     })?;
+    // Validate against the open conflict when it is still listed; when it is no longer listed
+    // (already resolved, or an A-27 retry of a completed request), pass the built command to
+    // `handle.submit` so the reply cache replays the first Ack or the store returns LookAgain.
+    // A sync may also replace `head` on the same record before the translator retries Keep:
+    // allow any readable candidate of `entry.key`, collapsing unchanged text to `Candidate` only
+    // when `head` is still one of `entry`'s live candidates.
+    let is_candidate = if let Some(entry) = read.conflict(&conflict) {
+        if !matches!(entry.kind, Kind::VerseText | Kind::Frame) {
+            return Err(ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
+                reason: "this conflict cannot be edited here".to_owned(),
+            })));
+        }
+        if body.record.key() != entry.key {
+            return Err(ApiError::NotSaved(NotSaved::Refused(SaveRefusal::Choice {
+                reason: "the chosen version is not of this conflict's record".to_owned(),
+            })));
+        }
+        entry
+            .candidates
+            .iter()
+            .any(|c| c.head == head || c.also.contains(&head))
+    } else {
+        true
+    };
     match body.record {
         Record::Verse {
             book,
@@ -758,7 +763,7 @@ fn edited_choice(
                 .nfc()
                 .collect();
             let old_words: String = words.nfc().collect();
-            if new_words == old_words {
+            if new_words == old_words && is_candidate {
                 Ok(Choice::Candidate { head })
             } else {
                 Ok(Choice::Values(vec![Record::Verse {
@@ -803,7 +808,7 @@ fn edited_choice(
                 )));
             }
             let old_value: String = value.nfc().collect();
-            if cleaned == old_value {
+            if cleaned == old_value && is_candidate {
                 Ok(Choice::Candidate { head })
             } else {
                 Ok(Choice::Values(vec![Record::Frame {

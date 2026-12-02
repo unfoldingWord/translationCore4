@@ -774,3 +774,70 @@ browserTest('j18_keep_all_while_editing_clears_edit_and_shows_no_orphan_editor',
     assert.equal(sent.length, 1);
   }, opts);
 });
+
+browserTest('j18_edit_survives_candidate_replacement_and_keeps_after_look_again', async () => {
+  await withApp(async ({ page, env }) => {
+    const MINE_ONE = 'Pablo, mi versión inicial.';
+    const REPLACED = 'Pablo, reemplazo en vuelo.';
+    const FINAL = 'Pablo, mezcla tras relevo.';
+
+    await page.getByTestId(`share-${FOLDER}`).waitFor();
+    await openTitus(page);
+    await saveVerse(page, 1, MINE_ONE);
+    await backHome(page);
+
+    await teammatesSynced(page, env);
+    await toast(page).getByTestId('sync-review').click();
+    await review(page).waitFor();
+    await versions(page).nth(2).waitFor();
+    assert.equal(await versions(page).first().getAttribute('data-owner'), 'mine');
+
+    const at = await scope(env);
+    const chapters = await env.call('editor/chapters', { at, book: 'TIT' });
+    const v1Token = chapters.chapters[0].verses.find((v) => v.key === '1').words.token;
+    const beforeList = (await env.call('conflicts/list', { at, tab: 'text' })).entries.value;
+    const record = beforeList[0].record;
+    const oldConflict = beforeList[0].conflict;
+
+    await page.getByTestId('conflict-edit').first().click();
+    const field = page.getByTestId('conflict-edit-field');
+    await field.waitFor();
+    await field.fill(FINAL);
+
+    // Replace the provisional Mine head on the same verse while ONE and TWO stay in conflict.
+    await env.call('editor/saveVerse', {
+      at,
+      request: newRequestId(),
+      shown: v1Token,
+      words: REPLACED,
+    });
+    await page.locator('[data-testid="conflict-text"]', { hasText: REPLACED }).waitFor({ timeout: 30_000 });
+    assert.equal(await field.inputValue(), FINAL);
+    assert.equal(await page.locator('[data-testid="conflict-text"]', { hasText: TWO }).count(), 1);
+    assert.equal(await page.locator('[data-testid="conflict-text"]', { hasText: ONE }).count(), 1);
+
+    // First Keep sends the tokens from when the editor opened -> LookAgain, draft stays put.
+    const sent = resolutions(page);
+    await page.getByTestId('conflict-edit-keep').click();
+    await page.getByTestId('conflict-error').waitFor();
+    assert.equal(await field.inputValue(), FINAL);
+
+    // Second Keep sends the refreshed conflict id/tokens and settles on FINAL.
+    await page.getByTestId('conflict-edit-keep').click();
+    await page.getByTestId('conflict-none').waitFor({ timeout: 30_000 });
+    assert.equal(sent.length, 2);
+    assert.notEqual(sent[1].conflict, oldConflict);
+    assert.equal(sent[1].choice.type, 'edited');
+
+    const afterHistory = (await env.call('conflicts/history', { at, record })).versions;
+    assert.equal(afterHistory[0].cause, 'kept');
+    assert.deepEqual(afterHistory[0].version.value, { type: 'text', value: FINAL });
+    assert.ok(afterHistory.some((v) => v.version.value.value === REPLACED));
+    assert.ok(afterHistory.some((v) => v.version.value.value === ONE));
+    assert.ok(afterHistory.some((v) => v.version.value.value === TWO));
+
+    await page.getByTestId('conflict-back').click();
+    await review(page).waitFor({ state: 'detached' });
+    await page.getByText(FINAL).first().waitFor();
+  }, opts);
+});

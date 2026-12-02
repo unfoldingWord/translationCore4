@@ -906,15 +906,53 @@ fn an_edit_whose_version_a_sync_replaced_has_no_card_and_draws_on_its_own() {
         initial: "Pablo".into(),
         text: "Pablo, siervo".into(),
     };
+    assert!(!edit.is_orphan(Some(&entries[0])));
+    assert!(edit.is_orphan(None), "the conflict left the list");
+    assert!(edit.is_orphan(Some(&entries[1])), "another record is shown");
     assert!(!edit.has_no_card(Some(&entries[0])), "its card is shown");
     assert!(edit.has_no_card(None), "the conflict left the list");
-    assert!(edit.has_no_card(Some(&entries[1])), "another record is shown");
+    assert!(
+        edit.has_no_card(Some(&entries[1])),
+        "another record is shown"
+    );
 
     let b2 = vec![
         version('c', person(Who::Teammate(2))),
         version('a', person(Who::Mine)),
     ];
-    let replaced = entry('1', 1, 0, b2);
+    let mut replaced = entry('1', 1, 0, b2);
+    replaced.conflict = entries[1].conflict.clone();
     assert_eq!(replaced.record, edit.record);
+    assert!(
+        !edit.is_orphan(Some(&replaced)),
+        "same record stays in conflict beside the replaced draft"
+    );
     assert!(edit.has_no_card(Some(&replaced)), "B was replaced by B2");
+
+    // Unchanged text collapses to Candidate while live, and switches to Edited once LookAgain
+    // marks the edit stale and the original candidate is no longer on the live card.
+    let mut unchanged = VersionEdit {
+        text: "Pablo".into(),
+        ..edit.clone()
+    };
+    assert!(matches!(
+        unchanged.keep_choice_for(Some(&entries[0])),
+        KeepChoice::Candidate { .. }
+    ));
+    unchanged.tokens = SeenTokens::NeedsRefresh(Vec::new());
+    assert!(matches!(
+        unchanged.keep_choice_for(Some(&entries[0])),
+        KeepChoice::Candidate { .. }
+    ));
+    assert!(matches!(
+        unchanged.keep_choice_for(Some(&replaced)),
+        KeepChoice::Edited { .. }
+    ));
+
+    // ReviewState::shown stays on `edit.record` even if a sync changes its ConflictId and shifts
+    // its index.
+    let mut state = ReviewState::at(ReviewTab::Text, Some(edit.conflict.clone()));
+    state.start_edit(edit);
+    let shifted = vec![entries[1].clone(), replaced.clone()];
+    assert_eq!(state.shown(&shifted), Some(1));
 }

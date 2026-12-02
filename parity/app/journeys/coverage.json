@@ -445,6 +445,7 @@
           "j18_edit_a_verse_version_before_keeping_it_with_keyboard_cancel_leave_and_sync_refusal",
           "j18_edit_a_story_frame_version_before_keeping_it",
           "j18_keep_all_while_editing_clears_edit_and_shows_no_orphan_editor",
+          "j18_edit_survives_candidate_replacement_and_keeps_after_look_again",
           "C7a. With two verses in conflict, Keep all of Teammate 1’s keeps their version in both with one request however often it is pressed, and says how many were left"
         ]
       }

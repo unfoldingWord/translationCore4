@@ -310,7 +310,7 @@ impl Actions {
         else {
             return;
         };
-        let choice = edit.keep_choice();
+        let choice = edit.keep_choice_for(current.as_ref().map(|(e, _)| e));
         let (conflict, review, position) = match &edit.tokens {
             SeenTokens::AtOpen(tokens) => (
                 edit.conflict.clone(),

@@ -73,16 +73,36 @@ impl VersionEdit {
     /// version" (`Candidate`), while changed text sends `Edited`.
     #[must_use]
     pub fn keep_choice(&self) -> KeepChoice {
-        if self.is_dirty() {
+        self.keep_choice_for(None)
+    }
+
+    /// Choice for this edit against `current` (if known): once a sync replaced the opened
+    /// version after `LookAgain`, an unchanged edit also sends `Edited` (`Choice::Values`)
+    /// because its original `from` is no longer a live candidate of the conflict.
+    #[must_use]
+    pub fn keep_choice_for(&self, current: Option<&ConflictEntry>) -> KeepChoice {
+        let keep_as_candidate = !self.is_dirty()
+            && match self.tokens {
+                SeenTokens::AtOpen(_) => true,
+                SeenTokens::NeedsRefresh(_) => !self.has_no_card(current),
+            };
+        if keep_as_candidate {
+            KeepChoice::Candidate {
+                change: self.version.change.clone(),
+            }
+        } else {
             KeepChoice::Edited {
                 from: self.version.change.clone(),
                 text: self.text.clone(),
             }
-        } else {
-            KeepChoice::Candidate {
-                change: self.version.change.clone(),
-            }
         }
+    }
+
+    /// True when the record being edited is no longer shown at all (the conflict left the list
+    /// or navigation moved to another record).
+    #[must_use]
+    pub fn is_orphan(&self, shown: Option<&ConflictEntry>) -> bool {
+        shown.is_none_or(|entry| entry.record != self.record)
     }
 
     /// True when `shown` draws no card for this edit: nothing is shown, another record is, or
@@ -90,10 +110,13 @@ impl VersionEdit {
     /// editor is then drawn on its own so the typed text, Cancel and Keep stay on screen.
     #[must_use]
     pub fn has_no_card(&self, shown: Option<&ConflictEntry>) -> bool {
-        shown.is_none_or(|entry| {
-            entry.record != self.record
-                || entry.versions.iter().all(|v| v.change != self.version.change)
-        })
+        self.is_orphan(shown)
+            || shown.is_some_and(|entry| {
+                entry
+                    .versions
+                    .iter()
+                    .all(|v| v.change != self.version.change)
+            })
     }
 }
 
@@ -509,8 +532,9 @@ impl ReviewState {
         }
     }
 
-    /// The index of the conflict shown among `entries`: the one asked for, else the one at
-    /// its last place, else the first. `None` when the tab lists nothing.
+    /// The index of the conflict shown among `entries`: the one asked for, else an open edit's
+    /// record (if a sync changed its `ConflictId`), else the one at its last place, else the
+    /// first. `None` when the tab lists nothing.
     pub fn shown(&self, entries: &[ConflictEntry]) -> Option<usize> {
         if entries.is_empty() {
             return None;
@@ -518,7 +542,11 @@ impl ReviewState {
         let at = self
             .conflict
             .as_ref()
-            .and_then(|c| entries.iter().position(|e| &e.conflict == c));
+            .and_then(|c| entries.iter().position(|e| &e.conflict == c))
+            .or_else(|| {
+                self.editing()
+                    .and_then(|edit| entries.iter().position(|e| e.record == edit.record))
+            });
         Some(at.unwrap_or_else(|| self.position.min(entries.len() - 1)))
     }
 
