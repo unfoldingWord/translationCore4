@@ -157,6 +157,7 @@ const BRIDGE = Object.freeze({
   platform: { kind: 'value' },
   printPdf: { kind: 'invoke', channel: 'shell:printPdf', handle: printPdf },
   setCanClose: { kind: 'send', channel: 'shell:setCanClose', handle: (ctx, _e, clean) => ctx.setCanClose(clean === true) },
+  setSaveTitle: { kind: 'send', channel: 'shell:setSaveTitle', handle: (ctx, _e, title) => ctx.setSaveTitle(lib.saveTitle(title)) },
   takeBuffered: { kind: 'invoke', channel: 'shell:takeBuffered', handle: (ctx) => ctx.mirrorTake() },
 });
 

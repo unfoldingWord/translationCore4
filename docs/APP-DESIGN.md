@@ -1965,7 +1965,9 @@ in Chromium against the real `tc4`, with the request filter of AD11
 `onCloseRequested(fn)`, `onDownloadDone(fn)`, `feedbackSend(report)` (the owner's answer to Q-2:
 the UI asks the internet question with `net.ask.feedback` first, and the main script reads
 `net/state` with the token before it sends, answering tC4's `offline` reason while the switch is
-off), `bufferChanged(entry)` and `takeBuffered()` (the draft mirror, AD21), `platform`. Without the
+off), `bufferChanged(entry)` and `takeBuffered()` (the draft mirror, AD21), `platform`,
+`setSaveTitle(title)` (the title of a download's Save dialog: the page sends it in the shown
+language at start and on every change of language, #1098). Without the
 bridge (dev, Playwright) the features degrade as tC4's do in a browser: no PDF item, Feedback
 says it was not sent (`tC4:src/state.jsx:4143-4167`), and the buffer lives only in
 `localStorage`. Playwright injects a stub with `addInitScript` where a journey needs a folder, a

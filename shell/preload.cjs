@@ -48,5 +48,6 @@ contextBridge.exposeInMainWorld('tc4Shell', {
   platform: process.platform,
   printPdf: invoke('shell:printPdf'),
   setCanClose: send('shell:setCanClose'),
+  setSaveTitle: send('shell:setSaveTitle'),
   takeBuffered: invoke('shell:takeBuffered'),
 });

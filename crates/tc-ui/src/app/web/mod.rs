@@ -614,6 +614,10 @@ async fn boot(base: &str, busy: &Rc<api::Busy>, after: Option<CrashMarker>) -> R
                 home: t(keys::app::BACK_TO_HOME, &[]),
             });
         });
+        // So does the title of the shell's Save dialog for a download (#1098).
+        leptos::prelude::Effect::new(move |_| {
+            bridge::set_save_title(&t(keys::export::SAVE_DIALOG_TITLE, &[]));
+        });
         keep_held(provided.state());
         page(after.clone(), probe)
     });

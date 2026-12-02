@@ -397,6 +397,14 @@ function contextMenuTemplate(params) {
   ];
 }
 
+// The title of a download's Save dialog: the page's words in the app language (#1098), else
+// en.json's `export.saveDialogTitle` (lib.test.cjs holds the two equal). Never empty: Windows
+// titles an untitled one with the download's internal address (#833.2).
+function saveTitle(value) {
+  const title = typeof value === 'string' ? value.trim() : '';
+  return title || 'Save file';
+}
+
 // The start-error page: what tc4 said, in the words of prepare.html's failure.
 function startErrorPage(reason) {
   const escape = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -443,6 +451,7 @@ module.exports = {
   parseArgs,
   redact,
   sameOrigin,
+  saveTitle,
   serveArgs,
   startErrorPage,
   titleBarOverlay,
