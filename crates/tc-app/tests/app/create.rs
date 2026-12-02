@@ -817,12 +817,33 @@ async fn a_blank_book_is_seeded_from_the_pinned_literal_pane() {
     std::fs::create_dir_all(dir.path().join("app-data/uploads")).unwrap();
     tc_app::backend::scenario::install_resources_into(&dir.path().join("app-data"), &resources)
         .unwrap();
+    // A new project pins the bundled ULT, which the sample (tC4's v91 copies) does not hold: the
+    // app seeds it from the installer's bundle, as it does on a translator's computer.
+    let bundle = super::seed::bundle_build::build_once_per_run(
+        &std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")),
+        "create-bundle-ult",
+        &super::common::repo_root().join("bundle/en"),
+        &|pin| pin.repo.name().as_str() == "en_ult",
+        1,
+    )
+    .unwrap_or_else(|e| panic!("the bundle could not be built: {e}"));
     let world = store_world();
     let store = Arc::new(CountingStore::new(SharedStore(world.store())));
-    let t = TestApp::start_with(dir.path(), &Parts::new(), |_, deps| {
+    let t = TestApp::start_with(dir.path(), &Parts::new(), |config, deps| {
+        config.bundle = Some(bundle);
         deps.store = StoreChoice::Given(store.clone());
     })
     .await;
+    for waited in 0.. {
+        if !matches!(t.app.startup(), tc_api::event::StartupState::Preparing(_)) {
+            break;
+        }
+        assert!(
+            waited < 12_000,
+            "the bundled ULT is still seeding after a minute"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
     let project = post(&t.app, &bible(1, kanuri())).await.unwrap().project;
     post(
         &t.app,

@@ -1,6 +1,6 @@
 // Writes, for the long parity run of crates/tc-usfm/tests/shown_text.rs
 // (`the_shown_text_is_what_tc4_reads_on_a_dump`), the text tC4 shows for every verse of every
-// book of the ULT v91 and UST v91 in bundle/en/: `verseText` of src/data/bookModel.js, run as
+// book of the ULT v92 and UST v92 in bundle/en/: `verseText` of src/data/bookModel.js, run as
 // gen-shown-text-vectors.mjs runs it, in the same file format (about 7 MB, not committed).
 //
 // Run from the repository root with a tC4 tree as gen-shown-text-vectors.mjs takes it:
@@ -42,7 +42,7 @@ const quiet = (f) => {
 };
 
 const cases = [];
-for (const archive of ["bundle/en/en_ult_v91.sb.zip", "bundle/en/en_ust_v91.sb.zip"]) {
+for (const archive of ["bundle/en/en_ult_v92.sb.zip", "bundle/en/en_ust_v92.sb.zip"]) {
   const entries = unzipSync(fs.readFileSync(archive), { filter: (f) => f.name.endsWith(".usfm") });
   for (const entry of Object.keys(entries).sort()) {
     const chapters = quiet(() => usfm.toJSON(strFromU8(entries[entry]))).chapters || {};

@@ -1,4 +1,4 @@
-//! The check lists tC4 derives from the v91 helps the app ships (`bundle/en/`), against
+//! The check lists tC4 derives from the v92 helps the app ships (`bundle/en/`), against
 //! `fixtures/check/psalms-vectors.json`: what tC4's own `deriveForProject` makes of them
 //! (`crates/tc-check/tools/gen-psalms-vectors.cjs` runs it). Psalms is compared check by
 //! check, in order, for a whole-book project, partial scopes and an `org` project; every
@@ -63,9 +63,9 @@ fn table(zip_name: &str, book: BookId) -> String {
     export(zip_name, |name| name == path).remove(0).1
 }
 
-/// The articles of the en_tw v91 pin, the gate tC4 applies to tW checks (#643).
+/// The articles of the en_tw v92 pin, the gate tC4 applies to tW checks (#643).
 fn tw_articles() -> BTreeSet<WordArticleId> {
-    let meta = export("en_tw_v91.sb.zip", |name| name == "en_tw/metadata.json");
+    let meta = export("en_tw_v92.sb.zip", |name| name == "en_tw/metadata.json");
     parse_burrito_metadata(&meta[0].1).unwrap().word_articles()
 }
 
@@ -91,8 +91,8 @@ impl Rows {
 
     fn psalms(tool: &str) -> Self {
         let zip = match tool {
-            "translationNotes" => "en_tn_v91.sb.zip",
-            _ => "en_twl_v91.sb.zip",
+            "translationNotes" => "en_tn_v92.sb.zip",
+            _ => "en_twl_v92.sb.zip",
         };
         Self::read(tool, BookId::Psalms, &table(zip, BookId::Psalms))
     }
@@ -236,8 +236,8 @@ fn every_book_s_check_list_matches_tc4() {
     let articles = tw_articles();
     let mut compared = 0;
     for (tool, zip) in [
-        ("translationNotes", "en_tn_v91.sb.zip"),
-        ("translationWords", "en_twl_v91.sb.zip"),
+        ("translationNotes", "en_tn_v92.sb.zip"),
+        ("translationWords", "en_twl_v92.sb.zip"),
     ] {
         for (book, text) in tables(zip) {
             let expected = &vectors["books"][tool][book.code()];
@@ -298,5 +298,6 @@ fn every_book_s_check_list_matches_tc4() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 118);
+    // The 61 books of en_tn v92 and of en_twl v92.
+    assert_eq!(compared, 122);
 }

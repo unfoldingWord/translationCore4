@@ -9,7 +9,7 @@
 //
 // A row is every TSV line after the header whose Reference is `<chapter>:<verse>` in
 // digits, whose quote cell (tN `Quote`, TWL `OrigWords`) is not empty, and whose verse
-// usfm-js finds in the ULT. Inputs: the en_ult, en_tn and en_twl v91 exports in
+// usfm-js finds in the ULT. Inputs: the en_ult, en_tn and en_twl v92 exports in
 // bundle/en (Genesis and Psalms), and for Titus the ULT v89 and en_tn v91 that the parity
 // baseline shows (fixtures/tc4/test-fixtures).
 //
@@ -81,9 +81,9 @@ const read = (source) => {
   return strFromU8(zips[file][entry]);
 };
 
-const ULT = "bundle/en/en_ult_v91.sb.zip";
-const TN = "bundle/en/en_tn_v91.sb.zip";
-const TWL = "bundle/en/en_twl_v91.sb.zip";
+const ULT = "bundle/en/en_ult_v92.sb.zip";
+const TN = "bundle/en/en_tn_v92.sb.zip";
+const TWL = "bundle/en/en_twl_v92.sb.zip";
 const specs = [
   { book: "GEN", helps: "tn", ult: `${ULT}:en_ult/ingredients/GEN.usfm`, tsv: `${TN}:en_tn/ingredients/GEN.tsv` },
   { book: "GEN", helps: "twl", ult: `${ULT}:en_ult/ingredients/GEN.usfm`, tsv: `${TWL}:en_twl/ingredients/GEN.tsv` },

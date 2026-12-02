@@ -901,8 +901,9 @@ fn resources_schema_1_migrates_to_two_language_sets() {
     );
     let links = &projected["languageSets"]["primary"]["translationWordsLinks"];
     assert_eq!(links["repoPath"], "git.door43.org/unfoldingWord/en_twl");
-    assert_eq!(links["version"], "v91");
-    assert_eq!(links["sha"], "7cbb3419f79780ce84b92ad7d42bd476cc5d8a64");
+    // The bundled en_twl (D97 ruling 7).
+    assert_eq!(links["version"], "v92");
+    assert_eq!(links["sha"], "68117105d1c155d97e648ccdcdd8a70e9280bf11");
     assert_eq!(links["flavor"], "parascriptural/x-bcvarticles");
     // Everything else of the set, and the other groups, as the file had them.
     for (slot, pin) in v2["languageSets"]["fallback"].as_object().unwrap() {

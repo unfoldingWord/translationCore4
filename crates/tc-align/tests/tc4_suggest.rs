@@ -640,7 +640,7 @@ fn memory_trained_on_nfc_records_suggests_for_raw_source_words() {
     use unicode_normalization::UnicodeNormalization;
     // tC4 4.0 stores Hebrew source words in NFC; the pinned UHB, and the ULT's alignments
     // made against it, write them otherwise.
-    let raw = bundle_entry("en_ult_v91.sb.zip", "en_ult/ingredients/JON.usfm");
+    let raw = bundle_entry("en_ult_v92.sb.zip", "en_ult/ingredients/JON.usfm");
     let jonah: Vec<(String, String)> = codec_verses(&raw)
         .into_iter()
         .filter(|(r, _)| r.starts_with("1:"))
