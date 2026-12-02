@@ -323,7 +323,7 @@ h.shellTest('download_save_dialog_has_a_readable_title', async () => {
         link.remove();
       });
       await h.until('the download dialog options', async () => (await app.evaluate(() => globalThis.__downloadSaveTitles.length)) > before, 30000);
-      return app.evaluate((i) => globalThis.__downloadSaveTitles[i], before);
+      return app.evaluate((_electron, i) => globalThis.__downloadSaveTitles[i], before);
     };
 
     // Loaded again, so the page's first send comes after the recorder.
