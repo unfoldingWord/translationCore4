@@ -3,7 +3,7 @@
 The desktop app's main process: it keeps one running copy, starts and supervises `tc4`, gives
 the browser's own requests the token, mirrors typed text to `drafts-buffer.log`, asks before
 closing over unsaved text, and answers `window.tc4Shell`. The interface is
-`docs/contracts/SHELL.md` version 1.
+`docs/contracts/SHELL.md` version 2.
 
 | File | What |
 |---|---|

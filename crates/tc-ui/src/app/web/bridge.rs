@@ -20,6 +20,9 @@
 //!   `refused`, as in tC4 (`tC4:src/state.jsx:4155-4161`).
 //! - `onDownloadDone(fn)`: the shell calls `fn({state, filename})` when a download's save dialog
 //!   closes (`completed`, `interrupted`, `cancelled`) and answers a remover.
+//! - `setSaveTitle(title)`: the title of a download's Save dialog, in the app language (#1098).
+//!   Fire and forget; the shell keeps the last one, and "Save file" before the first and in
+//!   place of an empty one.
 //! - `printPdf(url): Promise<{ok: true, file} | {ok: false, reason: 'cancelled' | 'failed' |
 //!   'refused'}>`: the shell prints the app's own `/print/<job>` page at `url` to a PDF, names it
 //!   from the page's `<title>` and saves it; it never rejects.
@@ -213,6 +216,13 @@ pub(crate) fn on_download_done(listener: impl Fn(DownloadDone) + 'static) {
         }
         // A shell that answers no remover keeps calling the listener, so it must outlive the view.
         None => closure.forget(),
+    }
+}
+
+/// Gives the shell the title of a download's Save dialog. Without the shell, nothing.
+pub(super) fn set_save_title(title: &str) {
+    if let Some((shell, function)) = method("setSaveTitle") {
+        let _ = function.call1(&shell, &JsValue::from_str(title));
     }
 }
 
