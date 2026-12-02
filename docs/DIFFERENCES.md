@@ -644,3 +644,11 @@ ops log, `recoverySettled`, `unreadableSettings` and the sync generation. STORAG
 give the same outcomes, and STORAGE §9.9 keeps saves flowing while a sync runs. tC4 can
 leave a torn `metadata.json` (tC4 RISKS #13). The rebuild cannot, because it writes every
 file atomically (STORAGE L18).
+
+- In Import, Update a book from USFM and Open a project from Door43, any refusal or damaged
+  panel that prints a support code labels it "Support code: {code}" (#833.3). tC4 4.0 prints
+  the raw code unlabelled (`d25b7871:src/views/modals/Import.jsx`, `OpenFromDoor43.jsx`).
+- The desktop shell's Save dialog for `<a download>` exports sets the title "Save file" so
+  Windows does not show the loopback download URL, and the text-field right-click menu
+  includes Select all (#833.2, #833.4). tC4 4.0 leaves the download dialog untitled and its
+  text menu without Select all (`d25b7871:scripts/desktop-main.cjs`).
