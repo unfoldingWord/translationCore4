@@ -21,7 +21,8 @@
 //! - `onDownloadDone(fn)`: the shell calls `fn({state, filename})` when a download's save dialog
 //!   closes (`completed`, `interrupted`, `cancelled`) and answers a remover.
 //! - `setSaveTitle(title)`: the title of a download's Save dialog, in the app language (#1098).
-//!   Fire and forget; the shell keeps the last one, and "Save file" until the first.
+//!   Fire and forget; the shell keeps the last one, and "Save file" before the first and in
+//!   place of an empty one.
 //! - `printPdf(url): Promise<{ok: true, file} | {ok: false, reason: 'cancelled' | 'failed' |
 //!   'refused'}>`: the shell prints the app's own `/print/<job>` page at `url` to a PDF, names it
 //!   from the page's `<title>` and saves it; it never rejects.

@@ -295,8 +295,8 @@ const rebuildCatalog = (id) => JSON.parse(fs.readFileSync(path.join(h.REPO, 'cra
 const saveTitleIn = (id) => rebuildCatalog(id)[SAVE_TITLE_KEY] ?? rebuildCatalog('en')[SAVE_TITLE_KEY];
 
 // #833.2, #1098: the title is never the download's internal address, and it follows the app
-// language with no restart. While the Arabic text is pending it equals the English, so the test
-// also counts what the page sends: once when it starts, and again when the language changes.
+// language with no restart. A pending translation equals the English, so the test also counts
+// what the page sends: once when it starts, and again when the language changes.
 h.shellTest('download_save_dialog_has_a_readable_title', async () => {
   const dir = h.appDataDir('download-title');
   const app = await h.launch(dir);
@@ -312,7 +312,6 @@ h.shellTest('download_save_dialog_has_a_readable_title', async () => {
       });
     });
     const sent = () => app.evaluate(() => globalThis.__sentSaveTitles);
-    // A download from the page, and the title its Save dialog was given.
     const titleOfADownload = async () => {
       const before = await app.evaluate(() => globalThis.__downloadSaveTitles.length);
       await page.evaluate(() => {
@@ -335,7 +334,8 @@ h.shellTest('download_save_dialog_has_a_readable_title', async () => {
     assert.equal(await titleOfADownload(), saveTitleIn('en'));
     const sentBefore = (await sent()).length;
 
-    // The App language dialog, as a person uses it.
+    // Through the App language dialog, not the API and a reload, so the page must follow a
+    // change while it runs.
     await page.getByTestId('account-menu').click();
     await page.getByTestId('account-menu-panel').waitFor();
     await page.getByTestId('account-language').click();
