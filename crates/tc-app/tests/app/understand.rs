@@ -636,3 +636,175 @@ async fn opening_a_project_moves_its_card_to_the_top() {
     ended(&t.app, job).await;
     assert_eq!(order(ok(&t.app, &List {}).await)[0], last);
 }
+
+fn dcs_zip(
+    repo: &str,
+    pin: &tc_resources::ResourcePin,
+    meta_bytes: &[u8],
+    tit_bytes: &[u8],
+) -> Vec<u8> {
+    use std::io::Write;
+    let mut meta: serde_json::Value = serde_json::from_slice(meta_bytes).unwrap();
+    let dcs = meta["identification"]["primary"]["dcs"]
+        .as_object_mut()
+        .unwrap();
+    let mut id_entry = dcs.values().next().unwrap().clone();
+    id_entry["revision"] = pin.sha.to_hex().into();
+    dcs.clear();
+    dcs.insert(repo.to_owned(), id_entry);
+    let meta_vec = serde_json::to_vec(&meta).unwrap();
+    let name = repo.rsplit('/').next().unwrap();
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    for (rel, bytes) in [
+        ("metadata.json", meta_vec.as_slice()),
+        ("ingredients/TIT.usfm", tit_bytes),
+    ] {
+        writer.start_file(format!("{name}/{rel}"), options).unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+fn gateway_without_ts_state(scheme: StandardScheme) -> (ScenarioState, Vec<u8>, Vec<u8>) {
+    let base = scenario("en-pins");
+    let ult_meta = base.files()["repos/_local_/_sideloaded_/en_ult/metadata.json"].clone();
+    let ult_tit = base.files()["repos/_local_/_sideloaded_/en_ult/ingredients/TIT.usfm"].clone();
+    let plain_tit = String::from_utf8(ult_tit.clone())
+        .unwrap()
+        .replace("\\ts\\*", "")
+        .into_bytes();
+    let glt_sha = "1111111111111111111111111111111111111111";
+    let mut glt_meta: serde_json::Value = serde_json::from_slice(&ult_meta).unwrap();
+    let dcs = glt_meta["identification"]["primary"]["dcs"]
+        .as_object_mut()
+        .unwrap();
+    let mut id_entry = dcs.values().next().unwrap().clone();
+    id_entry["revision"] = serde_json::json!(glt_sha);
+    dcs.clear();
+    dcs.insert("es-419_gl/es-419_glt".to_owned(), id_entry);
+    let ing = &mut glt_meta["ingredients"]["ingredients/TIT.usfm"];
+    ing["size"] = serde_json::json!(plain_tit.len());
+    ing["checksum"]["md5"] = serde_json::json!(tc_core::Md5::of(&plain_tit).to_hex());
+    let glt_meta_bytes = serde_json::to_vec_pretty(&glt_meta).unwrap();
+
+    let mut files: Vec<(String, Vec<u8>)> = base
+        .files()
+        .iter()
+        .filter(|(path, _)| !path.starts_with("repos/_local_/_sideloaded_/en_ult/"))
+        .map(|(path, bytes)| {
+            if path.ends_with("sample_burrito/ingredients/vrs.json") {
+                (path.clone(), scheme.json().as_bytes().to_vec())
+            } else if path == "client_settings/uw-tc4.json" {
+                let mut records: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+                let map = records["installedResources"].as_object_mut().unwrap();
+                map.remove("_local_/_sideloaded_/en_ult");
+                map.insert(
+                    "_local_/_sideloaded_/es-419_glt".to_owned(),
+                    serde_json::json!({
+                        "repoPath": "git.door43.org/es-419_gl/es-419_glt",
+                        "version": "v66",
+                        "sha": glt_sha,
+                        "flavor": "scripture/textTranslation",
+                    }),
+                );
+                (path.clone(), serde_json::to_vec_pretty(&records).unwrap())
+            } else if path.ends_with("sample_burrito/ingredients/checking/resources.json") {
+                let mut res: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+                res["extraScripture"][0] = serde_json::json!({
+                    "id": "glt",
+                    "repoPath": "git.door43.org/es-419_gl/es-419_glt",
+                    "version": "v66",
+                    "sha": glt_sha,
+                    "flavor": "scripture/textTranslation",
+                });
+                (path.clone(), serde_json::to_vec_pretty(&res).unwrap())
+            } else {
+                (path.clone(), bytes.clone())
+            }
+        })
+        .collect();
+    files.push((
+        "repos/_local_/_sideloaded_/es-419_glt/metadata.json".to_owned(),
+        glt_meta_bytes,
+    ));
+    files.push((
+        "repos/_local_/_sideloaded_/es-419_glt/ingredients/TIT.usfm".to_owned(),
+        plain_tit,
+    ));
+    (ScenarioState::from_files(files).unwrap(), ult_meta, ult_tit)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sources_returns_english_ult_fallback_sections_when_installed_and_same_numbering() {
+    let (state, ult_meta, ult_tit) = gateway_without_ts_state(StandardScheme::Eng);
+    // 1. With pinned English ULT installed: fallback_sections matches English ULT (#1050 AC1).
+    let (_dir, t) = start_over(&state).await;
+    let store =
+        tc_resources::ResourceStore::open(t.app_data.join(tc_app::RESOURCES_FOLDER)).unwrap();
+    let (bundled_ult, _) = tc_resources::suite::english_bibles();
+    let zip = dcs_zip("unfoldingWord/en_ult", bundled_ult, &ult_meta, &ult_tit);
+    tc_resources::install_dcs_zip(&store, bundled_ult, &zip, 1 << 30).unwrap();
+    let session_at = at(&t).await;
+    let sources = ok(
+        &t.app,
+        &Sources {
+            at: session_at,
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    let PaneText::Ready(glt) = &sources.panes[0].text else {
+        panic!("{:?}", sources.panes[0].text)
+    };
+    assert_eq!(
+        glt.sections,
+        vec![1],
+        "gateway pane itself marks no \\ts\\*"
+    );
+    assert_eq!(
+        sources.fallback_sections,
+        vec![1, 4, 6, 8, 10, 12, 15],
+        "fallback_sections matches pinned English ULT"
+    );
+
+    // 2. Without pinned English ULT installed: fallback_sections is empty (#1050 AC6).
+    let (_dir_no_ult, t_no_ult) = start_over(&state).await;
+    let at_no_ult = at(&t_no_ult).await;
+    let sources_no_ult = ok(
+        &t_no_ult.app,
+        &Sources {
+            at: at_no_ult,
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    assert!(
+        sources_no_ult.fallback_sections.is_empty(),
+        "without English ULT installed, fallback_sections is empty"
+    );
+
+    // 3. In another versification, fallback_sections is empty even when English ULT is installed (#118, AC4).
+    let (rsc_state, ult_meta, ult_tit) = gateway_without_ts_state(StandardScheme::Rsc);
+    let (_dir_rsc, t_rsc) = start_over(&rsc_state).await;
+    let store_rsc =
+        tc_resources::ResourceStore::open(t_rsc.app_data.join(tc_app::RESOURCES_FOLDER)).unwrap();
+    let zip_rsc = dcs_zip("unfoldingWord/en_ult", bundled_ult, &ult_meta, &ult_tit);
+    tc_resources::install_dcs_zip(&store_rsc, bundled_ult, &zip_rsc, 1 << 30).unwrap();
+    let at_rsc = at(&t_rsc).await;
+    let sources_rsc = ok(
+        &t_rsc.app,
+        &Sources {
+            at: at_rsc,
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    assert!(
+        sources_rsc.fallback_sections.is_empty(),
+        "cross-frame project gets no fallback sections"
+    );
+}
