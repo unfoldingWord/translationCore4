@@ -1,4 +1,4 @@
-//! The shell contract (`docs/contracts/SHELL.md` v1): the page and the Electronite shell reduce
+//! The shell contract (`docs/contracts/SHELL.md` v2): the page and the Electronite shell reduce
 //! `drafts-buffer.log` by the same rules, and the page calls only bridge members the contract
 //! names. The shell's own tests read the same vectors file.
 
@@ -74,7 +74,7 @@ fn names_in(path: &str, pattern: &str) -> BTreeSet<String> {
 #[test]
 fn the_bridge_members_the_page_uses_match_the_shell_contract() {
     let file = read_json(&format!("{ROOT}/docs/contracts/shell-bridge.json"));
-    assert_eq!(file["version"], 1, "INT-7: the bridge names are version 1");
+    assert_eq!(file["version"], 2, "INT-7: the bridge names are version 2");
     let methods: BTreeSet<String> = strings(&file["methods"]).into_iter().collect();
     let called: BTreeSet<String> = strings(&file["calledByThePage"]).into_iter().collect();
 
