@@ -11,14 +11,81 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 use tc_api::align::{
-    AlignEdit, AlignPlace, AlignSave, AlignerView, BankClick, BankSelection, Edit, IndexItem,
-    RailState, Word,
+    AlignEdit, AlignPlace, AlignSave, AlignerView, BankClick, BankSelection, Blocked, Edit,
+    IndexItem, RailState, Word,
 };
 use tc_api::event::{ChangeCause, Event, SessionEvent};
 use tc_api::query::QueryKey;
 use tc_core::BookId;
 
 use crate::app::client::CallError;
+
+/// The aligner of the screen (tC4 `s.alignSession`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Screen {
+    /// "Opening the alignment…".
+    Loading,
+    /// Saving and closing the verse before returning to the tools list (#854).
+    Closing,
+    Ready(Box<AlignerView>),
+    /// Switching to another verse: the preceding verse stays visible while queued edits drain
+    /// and the next verse opens, with editing controls off so no click reaches the wrong verse (#1066).
+    Switching(Box<AlignerView>),
+    /// There is nothing to align here; the screen says why (tC4's `unavailable`).
+    Blocked(Blocked),
+    /// The open failed: its reason, with a Retry (tC4's `error`).
+    Failed(String),
+}
+
+impl Screen {
+    #[must_use]
+    pub fn view(&self) -> Option<&AlignerView> {
+        match self {
+            Self::Ready(view) | Self::Switching(view) => Some(view),
+            Self::Loading | Self::Closing | Self::Blocked(_) | Self::Failed(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn is_switching(&self) -> bool {
+        matches!(self, Self::Switching(_))
+    }
+
+    #[must_use]
+    pub fn can_edit(&self) -> bool {
+        matches!(self, Self::Ready(_))
+    }
+
+    /// Keeps the open verse visible while switching away, refusing new edits on it.
+    #[must_use]
+    pub fn begin_switch(self) -> Self {
+        match self {
+            Self::Ready(view) | Self::Switching(view) => Self::Switching(view),
+            other => other,
+        }
+    }
+
+    /// Applies an edit reply without ending a switch that is waiting for the queue to drain.
+    #[must_use]
+    pub fn apply_edit(self, view: AlignerView) -> Self {
+        match self {
+            Self::Switching(_) => Self::Switching(Box::new(view)),
+            _ => Self::Ready(Box::new(view)),
+        }
+    }
+
+    /// Ends an aborted switch (for example after a draining edit failed), restoring the held verse.
+    #[must_use]
+    pub fn cancel_switch(self) -> (Self, Option<AlignPlace>) {
+        match self {
+            Self::Switching(view) => {
+                let place = view.place;
+                (Self::Ready(view), Some(place))
+            }
+            other => (other, None),
+        }
+    }
+}
 
 /// tC4's `mode`: the gateway lens or the original-language words (`align-mode-gw`, `-orig`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -939,5 +1006,90 @@ mod tests {
         let actions = [0, 0, 1, 2, 3, 3];
         assert!(conservation(&actions, false));
         assert!(!conservation(&actions, true));
+    }
+
+    fn sample_view(chapter: u16, verse: u16, seq: u64) -> AlignerView {
+        use tc_api::align::{Freshness, SuggestStatus, SuggestView, Testament};
+        use tc_api::ids::AlignerId;
+        use tc_api::shown::Direction;
+
+        AlignerView {
+            aligner: AlignerId::new(1),
+            seq,
+            place: place(chapter, verse),
+            testament: Testament::Nt,
+            target_dir: Direction::Ltr,
+            orig_dir: Direction::Ltr,
+            original: "Παῦλος".into(),
+            gateway: None,
+            gateway_pane: None,
+            gateway_abbreviation: None,
+            bank: vec![],
+            selection: BankSelection::None,
+            cards: vec![],
+            placed: seq as u32,
+            total: 10,
+            done: false,
+            mark_refused: false,
+            suggest: SuggestView {
+                on: false,
+                status: SuggestStatus::Off,
+                asked: false,
+                standing: 0,
+                suggesting: false,
+            },
+            freshness: Freshness::Current,
+            dropped: vec![],
+            status: RailStatus {
+                state: RailState::Todo,
+                placed: seq as u32,
+                total: 10,
+            },
+            save: AlignSave::Saved,
+            marker: None,
+            history: None,
+        }
+    }
+
+    #[test]
+    fn switching_verses_retains_the_open_view_and_disables_new_edits() {
+        let ready = Screen::Ready(Box::new(sample_view(1, 1, 1)));
+        assert!(ready.can_edit());
+        assert!(!ready.is_switching());
+
+        let switching = ready.begin_switch();
+        assert!(switching.is_switching());
+        assert!(!switching.can_edit());
+        assert_eq!(switching.view().map(|v| v.place), Some(place(1, 1)));
+
+        let still_switching = switching.begin_switch();
+        assert!(still_switching.is_switching());
+        assert!(!still_switching.can_edit());
+        assert_eq!(still_switching.view().map(|v| v.place), Some(place(1, 1)));
+    }
+
+    #[test]
+    fn draining_edits_during_a_switch_updates_the_retained_view_without_reenabling_edits() {
+        let switching = Screen::Ready(Box::new(sample_view(1, 1, 1))).begin_switch();
+        let updated = switching.apply_edit(sample_view(1, 1, 2));
+        assert!(updated.is_switching());
+        assert!(!updated.can_edit());
+        assert_eq!(updated.view().map(|v| v.seq), Some(2));
+
+        let ready = Screen::Ready(Box::new(sample_view(1, 1, 1)));
+        let edited = ready.apply_edit(sample_view(1, 1, 2));
+        assert!(edited.can_edit());
+        assert!(!edited.is_switching());
+        assert_eq!(edited.view().map(|v| v.seq), Some(2));
+    }
+
+    #[test]
+    fn cancelling_a_switch_restores_ready_and_returns_the_open_verse() {
+        let switching = Screen::Ready(Box::new(sample_view(1, 1, 3))).begin_switch();
+        let (restored, open_place) = switching.cancel_switch();
+        assert_eq!(open_place, Some(place(1, 1)));
+        assert!(restored.can_edit());
+        assert!(!restored.is_switching());
+        assert_eq!(restored.view().map(|v| v.seq), Some(3));
     }
 }
