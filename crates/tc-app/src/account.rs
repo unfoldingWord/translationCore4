@@ -511,7 +511,7 @@ impl App {
         }
     }
 
-    fn client_error(&self, reason: String) -> ApiError {
+    fn client_error(&self, reason: &str) -> ApiError {
         self.internal(
             "the Door43 client could not start",
             facts(json!({ "reason": reason })),
@@ -547,7 +547,7 @@ impl App {
                         SignInReply::Refused(refusal) => {
                             Err(ApiError::Refused(Refusal::SignIn(refusal)))
                         }
-                        SignInReply::ClientError(reason) => Err(self.client_error(reason)),
+                        SignInReply::ClientError(reason) => Err(self.client_error(&reason)),
                     };
                     let _ = tx.send(mapped);
                 }
@@ -562,7 +562,7 @@ impl App {
                 PendingReply::Resume(tx, result) => {
                     let mapped = match result {
                         ResumeReply::Ok(outcome) => Ok(outcome),
-                        ResumeReply::ClientError(reason) => Err(self.client_error(reason)),
+                        ResumeReply::ClientError(reason) => Err(self.client_error(&reason)),
                     };
                     let _ = tx.send(mapped);
                 }

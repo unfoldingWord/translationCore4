@@ -467,28 +467,33 @@ fn every_state_answers_every_event_and_keeps_invariants() {
                     "last Publish frame must match final state view: {state:?} + {event:?}"
                 );
             }
-            if let Some(first_reply) = effects.iter().position(is_reply)
+            let mut current_view = before_view.clone();
+            for effect in &effects {
+                match effect {
+                    AccountEffect::Publish(v) => current_view = v.clone(),
+                    AccountEffect::ReplySignIn {
+                        result: SignInReply::Ok(v),
+                        ..
+                    }
+                    | AccountEffect::ReplySignOut { view: v, .. } => {
+                        assert_eq!(
+                            v, &current_view,
+                            "Publish must precede Reply with matching view: {effects:?}"
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            if state.data().queue.is_empty()
                 && let Some(last_pub_pos) = effects
                     .iter()
                     .rposition(|e| matches!(e, AccountEffect::Publish(_)))
-                && after_view == before_view
-            {
-                let _ = (first_reply, last_pub_pos);
-            }
-            if let Some(last_pub_pos) = effects
-                .iter()
-                .rposition(|e| matches!(e, AccountEffect::Publish(_)))
                 && let Some(first_reply) = effects.iter().position(is_reply)
-                && after_view != before_view
             {
-                // Every reply that ends the transition after `after_view` changed is preceded by Publish.
-                let any_reply_before_last_pub = effects[..last_pub_pos].iter().any(is_reply);
-                if !any_reply_before_last_pub {
-                    assert!(
-                        last_pub_pos < first_reply,
-                        "Publish must precede Reply: {effects:?}"
-                    );
-                }
+                assert!(
+                    last_pub_pos < first_reply,
+                    "Publish must precede Reply: {effects:?}"
+                );
             }
         }
     }
@@ -677,6 +682,32 @@ fn every_state_answers_every_event_and_keeps_invariants() {
         } if *id == rid(25) && v.user.is_none()
     )));
     assert!(!eff.contains(&AccountEffect::MintToken { id: rid(25) }));
+
+    // 7. Cancelling during SignInStep::Keychain clears any prior stale notice when keychain empties.
+    let (mut m, _) = AccountMachine::at_start(Ok(Some(token("old-tok"))), &srv);
+    m.apply(AccountEvent::Resume { op: OpId(50) });
+    m.apply(AccountEvent::ResumeUnanswered {
+        token: token("old-tok"),
+    });
+    assert_eq!(m.view().notice, Some(AccountNotice::SavedUnchecked));
+    m.apply(AccountEvent::SignIn {
+        id: rid(31),
+        credentials: CredentialsCheck::Valid,
+        stay: false,
+    });
+    m.apply(AccountEvent::Minted {
+        id: rid(31),
+        session: session("translator", "tok-31"),
+    });
+    m.apply(AccountEvent::CancelSignIn {
+        op: OpId(51),
+        sign_in: rid(31),
+    });
+    m.apply(AccountEvent::Forgot);
+    assert_eq!(
+        (m.view().user, m.view().kept, m.view().notice),
+        (None, KeepState::NotKept, None)
+    );
 }
 
 #[derive(Debug, Clone, Copy)]

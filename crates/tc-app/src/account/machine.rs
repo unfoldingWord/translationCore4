@@ -1041,7 +1041,7 @@ fn cancel_active_sign_in(
                     AccountEffect::ReplyCancel { op },
                     AccountEffect::KeychainForget,
                 ],
-                true,
+                false,
             )
         }
         SignInStep::Keychain {
@@ -1206,7 +1206,7 @@ fn step_sign_out(state: AccountState, op: OpId) -> (AccountState, Vec<AccountEff
                     data,
                 },
                 vec![AccountEffect::KeychainForget],
-                true,
+                false,
             )
         }
         AccountState::SigningIn {
@@ -2113,21 +2113,14 @@ fn finish_interrupted_sign_in_keychain(
             )
         }
         (_, KeychainOutcome::NoKeychain) => {
-            data.keychain = KeychainState::Missing;
-            data.kept = Kept::Nothing;
-            if !sign_outs.is_empty() {
-                data.notice = None;
-            }
+            clear_kept_and_notice(&mut data, true);
             finish_interrupted_sign_out(id, &sign_outs, data, Vec::new())
         }
         (
             KeychainWrite::Forgetting | KeychainWrite::ForgettingAfterKeepFail { .. },
             KeychainOutcome::Forgot,
         ) => {
-            data.kept = Kept::Nothing;
-            if !sign_outs.is_empty() {
-                data.notice = None;
-            }
+            clear_kept_and_notice(&mut data, false);
             finish_interrupted_sign_out(id, &sign_outs, data, Vec::new())
         }
         (
@@ -2189,6 +2182,14 @@ fn finish_interrupted_sign_out(
     (next_state, effects, true)
 }
 
+fn clear_kept_and_notice(data: &mut AccountData, no_keychain: bool) {
+    if no_keychain {
+        data.keychain = KeychainState::Missing;
+    }
+    data.kept = Kept::Nothing;
+    data.notice = None;
+}
+
 fn finish_undoing_keep(
     id: RequestId,
     stay: bool,
@@ -2200,19 +2201,8 @@ fn finish_undoing_keep(
 ) -> (AccountState, Vec<AccountEffect>, bool) {
     let mut effects = Vec::new();
     match outcome {
-        KeychainOutcome::Forgot => {
-            data.kept = Kept::Nothing;
-            if !sign_outs.is_empty() {
-                data.notice = None;
-            }
-        }
-        KeychainOutcome::NoKeychain => {
-            data.keychain = KeychainState::Missing;
-            data.kept = Kept::Nothing;
-            if !sign_outs.is_empty() {
-                data.notice = None;
-            }
-        }
+        KeychainOutcome::Forgot => clear_kept_and_notice(&mut data, false),
+        KeychainOutcome::NoKeychain => clear_kept_and_notice(&mut data, true),
         KeychainOutcome::ForgetFailed(reason) => {
             data.kept = Kept::Token {
                 token,
@@ -2341,13 +2331,7 @@ fn finish_forgetting(
         (
             ForgetKind::SignOut | ForgetKind::CancelSignIn,
             KeychainOutcome::Forgot | KeychainOutcome::NoKeychain,
-        ) => {
-            if no_keychain {
-                data.keychain = KeychainState::Missing;
-            }
-            data.kept = Kept::Nothing;
-            data.notice = None;
-        }
+        ) => clear_kept_and_notice(&mut data, no_keychain),
         (
             ForgetKind::PostCommitCancel { by, .. },
             KeychainOutcome::Forgot | KeychainOutcome::NoKeychain,
