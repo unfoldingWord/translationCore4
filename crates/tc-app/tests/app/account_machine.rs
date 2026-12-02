@@ -1177,3 +1177,144 @@ proptest! {
         h.drain_to_quiescence();
     }
 }
+
+/// Session B, signed in after A kept its token (A's keychain forget failed), and a forget of A's
+/// token in flight that puts B back when it ends: one per kind that retains a session.
+fn forgetting_that_keeps_b() -> Vec<AccountState> {
+    let b = HeldSession {
+        session: session("second", "tok-b"),
+        by: Some(rid(2)),
+    };
+    let kept_a = || {
+        data(
+            Kept::Token {
+                token: token("tok-a"),
+                by: Some(rid(1)),
+            },
+            KeychainState::Works,
+            None,
+        )
+    };
+    vec![
+        AccountState::Forgetting {
+            kind: ForgetKind::TokenRefused {
+                token: token("tok-a"),
+                keep_session: Some(b.clone()),
+            },
+            waiters: vec![ForgetWaiter::Refused(OpId(1))],
+            data: kept_a(),
+        },
+        AccountState::Forgetting {
+            kind: ForgetKind::PostCommitCancel {
+                by: rid(1),
+                keep_session: Some(b),
+            },
+            waiters: vec![ForgetWaiter::Cancel(OpId(1))],
+            data: kept_a(),
+        },
+    ]
+}
+
+#[test]
+fn a_cancel_during_a_forget_ends_the_session_the_forget_would_restore() {
+    for state in forgetting_that_keeps_b() {
+        let (after, effects) = next(
+            state.clone(),
+            AccountEvent::CancelSignIn {
+                op: OpId(2),
+                sign_in: rid(2),
+            },
+        );
+        assert_eq!(after.view().user, None, "cancelled B still shown: {state:?}");
+        assert!(after.held_session().is_none());
+        assert!(
+            after.data().early_cancels.is_empty(),
+            "cancel of a committed sign-in left an early cancel: {state:?}"
+        );
+        let publish = effects
+            .iter()
+            .position(|e| matches!(e, AccountEffect::Publish(v) if v.user.is_none()));
+        let reply = effects
+            .iter()
+            .position(|e| *e == AccountEffect::ReplyCancel { op: OpId(2) });
+        assert!(
+            matches!((publish, reply), (Some(p), Some(r)) if p < r),
+            "signed-out frame must precede the cancel reply: {effects:?}"
+        );
+
+        let (done, _) = next(after, AccountEvent::Forgot);
+        assert!(
+            matches!(done, AccountState::SignedOut { .. }),
+            "completing the forget restored the cancelled session: {done:?}"
+        );
+        assert_eq!(done.view().user, None);
+    }
+}
+
+#[test]
+fn a_cancel_of_another_sign_in_during_a_forget_keeps_the_session() {
+    for state in forgetting_that_keeps_b() {
+        let (after, _) = next(
+            state.clone(),
+            AccountEvent::CancelSignIn {
+                op: OpId(2),
+                sign_in: rid(9),
+            },
+        );
+        assert_eq!(after.view().user.as_deref(), Some("second"));
+        let (done, _) = next(after, AccountEvent::Forgot);
+        assert!(
+            matches!(&done, AccountState::SignedIn { session, .. } if session.by == Some(rid(2))),
+            "unrelated cancel dropped the retained session: {done:?}"
+        );
+    }
+}
+
+#[test]
+fn a_forget_that_keeps_the_session_never_shows_it_signed_out() {
+    let (mut m, _) = AccountMachine::at_start(Ok(None), &server());
+    // A keeps its token; B signs in without "stay" and the keychain will not forget A's.
+    m.apply(AccountEvent::SignIn {
+        id: rid(1),
+        credentials: CredentialsCheck::Valid,
+        stay: true,
+    });
+    m.apply(AccountEvent::Minted {
+        id: rid(1),
+        session: session("first", "tok-a"),
+    });
+    m.apply(AccountEvent::Kept);
+    m.apply(AccountEvent::SignIn {
+        id: rid(2),
+        credentials: CredentialsCheck::Valid,
+        stay: false,
+    });
+    m.apply(AccountEvent::Minted {
+        id: rid(2),
+        session: session("second", "tok-b"),
+    });
+    m.apply(AccountEvent::ForgetFailed {
+        reason: "locked".to_owned(),
+    });
+    assert_eq!(m.view().user.as_deref(), Some("second"));
+    assert_eq!(m.state().kept_token(), Some(&token("tok-a")));
+
+    // A share that started as A is refused: A's token is forgotten while B stays signed in.
+    let effects = m.apply(AccountEvent::TokenRefused {
+        op: OpId(1),
+        token: token("tok-a"),
+    });
+    assert!(matches!(m.state(), AccountState::Forgetting { .. }));
+    assert_eq!(m.view().user.as_deref(), Some("second"));
+    assert_eq!(
+        m.held_session().map(|s| s.token),
+        Some(token("tok-b")),
+        "share, sync and open lost the session during the forget"
+    );
+    assert!(
+        !effects
+            .iter()
+            .any(|e| matches!(e, AccountEffect::Publish(v) if v.user.is_none())),
+        "a signed-out frame went out for a session that is kept: {effects:?}"
+    );
+}

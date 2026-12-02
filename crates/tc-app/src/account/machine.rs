@@ -190,6 +190,26 @@ pub enum ForgetKind {
     },
 }
 
+impl ForgetKind {
+    /// The session this forget puts back when it ends. The account stays signed in as it
+    /// meanwhile: the keychain call can wait on an OS prompt, and share, sync and open read it.
+    fn kept_session(&self) -> Option<&HeldSession> {
+        match self {
+            Self::PostCommitCancel { keep_session, .. }
+            | Self::TokenRefused { keep_session, .. } => keep_session.as_ref(),
+            Self::SignOut | Self::CancelSignIn => None,
+        }
+    }
+
+    fn drop_kept_session(&mut self) {
+        match self {
+            Self::PostCommitCancel { keep_session, .. }
+            | Self::TokenRefused { keep_session, .. } => *keep_session = None,
+            Self::SignOut | Self::CancelSignIn => {}
+        }
+    }
+}
+
 /// Callers waiting on an in-flight keychain forget.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ForgetWaiter {
@@ -258,10 +278,10 @@ impl AccountState {
         match self {
             Self::SignedOut { data }
             | Self::Resuming { data, .. }
-            | Self::Forgetting { data, .. }
             | Self::Relaunching { data, .. } => data.view(None),
             Self::SignedIn { session, data } => data.view(Some(session)),
             Self::SigningIn { prior, data, .. } => data.view(prior.as_ref()),
+            Self::Forgetting { kind, data, .. } => data.view(kind.kept_session()),
         }
     }
 
@@ -273,10 +293,10 @@ impl AccountState {
                 prior: Some(session),
                 ..
             } => Some(session.session.clone()),
+            Self::Forgetting { kind, .. } => kind.kept_session().map(|held| held.session.clone()),
             Self::SignedOut { .. }
             | Self::SigningIn { prior: None, .. }
             | Self::Resuming { .. }
-            | Self::Forgetting { .. }
             | Self::Relaunching { .. } => None,
         }
     }
@@ -933,6 +953,36 @@ fn step_cancel(
                     true,
                 )
             }
+        }
+        // A forget that would put this sign-in's session back: the cancel ends that session
+        // here, as it does a committed one, and leaves no early cancel behind.
+        AccountState::Forgetting {
+            mut kind,
+            waiters,
+            mut data,
+        } if kind
+            .kept_session()
+            .is_some_and(|held| held.by == Some(sign_in)) =>
+        {
+            kind.drop_kept_session();
+            let mut effects = Vec::new();
+            if data.kept.is_kept_by(sign_in) && data.keychain == KeychainState::Works {
+                data.queue.push_back(Queued::ForgetBy { by: sign_in, op });
+            } else {
+                if data.kept.is_kept_by(sign_in) {
+                    data.kept = Kept::Nothing;
+                }
+                effects.push(AccountEffect::ReplyCancel { op });
+            }
+            (
+                AccountState::Forgetting {
+                    kind,
+                    waiters,
+                    data,
+                },
+                effects,
+                true,
+            )
         }
         other => cancel_queued_or_prior_or_early(other, op, sign_in),
     }
@@ -1846,6 +1896,10 @@ fn step_relaunch(mut state: AccountState, op: OpId) -> (AccountState, Vec<Accoun
             (AccountState::Relaunching { waiters, data }, effects, false)
         }
         mut busy => {
+            // A launch holds no session, so a forget in flight must not put one back.
+            if let AccountState::Forgetting { kind, .. } = &mut busy {
+                kind.drop_kept_session();
+            }
             let data = data_mut(&mut busy);
             let effects = cancel_queued_on_relaunch(data);
             data.queue.push_back(Queued::Relaunch(op));
