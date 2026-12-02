@@ -95,8 +95,7 @@ land. A promise that is not proven yet says so, with its issue.
 3. **Promise.** Most features fall under P1 to P10. A new kind of guarantee becomes a new
    promise here, P11 and on, with a row in `docs/P-LEDGER.md`, decided with the owner.
 4. **Design, checks, code.** Down the funnel (`docs/FUNNEL.md`), in the design document for
-   its area. A new screen uses tC4's design system (P7). A change to a screen or behavior that
-   came from tC4 adds an entry to `docs/DIFFERENCES.md`.
+   its area. A new screen uses tC4's design system (P7).
 5. **Work.** The feature is a GitHub issue, or an epic with sub-issues. Its order and its
    release are in GitHub, not here.
 

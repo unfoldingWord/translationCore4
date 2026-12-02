@@ -20,7 +20,8 @@ feature enters").
 - Each journey serves one or more commitments of `docs/VISION.md` (V1 to V8).
 - "Must not" lines are part of the end state. A journey that passes while breaking one fails.
 - Where an entry says **Differs from tC4**, the app chose the translator's need over what tC4
-  did. The full list of differences, with reasons, is `docs/DIFFERENCES.md`.
+  did. `docs/DIFFERENCES.md` keeps those choices, with reasons, as a record. A change needs no
+  such line and no entry there (`docs/rulings/2026-12-01-no-differences-list.md`).
 - **Proof.** The tests that prove each journey are listed under its id in
   `parity/app/journeys/coverage.json`: tC4's journeys under `journeys`, the rebuild's under
   `rebuildJourneys`. `parity/app/journeys/coverage.test.mjs` fails when a listed test is missing,
@@ -121,7 +122,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   The helps tabs wrap at narrow panel widths so they do not push the panel sideways (#993,
   DIFFERENCES). A note card's phrase has the interface language's quotation marks, as in J16
   (#1075, DIFFERENCES). The heading, the book rail and each verse's reference name the book in
-  the interface language, with Western digits (#1043, DIFFERENCES).
+  the interface language, with Western digits (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and
+  `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check (#569, DIFFERENCES).
 
 ### J3 Get pinned resources
 
@@ -161,6 +163,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   Previous and Next, and "Edit in Draft" beside the check's place replaces the rail's "← Back
   to translating" footer (`docs/DIFFERENCES.md`). The tool picker
   and a check's header name the book in the interface language (#1043, `docs/DIFFERENCES.md`).
+  `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check
+  (#569, `docs/DIFFERENCES.md`).
 - Must not: store a check comment anywhere but its decision; count a bookmarked or commented check
   differently from a plain one.
 
@@ -316,7 +320,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   tabs wrap at narrow panel widths so they do not push the panel sideways (#993, DIFFERENCES).
   A note card's phrase has the interface language's quotation marks, at its two ends whichever
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
-  interface language (#1043, DIFFERENCES).
+  interface language (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch
+  between Understand, Translate and Check (#569, DIFFERENCES).
 
 ### J17 Open a shared project on another computer
 

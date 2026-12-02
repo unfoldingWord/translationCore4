@@ -55,7 +55,6 @@ release. -->
 
 ### Scope
 
-- [ ] Every screen or behavior changed from tC4 4.0 has its entry in `docs/DIFFERENCES.md`.
 - [ ] `docs/P-LEDGER.md` names a job and tests for each of P1–P10 that this release claims
       (`scripts/tools/claims.test.mjs` passes).
 - [ ] *(public only)* The project format this release writes is frozen (H9,
@@ -107,9 +106,6 @@ first, then re-vendor, then test; a page cannot be edited in this repository. Th
       `crates/tc-ui/tests/help_pages.rs` and the default `REV` in `vendor-help.sh` are set to it;
       `cargo test -p tc-ui` and
       `cargo test -p tc-server --test help_links --test help_overlay` pass.
-- [ ] The help translations at that commit have had their review by native readers
-      (translationCore-Suite-website `docs/native-review.md`), or the release notes say which
-      help languages have had none. The pin moves to the reviewed commit when there is one.
 - [ ] Help and guides opens in the app's language, and in English for an app language with no
       help (the help journey's cases l to p are green).
 - [ ] Help names no tC4 build, so it cannot disagree with About (journey

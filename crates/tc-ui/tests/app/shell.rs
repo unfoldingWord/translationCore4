@@ -8,8 +8,9 @@ use tc_api::ids::{Epoch, LocaleId, ProjectId, ProjectRef, Scope, ServerInstance}
 use tc_api::shown::Direction;
 use tc_ui::app::boot::{StartupAction, startup_action};
 use tc_ui::app::shell::{
-    AccountState, CurrentProject, NAV_KEY, NavSnapshot, ProjectFlavor, Screen, View, account_state,
-    boundary_key, in_project, js_trim, project_initials, restore, screen, user_initials,
+    AccountState, CurrentProject, DialogLayer, Editing, NAV_KEY, NavSnapshot, ProjectFlavor,
+    Screen, ShortcutModifier, ShortcutPlatform, View, account_state, boundary_key, in_project,
+    js_trim, project_initials, restore, screen, user_initials, view_shortcut, view_tab_disabled,
 };
 
 /// Computed once by running tC4's expression in node:
@@ -292,4 +293,195 @@ fn a_page_that_boots_before_the_resources_are_ready_goes_to_prepare() {
         }),
         StartupAction::Prepare
     );
+}
+
+#[test]
+fn view_shortcut_follows_platform_tabs_and_dialogs() {
+    for (raw, expected) in [
+        ("darwin", ShortcutPlatform::MacOs),
+        ("MacIntel", ShortcutPlatform::MacOs),
+        ("macOS", ShortcutPlatform::MacOs),
+        ("win32", ShortcutPlatform::Standard),
+        ("Win32", ShortcutPlatform::Standard),
+        ("linux", ShortcutPlatform::Standard),
+        ("Linux x86_64", ShortcutPlatform::Standard),
+        ("", ShortcutPlatform::Standard),
+    ] {
+        assert_eq!(ShortcutPlatform::from_name(raw), expected, "{raw:?}");
+    }
+
+    assert_eq!(
+        ShortcutPlatform::Standard.view_key_shortcut(View::Read),
+        Some("Control+1")
+    );
+    assert_eq!(
+        ShortcutPlatform::Standard.view_key_shortcut(View::Draft),
+        Some("Control+2")
+    );
+    assert_eq!(
+        ShortcutPlatform::Standard.view_key_shortcut(View::Check),
+        Some("Control+3")
+    );
+    assert_eq!(
+        ShortcutPlatform::Standard.view_key_shortcut(View::Home),
+        None
+    );
+    assert_eq!(
+        ShortcutPlatform::Standard.view_key_shortcut(View::Publish),
+        None
+    );
+
+    assert_eq!(
+        ShortcutPlatform::MacOs.view_key_shortcut(View::Read),
+        Some("Meta+1")
+    );
+    assert_eq!(
+        ShortcutPlatform::MacOs.view_key_shortcut(View::Draft),
+        Some("Meta+2")
+    );
+    assert_eq!(
+        ShortcutPlatform::MacOs.view_key_shortcut(View::Check),
+        Some("Meta+3")
+    );
+    assert_eq!(ShortcutPlatform::MacOs.view_key_shortcut(View::Home), None);
+    assert_eq!(
+        ShortcutPlatform::MacOs.view_key_shortcut(View::Publish),
+        None
+    );
+
+    let none = Editing::None;
+    let key = tc_api::buffer::BufferKey {
+        project: tc_api::ids::ProjectRef::parse("sample_burrito").unwrap(),
+        id: tc_api::ids::ProjectId::parse("6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50").unwrap(),
+        field: tc_api::buffer::FieldKey {
+            kind: tc_api::buffer::FieldKind::Verse,
+            place: tc_api::buffer::FieldPlace::parse("TIT:1:1").unwrap(),
+        },
+    };
+    let editing_states = [
+        Editing::Verse(key.clone()),
+        Editing::Section {
+            key: key.clone(),
+            keys: vec!["1".to_owned()],
+        },
+        Editing::Frame(key),
+    ];
+
+    for (code, view) in [
+        ("Digit1", View::Read),
+        ("Digit2", View::Draft),
+        ("Digit3", View::Check),
+    ] {
+        assert_eq!(
+            view_shortcut(
+                code,
+                ShortcutModifier::Ctrl,
+                ShortcutPlatform::Standard,
+                &none,
+                DialogLayer::None,
+            ),
+            Some(view)
+        );
+        assert_eq!(
+            view_shortcut(
+                code,
+                ShortcutModifier::Meta,
+                ShortcutPlatform::MacOs,
+                &none,
+                DialogLayer::None,
+            ),
+            Some(view)
+        );
+        assert_eq!(
+            view_shortcut(
+                code,
+                ShortcutModifier::Meta,
+                ShortcutPlatform::Standard,
+                &none,
+                DialogLayer::None,
+            ),
+            None
+        );
+        assert_eq!(
+            view_shortcut(
+                code,
+                ShortcutModifier::Ctrl,
+                ShortcutPlatform::MacOs,
+                &none,
+                DialogLayer::None,
+            ),
+            None
+        );
+        assert_eq!(
+            view_shortcut(
+                code,
+                ShortcutModifier::Other,
+                ShortcutPlatform::Standard,
+                &none,
+                DialogLayer::None,
+            ),
+            None
+        );
+        assert_eq!(
+            view_shortcut(
+                code,
+                ShortcutModifier::Ctrl,
+                ShortcutPlatform::Standard,
+                &none,
+                DialogLayer::Open,
+            ),
+            None
+        );
+    }
+
+    assert_eq!(
+        view_shortcut(
+            "Digit4",
+            ShortcutModifier::Ctrl,
+            ShortcutPlatform::Standard,
+            &none,
+            DialogLayer::None,
+        ),
+        None
+    );
+
+    assert!(!view_tab_disabled(View::Read, &none));
+    assert!(!view_tab_disabled(View::Draft, &none));
+    assert!(!view_tab_disabled(View::Check, &none));
+
+    for ed in &editing_states {
+        assert!(view_tab_disabled(View::Read, ed));
+        assert!(!view_tab_disabled(View::Draft, ed));
+        assert!(view_tab_disabled(View::Check, ed));
+        assert_eq!(
+            view_shortcut(
+                "Digit1",
+                ShortcutModifier::Ctrl,
+                ShortcutPlatform::Standard,
+                ed,
+                DialogLayer::None,
+            ),
+            None
+        );
+        assert_eq!(
+            view_shortcut(
+                "Digit2",
+                ShortcutModifier::Ctrl,
+                ShortcutPlatform::Standard,
+                ed,
+                DialogLayer::None,
+            ),
+            Some(View::Draft)
+        );
+        assert_eq!(
+            view_shortcut(
+                "Digit3",
+                ShortcutModifier::Ctrl,
+                ShortcutPlatform::Standard,
+                ed,
+                DialogLayer::None,
+            ),
+            None
+        );
+    }
 }
