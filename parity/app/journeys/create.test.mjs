@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { REPO } from '../env-rust.mjs';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { browserTest, catalog, settled, until, withApp } from './kit.mjs';
 
 const en = catalog('en');
@@ -88,7 +89,7 @@ browserTest('J1: a Bible is created with its language and direction, then a blan
     assert.deepEqual(Object.keys(settings).sort(), ['languageName', 'schemaVersion', 'textDirection', 'textFont']);
     assert.equal(settings.textDirection, 'ltr');
     assert.equal(settings.languageName, 'Español');
-  });
+  }, { editState: sideloadBundledHelps });
 });
 
 browserTest('J20: Open Bible Stories are created with fifty stories, and Home shows the project at 0%', async () => {

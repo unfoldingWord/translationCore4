@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { REPO } from '../env-rust.mjs';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { browserTest, catalog, until, withApp } from './kit.mjs';
 
 const en = catalog('en');
@@ -113,7 +114,7 @@ browserTest('all or nothing: a write failure leaves no project and says import.w
       fs.chmodSync(env.projectsDir, 0o755);
     }
     assert.deepEqual(listed(env), before, 'no project and no folder at its name');
-  });
+  }, { editState: sideloadBundledHelps });
 });
 
 browserTest('tC3 offline: the review page shows what carries over; Use installed versions; one new project', async () => {
@@ -141,7 +142,7 @@ browserTest('tC3 offline: the review page shows what carries over; Use installed
     assert.equal(fs.readFileSync(path.join(folder, 'ingredients', 'TIT.usfm'), 'utf8').match(/^\\c \d+/gm).length, 3);
     // D95: nothing asked the internet.
     assert.equal(await page.getByTestId('net-ask').count(), 0);
-  });
+  }, { editState: sideloadBundledHelps });
 });
 
 browserTest('tC3 multi-zip: three books of one language are one project; the license is chosen on the review page', async () => {
@@ -163,7 +164,7 @@ browserTest('tC3 multi-zip: three books of one language are one project; the lic
     await imported(page, name);
     assert.deepEqual(statement(env, name), { shortStatements: [{ statement: 'CC0 1.0 Public Domain' }] });
     for (const code of ['JHN', 'JOB', 'LUK']) assert.ok(fs.existsSync(path.join(env.projectsDir, abbrOf(name), 'ingredients', `${code}.usfm`)), code);
-  });
+  }, { editState: sideloadBundledHelps });
 });
 
 browserTest('tC3 online: each version Door43 has is a full pin; the project opens and the guided fix lists the en_tn v87 this computer lacks', async () => {
@@ -216,7 +217,7 @@ browserTest('tC3 online, mixed: the found pins stay named when translationWords 
     const notes = pinsOf(env, name).languageSets.primary.translationNotes;
     assert.deepEqual([notes.version, notes.sha, notes.books], ['v87', v87, ['LUK']]);
     assert.equal(decisionsOf(env, name, 'translationNotes', 'LUK').resource.sha, v87);
-  }, { door43: true });
+  }, { door43: true, editState: sideloadBundledHelps });
 });
 
 browserTest('tC3 name clash: a Bible name of a project on this computer is flagged and Import stays off; a stale review still writes nothing (#436)', async () => {
@@ -245,7 +246,7 @@ browserTest('tC3 name clash: a Bible name of a project on this computer is flagg
     assert.ok((await failed.textContent()).includes(rebuildEn['common.supportCode'].replace('{code}', 'import.name-exists')));
     assert.deepEqual(listed(env), [...before, 'tita_tc3_clash'].sort(), 'nothing else written');
     fs.rmSync(path.join(env.projectsDir, 'tita_tc3_clash'), { recursive: true, force: true });
-  });
+  }, { editState: sideloadBundledHelps });
 });
 
 /** The tC3 Titus fixture rewritten as Malachi in 3 chapters, as Hebrew Bibles number it (#822). */
@@ -297,5 +298,5 @@ browserTest('tC3 versification (H13, #822): Hebrew-numbered Malachi offers org; 
     assert.deepEqual(projectFile(env, name, path.join('ingredients', 'vrs.json')), schemeJson('vul'), 'the versification chosen on the review page');
     const usfm = fs.readFileSync(path.join(env.projectsDir, abbrOf(name), 'ingredients', 'MAL.usfm'), 'utf8');
     for (let v = 19; v <= 24; v += 1) assert.ok(usfm.includes(`\\v ${v} Malakai 3:${v} thu.`), `3:${v} is kept`);
-  });
+  }, { editState: sideloadBundledHelps });
 });
