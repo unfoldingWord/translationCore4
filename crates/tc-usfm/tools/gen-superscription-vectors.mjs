@@ -25,14 +25,15 @@
 //   whether tC4's export writes the verse back (`same`) or cannot merge its alignment and
 //   writes it without (`unaligned`).
 // - `acrostics`: LAM 1:1 of the ULT v91 and UST v91, which in tC4's cut ends with the bare
-//   acrostic letter of verse 2 (`\qa BETH`). For each, the verse's text and words as above,
+//   acrostic letter of verse 2 (`\qa BETH`). v92 writes each letter as a `\w` word, so the
+//   script reads these verses from the v91 excerpts in fixtures/usfm/acrostic/. For each, the verse's text and words as above,
 //   the words no alignment holds (`bank`), and `woven`: what tC4's export writes once the
 //   verse's record banks them, as a record made in tC4's aligner does (`bootstrapVerse` in
 //   src/data/align/edit.ts:46 banks every word of the verse text). The script checks that
 //   the export cannot merge the record word-aligner reads out of the published verse,
 //   which banks only `\w` words and so leaves the bare letter out.
 //
-// The verses are every verse of the ULT v91 and UST v91 Psalms whose text starts with `\d`
+// The verses are every verse of the ULT v92 and UST v92 Psalms whose text starts with `\d`
 // (read from the burrito exports in bundle/en/), and hand-written drafts. For each
 // published verse the script also checks that tC4's export writes the verse back as
 // published from the record it reads out of it, but for one more space after a closing
@@ -112,8 +113,8 @@ const merge = (plain, alignments, wordBank) =>
 const cases = [];
 
 for (const [archive, entry] of [
-  ["bundle/en/en_ult_v91.sb.zip", "en_ult/ingredients/PSA.usfm"],
-  ["bundle/en/en_ust_v91.sb.zip", "en_ust/ingredients/PSA.usfm"],
+  ["bundle/en/en_ult_v92.sb.zip", "en_ult/ingredients/PSA.usfm"],
+  ["bundle/en/en_ust_v92.sb.zip", "en_ust/ingredients/PSA.usfm"],
 ]) {
   const files = unzipSync(fs.readFileSync(archive), { filter: (f) => f.name === entry });
   const usfm = strFromU8(files[entry]);
@@ -186,12 +187,8 @@ for (const marker of ["d", "sp", "qa", "lit", "s", "s1", "s5", "d1", "ms", "ms1"
 }
 
 const acrostics = [];
-for (const [archive, entry] of [
-  ["bundle/en/en_ult_v91.sb.zip", "en_ult/ingredients/LAM.usfm"],
-  ["bundle/en/en_ust_v91.sb.zip", "en_ust/ingredients/LAM.usfm"],
-]) {
-  const files = unzipSync(fs.readFileSync(archive), { filter: (f) => f.name === entry });
-  const usfm = strFromU8(files[entry]);
+for (const archive of ["fixtures/usfm/acrostic/en_ult_v91_LAM.usfm", "fixtures/usfm/acrostic/en_ust_v91_LAM.usfm"]) {
+  const usfm = fs.readFileSync(archive, "utf8");
   const { chapter, verse, content } = slots(usfm).find((s) => s.chapter === "1" && s.verse === "1");
   if (!/\n\\qa BETH\n\\q1 $/.test(content)) throw new Error(`${archive} 1:1 does not end with a bare \\qa BETH`);
   const text = verseText(usfmjs.toJSON(usfm).chapters[chapter][verse]);
@@ -206,7 +203,7 @@ for (const [archive, entry] of [
   const bank = listed.filter(([word, occurrence]) => !held.has(`${word} ${occurrence}`));
   const woven = merge(clean, alignments, bank.map(([word, occurrence, occurrences]) => ({ word, occurrence, occurrences })));
   if (typeof woven !== "string") throw new Error(`${archive} 1:1: tC4's export cannot merge the record with its bank`);
-  acrostics.push({ source: `${archive} ${entry}`, chapter, verse, text, words: listed, bank, woven });
+  acrostics.push({ source: archive, chapter, verse, text, words: listed, bank, woven });
 }
 
 process.stdout.write(

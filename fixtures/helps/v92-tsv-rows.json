@@ -13,20 +13,20 @@
  },
  "inputs": {
   "en_tn": {
-   "file": "bundle/en/en_tn_v91.sb.zip",
-   "sha256": "53943fdfa3d87f59b2810a61693f5df7703b89bc3a79879bd2fbb8c39075d92c"
+   "file": "bundle/en/en_tn_v92.sb.zip",
+   "sha256": "6e6067fa6bce379137c2aa767c3565b7538eba73e7bc98999977d71d03530ab1"
   },
   "en_twl": {
-   "file": "bundle/en/en_twl_v91.sb.zip",
-   "sha256": "2fbd8e56ab64d412383af8ba3ff347f044e28305753a72d0a292133e4499ff5c"
+   "file": "bundle/en/en_twl_v92.sb.zip",
+   "sha256": "aa57acae50cfa3c6e2097a20fb57b8e81d5d9e0b12ab9bfbcc1550c049bff8d3"
   },
   "en_tq": {
-   "file": "bundle/en/en_tq_v91.sb.zip",
-   "sha256": "010096509ce29cf7658b0d68f1e94ac6e8168b2341b7d4509eac390241ad60eb"
+   "file": "bundle/en/en_tq_v92.sb.zip",
+   "sha256": "c096cb19e56ee2c6f87550c36e7ab63d3522d590e2d9752a3333b39df8fc527b"
   },
   "en_tw": {
-   "file": "bundle/en/en_tw_v91.sb.zip",
-   "sha256": "7e5fa483c5c9783b7f85d7107c8bec8f6ae9bd2cb7736287d5bfce409e0d6577"
+   "file": "bundle/en/en_tw_v92.sb.zip",
+   "sha256": "221aeda574b8975ee3dfa5eb4f6c59e3c1cacd0466b06d0db91ea0ca346ae79c"
   }
  },
  "note": "rows: the length of deriveTnItems(keepPlain) / deriveTwlItems / deriveTqItems; md5: of their identities in order, one checkId|chapter|verse|occurrence line each, joined by a newline; skipped: the lines (from 1 at the header) tsvRows drops",
@@ -113,9 +113,9 @@
     "skipped": [3518]
    },
    "AMO": {
-    "rows": 578,
-    "md5": "598384336021955cf0567ffa5000c144",
-    "skipped": [580]
+    "rows": 579,
+    "md5": "20a996a8742e3ed6acdceed7819ed0fd",
+    "skipped": [581]
    },
    "COL": {
     "rows": 579,
@@ -131,6 +131,11 @@
     "rows": 3021,
     "md5": "fe1790d61c7cd8f37e16a2f417659073",
     "skipped": [3023]
+   },
+   "ECC": {
+    "rows": 642,
+    "md5": "fa2fe776018f906ab779cea216b8001f",
+    "skipped": [644]
    },
    "EPH": {
     "rows": 454,
@@ -158,9 +163,9 @@
     "skipped": [849]
    },
    "GEN": {
-    "rows": 5760,
-    "md5": "301d1cfdfaef8080b3387165558aceb7",
-    "skipped": [5762]
+    "rows": 5758,
+    "md5": "78f14a5ce48014ea840877eb91804b39",
+    "skipped": [5760]
    },
    "HAB": {
     "rows": 252,
@@ -233,9 +238,9 @@
     "skipped": [2115]
    },
    "LUK": {
-    "rows": 4434,
-    "md5": "63e5623428142d0269e8e6332b408fde",
-    "skipped": [4436]
+    "rows": 4433,
+    "md5": "31f497617749d94fc1bc6830c0ed9727",
+    "skipped": [4435]
    },
    "MAL": {
     "rows": 252,
@@ -267,6 +272,11 @@
     "md5": "22ff76e32139d4a8fd1df5d14b26977f",
     "skipped": [1886]
    },
+   "NUM": {
+    "rows": 3567,
+    "md5": "ff6cbd7c83b6cecb53b87aff540811b1",
+    "skipped": [3569]
+   },
    "OBA": {
     "rows": 153,
     "md5": "01ca5650a058827f0644839144d8ec60",
@@ -293,9 +303,9 @@
     "skipped": [8214]
    },
    "REV": {
-    "rows": 1333,
-    "md5": "036a41cbfc373f22c8bba36ff97fe786",
-    "skipped": [1335]
+    "rows": 1331,
+    "md5": "03b25756342fff8b38160dd2f21f0454",
+    "skipped": [1333]
    },
    "ROM": {
     "rows": 2740,
@@ -319,7 +329,7 @@
    },
    "ZEC": {
     "rows": 826,
-    "md5": "2f7c238942bef4e37811d05c222c3e16",
+    "md5": "c5194c911848f1036def9e82747f4dff",
     "skipped": [828]
    },
    "ZEP": {
@@ -351,7 +361,7 @@
    },
    "1SA": {
     "rows": 4017,
-    "md5": "d7b3dc0a81c3f281b280596ab42f49f0",
+    "md5": "c3b266c1876378559a67a55e4681d4af",
     "skipped": [4019]
    },
    "1TH": {
@@ -425,9 +435,14 @@
     "skipped": [1803]
    },
    "DEU": {
-    "rows": 3984,
-    "md5": "6576630297ef58e57214a44f1c34f63e",
-    "skipped": [3986]
+    "rows": 3985,
+    "md5": "9f2a1b90bedb4b5ae5af9a168b721b3b",
+    "skipped": [3987]
+   },
+   "ECC": {
+    "rows": 610,
+    "md5": "4259cb553b5f1714ae0eceeccc6343ea",
+    "skipped": [612]
    },
    "EPH": {
     "rows": 524,
@@ -455,9 +470,9 @@
     "skipped": [550]
    },
    "GEN": {
-    "rows": 5640,
-    "md5": "89cdda7c6b4f33867687cc0826c892c0",
-    "skipped": [5642]
+    "rows": 5641,
+    "md5": "645bcda1afbc56d7c27464e7f38edbc2",
+    "skipped": [5643]
    },
    "HAB": {
     "rows": 220,
@@ -563,6 +578,11 @@
     "rows": 1442,
     "md5": "bb33763dad9218663c068af9e3624c50",
     "skipped": [1444]
+   },
+   "NUM": {
+    "rows": 4706,
+    "md5": "f0f24beb10ec8727000bc845ef81473d",
+    "skipped": [4708]
    },
    "OBA": {
     "rows": 106,
@@ -726,6 +746,11 @@
     "md5": "cb4af50184083244b714aa0abd24128c",
     "skipped": [484]
    },
+   "ECC": {
+    "rows": 217,
+    "md5": "383d7c038f778da1209ca6e108bbe183",
+    "skipped": [219]
+   },
    "EPH": {
     "rows": 94,
     "md5": "9dd925fdc099741b7236009298b4e8cb",
@@ -860,6 +885,11 @@
     "rows": 131,
     "md5": "f4786dc6867a2ff6b1f9c3f25c07df6f",
     "skipped": [133]
+   },
+   "NUM": {
+    "rows": 814,
+    "md5": "df243f8b7f2fe78450b6421d8dd4bc9c",
+    "skipped": [816]
    },
    "OBA": {
     "rows": 12,

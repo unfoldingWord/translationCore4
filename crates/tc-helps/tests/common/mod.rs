@@ -50,7 +50,7 @@ pub fn repo_text(source: &str) -> String {
 }
 
 /// Every `<repo>/ingredients/<BOOK>.tsv` of a burrito export in `bundle/en/`, such as
-/// `en_tn_v91.sb.zip`, by book code, in code order.
+/// `en_tn_v92.sb.zip`, by book code, in code order.
 pub fn export_tables(zip_name: &str) -> Vec<(String, String)> {
     use std::io::Read;
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

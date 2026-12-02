@@ -82,7 +82,7 @@ browserTest('J1: a Bible is created with its language and direction, then a blan
     const pins = json(env, folder, 'ingredients', 'checking', 'resources.json');
     assert.equal(pins.schemaVersion, 2);
     assert.deepEqual(pins.languageSets.primary, pins.languageSets.fallback, 'no gateway chosen yet');
-    assert.equal(pins.extraScripture.find((e) => e.id === 'ult').version, 'v91');
+    assert.equal(pins.extraScripture.find((e) => e.id === 'ult').version, 'v92');
     // The settings contract: the presentation fields, and no checking language.
     const settings = json(env, folder, 'ingredients', 'checking', 'settings.json');
     assert.deepEqual(Object.keys(settings).sort(), ['languageName', 'schemaVersion', 'textDirection', 'textFont']);

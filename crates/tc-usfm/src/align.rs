@@ -83,15 +83,16 @@
 //!
 //! - `weave(&parse_aligned(x)?.plain, &parse_aligned(x)?.groups) == x` byte for byte for
 //!   every verse of en_ult and en_ust Titus (the tests check all 92), for every Psalm
-//!   superscription verse of the ULT and UST v91, and in general for aligned text in the
+//!   superscription verse of the ULT and UST v92, and in general for aligned text in the
 //!   layout above. Cut into verses as tC4 cuts a book to align and export it, every verse
-//!   of the ULT v91 and UST v91 that does not come back byte for byte is one that tC4's own
+//!   of the ULT v92 and UST v92 that does not come back byte for byte is one that tC4's own
 //!   export does not write back either (`tests/resources.rs` checks each verse against
 //!   tC4's export and says how the others come out).
 //! - In tC4's cut a verse of Lamentations ends with the acrostic letter of the next one
 //!   (`\qa BETH` before `\v 2`). usfm-js shows it as this verse's text, so it is a word of
-//!   this verse. The ULT and UST write it bare, and weave writes it as a `\w` word, as
-//!   tC4's export does once the verse's record banks it (`tests/superscriptions.rs`).
+//!   this verse. The ULT and UST v91 write it bare (v92 writes it as a `\w` word), and
+//!   weave writes it as a `\w` word, as tC4's export does once the verse's record banks it
+//!   (`tests/superscriptions.rs`).
 //!   tC4's own export writes the published verse without its alignment: word-aligner
 //!   banks only `\w` words, so the record it reads leaves the letter out and cannot be
 //!   merged. In [`crate::Book`]'s cut the letter leads into the next verse instead.

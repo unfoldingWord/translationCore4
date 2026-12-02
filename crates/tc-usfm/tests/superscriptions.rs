@@ -2,8 +2,7 @@
 //! verse text (`\sp`, `\qa`, `\lit`), against what tC4 reads from them and writes for them:
 //! `fixtures/usfm/superscription-vectors.json`, made with tC4's own code by
 //! `crates/tc-usfm/tools/gen-superscription-vectors.mjs`. The published cases are every
-//! verse of the ULT v91 and UST v91 Psalms that starts with `\d`; the scale Psalms are the
-//! same bytes as the ULT's. The heading cases show where tC4's export can write an aligned
+//! verse of the ULT v92 and UST v92 Psalms that starts with `\d`. The heading cases show where tC4's export can write an aligned
 //! word in a heading back, and where it cannot. The acrostic cases show how a bare `\qa`
 //! letter at the end of a verse in tC4's cut is woven.
 
@@ -48,9 +47,12 @@ fn count(value: &Value) -> u32 {
     u32::try_from(value.as_u64().unwrap()).unwrap()
 }
 
-/// A book a case names as `<archive> <entry>`, read from `bundle/en/`.
+/// A book a case names as `<archive> <entry>`, read from `bundle/en/`, or as a file under
+/// `fixtures/`.
 fn published(source: &str) -> String {
-    let (archive, entry) = source.split_once(' ').unwrap();
+    let Some((archive, entry)) = source.split_once(' ') else {
+        return std::fs::read_to_string(repo().join(source)).unwrap();
+    };
     let file = std::fs::File::open(repo().join(archive)).unwrap();
     let mut archive = zip::ZipArchive::new(file).unwrap();
     let mut text = String::new();
@@ -266,7 +268,8 @@ fn tc4_slot<'a>(book: &'a str, chapter: &str, verse: &str) -> &'a str {
 }
 
 /// In tC4's cut, LAM 1:1 ends with the acrostic letter of verse 2 (`\qa BETH` before
-/// `\v 2`), which the ULT and UST write bare. usfm-js shows it as the verse's text, so it is
+/// `\v 2`), which the ULT and UST v91 write bare (v92 writes it as a `\w` word, so the
+/// cases read the v91 verses kept in `fixtures/usfm/acrostic/`). usfm-js shows it as the verse's text, so it is
 /// the verse's last word. weave writes it as a `\w` word,
 /// `\qa \w BETH|x-occurrence="1" x-occurrences="1"\w*`, the form the ULT and UST already
 /// give some of their letters, and writes the whole verse as tC4's export writes it once
@@ -318,10 +321,11 @@ fn an_acrostic_letter_that_ends_a_verse_is_woven_as_tc4_weaves_it() {
     assert_eq!(acrostics.len(), 2);
 }
 
-/// The scale Psalms hold the same superscriptions as the ULT v91 Psalms, byte for byte.
+/// The scale Psalms are the ULT v92 Psalms, byte for byte, so they hold the same
+/// superscriptions.
 #[test]
-fn the_scale_psalms_are_the_ult_v91_psalms() {
+fn the_scale_psalms_are_the_ult_v92_psalms() {
     let scale = std::fs::read_to_string(repo().join("fixtures/scale/psa/en_ult/19-PSA.usfm"));
-    let ult = published("bundle/en/en_ult_v91.sb.zip en_ult/ingredients/PSA.usfm");
+    let ult = published("bundle/en/en_ult_v92.sb.zip en_ult/ingredients/PSA.usfm");
     assert!(scale.unwrap() == ult);
 }

@@ -95,9 +95,9 @@ pub enum BibleLocus {
     BookIntro,
     /// `N:intro` in a TSV, `BBCCC000` in Aquifer.
     ChapterIntro(u16),
-    /// `N:front` in a TSV: what comes before the first verse of chapter N. The v91 tables
-    /// use it only in the Psalms, for the superscription (`\d`) of the 64 psalms whose
-    /// UHB puts it before `\v 1`. It is not verse 1: tC4 checks it as the verse `front` of
+    /// `N:front` in a TSV: what comes before the first verse of chapter N. The v91 and v92
+    /// tables use it only in the Psalms, for the superscription (`\d`) of the 64 psalms
+    /// whose UHB puts it before `\v 1`. It is not verse 1: tC4 checks it as the verse `front` of
     /// chapter N (`derive.ts` `refPart`, ruling D60), and its helps panel never lists it
     /// under a verse (`helpsFocus.js`). In 50 other psalms (11 and 23, for example) the UHB
     /// has no `\d`, the ULT carries the superscription inside verse 1, and the rows about

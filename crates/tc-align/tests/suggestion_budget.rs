@@ -1,4 +1,4 @@
-//! PERFORMANCE's suggestion budget on ULT v91's NT, Genesis and Psalms alignments.
+//! PERFORMANCE's suggestion budget on ULT v92's NT, Genesis and Psalms alignments.
 //! Run the release probe with `cargo test -p tc-align --release --test suggestion_budget
 //! -- --ignored --nocapture`; with `TC_ALIGN_BUDGET_ENFORCE` set (the reference laptop) the timing
 //! fails the test, without it only the behavior does. The fixture and training are outside the
@@ -21,7 +21,7 @@ use tc_core::{BookId, Testament};
 use tc_usfm::Book;
 
 fn corpus() -> (Vec<TrainingVerse>, Vec<TrainingVerse>) {
-    let archive = std::fs::File::open(common::fixture("bundle/en/en_ult_v91.sb.zip")).unwrap();
+    let archive = std::fs::File::open(common::fixture("bundle/en/en_ult_v92.sb.zip")).unwrap();
     let mut archive = zip::ZipArchive::new(archive).unwrap();
     let mut books = Vec::new();
     for index in 0..archive.len() {

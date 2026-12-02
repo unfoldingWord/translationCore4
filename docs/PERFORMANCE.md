@@ -1,7 +1,7 @@
 # Performance at Bible scale
 
 A team works in one project for years. Psalms is the largest book: 150 chapters, 2,461
-verses, 8,212 translationNotes rows and 7,683 translationWords links (en_tn and en_twl v91),
+verses, 8,212 translationNotes rows and 7,683 translationWords links (en_tn and en_twl v92),
 and 21,600 alignment links in the ULT. A fully checked whole Bible holds about 620,000
 changes after three years (STORAGE.md §14). tC4 needed 9.3 s to fold a checked whole Bible
 and 41 s to read it on its open path (tC4 `docs/evidence/bench-fold-2026-08-25.md`). The
@@ -49,18 +49,18 @@ rebuild must stay quick at that size for the whole life of a project.
 
 - **Psalms, real data:** `fixtures/scale/psa/` (see `fixtures/scale/README.md`). The ULT
   with its alignments is the translation; the UHB 3.0.0 Psalms is the original-language
-  text; the tN v91 rows (8,212) and TWL v91 rows (7,683) are the checks; the tW v91 articles
+  text; the tN v92 rows (8,212) and TWL v92 rows (7,683) are the checks; the tW v92 articles
   are the linked articles; the WEB Psalms is a second, unrelated real text for edits and
   conflicts.
 - **Whole Bible, real checks and generated history:** the corpus of STORAGE.md §14. 66 books
-  with verse counts from the versification files. Checks are the real tN and TWL v91 rows
-  for the 59 books those releases contain (173,337 rows) and generated rows at the v89
-  counts in `fixtures/tc4/conformance-fixtures/check-density.json` for the other seven. The
+  with verse counts from the versification files. Checks are the real tN and TWL v92 rows
+  for the 61 books those releases contain (182,860 rows) and generated rows at the v89
+  counts in `fixtures/tc4/conformance-fixtures/check-density.json` for the other five. The
   Hebrew of every Old Testament book (UHB 3.0.0) and the Greek of every New Testament book
   (UGNT 0.34) are real, from `bundle/en/`.
-  Translation text and alignments are the real ULT v91 for its 59 books
-  (`bundle/en/en_ult_v91.sb.zip`, 369,635 alignment groups) and are sampled from
-  it for the other seven. Three
+  Translation text and alignments are the real ULT v92 for its 61 books
+  (`bundle/en/en_ult_v92.sb.zip`, 390,550 alignment groups) and are sampled from
+  it for the other five. Three
   devices edit for three years at the §14 rates (about 620,000 changes), with concurrent
   edits of the same records at a realistic rate so that conflicts exist. One deterministic,
   seeded generator produces both the journal changes and the plain inputs that domain crates
@@ -91,7 +91,7 @@ show that a budget is met.
 | Checking | Count what an upgrade or gateway change would invalidate | whole Bible, 215,767 checks | 2 s |
 | Checking | Plan the carry-over for an upgrade or gateway change | whole Bible | 5 s in the background; 300 ms per book |
 | Aligning | Open the aligner on a verse | the longest verse in Psalms | 30 ms |
-| Aligning | Suggestions for one verse | model trained on the NT + GEN + PSA alignments of ULT v91 (tC4's responsiveness fixture used v89) | 50 ms; training in the background; after an alignment save the model updates in the background |
+| Aligning | Suggestions for one verse | model trained on the NT + GEN + PSA alignments of ULT v92 (tC4's responsiveness fixture used v89) | 50 ms; training in the background; after an alignment save the model updates in the background |
 | Aligning | Any aligner edit, including the verse-order sort of the bank and of every card | the longest verse in Psalms | inside the 30 ms open budget; the sort touches only the words of that verse |
 | Aligning | Reflow alignments after a verse edit | one verse | 2 ms |
 | Resources | Load one book's resources from the installed store (original language, ULT, UST, tN, TWL, linked tW articles) | Psalms | 300 ms the first time, then cached; 60 MiB per open book |

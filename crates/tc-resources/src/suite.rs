@@ -1,6 +1,8 @@
 //! The English suite that ships with the app (tC4 `installedSuite.js`): exact pins, each
 //! the commit the Door43 tags API names for the release, equal to the revision the
-//! release's burrito export declares (tC4 verified them on 2026-10-01 and 2026-10-12).
+//! release's burrito export declares (tC4 verified them on 2026-10-01 and 2026-10-12). The
+//! seven v92 pins (ULT, UST, tN, TWL, tW, tA, tQ) are newer than tC4's v91; they were
+//! checked the same way on 2026-12-02 (`bundle/en/README.md`).
 //!
 //! A new project starts with `primary` and `fallback` both this suite (§5.3 migration
 //! rule); choosing a gateway language rewrites `primary` only. The words links come from
@@ -40,8 +42,8 @@ const HELPS: [(SetSlot, Row); 10] = [
         SetSlot::TranslationNotes,
         (
             "unfoldingWord/en_tn",
-            "v91",
-            "e586762e330f482a60c52aedd1c7b3a2f155df8a",
+            "v92",
+            "dbccdcb3c258d1aefa9ae0d12401e0d05dd9c0c5",
             NOTES,
         ),
     ),
@@ -49,8 +51,8 @@ const HELPS: [(SetSlot, Row); 10] = [
         SetSlot::TranslationWordsLinks,
         (
             "unfoldingWord/en_twl",
-            "v91",
-            "7cbb3419f79780ce84b92ad7d42bd476cc5d8a64",
+            "v92",
+            "68117105d1c155d97e648ccdcdd8a70e9280bf11",
             ARTICLES,
         ),
     ),
@@ -58,8 +60,8 @@ const HELPS: [(SetSlot, Row); 10] = [
         SetSlot::TranslationWords,
         (
             "unfoldingWord/en_tw",
-            "v91",
-            "ff5b3852c27c3a0d01b109e482eb26047dcd20e2",
+            "v92",
+            "974d9efb41658da7682ca8590cba86f7567c771f",
             ARTICLES,
         ),
     ),
@@ -67,8 +69,8 @@ const HELPS: [(SetSlot, Row); 10] = [
         SetSlot::TranslationAcademy,
         (
             "unfoldingWord/en_ta",
-            "v91",
-            "ce9a1bb9431317ca888e8c1f9620caa7f5fe45fd",
+            "v92",
+            "f6f5c655b09a496b420eadea05bcfa10f5944c18",
             "peripheral/x-peripheralArticles",
         ),
     ),
@@ -76,8 +78,8 @@ const HELPS: [(SetSlot, Row); 10] = [
         SetSlot::TranslationQuestions,
         (
             "unfoldingWord/en_tq",
-            "v91",
-            "8be02772584ff5a5fea893a392b4f019e3efcc77",
+            "v92",
+            "ee5d1b99ac4959416d42dd99484f000122f7c22c",
             "parascriptural/x-bcvquestions",
         ),
     ),
@@ -85,8 +87,8 @@ const HELPS: [(SetSlot, Row); 10] = [
         SetSlot::SimplifiedText,
         (
             "unfoldingWord/en_ust",
-            "v91",
-            "85f274a74245cb418f85266e1a5b524bc3e91e9c",
+            "v92",
+            "4157b78952915199f044c3d670c2c16d6d4c7b6b",
             SCRIPTURE,
         ),
     ),
@@ -154,14 +156,14 @@ const UHL: Row = (
 );
 const ULT: Row = (
     "unfoldingWord/en_ult",
-    "v91",
-    "35d215957f3203fd2e2fac5702ce14902d417f9d",
+    "v92",
+    "e26603a14749fc3c2c908c2aa08b4367658ccf6c",
     SCRIPTURE,
 );
 const UST: Row = (
     "unfoldingWord/en_ust",
-    "v91",
-    "85f274a74245cb418f85266e1a5b524bc3e91e9c",
+    "v92",
+    "4157b78952915199f044c3d670c2c16d6d4c7b6b",
     SCRIPTURE,
 );
 const OBS_IMAGES: Row = (
@@ -187,7 +189,7 @@ fn pin((repo, version, sha, flavor): Row) -> ResourcePin {
         Some(pin) => pin,
         #[expect(
             clippy::unreachable,
-            reason = "every row above is a valid repository, tag and sha; the unit test the_suite_matches_tc4 builds them all"
+            reason = "every row above is a valid repository, tag and sha; the unit test the_suite_has_tc4s_slots_and_the_bundled_releases builds them all"
         )]
         None => unreachable!("bundled pin {repo} must parse"),
     }
@@ -301,14 +303,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_suite_matches_tc4() {
+    fn the_suite_has_tc4s_slots_and_the_bundled_releases() {
         let pins = project_pins();
         assert_eq!(pins.primary, pins.fallback);
         let helps = english_helps();
         assert_eq!(helps.pins.len(), 10);
         assert_eq!(
             helps.pin(SetSlot::TranslationNotes).unwrap().sha.to_hex(),
-            "e586762e330f482a60c52aedd1c7b3a2f155df8a"
+            "dbccdcb3c258d1aefa9ae0d12401e0d05dd9c0c5"
         );
         assert_eq!(english_twl().repo.name().as_str(), "en_twl");
         assert!(pins.lexicon.nt.as_ref().unwrap().version.is_none());

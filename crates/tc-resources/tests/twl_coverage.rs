@@ -14,6 +14,7 @@ mod common;
 
 use md5::{Digest, Md5};
 use serde_json::{Value, json};
+use std::io::Read;
 use tc_core::BookId;
 use tc_resources::resolve::{
     PreflightState, Resolution, Resolved, backfill_coverage, preflight_tool_book, resolve_slot,
@@ -24,7 +25,7 @@ use tc_resources::{
     ProjectPins, ResourcePin, ResourceStore, SetSlot, ToolId, install_dcs_zip, load_book, suite,
 };
 
-use common::{fixture, fixture_pin, zip};
+use common::{fixture, fixture_pin, fixtures, zip};
 
 const RESOURCES: &str = "tc4/test-fixtures/resources";
 
@@ -60,7 +61,7 @@ fn install_twl86(store: &ResourceStore) -> ResourcePin {
     pin
 }
 
-/// The book TSVs the en_twl v91 export lists (tC4 `booksOf`).
+/// The book TSVs an en_twl export lists (tC4 `booksOf`).
 fn listed_books(metadata: &Value) -> Vec<String> {
     metadata["ingredients"]
         .as_object()
@@ -77,13 +78,26 @@ fn listed_books(metadata: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The en_twl v91 export in its real shape: the export's own metadata (revision, the 59
-/// book TSVs and 954 articles it lists), a stand-in body for each book TSV with its
+/// The `metadata.json` of the bundled en_twl export (`bundle/en/`, the shipped pin).
+fn bundled_twl_metadata() -> Value {
+    let path = fixtures().join("../bundle/en/en_twl_v92.sb.zip");
+    let file = std::fs::File::open(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut archive = ::zip::ZipArchive::new(file).unwrap();
+    let mut bytes = Vec::new();
+    archive
+        .by_name("en_twl/metadata.json")
+        .unwrap()
+        .read_to_end(&mut bytes)
+        .unwrap();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+/// The bundled en_twl export (v92) in its real shape: the export's own metadata (revision,
+/// the 61 book TSVs and 954 articles it lists), a stand-in body for each book TSV with its
 /// listed checksum and size rewritten to match, and the real god.md article. Only the
-/// TSV rows are not the release's; this fixture vendors the metadata alone.
-fn twl91_export() -> Vec<u8> {
-    let mut metadata: Value =
-        serde_json::from_slice(&fixture(&format!("{RESOURCES}/en_twl@v91/metadata.json"))).unwrap();
+/// TSV rows are not the release's.
+fn bundled_twl_export() -> Vec<u8> {
+    let mut metadata = bundled_twl_metadata();
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
     for code in listed_books(&metadata) {
         let path = format!("ingredients/{code}.tsv");
@@ -145,12 +159,12 @@ fn a_book_the_primary_links_lack_falls_back_and_backfill_records_the_real_books(
     let (_dir, store) = store();
     let v86 = install_twl86(&store);
     // The English rung records Psalms and Titus; en_twl v86 holds Titus alone.
-    let v91 = suite::english_twl()
+    let bundled = suite::english_twl()
         .clone()
         .with_books(BookCoverage::books([BookId::Psalms, BookId::Titus]).unwrap());
     let pins = ProjectPins {
         primary: Some(english(v86.clone())),
-        fallback: Some(english(v91.clone())),
+        fallback: Some(english(bundled.clone())),
         ..ProjectPins::default()
     };
 
@@ -163,7 +177,7 @@ fn a_book_the_primary_links_lack_falls_back_and_backfill_records_the_real_books(
     .and_then(Resolved::usable)
     .unwrap();
     assert_eq!(psa.rung, tc_resources::Rung::Fallback);
-    assert!(psa.pin.same_identity(&v91));
+    assert!(psa.pin.same_identity(&bundled));
     let tit = resolve_slot(
         &pins,
         SetSlot::TranslationWordsLinks,
@@ -184,12 +198,12 @@ fn a_book_the_primary_links_lack_falls_back_and_backfill_records_the_real_books(
         false,
     );
     assert_ne!(pre.state, PreflightState::Ready);
-    assert_eq!(pre.needs.as_ref(), Some(&v91));
+    assert_eq!(pre.needs.as_ref(), Some(&bundled));
 
     let loaded = load_book(&store, &pins, &HelpsChoice::Dcs, BookId::Psalms);
     assert_eq!(
         loaded.parts[&tc_helps::HelpsPart::WordLinks],
-        PartStatus::Missing(Missing::NotInstalled(v91.clone()))
+        PartStatus::Missing(Missing::NotInstalled(bundled.clone()))
     );
 
     let (next, changed) = backfill_coverage(&pins, &store);
@@ -216,14 +230,14 @@ fn the_v91_export_lists_59_book_tsvs() {
 fn unreleased_books_resolve_to_no_rung_for_tw() {
     let (_dir, store) = store();
     let twl = suite::english_twl();
-    let installed = install_dcs_zip(&store, twl, &twl91_export(), 1 << 30).unwrap();
+    let installed = install_dcs_zip(&store, twl, &bundled_twl_export(), 1 << 30).unwrap();
     assert!(installed.has_file("ingredients/payload/kt/god.md"));
     match installed.books() {
-        Some(BookCoverage::Books(books)) => assert_eq!(books.len(), 59),
-        other => panic!("en_twl v91 must record its 59 books, not {other:?}"),
+        Some(BookCoverage::Books(books)) => assert_eq!(books.len(), 61),
+        other => panic!("en_twl v92 must record its 61 books, not {other:?}"),
     }
     let pins = suite::project_pins();
-    for code in ["1CH", "2CH", "ECC", "EZK", "ISA", "JER", "NUM"] {
+    for code in ["1CH", "2CH", "EZK", "ISA", "JER"] {
         let book: BookId = code.parse().unwrap();
         assert_eq!(
             resolve_tool(
@@ -236,17 +250,20 @@ fn unreleased_books_resolve_to_no_rung_for_tw() {
             "{code}"
         );
     }
-    let tit: Resolution = resolve_tool(
-        &pins,
-        ToolId::TranslationWords,
-        Collection::Book(BookId::Titus),
-        &store,
-    )
-    .and_then(Resolved::usable)
-    .unwrap();
-    assert!(tit.pin.same_identity(twl));
+    // Titus, and the two books v92 is the first release of.
+    for book in [BookId::Titus, BookId::Numbers, BookId::Ecclesiastes] {
+        let found: Resolution = resolve_tool(
+            &pins,
+            ToolId::TranslationWords,
+            Collection::Book(book),
+            &store,
+        )
+        .and_then(Resolved::usable)
+        .unwrap();
+        assert!(found.pin.same_identity(twl), "{book:?}");
+    }
 
-    // The coverage the project records is the 59 books, never the whole collection.
+    // The coverage the project records is the 61 books, never the whole collection.
     let (next, _) = backfill_coverage(&pins, &store);
     for set in [next.primary.as_ref(), next.fallback.as_ref()] {
         let books = set
@@ -256,7 +273,7 @@ fn unreleased_books_resolve_to_no_rung_for_tw() {
             .books
             .clone();
         assert!(
-            matches!(&books, Some(BookCoverage::Books(list)) if list.len() == 59),
+            matches!(&books, Some(BookCoverage::Books(list)) if list.len() == 61),
             "{books:?}"
         );
     }

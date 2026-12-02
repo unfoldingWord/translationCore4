@@ -1,4 +1,4 @@
-//! The v91 helps the app ships (`bundle/en/`): every table of en_tn, en_twl and en_tq
+//! The v92 helps the app ships (`bundle/en/`): every table of en_tn, en_twl and en_tq
 //! reads, with the rows tC4's reader returns, and the Psalms superscription rows
 //! (`N:front`) read as chapter fronts.
 
@@ -30,9 +30,9 @@ use tc_helps::{
 const PSA: TsvScope = TsvScope::Book(BookId::Psalms);
 
 /// What tC4's TSV reader returns for each table: `rows`, and the lines it skips
-/// (`fixtures/helps/v91-tsv-rows.json`, made by `crates/tc-check/tools/gen-psalms-vectors.cjs`).
+/// (`fixtures/helps/v92-tsv-rows.json`, made by `crates/tc-check/tools/gen-psalms-vectors.cjs`).
 fn tc4_rows() -> Value {
-    serde_json::from_str(&fixture("helps/v91-tsv-rows.json")).unwrap()
+    serde_json::from_str(&fixture("helps/v92-tsv-rows.json")).unwrap()
 }
 
 /// The lines tC4's `tsvRows` drops: those whose `trim()` is empty, counted from 1 at the
@@ -86,15 +86,15 @@ fn digest(lines: &[String]) -> String {
 }
 
 #[test]
-fn every_v91_table_reads_and_keeps_every_row_tc4_reads() {
+fn every_v92_table_reads_and_keeps_every_row_tc4_reads() {
     let expected = tc4_rows();
     for (repo, zip) in [
-        ("en_tn", "en_tn_v91.sb.zip"),
-        ("en_twl", "en_twl_v91.sb.zip"),
-        ("en_tq", "en_tq_v91.sb.zip"),
+        ("en_tn", "en_tn_v92.sb.zip"),
+        ("en_twl", "en_twl_v92.sb.zip"),
+        ("en_tq", "en_tq_v92.sb.zip"),
     ] {
         let tables = export_tables(zip);
-        assert_eq!(tables.len(), 59, "{zip}");
+        assert_eq!(tables.len(), 61, "{zip}");
         let mut total = 0;
         for (code, text) in &tables {
             let book: BookId = code.parse().unwrap();
@@ -150,9 +150,9 @@ fn every_v91_table_reads_and_keeps_every_row_tc4_reads() {
             total += read;
         }
         let expected_total = match repo {
-            "en_tn" => 87_573,
-            "en_twl" => 85_764,
-            _ => 12_139,
+            "en_tn" => 91_778,
+            "en_twl" => 91_082,
+            _ => 13_170,
         };
         assert_eq!(total, expected_total, "{repo}");
     }
@@ -198,7 +198,7 @@ fn psalms_superscription_rows_read_as_chapter_fronts_and_write_back_unchanged() 
     for (text, style) in [
         (fixture("scale/psa/en_twl/twl_PSA.tsv"), WordLinkStyle::Rc),
         (
-            export_tables("en_twl_v91.sb.zip")
+            export_tables("en_twl_v92.sb.zip")
                 .into_iter()
                 .find(|(code, _)| code == "PSA")
                 .unwrap()

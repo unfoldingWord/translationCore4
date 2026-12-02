@@ -172,7 +172,7 @@ fn imported_mat_5_22_opens_with_all_44_links() {
     ] {
         let at = format!("{book} {chapter}:{verse}");
         let (bank, placed, kept, dropped) =
-            open_imported(("en_ult_v91.sb.zip", "en_ult"), UGNT, book, chapter, verse);
+            open_imported(("en_ult_v92.sb.zip", "en_ult"), UGNT, book, chapter, verse);
         assert!(bank.windows(2).any(|pair| pair == apart), "{at}: {bank:?}");
         assert_eq!(
             (bank.len(), placed, kept, dropped),
@@ -193,7 +193,7 @@ fn imported_ust_exo_15_21_opens_with_all_its_links() {
         "dcs::unfoldingWord/hbo_uhb@v3.0.0",
     );
     let (bank, placed, kept, dropped) =
-        open_imported(("en_ust_v91.sb.zip", "en_ust"), uhb, "EXO", 15, 21);
+        open_imported(("en_ust_v92.sb.zip", "en_ust"), uhb, "EXO", 15, 21);
     assert!(
         bank.windows(2).any(|pair| pair == ["song", "Sing"]),
         "{bank:?}"
@@ -338,7 +338,7 @@ fn the_bank_is_the_export_for_every_vector() {
     assert_eq!(words(VECTORS[17]), ["a", "d"]);
 }
 
-/// Every verse of the bundled ULT v91 and UST v91, as the codec cuts a book a tC4 4.0
+/// Every verse of the bundled ULT v92 and UST v92, as the codec cuts a book a tC4 4.0
 /// project holds with its alignment inline, and every verse of the plain fixtures and of the
 /// drafts of the check-text and shown-text vectors.
 #[test]
@@ -368,8 +368,8 @@ fn the_bank_is_the_export_for_every_verse_of_the_bundle_and_the_fixtures() {
         }
     }
     for (archive, id) in [
-        ("en_ult_v91.sb.zip", "en_ult"),
-        ("en_ust_v91.sb.zip", "en_ust"),
+        ("en_ult_v92.sb.zip", "en_ult"),
+        ("en_ust_v92.sb.zip", "en_ust"),
     ] {
         let file = std::fs::File::open(common::fixture(&format!("bundle/en/{archive}"))).unwrap();
         let names: Vec<String> = zip::ZipArchive::new(file)
@@ -393,9 +393,12 @@ fn the_bank_is_the_export_for_every_verse_of_the_bundle_and_the_fixtures() {
         }
     }
     assert_eq!(wrong, Vec::<String>::new());
-    assert_eq!(books.len(), 10 + 19 + 2 * 66);
-    // Woven, kept as written, glossary words.
-    assert_eq!(outcomes, [48_109, 45, 1]);
+    // The ten files, the drafts (6 check-text, 26 shown-text), and the USFM files of the ULT
+    // v92 (61 books and its front matter) and the UST v92 (61 books).
+    assert_eq!(books.len(), 10 + 6 + 26 + 62 + 61);
+    // Woven, kept as written, glossary words. Kept as written is 149 more than v91's 45: the
+    // verses of Numbers and Ecclesiastes that tc-usfm's census refuses (`tests/resources.rs`).
+    assert_eq!(outcomes, [50_967, 194, 1]);
 }
 
 /// A word, as a verse holds it: Latin, Greek, Hebrew with a word joiner, CJK, a number.

@@ -1,12 +1,12 @@
 //! What streaming a download saves, measured. The fake Door43 serves the burrito export
-//! of the largest bundled resource (`bundle/en/en_ust_v91.sb.zip`, 93.7 MB unpacked; the
-//! fake's export is 8.6 MB) on loopback, and each download runs in a process of its own so
+//! of the largest bundled resource (`bundle/en/en_ust_v92.sb.zip`, 99.2 MB unpacked) on
+//! loopback, and each download runs in a process of its own so
 //! that its peak resident memory is its own. Two ways are compared:
 //!
 //! - `stream`: the client as it is, writing the zip to a file and checking it from there;
 //! - `memory`: the zip read whole into memory and checked there, as the client did before.
 //!
-//! The fake builds each export before it answers (it deflates all 93.7 MB again), so the
+//! The fake builds each export before it answers (it deflates all 99.2 MB again), so the
 //! time that tells the two ways apart is the client's: from the first byte of the answer to
 //! the checked export.
 //!
@@ -50,7 +50,7 @@ impl DownloadWatch for Size {
 }
 
 const REPO: &str = "unfoldingWord/en_ust";
-const TAG: &str = "v91";
+const TAG: &str = "v92";
 
 #[tokio::main]
 async fn main() -> Outcome<()> {
@@ -74,7 +74,7 @@ async fn drive(runs: usize) -> Outcome<()> {
     let fake = FakeDoor43::start().await?;
     let commit = seed(&fake).await?;
     let exe = std::env::current_exe()?;
-    println!("en_ust v91 export from the fake on loopback, {runs} runs each, one process per run");
+    println!("en_ust v92 export from the fake on loopback, {runs} runs each, one process per run");
     println!(
         "way     whole ms median  p95  first byte to checked ms median  p95  peak MiB median  max  zip bytes"
     );
@@ -168,9 +168,9 @@ async fn whole_body(url: &str) -> Outcome<(Vec<u8>, Instant)> {
     Ok((body, first.ok_or("no byte arrived")?))
 }
 
-/// Seeds the fake with en_ust v91 from the bundled export; returns the tag's commit.
+/// Seeds the fake with en_ust v92 from the bundled export; returns the tag's commit.
 async fn seed(fake: &FakeDoor43) -> Outcome<String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundle/en/en_ust_v91.sb.zip");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundle/en/en_ust_v92.sb.zip");
     let mut zip = zip::ZipArchive::new(Cursor::new(std::fs::read(path)?))?;
     let mut files = Vec::new();
     for index in 0..zip.len() {
@@ -195,7 +195,7 @@ async fn seed(fake: &FakeDoor43) -> Outcome<String> {
             topics: Vec::new(),
             private: false,
             commits: vec![CommitSeed {
-                message: "v91".into(),
+                message: "v92".into(),
                 files,
                 tag: Some(TAG.into()),
                 release: None,

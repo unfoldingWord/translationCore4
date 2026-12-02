@@ -48,8 +48,8 @@ pub enum CorpusError {
 pub enum Source {
     /// `fixtures/scale/psa/`: Psalms is real; every other book is sampled from it.
     Psalms,
-    /// The bundled unfoldingWord releases in `bundle/en/`: the 59 books of the v91
-    /// ULT, tN and TWL are real; the seven books those releases lack are sampled from books
+    /// The bundled unfoldingWord releases in `bundle/en/`: the 61 books of the v92
+    /// ULT, tN and TWL are real; the five books those releases lack are sampled from books
     /// of the same testament, with check counts from tC4's v89 density table.
     Releases,
 }

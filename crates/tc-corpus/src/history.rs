@@ -906,7 +906,7 @@ impl<'a> Sim<'a> {
             slot("translationNotes")?,
             SlotValue(with_books(ref_json(
                 &self.pins.notes,
-                "v91",
+                "v92",
                 "parascriptural/x-bcvnotes",
             ))),
         );
@@ -914,7 +914,7 @@ impl<'a> Sim<'a> {
             slot("translationWordsLinks")?,
             SlotValue(with_books(ref_json(
                 &self.pins.words,
-                "v91",
+                "v92",
                 "parascriptural/x-bcvarticles",
             ))),
         );

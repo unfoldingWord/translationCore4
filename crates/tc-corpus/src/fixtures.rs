@@ -21,15 +21,15 @@ pub const PSA_UHB: &str = "fixtures/scale/psa/hbo_uhb/19-PSA.usfm";
 /// The unfoldingWord releases of the bundled English suite, `bundle/en/`: the DCS Scripture
 /// Burrito export of each pinned tag, the files the app ships. A book is
 /// `<repo>/ingredients/<BOOK>.usfm` or `.tsv`.
-pub const ULT_ZIP: &str = "bundle/en/en_ult_v91.sb.zip";
-pub const TN_ZIP: &str = "bundle/en/en_tn_v91.sb.zip";
-pub const TWL_ZIP: &str = "bundle/en/en_twl_v91.sb.zip";
+pub const ULT_ZIP: &str = "bundle/en/en_ult_v92.sb.zip";
+pub const TN_ZIP: &str = "bundle/en/en_tn_v92.sb.zip";
+pub const TWL_ZIP: &str = "bundle/en/en_twl_v92.sb.zip";
 pub const UHB_ZIP: &str = "bundle/en/hbo_uhb_v3.0.0.sb.zip";
 pub const UGNT_ZIP: &str = "bundle/en/el-x-koine_ugnt_v0.34.sb.zip";
 
 /// The commits of the bundled releases (`bundle/en/README.md`), which the corpus pins.
-pub const TN_COMMIT: &str = "e586762e330f482a60c52aedd1c7b3a2f155df8a";
-pub const TWL_COMMIT: &str = "7cbb3419f79780ce84b92ad7d42bd476cc5d8a64";
+pub const TN_COMMIT: &str = "dbccdcb3c258d1aefa9ae0d12401e0d05dd9c0c5";
+pub const TWL_COMMIT: &str = "68117105d1c155d97e648ccdcdd8a70e9280bf11";
 pub const UHB_COMMIT: &str = "74022f0fed012a3ef169886f595dd98e7b200543";
 pub const UGNT_COMMIT: &str = "fc95b2b8aad08bb65ab54628ab685413a1139e97";
 
@@ -234,7 +234,7 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && !id.contains(['|', ':']) && !id.chars().any(char::is_control)
 }
 
-/// translationNotes v91 rows: `Reference ID Tags SupportReference Quote Occurrence Note`.
+/// translationNotes rows: `Reference ID Tags SupportReference Quote Occurrence Note`.
 pub fn parse_tn(text: &str) -> Vec<HelpsRow> {
     let mut out = Vec::new();
     for line in text.lines().skip(1) {
@@ -268,7 +268,7 @@ pub fn parse_tn(text: &str) -> Vec<HelpsRow> {
     out
 }
 
-/// translationWords Links v91 rows: `Reference ID Tags OrigWords Occurrence TWLink`.
+/// translationWords Links rows: `Reference ID Tags OrigWords Occurrence TWLink`.
 pub fn parse_twl(text: &str) -> Vec<HelpsRow> {
     let mut out = Vec::new();
     for line in text.lines().skip(1) {

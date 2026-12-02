@@ -1,4 +1,4 @@
-//! Conformance on the real texts the app ships: every USFM book of the ULT v91, UST v91,
+//! Conformance on the real texts the app ships: every USFM book of the ULT v92, UST v92,
 //! UHB 3.0.0 and UGNT 0.34 burrito exports in `bundle/en/`, and the scale Psalms in
 //! `fixtures/scale/psa/en_ult/19-PSA.usfm`.
 //!
@@ -359,8 +359,8 @@ struct Census {
     /// heading that leads into it.
     outside: usize,
     /// The `\zaln-s` of verses that tC4's cut does not take as verses, because a line break
-    /// follows the verse number (`\v 20` LF in UST DAN 3:20 and JOL 3:15): tC4 leaves them
-    /// with the text between verses, and neither aligns nor exports them.
+    /// follows the verse number (`\v 20` LF in UST v91 DAN 3:20 and JOL 3:15; v92 has none):
+    /// tC4 leaves them with the text between verses, and neither aligns nor exports them.
     untaken: usize,
     /// Every verse that came out in none of the ways [`Outcome`] names, or otherwise than
     /// the module documentation allows, with the reason.
@@ -501,27 +501,62 @@ fn ult_refused() -> Vec<(String, &'static str)> {
         ("2SA 23:8", "unbalanced milestone"),
         // `ever-flowing`, which tC4's tokenizer reads as two words.
         ("AMO 5:24", "not one word"),
+        // v92's two new books: each verse writes a word that tC4's tokenizer splits, such as
+        // `caper-fruit` (ECC 12:5), `husband’s` (NUM 30:8) or a number with a thousands
+        // separator (`\w 24,000\w*`, NUM 25:9).
+        ("ECC 12:5", "not one word"),
         ("MIC 7:6", "not one word"),
         ("NEH 2:13", "unbalanced milestone"),
+        ("NUM 25:9", "not one word"),
+        ("NUM 26:7", "not one word"),
+        ("NUM 26:14", "not one word"),
+        ("NUM 26:18", "not one word"),
+        ("NUM 26:22", "not one word"),
+        ("NUM 26:25", "not one word"),
+        ("NUM 26:27", "not one word"),
+        ("NUM 26:34", "not one word"),
+        ("NUM 26:37", "not one word"),
+        ("NUM 26:41", "not one word"),
+        ("NUM 26:43", "not one word"),
+        ("NUM 26:47", "not one word"),
+        ("NUM 26:50", "not one word"),
+        ("NUM 26:51", "not one word"),
+        ("NUM 26:62", "not one word"),
+        ("NUM 30:8", "not one word"),
+        ("NUM 31:5", "not one word"),
+        ("NUM 31:32", "not one word"),
+        ("NUM 31:33", "not one word"),
+        ("NUM 31:34", "not one word"),
+        ("NUM 31:35", "not one word"),
+        ("NUM 31:36", "not one word"),
+        ("NUM 31:38", "not one word"),
+        ("NUM 31:39", "not one word"),
+        ("NUM 31:40", "not one word"),
+        ("NUM 31:43", "not one word"),
+        ("NUM 31:44", "not one word"),
+        ("NUM 31:45", "not one word"),
+        ("NUM 31:46", "not one word"),
+        ("NUM 31:52", "not one word"),
+        ("NUM 35:4", "not one word"),
+        ("NUM 35:5", "not one word"),
     ])
 }
 
 #[test]
-fn every_verse_of_the_ult_v91_reads_apart_and_weaves_back() {
-    let (tc4_cut, book_cut) = census(&export("en_ult_v91.sb.zip"));
+fn every_verse_of_the_ult_v92_reads_apart_and_weaves_back() {
+    let (tc4_cut, book_cut) = census(&export("en_ult_v92.sb.zip"));
     assert_eq!(
         tc4_cut,
         Census {
-            verses: 23_900,
-            same: 23_631,
+            verses: 25_410,
+            same: 25_103,
             kept: 0,
             renumbered: 3,
-            milestones_moved: 180,
-            // 63 of them are the verses of Lamentations that end with the next verse's
-            // acrostic letter, which the file leaves bare (`\qa BETH` before `\v 2`): weave
-            // writes it as a `\w` word (`tests/superscriptions.rs`). For 27 of them that is
-            // the only change.
-            relaid: 82,
+            milestones_moved: 248,
+            // In v91, 63 of 82 were the verses of Lamentations that end with the next verse's
+            // acrostic letter, which v91 left bare (`\qa BETH` before `\v 2`) and weave
+            // writes as a `\w` word (`tests/superscriptions.rs`). v92 writes it as one.
+            relaid: 19,
             refused: ult_refused(),
             superscriptions: 50,
             outside: 391,
@@ -532,11 +567,11 @@ fn every_verse_of_the_ult_v91_reads_apart_and_weaves_back() {
     assert_eq!(
         book_cut,
         Census {
-            verses: 23_900,
-            same: 23_658,
+            verses: 25_410,
+            same: 25_103,
             kept: 0,
             renumbered: 3,
-            milestones_moved: 216,
+            milestones_moved: 248,
             relaid: 19,
             refused: ult_refused(),
             superscriptions: 50,
@@ -555,8 +590,8 @@ fn every_verse_of_the_ult_v91_reads_apart_and_weaves_back() {
 /// with the same text, words and links and its milestones closed where tC4 closes them.
 #[test]
 fn source_words_beyond_their_count_are_read_as_tc4_reads_them() {
-    let name = "bundle/en/en_ult_v91.sb.zip en_ult/ingredients/MIC.usfm";
-    let (_, micah) = export("en_ult_v91.sb.zip")
+    let name = "bundle/en/en_ult_v92.sb.zip en_ult/ingredients/MIC.usfm";
+    let (_, micah) = export("en_ult_v92.sb.zip")
         .into_iter()
         .find(|(book, _)| book == name)
         .unwrap();
@@ -593,8 +628,8 @@ fn source_words_beyond_their_count_are_read_as_tc4_reads_them() {
 }
 
 /// The UST's refusals in either cut. Each is a word tC4's tokenizer splits, such as
-/// `Solomon’s` or `Ben-Hadad`, or `s` and `uch` written as two words, but for the
-/// unbalanced milestone in 2SA 23:8.
+/// `Solomon’s`, `Ben-Hadad` or a number written `43,730`, or `s` and `uch` written as two
+/// words, but for the unbalanced milestone in 2SA 23:8.
 fn ust_refused() -> Vec<(String, &'static str)> {
     [
         "1KI 9:20",
@@ -613,6 +648,29 @@ fn ust_refused() -> Vec<(String, &'static str)> {
         "AMO 7:13",
         "AMO 7:14",
         "AMO 8:5",
+        "ECC 1:14",
+        "ECC 2:20",
+        "ECC 2:23",
+        "ECC 3:17",
+        "ECC 6:3",
+        "ECC 6:4",
+        "ECC 6:6",
+        "ECC 6:9",
+        "ECC 7:1",
+        "ECC 7:25",
+        "ECC 7:26",
+        "ECC 8:2",
+        "ECC 8:4",
+        "ECC 8:5",
+        "ECC 8:13",
+        "ECC 8:15",
+        "ECC 8:16",
+        "ECC 9:6",
+        "ECC 10:2",
+        "ECC 10:10",
+        "ECC 10:19",
+        "ECC 12:11",
+        "ECC 12:13",
         "HAB 3:14",
         "HAB 3:19",
         "HOS 2:6",
@@ -623,6 +681,99 @@ fn ust_refused() -> Vec<(String, &'static str)> {
         "LAM 4:7",
         "MIC 6:6",
         "MIC 7:6",
+        "NUM 19:9",
+        "NUM 20:3",
+        "NUM 20:8",
+        "NUM 20:9",
+        "NUM 20:17",
+        "NUM 21:14",
+        "NUM 21:22",
+        "NUM 21:26",
+        "NUM 21:28",
+        "NUM 22:2",
+        "NUM 22:4",
+        "NUM 22:5",
+        "NUM 22:10",
+        "NUM 22:16",
+        "NUM 22:23",
+        "NUM 22:25",
+        "NUM 23:18",
+        "NUM 24:2",
+        "NUM 24:3",
+        "NUM 24:15",
+        "NUM 24:21",
+        "NUM 25:8",
+        "NUM 25:9",
+        "NUM 25:11",
+        "NUM 25:14",
+        "NUM 25:15",
+        "NUM 26:1",
+        "NUM 26:7",
+        "NUM 26:14",
+        "NUM 26:18",
+        "NUM 26:22",
+        "NUM 26:27",
+        "NUM 26:34",
+        "NUM 26:37",
+        "NUM 26:41",
+        "NUM 26:43",
+        "NUM 26:47",
+        "NUM 26:50",
+        "NUM 26:51",
+        "NUM 26:58",
+        "NUM 26:62",
+        "NUM 27:1",
+        "NUM 27:7",
+        "NUM 27:18",
+        "NUM 27:21",
+        "NUM 28:14",
+        "NUM 31:4",
+        "NUM 31:5",
+        "NUM 31:6",
+        "NUM 31:8",
+        "NUM 31:14",
+        "NUM 31:32",
+        "NUM 31:33",
+        "NUM 31:34",
+        "NUM 31:35",
+        "NUM 31:36",
+        "NUM 31:38",
+        "NUM 31:39",
+        "NUM 31:40",
+        "NUM 31:43",
+        "NUM 31:44",
+        "NUM 31:45",
+        "NUM 31:46",
+        "NUM 31:48",
+        "NUM 31:52",
+        "NUM 31:54",
+        "NUM 32:12",
+        "NUM 32:20",
+        "NUM 32:21",
+        "NUM 32:27",
+        "NUM 32:28",
+        "NUM 32:29",
+        "NUM 32:32",
+        "NUM 32:39",
+        "NUM 32:40",
+        "NUM 33:52",
+        "NUM 34:17",
+        "NUM 34:19",
+        "NUM 34:20",
+        "NUM 34:21",
+        "NUM 34:22",
+        "NUM 34:23",
+        "NUM 34:24",
+        "NUM 34:25",
+        "NUM 34:26",
+        "NUM 34:27",
+        "NUM 34:28",
+        "NUM 35:25",
+        "NUM 35:27",
+        "NUM 36:6",
+        "NUM 36:10",
+        "NUM 36:11",
+        "NUM 36:12",
         "ZEC 6:12",
         "ZEC 6:13",
         "ZEC 6:15",
@@ -649,42 +800,54 @@ fn ust_refused() -> Vec<(String, &'static str)> {
     .collect()
 }
 
+/// UST v92 ROM 5:17 opens the milestone of Ἰησοῦ inside `{…}` and closes it after the `}`,
+/// around two more (`{\zaln-s Ἰησοῦ\*\w what\w*}` then `\zaln-s τοῦ\*\zaln-s ἑνὸς\*\w Jesus\w*`
+/// and three `\zaln-e`). parse_aligned gives one group per run, so Ἰησοῦ stands in two
+/// groups: 46 source words from 45 milestones, which this census counts as a failure before
+/// it compares meaning. tC4's reader (word-aligner-lib 1.0.1) joins the two runs into one
+/// card, [Ἰησοῦ τοῦ ἑνὸς] → [what Jesus], and tC4's export writes the verse with other markup
+/// (`export-vectors.json`, `rewritten`). An import here keeps the verse as written:
+/// tc-journal's `split_aligned` gives none for it, since weave would rewrite it. Kept here
+/// as found (#1104), so that any other verse read apart this way still fails the census.
+const ROM_5_17: &str = "ROM 5:17: 45 \\zaln-s, 46 source words in the groups";
+
 #[test]
-fn every_verse_of_the_ust_v91_reads_apart_and_weaves_back() {
-    let (tc4_cut, book_cut) = census(&export("en_ust_v91.sb.zip"));
+fn every_verse_of_the_ust_v92_but_rom_5_17_reads_apart_and_weaves_back() {
+    let (tc4_cut, book_cut) = census(&export("en_ust_v92.sb.zip"));
     assert_eq!(
         tc4_cut,
         Census {
-            verses: 23_821,
-            same: 23_560,
+            verses: 25_320,
+            same: 24_678,
             kept: 0,
             renumbered: 3,
-            milestones_moved: 157,
-            // 47 in Lamentations, as in the ULT; for 25 of them the letter is the only change.
-            relaid: 62,
+            milestones_moved: 458,
+            // In v91, 47 of 62 were in Lamentations, as in the ULT; v92 writes the letters as
+            // `\w` words, and its other changes leave 25 (v91: 15).
+            relaid: 25,
             refused: ust_refused(),
             superscriptions: 52,
             outside: 416,
-            untaken: 26,
-            failures: Vec::new(),
+            untaken: 0,
+            failures: vec![ROM_5_17.to_owned()],
         }
     );
     assert_eq!(
         book_cut,
         Census {
-            verses: 23_823,
-            same: 23_563,
+            verses: 25_320,
+            same: 24_654,
             kept: 0,
             // The book cut gives a speaker heading (`\sp`) that leads into the next verse to
             // that verse, where the file counted its words with this one, as tC4 does.
             renumbered: 27,
-            milestones_moved: 179,
-            relaid: 15,
+            milestones_moved: 458,
+            relaid: 25,
             refused: ust_refused(),
             superscriptions: 52,
             outside: 416,
             untaken: 0,
-            failures: Vec::new(),
+            failures: vec![ROM_5_17.to_owned()],
         }
     );
 }
@@ -720,7 +883,7 @@ fn every_verse_of_the_ugnt_reads_apart_into_itself() {
     );
 }
 
-/// The scale Psalms are the same bytes as the ULT v91 Psalms.
+/// The scale Psalms are the same bytes as the ULT v92 Psalms.
 #[test]
 fn every_verse_of_the_scale_psalms_reads_apart_and_weaves_back() {
     let (tc4_cut, book_cut) = census(&scale_psalms());
@@ -738,14 +901,14 @@ fn every_verse_of_the_scale_psalms_reads_apart_and_weaves_back() {
 }
 
 /// tC4 #812: a layout line inside a verse (`\p`, `\ts\*`, `\b`, `\q3`, `\s`) never cuts the
-/// verse off. Over every book of the ULT and UST v91, the words part the storage codec keeps
+/// verse off. Over every book of the ULT and UST v92, the words part the storage codec keeps
 /// of each verse ([`tc_usfm::codec::decompose`]) holds every target word of the verse, and
 /// the layout after it holds none.
 #[test]
 fn every_bundled_ult_and_ust_verse_body_holds_every_target_word() {
     let mut verses = 0;
     let mut cut = Vec::new();
-    for archive in ["en_ult_v91.sb.zip", "en_ust_v91.sb.zip"] {
+    for archive in ["en_ult_v92.sb.zip", "en_ust_v92.sb.zip"] {
         for (name, text) in export(archive) {
             let parts = tc_usfm::codec::decompose(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
             for (c, chapter) in &parts.chapters {
@@ -762,7 +925,7 @@ fn every_bundled_ult_and_ust_verse_body_holds_every_target_word() {
             }
         }
     }
-    assert_eq!(verses, 47_723);
+    assert_eq!(verses, 50_730);
     assert!(
         cut.is_empty(),
         "INV-NO-CUT-AT-A-MID-VERSE-BREAK: {} verses cut off: {cut:?}",
@@ -770,14 +933,14 @@ fn every_bundled_ult_and_ust_verse_body_holds_every_target_word() {
     );
 }
 
-/// REF1b, INV-EVERY-POEM-LINE-STAYS: over every verse of the ULT and UST v91, the words the
+/// REF1b, INV-EVERY-POEM-LINE-STAYS: over every verse of the ULT and UST v92, the words the
 /// editors show come back byte for byte when saved unchanged, and only a few verses keep their
 /// markers because tabs could not give their bytes back.
 #[test]
 fn every_bundled_verse_saves_unchanged_through_the_editor_text() {
     use tc_usfm::poem::{editor_text, shows_tabs, words_from_editor_text};
     let (mut verses, mut on_markers) = (0, 0);
-    for archive in ["en_ult_v91.sb.zip", "en_ust_v91.sb.zip"] {
+    for archive in ["en_ult_v92.sb.zip", "en_ust_v92.sb.zip"] {
         for (name, text) in export(archive) {
             let parts = tc_usfm::codec::decompose(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
             for (c, chapter) in &parts.chapters {
@@ -797,6 +960,6 @@ fn every_bundled_verse_saves_unchanged_through_the_editor_text() {
             }
         }
     }
-    assert_eq!(verses, 47_723);
+    assert_eq!(verses, 50_730);
     assert_eq!(on_markers, 0, "verses that keep their markers");
 }
