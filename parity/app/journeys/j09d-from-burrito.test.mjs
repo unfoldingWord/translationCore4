@@ -149,6 +149,7 @@ browserTest('J9d 3. From a Scripture Burrito: abbreviation, copyright (multiple 
     assert.equal(await stmt1.inputValue(), '© 2026 Equipo');
     assert.equal(await stmt2.inputValue(), 'CC BY-SA 4.0');
     assert.equal(await licenseFile.inputValue(), '# License\n\nCC BY-SA 4.0\n');
+    assert.equal(await page.getByTestId('nb-burrito-files').count(), 0);
 
     await abbr.fill('ej_v2');
     await stmt2.fill('CC BY 4.0');
@@ -158,6 +159,13 @@ browserTest('J9d 3. From a Scripture Burrito: abbreviation, copyright (multiple 
     await page.getByTestId('nb-copyright-licenses').click();
     const licInput = page.getByTestId('nb-copyright-license-3');
     await licInput.waitFor();
+    assert.equal(await licInput.getAttribute('placeholder'), en['newBible.copyrightLicenseUrlPlaceholder']);
+    await page.getByTestId('nb-license-kind-3').click();
+    await page.getByRole('option', { name: en['newBible.copyrightLicenseFileKind'] }).click();
+    assert.equal(await licInput.getAttribute('placeholder'), en['newBible.copyrightLicenseFilePlaceholder']);
+    await page.getByTestId('nb-license-kind-3').click();
+    await page.getByRole('option', { name: en['newBible.copyrightLicenseUrlKind'] }).click();
+    assert.equal(await licInput.getAttribute('placeholder'), en['newBible.copyrightLicenseUrlPlaceholder']);
     await licInput.fill('not a url');
     const create = page.getByRole('button', { name: en['newBible.create'] });
     await create.click();

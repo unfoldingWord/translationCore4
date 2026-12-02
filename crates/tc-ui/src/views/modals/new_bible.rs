@@ -27,8 +27,9 @@ use crate::app::forms::{
 };
 use crate::app::web::{Actions, AppCtx, use_app, use_runtime};
 use crate::ds::{
-    Attrs, Button, ButtonVariant, Callout, CalloutTone, DropZone, FilterChip, OptionCard, Overline,
-    Select, SelectOption, Text, TextArea, TextField, TextRole, TextTone,
+    Attrs, Button, ButtonVariant, Callout, CalloutTone, DropZone, FilterChip, IconButton,
+    IconButtonVariant, OptionCard, Overline, Select, SelectOption, Text, TextArea, TextField,
+    TextRole, TextTone,
 };
 use crate::i18n::{book_name, keys, t};
 
@@ -638,8 +639,9 @@ fn burrito_statements(
                             let actions = actions.clone();
                             can_remove.get().then(|| {
                                 view! {
-                                    <Button
-                                        variant=ButtonVariant::Ghost
+                                    <IconButton
+                                        variant=IconButtonVariant::Outline
+                                        title=untrack(|| t(keys::new_bible::COPYRIGHT_REMOVE_STATEMENT, &[]))
                                         attrs=Attrs::new()
                                             .with("aria-label", untrack(|| t(keys::new_bible::COPYRIGHT_REMOVE_STATEMENT, &[])))
                                             .with("data-testid", format!("nb-copyright-statement-remove-{id}"))
@@ -652,7 +654,7 @@ fn burrito_statements(
                                         })
                                     >
                                         "×"
-                                    </Button>
+                                    </IconButton>
                                 }
                             })
                         }
@@ -786,24 +788,15 @@ fn burrito_licenses(
                             &[],
                         )
                     });
-                    let placeholder = untrack(|| {
-                        t(
-                            if is_ingredient.get_untracked() {
-                                keys::new_bible::COPYRIGHT_LICENSE_FILE_PLACEHOLDER
-                            } else {
-                                keys::new_bible::COPYRIGHT_LICENSE_URL_PLACEHOLDER
-                            },
-                            &[],
-                        )
-                    });
                     let remove = {
                         let actions = actions.clone();
                         move || {
                             let actions = actions.clone();
                             can_remove.get().then(|| {
                                 view! {
-                                    <Button
-                                        variant=ButtonVariant::Ghost
+                                    <IconButton
+                                        variant=IconButtonVariant::Outline
+                                        title=untrack(|| t(keys::new_bible::COPYRIGHT_REMOVE_LICENSE, &[]))
                                         attrs=Attrs::new()
                                             .with("aria-label", untrack(|| t(keys::new_bible::COPYRIGHT_REMOVE_LICENSE, &[])))
                                             .with("data-testid", format!("nb-copyright-license-remove-{id}"))
@@ -816,7 +809,7 @@ fn burrito_licenses(
                                         })
                                     >
                                         "×"
-                                    </Button>
+                                    </IconButton>
                                 }
                             })
                         }
@@ -834,14 +827,26 @@ fn burrito_licenses(
                                 />
                             </div>
                             <div style="flex: 1;">
-                                <TextField
-                                    id=format!("nb-copyright-license-{id}")
-                                    label=label
-                                    value=value
-                                    placeholder=placeholder
-                                    attrs=Attrs::new().with("data-testid", format!("nb-copyright-license-{id}"))
-                                    on_change=on_value
-                                />
+                                {move || {
+                                    let placeholder = t(
+                                        if is_ingredient.get() {
+                                            keys::new_bible::COPYRIGHT_LICENSE_FILE_PLACEHOLDER
+                                        } else {
+                                            keys::new_bible::COPYRIGHT_LICENSE_URL_PLACEHOLDER
+                                        },
+                                        &[],
+                                    );
+                                    view! {
+                                        <TextField
+                                            id=format!("nb-copyright-license-{id}")
+                                            label=label
+                                            value=value
+                                            placeholder=placeholder
+                                            attrs=Attrs::new().with("data-testid", format!("nb-copyright-license-{id}"))
+                                            on_change=on_value
+                                        />
+                                    }
+                                }}
                             </div>
                             {remove}
                         </div>
@@ -947,8 +952,20 @@ fn from_burrito(np: &Signal<Option<NewProjectForm>>) -> impl IntoView + use<> {
                 .map(|book| book_name(*book))
                 .collect::<Vec<_>>()
                 .join(", ");
-            let files = (!found.carried.is_empty()).then(|| {
-                let files = found.carried.join(", ");
+            let kept: Vec<&str> = found
+                .carried
+                .iter()
+                .map(String::as_str)
+                .filter(|path| {
+                    !found
+                        .meta
+                        .license_files
+                        .iter()
+                        .any(|file| file.path == *path)
+                })
+                .collect();
+            let files = (!kept.is_empty()).then(|| {
+                let files = kept.join(", ");
                 view! {
                     <Text role=TextRole::Caption tone=TextTone::Muted attrs=Attrs::from([("data-testid", "nb-burrito-files")])>
                         {t(keys::new_bible::BURRITO_FILES, &[("files", &files)])}
