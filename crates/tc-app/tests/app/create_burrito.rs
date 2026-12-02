@@ -707,9 +707,10 @@ async fn abbreviation_copyright_and_license_file_stay_verbatim_until_edited() {
         let id = upload(dir.path(), 6, &zip(&with_licenses));
         let found = read(&t, &id).await.unwrap();
         let mut edited_meta = found.meta;
-        edited_meta.copyright = BurritoCopyright::Licenses(vec![CopyrightLicense::Url(
-            "https://creativecommons.org/licenses/by/4.0/".to_owned(),
-        )]);
+        edited_meta.copyright = BurritoCopyright::Licenses(vec![
+            CopyrightLicense::Url("https://creativecommons.org/licenses/by/4.0/".to_owned()),
+            CopyrightLicense::Ingredient("ingredients/LICENSE.md".to_owned()),
+        ]);
         let created = post(&t.app, &create(6, found.details, id, edited_meta))
             .await
             .unwrap();
@@ -717,7 +718,10 @@ async fn abbreviation_copyright_and_license_file_stay_verbatim_until_edited() {
         let made = metadata_of(&files(&world.fs, &folder));
         assert_eq!(
             made["copyright"],
-            json!({ "licenses": [{ "url": "https://creativecommons.org/licenses/by/4.0/" }] })
+            json!({ "licenses": [
+                { "url": "https://creativecommons.org/licenses/by/4.0/" },
+                { "ingredient": "ingredients/LICENSE.md" }
+            ] })
         );
         assert_valid_burrito(&world.fs, &folder);
     }
@@ -772,6 +776,14 @@ async fn invalid_burrito_abbreviation_or_copyright_is_refused_and_nothing_is_wri
             Box::new(|m| {
                 m.copyright = BurritoCopyright::Licenses(vec![CopyrightLicense::Ingredient(
                     "../outside.md".to_owned(),
+                )]);
+            }),
+        ),
+        (
+            "license ingredient the Burrito does not carry",
+            Box::new(|m| {
+                m.copyright = BurritoCopyright::Licenses(vec![CopyrightLicense::Ingredient(
+                    "ingredients/missing.md".to_owned(),
                 )]);
             }),
         ),

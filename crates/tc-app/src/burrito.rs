@@ -212,6 +212,19 @@ impl Burrito {
         }
         if copyright_edited {
             let value = copyright_value(&chosen_meta.copyright)?;
+            // The validator checks the files `ingredients` lists, not the targets of
+            // `copyright.licenses`, so an edited license must name a file the project carries.
+            if let BurritoCopyright::Licenses(licenses) = &chosen_meta.copyright {
+                for license in licenses {
+                    if let CopyrightLicense::Ingredient(path) = license
+                        && !self.carried.iter().any(|(held, _)| held == path.trim())
+                    {
+                        return Err(CreateRefusal::MetadataNotHeld {
+                            reason: format!("license file {} is not in the Burrito", path.trim()),
+                        });
+                    }
+                }
+            }
             let record = validated_meta_record(MetaField::Copyright, "copyright", &value)?;
             out.insert(copyright_key, record);
         }
