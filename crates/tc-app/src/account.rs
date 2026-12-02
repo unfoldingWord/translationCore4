@@ -12,29 +12,17 @@
 //! - A report names the step, whether the token was kept and the HTTP status, never the login,
 //!   the username, the email, the password or Door43's message (which can name the account).
 //!
-//! The keychain is read once, at start ([`AccountState::at_start`]), because an operating
+//! The keychain is read once, at start ([`AccountMachine::at_start`]), because an operating
 //! system's keychain can prompt the person; a resume uses the token that read found. Keychain
 //! calls run on the blocking pool and never under a lock, for the same reason. The OS keychain
 //! comes with unit E1a (`keyring`, behind [`Keychain`]); until then the product has none
 //! ([`crate::AppDeps::production`]), and test builds a [`MemKeychain`].
 //!
-//! Three rules hold whatever the timing, each with its test in `tests/app/account.rs`:
-//!
-//! - **One sign-in or resume talks to Door43 at a time** (the lane, tC4's `signInFlight` and
-//!   `pendingResume`): the token calls list, delete and create the token named
-//!   `translationCore`, so two at once could delete each other's token at Door43. A second
-//!   sign-in waits for the first; it is never refused as busy.
-//! - **Cancel signs nobody in.** `account/cancelSignIn` names its sign-in and works before it
-//!   arrives (it then sends nothing), while it waits for the lane (it stops), while Door43
-//!   answers the token calls (it stops and signs out, as tC4's cancel does, because those calls
-//!   may have replaced the token an earlier sign-in kept), and after it ended (the session it
-//!   made is signed out, the token it kept forgotten).
-//! - **Sign out ends every sign-in already running** (INV-SIGN-OUT-INVALIDATES-INFLIGHT): it
-//!   cancels them as Cancel does, before it signs out, so none signs the account back in or
-//!   keeps a token after Sign out answered. A sign-in that arrives after it is not touched.
-//! - **`kept` says what the keychain holds**: every keychain write and the state change after it
-//!   happen one at a time (the keys lane), so a sign-out cannot forget a token between a
-//!   sign-in's keep and its commit.
+//! All state transitions live in [`machine::next`] (`INV-ACCOUNT-ONE-TRANSITION`). [`Account`]
+//! runs the [`AccountEffect`]s it emits and feeds Door43 and keychain answers back as
+//! [`AccountEvent`]s.
+
+pub mod machine;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -42,8 +30,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value, json};
 use tc_api::account::{
-    AccountNotice, AccountView, CancelSignIn, KeepState, KeychainState, LinkView, ProfileLink,
-    Resume, ResumeOutcome, ResumeView, SignIn, SignOut, WebUrl,
+    AccountView, CancelSignIn, LinkView, ProfileLink, Resume, ResumeOutcome, ResumeView, SignIn,
+    SignOut, WebUrl,
 };
 use tc_api::error::SignInReason;
 use tc_api::event::Event;
@@ -51,10 +39,15 @@ use tc_api::ids::RequestId;
 use tc_api::refusal::{Message, SignInRefusal};
 use tc_api::{ApiError, Refusal};
 use tc_door43::{
-    Credentials, Door43Client, Door43Error, Password, ServerUrl, Session, Token, TokenName,
-    TokenScope,
+    Credentials, Door43Client, Door43Error, Password, Session, Token, TokenName, TokenScope,
 };
-use tokio::sync::watch;
+use tokio::sync::oneshot;
+use tokio::task::AbortHandle;
+
+pub(crate) use machine::AccountMachine;
+use machine::{
+    AccountEffect, AccountEvent, AccountReport, CredentialsCheck, OpId, ResumeReply, SignInReply,
+};
 
 use crate::app::{App, lock};
 use crate::dispatch::Handle;
@@ -318,224 +311,87 @@ impl Keychain for MemKeychain {
     }
 }
 
-// ---- the account's state ----------------------------------------------------------------------
+// ---- the executor ---------------------------------------------------------------------------
 
 /// tC4's token name and scopes (`tC4:src/data/share/door43Api.ts:47-60`). Door43 refuses a
 /// second token of one name, so a sign-in replaces the one an earlier sign-in made, on this
 /// computer or another; tC4 does the same.
 const TOKEN_NAME: &str = "translationCore";
 
-/// The cancels a sign-in may meet before it arrives that are remembered.
-const EARLY_CANCELS: usize = 16;
-
-/// The signed-in session, and the sign-in that made it (`None`: a resume).
-struct HeldSession {
-    session: Session,
-    by: Option<RequestId>,
+enum PendingReply {
+    SignIn(oneshot::Sender<Result<AccountView, ApiError>>, SignInReply),
+    Cancel(oneshot::Sender<()>),
+    SignOut(oneshot::Sender<AccountView>, AccountView),
+    Resume(
+        oneshot::Sender<Result<ResumeOutcome, ApiError>>,
+        ResumeReply,
+    ),
+    Refused(oneshot::Sender<()>),
+    Relaunch(oneshot::Sender<()>),
 }
 
-/// What the keychain holds, as this run knows it.
-enum Kept {
-    Nothing,
-    /// "Stay signed in" was asked and the keychain did not keep the token.
-    Refused,
-    /// A token, kept by a sign-in of this run (`by`) or found at start (`None`).
-    Token {
-        token: Token,
-        by: Option<RequestId>,
-    },
+struct Runtime {
+    machine: AccountMachine,
+    next_op: u64,
+    pending_credentials: HashMap<RequestId, Credentials>,
+    door43_task: Option<AbortHandle>,
+    sign_in_waiters: HashMap<RequestId, oneshot::Sender<Result<AccountView, ApiError>>>,
+    cancel_waiters: HashMap<OpId, oneshot::Sender<()>>,
+    sign_out_waiters: HashMap<OpId, oneshot::Sender<AccountView>>,
+    resume_waiters: HashMap<OpId, oneshot::Sender<Result<ResumeOutcome, ApiError>>>,
+    refused_waiters: HashMap<OpId, oneshot::Sender<()>>,
+    relaunch_waiters: HashMap<OpId, oneshot::Sender<()>>,
 }
 
-/// The account as this server run holds it.
-pub(crate) struct AccountState {
-    session: Option<HeldSession>,
-    kept: Kept,
-    keychain: KeychainState,
-    notice: Option<AccountNotice>,
-    /// The host `signIn.server` names.
-    server: String,
-    /// Raised by every change a resume in flight must not undo: a sign-in, a sign-out, a
-    /// cancel that signs out, a test relaunch.
-    revision: u64,
-}
-
-/// `url`'s host, with its port when it is not the scheme's default, as JavaScript's
-/// `URL.host` writes it (tC4's `new URL(door43.server).host`).
-fn host_of(server: &ServerUrl) -> String {
-    let url = server.as_url();
-    let host = url.host_str().unwrap_or_default();
-    match url.port() {
-        Some(port) => format!("{host}:{port}"),
-        None => host.to_owned(),
+impl Runtime {
+    fn next_op_id(&mut self) -> OpId {
+        let id = OpId(self.next_op);
+        self.next_op = self.next_op.wrapping_add(1);
+        id
     }
 }
 
-impl AccountState {
-    /// What the first read of the keychain means, and the reason to report when the read
-    /// failed. A computer with no keychain, or an empty one, is not an error: the sign-in
-    /// then lasts for this session only.
-    pub(crate) fn at_start(
-        read: Result<Option<Token>, KeychainError>,
-        server: &ServerUrl,
-    ) -> (Self, Option<String>) {
-        let (kept, keychain, report) = match read {
-            Ok(Some(token)) => (Kept::Token { token, by: None }, KeychainState::Works, None),
-            Ok(None) => (Kept::Nothing, KeychainState::Works, None),
-            Err(KeychainError::NoKeychain) => (Kept::Nothing, KeychainState::Missing, None),
-            // The reason is the keychain's own text; a token is never in it (`Token` prints
-            // redacted and the keychain returns bytes only when they open).
-            Err(KeychainError::Unreadable(reason) | KeychainError::Failed(reason)) => (
-                Kept::Nothing,
-                KeychainState::Works,
-                Some(format!("the kept sign-in could not be read: {reason}")),
-            ),
-        };
-        let state = Self {
-            session: None,
-            kept,
-            keychain,
-            notice: None,
-            server: host_of(server),
-            revision: 0,
-        };
-        (state, report)
-    }
-
-    pub(crate) fn view(&self) -> AccountView {
-        AccountView {
-            user: self
-                .session
-                .as_ref()
-                .map(|held| held.session.username.as_str().to_owned()),
-            kept: match self.kept {
-                Kept::Nothing => KeepState::NotKept,
-                Kept::Refused => KeepState::NoKeychain,
-                Kept::Token { .. } => KeepState::Kept,
-            },
-            notice: self.notice,
-            server: self.server.clone(),
-            keychain: self.keychain,
-        }
-    }
-
-    fn kept_by(&self, sign_in: RequestId) -> bool {
-        matches!(self.kept, Kept::Token { by: Some(by), .. } if by == sign_in)
-    }
-
-    fn kept_token(&self) -> Option<&Token> {
-        match &self.kept {
-            Kept::Token { token, .. } => Some(token),
-            Kept::Nothing | Kept::Refused => None,
-        }
-    }
-}
-
-/// A sign-in's cancel: set once, seen by every clone.
-#[derive(Clone)]
-struct CancelToken(Arc<watch::Sender<bool>>);
-
-impl CancelToken {
-    fn new(cancelled: bool) -> Self {
-        Self(Arc::new(watch::channel(cancelled).0))
-    }
-
-    fn cancel(&self) {
-        self.0.send_replace(true);
-    }
-
-    fn is_cancelled(&self) -> bool {
-        *self.0.borrow()
-    }
-
-    async fn cancelled(&self) {
-        let mut seen = self.0.subscribe();
-        // The sender lives in `self`, so the channel cannot close while this waits.
-        let _ = seen.wait_for(|cancelled| *cancelled).await;
-    }
-}
-
-#[derive(Default)]
-struct SignIns {
-    /// From a sign-in's arrival to its commit, so a cancel finds it wherever it is.
-    running: HashMap<RequestId, CancelToken>,
-    /// Cancels that came before their sign-in, newest last.
-    early: VecDeque<RequestId>,
-}
-
-/// The account service's state and what it talks to.
+/// The account service's state machine and what it talks to.
 pub(crate) struct Account {
-    state: Mutex<AccountState>,
+    runtime: Mutex<Runtime>,
     keychain: Arc<dyn Keychain>,
     /// The client is built at start; one that cannot be built (no TLS backend) does not stop
     /// the app, whose work needs no Door43: each step that needs Door43 reports why.
     door43: Result<Door43Client, String>,
-    /// One sign-in or resume talks to Door43 at a time.
-    lane: tokio::sync::Mutex<()>,
-    /// One keychain write and the state change after it at a time.
-    keys: tokio::sync::Mutex<()>,
-    sign_ins: Mutex<SignIns>,
 }
 
 impl Account {
     pub(crate) fn new(
-        state: AccountState,
+        machine: AccountMachine,
         keychain: Arc<dyn Keychain>,
         door43: Result<Door43Client, String>,
     ) -> Self {
         Self {
-            state: Mutex::new(state),
+            runtime: Mutex::new(Runtime {
+                machine,
+                next_op: 0,
+                pending_credentials: HashMap::new(),
+                door43_task: None,
+                sign_in_waiters: HashMap::new(),
+                cancel_waiters: HashMap::new(),
+                sign_out_waiters: HashMap::new(),
+                resume_waiters: HashMap::new(),
+                refused_waiters: HashMap::new(),
+                relaunch_waiters: HashMap::new(),
+            }),
             keychain,
             door43,
-            lane: tokio::sync::Mutex::new(()),
-            keys: tokio::sync::Mutex::new(()),
-            sign_ins: Mutex::new(SignIns::default()),
         }
     }
 
     pub(crate) fn view(&self) -> AccountView {
-        lock(&self.state).view()
-    }
-
-    /// A sign-in arrives: its cancel, already set when the cancel came first.
-    fn arrive(&self, id: RequestId) -> CancelToken {
-        let mut sign_ins = lock(&self.sign_ins);
-        let early = match sign_ins.early.iter().position(|e| *e == id) {
-            Some(at) => {
-                sign_ins.early.remove(at);
-                true
+        let mut rt = lock(&self.runtime);
+        for effect in rt.machine.apply(AccountEvent::State) {
+            if let AccountEffect::AnswerState(view) = effect {
+                return view;
             }
-            None => false,
-        };
-        let token = CancelToken::new(early);
-        sign_ins.running.insert(id, token.clone());
-        token
-    }
-
-    /// Cancels every sign-in in flight. A cancel that came before its sign-in stays: that
-    /// sign-in is not running yet.
-    fn cancel_running(&self) {
-        for token in lock(&self.sign_ins).running.values() {
-            token.cancel();
         }
-    }
-
-    /// Cancels every sign-in in flight and forgets the early cancels: a launch has none.
-    #[cfg(feature = "test-hooks")]
-    fn cancel_all(&self) {
-        self.cancel_running();
-        lock(&self.sign_ins).early.clear();
-    }
-}
-
-/// Takes a sign-in out of the running ones on every way out of its handler.
-struct Running<'a> {
-    account: &'a Account,
-    id: RequestId,
-}
-
-impl Drop for Running<'_> {
-    fn drop(&mut self) {
-        lock(&self.account.sign_ins).running.remove(&self.id);
+        rt.machine.view()
     }
 }
 
@@ -600,21 +456,6 @@ fn status_of(error: &Door43Error) -> Option<u16> {
     }
 }
 
-/// What the keychain holds after a sign-in's keychain step.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Keyed {
-    /// Nothing was asked of it: this computer has none.
-    Untouched,
-    /// It answered that this computer has none.
-    NoKeychain,
-    /// This sign-in's token.
-    Kept,
-    /// Nothing: a token an earlier session kept was forgotten, or none was there.
-    Emptied,
-    /// What it held before: it would not forget.
-    Unchanged,
-}
-
 impl App {
     fn account(&self) -> &Account {
         &self.inner.account
@@ -634,349 +475,335 @@ impl App {
         self.inner.reports.add(op, outcome, facts, now, now);
     }
 
-    fn report_refused(&self, refusal: &SignInRefusal, status: Option<u16>) {
-        self.report_account(
-            ReportOp::Share,
-            ReportOutcome::Refused {
-                code: refusal.code().map(str::to_owned),
-                key: refusal.key().to_owned(),
-            },
-            facts(json!({ "step": "sign-in", "status": status })),
-        );
+    fn record_report(&self, report: AccountReport) {
+        match report {
+            AccountReport::SignInOk {
+                kept,
+                keep_error,
+                forget_error,
+            } => {
+                let mut f = facts(json!({ "step": "sign-in", "kept": kept }));
+                if let Some(err) = keep_error {
+                    f.insert("keepError".to_owned(), json!(err));
+                }
+                if let Some(err) = forget_error {
+                    f.insert("forgetError".to_owned(), json!(err));
+                }
+                self.report_account(ReportOp::Share, ReportOutcome::Ok, f);
+            }
+            AccountReport::SignInRefused { refusal, status } => {
+                self.report_account(
+                    ReportOp::Share,
+                    ReportOutcome::Refused {
+                        code: refusal.code().map(str::to_owned),
+                        key: refusal.key().to_owned(),
+                    },
+                    facts(json!({ "step": "sign-in", "status": status })),
+                );
+            }
+            AccountReport::KeychainFailed { step, reason } => {
+                let f = match step {
+                    Some(s) => facts(json!({ "step": s })),
+                    None => Map::new(),
+                };
+                self.report_account(ReportOp::Keychain, ReportOutcome::Failed { reason }, f);
+            }
+        }
     }
 
-    /// The account frame goes out while the state lock is held, so the last frame always
-    /// equals the state, and before the caller replies (§5.4).
-    fn publish_account(&self, state: &AccountState) -> AccountView {
-        let view = state.view();
-        self.inner.bus.publish(Event::Account(view.clone()));
-        view
+    fn client_error(&self, reason: String) -> ApiError {
+        self.internal(
+            "the Door43 client could not start",
+            facts(json!({ "reason": reason })),
+        )
+    }
+
+    /// Feeds one event through [`AccountMachine::apply`] under the lock, publishes `Account`
+    /// frames in exact transition order before any reply, spawns Door43 or keychain effects, and
+    /// writes reports and replies once the lock is released.
+    fn step_account(&self, initial_event: AccountEvent) {
+        let mut reports = Vec::new();
+        let mut replies = Vec::new();
+
+        {
+            let account = self.account();
+            let mut rt = lock(&account.runtime);
+            let mut pending = VecDeque::from([initial_event]);
+            while let Some(event) = pending.pop_front() {
+                for effect in rt.machine.apply(event) {
+                    self.handle_effect(&mut rt, effect, &mut pending, &mut reports, &mut replies);
+                }
+            }
+        }
+
+        for report in reports {
+            self.record_report(report);
+        }
+        for reply in replies {
+            match reply {
+                PendingReply::SignIn(tx, result) => {
+                    let mapped = match result {
+                        SignInReply::Ok(view) => Ok(view),
+                        SignInReply::Refused(refusal) => {
+                            Err(ApiError::Refused(Refusal::SignIn(refusal)))
+                        }
+                        SignInReply::ClientError(reason) => Err(self.client_error(reason)),
+                    };
+                    let _ = tx.send(mapped);
+                }
+                PendingReply::Cancel(tx)
+                | PendingReply::Refused(tx)
+                | PendingReply::Relaunch(tx) => {
+                    let _ = tx.send(());
+                }
+                PendingReply::SignOut(tx, view) => {
+                    let _ = tx.send(view);
+                }
+                PendingReply::Resume(tx, result) => {
+                    let mapped = match result {
+                        ResumeReply::Ok(outcome) => Ok(outcome),
+                        ResumeReply::ClientError(reason) => Err(self.client_error(reason)),
+                    };
+                    let _ = tx.send(mapped);
+                }
+            }
+        }
+    }
+
+    fn handle_effect(
+        &self,
+        rt: &mut Runtime,
+        effect: AccountEffect,
+        pending: &mut VecDeque<AccountEvent>,
+        reports: &mut Vec<AccountReport>,
+        replies: &mut Vec<PendingReply>,
+    ) {
+        let account = self.account();
+        match effect {
+            AccountEffect::AnswerState(_) => {}
+            AccountEffect::Publish(view) => {
+                self.inner.bus.publish(Event::Account(view));
+            }
+            AccountEffect::Report(report) => reports.push(report),
+            AccountEffect::AbortDoor43 => {
+                if let Some(task) = rt.door43_task.take() {
+                    task.abort();
+                }
+            }
+            AccountEffect::MintToken { id } => {
+                let credentials = rt.pending_credentials.remove(&id);
+                match (&account.door43, credentials) {
+                    (Ok(client), Some(credentials)) => {
+                        let app = self.clone();
+                        let client = client.clone();
+                        let handle = tokio::spawn(async move {
+                            let event = match TOKEN_NAME.parse::<TokenName>() {
+                                Ok(name) => {
+                                    match client
+                                        .mint_token(&credentials, &name, &TokenScope::FOR_SHARING)
+                                        .await
+                                    {
+                                        Ok(session) => AccountEvent::Minted { id, session },
+                                        Err(error) => AccountEvent::MintFailed {
+                                            id,
+                                            refusal: sign_in_refusal(&error),
+                                            status: status_of(&error),
+                                        },
+                                    }
+                                }
+                                Err(_) => AccountEvent::MintClientFailed {
+                                    id,
+                                    reason: "the token name does not parse".to_owned(),
+                                },
+                            };
+                            app.step_account(event);
+                        });
+                        rt.door43_task = Some(handle.abort_handle());
+                    }
+                    (Err(reason), _) => pending.push_back(AccountEvent::MintClientFailed {
+                        id,
+                        reason: reason.clone(),
+                    }),
+                    (Ok(_), None) => pending.push_back(AccountEvent::MintClientFailed {
+                        id,
+                        reason: "missing credentials".to_owned(),
+                    }),
+                }
+            }
+            AccountEffect::CheckToken { token } => match &account.door43 {
+                Ok(client) => {
+                    let app = self.clone();
+                    let client = client.clone();
+                    let handle = tokio::spawn(async move {
+                        let event = match client.session_for_token(token.clone()).await {
+                            Ok(session) => AccountEvent::ResumeAccepted { token, session },
+                            Err(Door43Error::AuthFailed { .. }) => {
+                                AccountEvent::ResumeRefused { token }
+                            }
+                            Err(_) => AccountEvent::ResumeUnanswered { token },
+                        };
+                        app.step_account(event);
+                    });
+                    rt.door43_task = Some(handle.abort_handle());
+                }
+                Err(reason) => pending.push_back(AccountEvent::ResumeClientFailed {
+                    token,
+                    reason: reason.clone(),
+                }),
+            },
+            AccountEffect::KeychainKeep { token } => {
+                let app = self.clone();
+                let keychain = account.keychain.clone();
+                tokio::spawn(async move {
+                    let event = match on_keychain(&keychain, move |k| k.keep(&token)).await {
+                        Ok(()) => AccountEvent::Kept,
+                        Err(KeychainError::NoKeychain) => AccountEvent::NoKeychain,
+                        Err(error) => AccountEvent::KeepFailed {
+                            reason: error.to_string(),
+                        },
+                    };
+                    app.step_account(event);
+                });
+            }
+            AccountEffect::KeychainForget => {
+                let app = self.clone();
+                let keychain = account.keychain.clone();
+                tokio::spawn(async move {
+                    let event = match on_keychain(&keychain, Keychain::forget).await {
+                        Ok(()) => AccountEvent::Forgot,
+                        Err(KeychainError::NoKeychain) => AccountEvent::NoKeychain,
+                        Err(error) => AccountEvent::ForgetFailed {
+                            reason: error.to_string(),
+                        },
+                    };
+                    app.step_account(event);
+                });
+            }
+            AccountEffect::KeychainRead => {
+                let app = self.clone();
+                let keychain = account.keychain.clone();
+                tokio::spawn(async move {
+                    let result = on_keychain(&keychain, Keychain::read).await;
+                    app.step_account(AccountEvent::KeychainRead { result });
+                });
+            }
+            AccountEffect::ReplySignIn { id, result } => {
+                rt.pending_credentials.remove(&id);
+                if let Some(tx) = rt.sign_in_waiters.remove(&id) {
+                    replies.push(PendingReply::SignIn(tx, result));
+                }
+            }
+            AccountEffect::ReplyCancel { op } => {
+                if let Some(tx) = rt.cancel_waiters.remove(&op) {
+                    replies.push(PendingReply::Cancel(tx));
+                }
+            }
+            AccountEffect::ReplySignOut { op, view } => {
+                if let Some(tx) = rt.sign_out_waiters.remove(&op) {
+                    replies.push(PendingReply::SignOut(tx, view));
+                }
+            }
+            AccountEffect::ReplyResume { op, result } => {
+                if let Some(tx) = rt.resume_waiters.remove(&op) {
+                    replies.push(PendingReply::Resume(tx, result));
+                }
+            }
+            AccountEffect::ReplyRefused { op } => {
+                if let Some(tx) = rt.refused_waiters.remove(&op) {
+                    replies.push(PendingReply::Refused(tx));
+                }
+            }
+            AccountEffect::ReplyRelaunch { op } => {
+                if let Some(tx) = rt.relaunch_waiters.remove(&op) {
+                    replies.push(PendingReply::Relaunch(tx));
+                }
+            }
+        }
     }
 
     /// `account/signIn`, whose `NET` check dispatch made.
     async fn sign_in(&self, req: SignIn) -> Result<AccountView, ApiError> {
-        let account = self.account();
         let id = req.request;
-        let cancel = account.arrive(id);
-        let _running = Running { account, id };
-
         // tC4's state layer trims the login (`si.login.trim()`); the password is sent as typed.
         let login = req.login.trim();
         let credentials = (!login.is_empty() && !req.password.is_empty())
             .then(|| Credentials::new(login, Password::new(req.password)).ok())
             .flatten();
-        let Some(credentials) = credentials else {
-            let refusal = SignInRefusal::AuthFailed;
-            self.report_refused(&refusal, None);
-            return Err(ApiError::Refused(Refusal::SignIn(refusal)));
-        };
 
-        let _lane = tokio::select! {
-            biased;
-            () = cancel.cancelled() => return Ok(account.view()),
-            lane = account.lane.lock() => lane,
-        };
-        let client = self.door43()?;
-        let name: TokenName = TOKEN_NAME
-            .parse()
-            .map_err(|_| self.internal("the token name does not parse", Map::new()))?;
-        // From here a cancel signs out, as tC4's does: the token calls may already have
-        // replaced the `translationCore` token an earlier sign-in kept, so keeping it would
-        // show a saved sign-in Door43 refuses. The lane, held until this returns, keeps any
-        // other sign-in from keeping a token in between.
-        let minted = tokio::select! {
-            biased;
-            () = cancel.cancelled() => return Ok(self.sign_out().await),
-            minted = client.mint_token(&credentials, &name, &TokenScope::FOR_SHARING) => minted,
-        };
-        let session = match minted {
-            Ok(session) => session,
-            Err(error) => {
-                let refusal = sign_in_refusal(&error);
-                self.report_refused(&refusal, status_of(&error));
-                return Err(ApiError::Refused(Refusal::SignIn(refusal)));
+        let (tx, rx) = oneshot::channel();
+        let check = {
+            let mut rt = lock(&self.account().runtime);
+            rt.sign_in_waiters.insert(id, tx);
+            if let Some(creds) = credentials {
+                rt.pending_credentials.insert(id, creds);
+                CredentialsCheck::Valid
+            } else {
+                CredentialsCheck::Invalid
             }
         };
-
-        let keys = account.keys.lock().await;
-        if cancel.is_cancelled() {
-            drop(keys);
-            return Ok(self.sign_out().await);
-        }
-        let (keyed, step_facts) = self.keep_or_forget(req.stay, &session.token).await;
-
-        // The commit: a cancel that comes after this finds no running sign-in and signs the
-        // session out, so it must not find this one running once it has committed.
-        let mut sign_ins = lock(&account.sign_ins);
-        if cancel.is_cancelled() {
-            drop(sign_ins);
-            return Ok(self.undo_keychain_step(id, keyed, &session.token).await);
-        }
-        sign_ins.running.remove(&id);
-        let mut state = lock(&account.state);
-        drop(sign_ins);
-        state.kept = match keyed {
-            Keyed::Kept => Kept::Token {
-                token: session.token.clone(),
-                by: Some(id),
-            },
-            Keyed::Unchanged => std::mem::replace(&mut state.kept, Kept::Nothing),
-            Keyed::NoKeychain => {
-                state.keychain = KeychainState::Missing;
-                Kept::Refused
-            }
-            Keyed::Emptied | Keyed::Untouched if req.stay => Kept::Refused,
-            Keyed::Emptied | Keyed::Untouched => Kept::Nothing,
-        };
-        state.session = Some(HeldSession {
-            session,
-            by: Some(id),
+        self.step_account(AccountEvent::SignIn {
+            id,
+            credentials: check,
+            stay: req.stay,
         });
-        state.notice = None;
-        state.revision += 1;
-        let view = self.publish_account(&state);
-        drop(state);
-        self.report_account(ReportOp::Share, ReportOutcome::Ok, step_facts);
-        Ok(view)
-    }
-
-    /// Keeps the token with "Stay signed in"; when it is not kept, forgets a token an earlier
-    /// session kept, so it cannot sign the next session in (tC4 #366). Without a keychain
-    /// nothing is asked of it. The facts are the sign-in report's.
-    async fn keep_or_forget(&self, stay: bool, token: &Token) -> (Keyed, Map<String, Value>) {
-        let account = self.account();
-        let mut facts = facts(json!({ "step": "sign-in", "kept": false }));
-        if lock(&account.state).keychain == KeychainState::Missing {
-            return (Keyed::Untouched, facts);
-        }
-        if stay {
-            let token = token.clone();
-            match on_keychain(&account.keychain, move |k| k.keep(&token)).await {
-                Ok(()) => {
-                    facts.insert("kept".to_owned(), json!(true));
-                    return (Keyed::Kept, facts);
-                }
-                Err(KeychainError::NoKeychain) => return (Keyed::NoKeychain, facts),
-                Err(error) => {
-                    facts.insert("keepError".to_owned(), json!(error.to_string()));
-                }
-            }
-        }
-        match on_keychain(&account.keychain, |k| k.forget()).await {
-            Ok(()) => (Keyed::Emptied, facts),
-            Err(error) => {
-                facts.insert("forgetError".to_owned(), json!(error.to_string()));
-                (Keyed::Unchanged, facts)
-            }
-        }
-    }
-
-    /// A sign-in cancelled after its keychain step signs out, as one cancelled during the token
-    /// calls does: the token it kept is forgotten again, and `kept` says what the keychain now
-    /// holds.
-    async fn undo_keychain_step(&self, id: RequestId, keyed: Keyed, token: &Token) -> AccountView {
-        let account = self.account();
-        let forgot = match keyed {
-            Keyed::Kept => Some(on_keychain(&account.keychain, |k| k.forget()).await),
-            Keyed::Untouched | Keyed::NoKeychain | Keyed::Emptied | Keyed::Unchanged => None,
-        };
-        let mut state = lock(&account.state);
-        state.session = None;
-        state.revision += 1;
-        match (keyed, forgot) {
-            (Keyed::Kept, Some(Err(error))) => {
-                // The keychain holds this sign-in's token and would not let it go: said, as a
-                // sign-out that cannot forget is.
-                state.kept = Kept::Token {
-                    token: token.clone(),
-                    by: Some(id),
-                };
-                state.notice = Some(AccountNotice::SignOutFailed);
-                self.report_account(
-                    ReportOp::Keychain,
-                    ReportOutcome::Failed {
-                        reason: error.to_string(),
-                    },
-                    facts(json!({ "step": "cancel" })),
-                );
-            }
-            (Keyed::Kept | Keyed::Emptied, _) => state.kept = Kept::Nothing,
-            (Keyed::NoKeychain, _) => state.keychain = KeychainState::Missing,
-            (Keyed::Untouched | Keyed::Unchanged, _) => {}
-        }
-        self.publish_account(&state)
+        rx.await.unwrap_or_else(|e| {
+            Err(self.internal(
+                "sign-in channel closed",
+                facts(json!({ "reason": e.to_string() })),
+            ))
+        })
     }
 
     /// `account/cancelSignIn`.
     async fn cancel_sign_in(&self, req: CancelSignIn) {
-        let account = self.account();
-        let forget = {
-            let mut sign_ins = lock(&account.sign_ins);
-            if let Some(running) = sign_ins.running.get(&req.sign_in) {
-                running.cancel();
-                return;
-            }
-            let mut state = lock(&account.state);
-            let made_it = state
-                .session
-                .as_ref()
-                .is_some_and(|held| held.by == Some(req.sign_in));
-            if !made_it {
-                drop(state);
-                if sign_ins.early.len() == EARLY_CANCELS {
-                    sign_ins.early.pop_front();
-                }
-                sign_ins.early.push_back(req.sign_in);
-                return;
-            }
-            state.session = None;
-            state.revision += 1;
-            self.publish_account(&state);
-            state.kept_by(req.sign_in)
+        let (op, rx) = {
+            let mut rt = lock(&self.account().runtime);
+            let op = rt.next_op_id();
+            let (tx, rx) = oneshot::channel();
+            rt.cancel_waiters.insert(op, tx);
+            (op, rx)
         };
-        if forget {
-            self.forget_kept_by(Some(req.sign_in)).await;
-        }
-    }
-
-    /// Forgets the kept token when `by` kept it (`None`: whatever is kept), and says what
-    /// the keychain holds after.
-    async fn forget_kept_by(&self, by: Option<RequestId>) {
-        let account = self.account();
-        let _keys = account.keys.lock().await;
-        let still = {
-            let state = lock(&account.state);
-            match by {
-                Some(id) => state.kept_by(id),
-                None => true,
-            }
-        };
-        if !still {
-            return;
-        }
-        let forgot = on_keychain(&account.keychain, |k| k.forget()).await;
-        let mut state = lock(&account.state);
-        match forgot {
-            Ok(()) => {
-                state.kept = Kept::Nothing;
-            }
-            Err(error) => {
-                state.notice = Some(AccountNotice::SignOutFailed);
-                self.report_account(
-                    ReportOp::Keychain,
-                    ReportOutcome::Failed {
-                        reason: error.to_string(),
-                    },
-                    facts(json!({ "step": "sign-out" })),
-                );
-            }
-        }
-        self.publish_account(&state);
+        self.step_account(AccountEvent::CancelSignIn {
+            op,
+            sign_in: req.sign_in,
+        });
+        let _ = rx.await;
     }
 
     /// `account/signOut`: the token leaves memory and the keychain, with no request. A keychain
     /// that cannot forget is said, never hidden: the sign-in then stays saved (tC4 D88).
     async fn sign_out(&self) -> AccountView {
-        let account = self.account();
-        let _keys = account.keys.lock().await;
-        let (revision, keychain) = {
-            let mut state = lock(&account.state);
-            state.session = None;
-            state.revision += 1;
-            (state.revision, state.keychain)
+        let (op, rx) = {
+            let mut rt = lock(&self.account().runtime);
+            let op = rt.next_op_id();
+            let (tx, rx) = oneshot::channel();
+            rt.sign_out_waiters.insert(op, tx);
+            (op, rx)
         };
-        let forgot = match keychain {
-            KeychainState::Works => on_keychain(&account.keychain, |k| k.forget()).await,
-            KeychainState::Missing => Ok(()),
-        };
-        let mut state = lock(&account.state);
-        match forgot {
-            Ok(()) => {
-                if state.revision == revision {
-                    state.kept = Kept::Nothing;
-                    state.notice = None;
-                }
-            }
-            Err(error) => {
-                state.notice = Some(AccountNotice::SignOutFailed);
-                self.report_account(
-                    ReportOp::Keychain,
-                    ReportOutcome::Failed {
-                        reason: error.to_string(),
-                    },
-                    facts(json!({ "step": "sign-out" })),
-                );
-            }
+        self.step_account(AccountEvent::SignOut { op });
+        match rx.await {
+            Ok(view) => view,
+            Err(_) => self.account().view(),
         }
-        self.publish_account(&state)
     }
 
     /// Resumes the session from the token the start's keychain read found (tC4's
     /// `resumeKeptSession`). Never reads the keychain.
     async fn resume_kept(&self) -> Result<ResumeOutcome, ApiError> {
-        let account = self.account();
-        if lock(&account.state).session.is_some() {
-            return Ok(ResumeOutcome::Resumed);
-        }
-        let _lane = account.lane.lock().await;
-        let (token, revision) = {
-            let state = lock(&account.state);
-            if state.session.is_some() {
-                return Ok(ResumeOutcome::Resumed);
-            }
-            match state.kept_token() {
-                Some(token) => (token.clone(), state.revision),
-                None => return Ok(ResumeOutcome::NoneKept),
-            }
+        let (op, rx) = {
+            let mut rt = lock(&self.account().runtime);
+            let op = rt.next_op_id();
+            let (tx, rx) = oneshot::channel();
+            rt.resume_waiters.insert(op, tx);
+            (op, rx)
         };
-        let client = self.door43()?;
-        let answer = client.session_for_token(token.clone()).await;
-        match answer {
-            Ok(session) => {
-                let mut state = lock(&account.state);
-                if state.revision != revision {
-                    return Ok(ResumeOutcome::NoneKept);
-                }
-                state.session = Some(HeldSession { session, by: None });
-                state.notice = None;
-                self.publish_account(&state);
-                Ok(ResumeOutcome::Resumed)
-            }
-            Err(Door43Error::AuthFailed { .. }) => {
-                let _keys = account.keys.lock().await;
-                if lock(&account.state).revision != revision {
-                    return Ok(ResumeOutcome::NoneKept);
-                }
-                let forgot = on_keychain(&account.keychain, |k| k.forget()).await;
-                let mut state = lock(&account.state);
-                if state.revision != revision {
-                    return Ok(ResumeOutcome::NoneKept);
-                }
-                match forgot {
-                    Ok(()) => state.kept = Kept::Nothing,
-                    Err(error) => self.report_account(
-                        ReportOp::Keychain,
-                        ReportOutcome::Failed {
-                            reason: error.to_string(),
-                        },
-                        facts(json!({ "step": "resume" })),
-                    ),
-                }
-                state.notice = Some(AccountNotice::SavedRefused);
-                state.revision += 1;
-                self.publish_account(&state);
-                Ok(ResumeOutcome::Refused)
-            }
-            Err(_) => {
-                let mut state = lock(&account.state);
-                if state.revision != revision {
-                    return Ok(ResumeOutcome::NoneKept);
-                }
-                state.notice = Some(AccountNotice::SavedUnchecked);
-                self.publish_account(&state);
-                Ok(ResumeOutcome::Unavailable)
-            }
-        }
+        self.step_account(AccountEvent::Resume { op });
+        rx.await.unwrap_or_else(|e| {
+            Err(self.internal(
+                "resume channel closed",
+                facts(json!({ "reason": e.to_string() })),
+            ))
+        })
     }
 
     /// The Door43 session a step of a later unit (share, sync, open) takes: the one held, or
@@ -999,53 +826,25 @@ impl App {
     }
 
     pub(crate) fn held_session(&self) -> Option<Session> {
-        lock(&self.account().state)
-            .session
-            .as_ref()
-            .map(|held| held.session.clone())
+        lock(&self.account().runtime).machine.held_session()
     }
 
     /// What a step calls when Door43 answered 401 to `session`'s token: both copies of that
     /// token are forgotten, in memory and in the keychain (DELTA-10-16 §3.15.1 item 6), and the
     /// step answers the returned `NeedsSignIn(TokenRejected)`.
     pub async fn door43_refused(&self, session: &Session) -> ApiError {
-        let account = self.account();
-        let _keys = account.keys.lock().await;
-        let kept_too = {
-            let mut state = lock(&account.state);
-            if state
-                .session
-                .as_ref()
-                .is_some_and(|held| held.session.token == session.token)
-            {
-                state.session = None;
-                state.revision += 1;
-            }
-            state.kept_token() == Some(&session.token)
+        let (op, rx) = {
+            let mut rt = lock(&self.account().runtime);
+            let op = rt.next_op_id();
+            let (tx, rx) = oneshot::channel();
+            rt.refused_waiters.insert(op, tx);
+            (op, rx)
         };
-        let forgot = if kept_too {
-            Some(on_keychain(&account.keychain, |k| k.forget()).await)
-        } else {
-            None
-        };
-        let mut state = lock(&account.state);
-        match forgot {
-            Some(Ok(())) => {
-                if state.kept_token() == Some(&session.token) {
-                    state.kept = Kept::Nothing;
-                }
-            }
-            Some(Err(error)) => self.report_account(
-                ReportOp::Keychain,
-                ReportOutcome::Failed {
-                    reason: error.to_string(),
-                },
-                facts(json!({ "step": "refused" })),
-            ),
-            None => {}
-        }
-        state.notice = None;
-        self.publish_account(&state);
+        self.step_account(AccountEvent::TokenRefused {
+            op,
+            token: session.token.clone(),
+        });
+        let _ = rx.await;
         ApiError::NeedsSignIn(SignInReason::TokenRejected)
     }
 
@@ -1054,24 +853,15 @@ impl App {
     /// hooks' `test/reset` and `test/keychain`).
     #[cfg(feature = "test-hooks")]
     pub(crate) async fn relaunch_account(&self) {
-        let account = self.account();
-        account.cancel_all();
-        let _keys = account.keys.lock().await;
-        let read = on_keychain(&account.keychain, |k| k.read()).await;
-        let server = self.inner.config.door43.clone();
-        let (fresh, unreadable) = AccountState::at_start(read, &server);
-        if let Some(reason) = unreadable {
-            self.report_account(
-                ReportOp::Keychain,
-                ReportOutcome::Failed { reason },
-                Map::new(),
-            );
-        }
-        let mut state = lock(&account.state);
-        let revision = state.revision + 1;
-        *state = fresh;
-        state.revision = revision;
-        self.publish_account(&state);
+        let (op, rx) = {
+            let mut rt = lock(&self.account().runtime);
+            let op = rt.next_op_id();
+            let (tx, rx) = oneshot::channel();
+            rt.relaunch_waiters.insert(op, tx);
+            (op, rx)
+        };
+        self.step_account(AccountEvent::Relaunch { op });
+        let _ = rx.await;
     }
 }
 
@@ -1106,11 +896,7 @@ impl Handle<Resume> for App {
 }
 
 impl Handle<SignOut> for App {
-    /// The running sign-ins are cancelled before the sign-out waits for the keychain, so one
-    /// holding the keychain finds its cancel at its commit (INV-SIGN-OUT-INVALIDATES-INFLIGHT).
-    /// Only here: a cancelled sign-in also ends with `sign_out`, and must not cancel a newer one.
     async fn handle(&self, _req: SignOut) -> Result<AccountView, ApiError> {
-        self.account().cancel_running();
         Ok(self.sign_out().await)
     }
 }

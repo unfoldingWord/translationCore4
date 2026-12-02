@@ -1927,7 +1927,17 @@ in Chromium against the real `tc4`, with the request filter of AD11
    signs out, so a sign-in waiting on Door43 or on the keychain never signs the account back in
    or keeps a token after Sign out answered (INV-SIGN-OUT-INVALIDATES-INFLIGHT, #981); the
    abandoned sign-in answers "not signed in" with no error, and a sign-in that arrives after Sign
-   out is not touched.)*
+   out is not touched. #999: the account's lifecycle is one typed state machine in
+   `crates/tc-app/src/account/machine.rs` — `AccountMachine` owning a private `AccountState`
+   (`SignedOut`, `SignedIn`, `SigningIn`, `Resuming`, `Forgetting`, `Relaunching`), one
+   `AccountEvent` enum, and the pure transition function `next`; `Account` in
+   `crates/tc-app/src/account.rs` only runs the `AccountEffect` values it emits, publishes
+   `Account` frames before any reply, and feeds Door43 and keychain answers back as events.
+   `INV-ACCOUNT-ONE-TRANSITION` is checked by
+   `account_state_changes_only_in_the_transition_function`, and the machine is proved by
+   `every_state_answers_every_event_and_keeps_invariants` and
+   `any_event_order_matches_last_frame_and_keychain` in
+   `crates/tc-app/tests/app/account_machine.rs`.)*
 7. Private repositories (Q3, PLAN:51-54): `door43/open` fetches without credentials first; on 401
    or 404 with no session the job ends with `NeedsSignIn(PrivateRepository)`, the UI shows M12 and
    runs the open again.

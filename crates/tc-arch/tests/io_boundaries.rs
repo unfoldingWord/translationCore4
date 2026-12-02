@@ -174,3 +174,129 @@ fn every_route_is_behind_guard() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+#[test]
+fn account_state_changes_only_in_the_transition_function() {
+    let root = common::root();
+    let machine_rel = "crates/tc-app/src/account/machine.rs";
+    let machine_path = root.join(machine_rel);
+    assert!(
+        machine_path.exists(),
+        "INV-ACCOUNT-ONE-TRANSITION: {machine_rel} does not exist"
+    );
+
+    let machine_text = std::fs::read_to_string(&machine_path).unwrap();
+    let mut problems = Vec::new();
+    for f in tc_arch::scan_io(machine_rel, &machine_text) {
+        problems.push(format!(
+            "INV-ACCOUNT-ONE-TRANSITION: {}:{} {} (the account machine must be pure)",
+            f.path, f.line, f.what
+        ));
+    }
+    let machine_lines = tc_arch::code_lines(&machine_text);
+    for (line, code) in &machine_lines {
+        for forbidden in ["tokio", "Door43Client", "Mutex"] {
+            if code.contains(forbidden) {
+                problems.push(format!(
+                    "INV-ACCOUNT-ONE-TRANSITION: {machine_rel}:{line} references {forbidden} (the account machine must be pure)"
+                ));
+            }
+        }
+        if code.contains("dyn Keychain")
+            || code.contains("impl Keychain")
+            || code.contains("Keychain::")
+        {
+            problems.push(format!(
+                "INV-ACCOUNT-ONE-TRANSITION: {machine_rel}:{line} references Keychain trait (the account machine must be pure)"
+            ));
+        }
+    }
+
+    // `AccountMachine.state` must be private, and `apply(&mut self, ...)` its only `&mut self` method.
+    let mut in_machine_struct = false;
+    let mut struct_depth = 0i64;
+    let mut saw_private_state = false;
+    let mut in_machine_impl = false;
+    let mut impl_depth = 0i64;
+    let mut mut_methods = Vec::new();
+    for (line, code) in &machine_lines {
+        let trimmed = code.trim();
+        let brace_delta = code
+            .chars()
+            .map(|c| match c {
+                '{' => 1,
+                '}' => -1,
+                _ => 0,
+            })
+            .sum::<i64>();
+
+        if trimmed.contains("struct AccountMachine") {
+            in_machine_struct = true;
+            struct_depth = 0;
+        }
+        if in_machine_struct {
+            if trimmed.starts_with("state:") {
+                saw_private_state = true;
+            } else if trimmed.contains("state:") && trimmed.starts_with("pub") {
+                problems.push(format!(
+                    "INV-ACCOUNT-ONE-TRANSITION: {machine_rel}:{line} makes AccountMachine.state public"
+                ));
+            }
+            struct_depth += brace_delta;
+            if struct_depth <= 0 && code.contains('}') {
+                in_machine_struct = false;
+            }
+        }
+
+        if trimmed.starts_with("impl AccountMachine") {
+            in_machine_impl = true;
+            impl_depth = 0;
+        }
+        if in_machine_impl {
+            if trimmed.contains("fn ") && trimmed.contains("&mut self") {
+                mut_methods.push((*line, trimmed.to_owned()));
+            }
+            impl_depth += brace_delta;
+            if impl_depth <= 0 && code.contains('}') {
+                in_machine_impl = false;
+            }
+        }
+    }
+    if !saw_private_state {
+        problems.push(format!(
+            "INV-ACCOUNT-ONE-TRANSITION: {machine_rel} has no private `state:` field on AccountMachine"
+        ));
+    }
+    if mut_methods.len() != 1 || !mut_methods[0].1.contains("fn apply(&mut self") {
+        problems.push(format!(
+            "INV-ACCOUNT-ONE-TRANSITION: {machine_rel} must have exactly one `&mut self` method (`fn apply`) on AccountMachine, found {mut_methods:?}"
+        ));
+    }
+
+    let tc_app_dir = root.join("crates/tc-app");
+    for file in common::product_sources(&tc_app_dir) {
+        let rel = common::rel(&file);
+        if rel == machine_rel {
+            continue;
+        }
+        let text = std::fs::read_to_string(&file).unwrap();
+        for (line, code) in tc_arch::code_lines(&text) {
+            if code.contains("AccountState::") {
+                problems.push(format!(
+                    "INV-ACCOUNT-ONE-TRANSITION: {rel}:{line} accesses AccountState:: directly outside {machine_rel}"
+                ));
+            }
+            if rel == "crates/tc-app/src/account.rs" {
+                for removed in ["revision", "CancelToken", "SignIns"] {
+                    if code.contains(removed) {
+                        problems.push(format!(
+                            "INV-ACCOUNT-ONE-TRANSITION: {rel}:{line} still contains `{removed}`"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
