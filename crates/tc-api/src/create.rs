@@ -14,7 +14,7 @@ use crate::shown::Direction;
 
 /// The version of the bundled drafting sources that Add a book names (tC4 `SUITE_VERSION`).
 /// tc-app's tests hold it to the pins a new project gets.
-pub const SUITE_VERSION: &str = "v91";
+pub const SUITE_VERSION: &str = "v92";
 
 /// What New Bible and New Open Bible Stories ask for (tC4's `np`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

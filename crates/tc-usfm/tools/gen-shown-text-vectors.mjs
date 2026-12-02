@@ -7,7 +7,7 @@
 //   Psalm 3:1-2) and the exotic corpus, with the text itself;
 // - drafts (held in the file's `drafts`) with notes and other markers between words (tC4 PR
 //   #800's cases on the sample Titus 1:1, and hand-written ones), with the text itself;
-// - Genesis and Psalms of the ULT v91 and UST v91 in bundle/en/, with the md5 of the text.
+// - Genesis and Psalms of the ULT v92 and UST v92 in bundle/en/, with the md5 of the text.
 //
 // Every usfm-js verse key is listed, not only the verses tC4's indexer finds (as
 // gen-check-text-vectors.mjs does), because a verse whose `\v` stands after `\q1 ` on its line
@@ -148,10 +148,10 @@ const drafts = {
 for (const [name, raw] of Object.entries(drafts)) add(name, raw, false);
 
 const bundle = [
-  ["bundle/en/en_ult_v91.sb.zip", "en_ult/ingredients/GEN.usfm"],
-  ["bundle/en/en_ult_v91.sb.zip", "en_ult/ingredients/PSA.usfm"],
-  ["bundle/en/en_ust_v91.sb.zip", "en_ust/ingredients/GEN.usfm"],
-  ["bundle/en/en_ust_v91.sb.zip", "en_ust/ingredients/PSA.usfm"],
+  ["bundle/en/en_ult_v92.sb.zip", "en_ult/ingredients/GEN.usfm"],
+  ["bundle/en/en_ult_v92.sb.zip", "en_ult/ingredients/PSA.usfm"],
+  ["bundle/en/en_ust_v92.sb.zip", "en_ust/ingredients/GEN.usfm"],
+  ["bundle/en/en_ust_v92.sb.zip", "en_ust/ingredients/PSA.usfm"],
 ];
 for (const [archive, entry] of bundle) {
   const found = unzipSync(fs.readFileSync(archive), { filter: (f) => f.name === entry });

@@ -23,7 +23,7 @@ fn bundle_entry(archive: &str, entry: &str) -> String {
 /// en_ust 3 John: its 1:6-7 is one gateway verse whose words name their verse by `x-ref`.
 fn ust_3jn() -> PaneBook {
     pane_book(&bundle_entry(
-        "en_ust_v91.sb.zip",
+        "en_ust_v92.sb.zip",
         "en_ust/ingredients/3JN.usfm",
     ))
 }
@@ -113,7 +113,7 @@ fn a_help_on_the_whole_gateway_span_lights_both_verses() {
 /// With no `x-ref` nothing tells the verses apart, so the whole span is read, as before.
 #[test]
 fn a_gateway_span_without_x_ref_lights_as_one_verse() {
-    let usfm = bundle_entry("en_ust_v91.sb.zip", "en_ust/ingredients/3JN.usfm");
+    let usfm = bundle_entry("en_ust_v92.sb.zip", "en_ust/ingredients/3JN.usfm");
     let book = pane_book(&without_x_ref(&usfm));
     assert_eq!(lit(&book, "7", "τοῦ").1, ["Jesus", "God"]);
     assert_eq!(lit(&book, "6", "τοῦ").1, ["Jesus", "God"]);
@@ -123,7 +123,7 @@ fn a_gateway_span_without_x_ref_lights_as_one_verse() {
 /// span is read whole rather than lose that word from every help.
 #[test]
 fn a_gateway_span_with_one_word_lacking_x_ref_lights_as_one_verse() {
-    let usfm = bundle_entry("en_ust_v91.sb.zip", "en_ust/ingredients/3JN.usfm");
+    let usfm = bundle_entry("en_ust_v92.sb.zip", "en_ust/ingredients/3JN.usfm");
     let one = "x-content=\"ὑπὲρ\" x-ref=\"1:7\"";
     assert_eq!(usfm.matches(one).count(), 1);
     let book = pane_book(&usfm.replace(one, "x-content=\"ὑπὲρ\""));
@@ -134,7 +134,7 @@ fn a_gateway_span_with_one_word_lacking_x_ref_lights_as_one_verse() {
 /// a help on the span can be on, so the span is read whole rather than lose that word.
 #[test]
 fn a_gateway_span_with_an_x_ref_outside_it_lights_as_one_verse() {
-    let usfm = bundle_entry("en_ust_v91.sb.zip", "en_ust/ingredients/3JN.usfm");
+    let usfm = bundle_entry("en_ust_v92.sb.zip", "en_ust/ingredients/3JN.usfm");
     let one = "x-content=\"ὑπὲρ\" x-ref=\"1:7\"";
     assert_eq!(usfm.matches(one).count(), 1);
     let book = pane_book(&usfm.replace(one, "x-content=\"ὑπὲρ\" x-ref=\"1:8\""));

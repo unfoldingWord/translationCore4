@@ -1,4 +1,4 @@
-//! Opening the Psalms check lists: reading the tN and TWL v91 tables of Psalms
+//! Opening the Psalms check lists: reading the tN and TWL v92 tables of Psalms
 //! (`fixtures/scale/psa/`) and deriving both check lists for a whole-book `eng` project,
 //! against the Check screen's budget of 250 ms (docs/PERFORMANCE.md). Run
 //! `cargo test --release -p tc-check --test performance -- --nocapture` to see times.
@@ -29,9 +29,9 @@ use tc_helps::tsv::{TsvScope, parse_notes, parse_word_links};
 
 const PSA: TsvScope = TsvScope::Book(BookId::Psalms);
 
-/// The articles of the en_tw v91 pin, which gate the tW checks.
+/// The articles of the en_tw v92 pin, which gate the tW checks.
 fn tw_articles() -> BTreeSet<WordArticleId> {
-    let path = common::fixture_path("../bundle/en/en_tw_v91.sb.zip");
+    let path = common::fixture_path("../bundle/en/en_tw_v92.sb.zip");
     let mut archive = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
     let mut text = String::new();
     archive

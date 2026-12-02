@@ -428,10 +428,10 @@ fn fixture_verse(path: &str, chapter: u16, verse: u16) -> AlignedVerse {
     aligned(verse_bodies(&usfm)[&(chapter, verse)])
 }
 
-/// The notes of a book in en_tn v91, as the bundled export holds them.
-fn v91_notes(book: BookId) -> Vec<Note> {
+/// The notes of a book in the bundled en_tn export (v92).
+fn bundled_notes(book: BookId) -> Vec<Note> {
     let entry = format!(
-        "bundle/en/en_tn_v91.sb.zip:en_tn/ingredients/{}.tsv",
+        "bundle/en/en_tn_v92.sb.zip:en_tn/ingredients/{}.tsv",
         book.code()
     );
     parse_notes(&repo_text(&entry), TsvScope::Book(book))
@@ -447,10 +447,10 @@ fn row<'a, T>(rows: &'a [T], id: &str, id_of: impl Fn(&T) -> &HelpItemId) -> &'a
 
 #[test]
 fn a_reordered_quote_lights_only_its_own_phrase() {
-    // tC4 9ad4d5c's #773 vectors (test/sourceHighlight.test.ts): real en_tn v91 rows against
-    // its extract of en_ult v91 Genesis. The quotes are read from the table, so no Hebrew is
-    // retyped; tC4's test passes occurrence 1, as each row says.
-    let notes = v91_notes(BookId::Genesis);
+    // tC4 9ad4d5c's #773 vectors (test/sourceHighlight.test.ts): real en_tn rows (v91 in tC4,
+    // v92 here, which keeps their quotes) against its extract of en_ult v91 Genesis. The
+    // quotes are read from the table, so no Hebrew is retyped; tC4's test passes occurrence 1, as each row says.
+    let notes = bundled_notes(BookId::Genesis);
     let cases = [
         // The shortest run, not every group that names a quote word: GEN 33:5 repeats אֶת
         // ("his eyes … the women … whom God …" before the fix).
@@ -509,10 +509,11 @@ fn a_reordered_quote_lights_only_its_own_phrase() {
 
 #[test]
 fn genesis_maqaf_quotes_title_in_the_ult() {
-    // tC4 9ad4d5c's #765 vectors: real en_tn and en_twl v91 rows against en_ult v91 Genesis 1.
-    let notes = v91_notes(BookId::Genesis);
+    // tC4 9ad4d5c's #765 vectors: real en_tn and en_twl rows (v91 in tC4, v92 here, which
+    // keeps their quotes) against en_ult v91 Genesis 1.
+    let notes = bundled_notes(BookId::Genesis);
     let links = parse_word_links(
-        &repo_text("bundle/en/en_twl_v91.sb.zip:en_twl/ingredients/GEN.tsv"),
+        &repo_text("bundle/en/en_twl_v92.sb.zip:en_twl/ingredients/GEN.tsv"),
         TsvScope::Book(BookId::Genesis),
     )
     .unwrap();
@@ -661,7 +662,7 @@ fn every_gateway_title_of_genesis_psalms_and_titus_is_tc4s() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert_eq!(genesis_rows, 11_398);
+    assert_eq!(genesis_rows, 11_397);
 }
 
 // Story 1 of en_obs v9, quoted as tC4's test quotes it, with the en_obs-tn v13 quotes.
