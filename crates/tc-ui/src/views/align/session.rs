@@ -918,6 +918,15 @@ fn suggestions_row(
     let asked = Memo::new(move |_| suggest.with(|s| s.as_ref().is_some_and(|s| s.asked)));
     let suggesting = Memo::new(move |_| suggest.with(|s| s.as_ref().is_some_and(|s| s.suggesting)));
     let on = Memo::new(move |_| suggest.with(|s| s.as_ref().is_some_and(|s| s.on)));
+    // The click has already ticked the box; a failed switch leaves `on` unchanged, so the
+    // memo alone would never put the box back to the saved setting.
+    let checked = {
+        let suggest_error = s.a.suggest_error.clone();
+        move || {
+            suggest_error.track();
+            on.get()
+        }
+    };
     let a = actions.clone();
     let asking = s.a.asking.clone();
     let buttons = {
@@ -984,7 +993,7 @@ fn suggestions_row(
                 <input
                     type="checkbox"
                     data-testid="align-suggest-switch"
-                    prop:checked=move || on.get()
+                    prop:checked=checked
                     disabled=move || switching.get()
                     on:change=move |e| a.set_align_suggestions(event_target_checked(&e))
                 />

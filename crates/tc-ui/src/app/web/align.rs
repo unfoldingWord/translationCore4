@@ -418,6 +418,10 @@ impl Actions {
         // Every page edit has reached this verse before the server is asked to leave it.
         self.begin_align_switch();
         let a = self.s().a.clone();
+        // With no verse to keep on screen (a failure, a blocked verse), say that one is opening.
+        if a.screen.with_untracked(|s| s.view().is_none()) {
+            a.screen.try_set(Screen::Loading);
+        }
         let this = self.clone();
         spawn_local(async move {
             let open = Open {
