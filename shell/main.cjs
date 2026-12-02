@@ -65,6 +65,7 @@ let server = null; // { child, origin, token }
 let spawned = null; // the tc4 process, from its spawn on, before and after its address
 const served = new Set(); // every origin this shell's tc4 has had
 let canClose = true;
+let saveTitle = lib.saveTitle();
 let closeHandler = null; // the page's webContents once it called onCloseRequested
 let closeAsk = 0;
 let pageTimer = null;
@@ -399,6 +400,9 @@ const ctx = {
   setCanClose: (clean) => {
     canClose = clean;
   },
+  setSaveTitle: (title) => {
+    saveTitle = title;
+  },
   closeHandler: (contents) => {
     closeHandler = contents;
   },
@@ -452,7 +456,9 @@ app.whenReady().then(() => {
   }));
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
   session.defaultSession.on('will-download', (_event, item, contents) => {
-    item.setSaveDialogOptions({ title: 'Save file' });
+    // The options must be set before this handler returns, so the page sends its title ahead of
+    // time and whenever the app language changes (#1098).
+    item.setSaveDialogOptions({ title: saveTitle });
     item.once('done', (_done, state) => {
       const saved = item.getSavePath();
       const filename = saved ? path.basename(saved) : item.getFilename();

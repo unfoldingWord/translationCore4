@@ -1,6 +1,7 @@
-# The shell contract, version 1
+# The shell contract, version 2
 
-Frozen on 2026-10-23 (INT-7), for the Track B hand-off (`tracker:roadmap/TRACK-B.md`).
+Frozen on 2026-10-23 (INT-7), for the Track B hand-off (`tracker:roadmap/TRACK-B.md`), as
+version 1. Version 2 (#1098) adds the bridge member `setSaveTitle`.
 
 This is the interface between the app (the `tc4` server and the page it serves) and the
 Electronite shell. Both sides code against it. A change is a pull request that raises this
@@ -17,7 +18,7 @@ fail CI: `the_buffer_reduction_matches_the_shell_contract_vectors` and
 | 2 | The first stdout line: `{"url":"http://127.0.0.1:PORT/","token":"<43 base64url>"}`, or `{"error":{"type":"appLockHeld",...}}` with exit 3, or `{"error":{"type":"start",...}}` with exit 4. Usage error exit 2, server error exit 1 | `crates/tc4/src/lib.rs` (`EXIT_SERVER_ERROR` 1, `EXIT_USAGE` 2, `EXIT_LOCK_HELD` 3, `EXIT_START_FAILED` 4); `docs/APP-DESIGN.md` §5.1 | `crates/tc4/tests/lifecycle.rs` `the_address_line_comes_first_and_names_loopback`, `new_tc4_waits_for_the_old_one_then_names_the_holder`, `bad_arguments_exit_2`, `a_ui_folder_that_is_missing_is_a_start_error`. Exit 1 has no test |
 | 3 | `{"quit":true}` on stdin answers `{"closed":true}`; closing stdin or SIGTERM also quits; a close takes at most 5 s | `docs/APP-DESIGN.md` §5.1 | `crates/tc4/tests/lifecycle.rs` `quit_message_answers_closed_then_exits`, `closed_stdin_quits_within_5_s`, `sigterm_quits_like_the_quit_message` |
 | 4 | Headers `X-Tc-Token` and `X-Tc-Api`. The shell's filter adds the token only on paths outside `/api/`; the page sends it on `/api/` | `crates/tc-api/src/endpoint.rs` (`TOKEN_HEADER`, `API_VERSION_HEADER`); `crates/tc-ui/app/boot.js` | `crates/tc-server/tests/security.rs` (`request_without_token_is_401` and its neighbours) |
-| 5 | `window.tc4Shell` has eleven members (below). The shell implements all eleven. The page calls nine of them (`bufferChanged`, `takeBuffered`, `setCanClose`, `onCloseRequested`, `openExternal`, `feedbackSend`, D2's `onDownloadDone`, and E2's `chooseFolder` and `chooseFile`, each answering a path or nothing when cancelled) and only checks that `printPdf` exists; `calledByThePage` lists those ten. The main team wires the rest when F1 needs them | `docs/contracts/shell-bridge.json`; `crates/tc-ui/src/app/web/bridge.rs`; `docs/APP-DESIGN.md` §5.7 | `the_bridge_members_the_page_uses_match_the_shell_contract` |
+| 5 | `window.tc4Shell` has twelve members (below). The shell implements all twelve. The page calls ten of them (`bufferChanged`, `takeBuffered`, `setCanClose`, `onCloseRequested`, `openExternal`, `feedbackSend`, D2's `onDownloadDone`, E2's `chooseFolder` and `chooseFile`, each answering a path or nothing when cancelled, and `setSaveTitle`, #1098) and only checks that `printPdf` exists; `calledByThePage` lists those eleven. The main team wires the rest when F1 needs them | `docs/contracts/shell-bridge.json`; `crates/tc-ui/src/app/web/bridge.rs`; `docs/APP-DESIGN.md` §5.7 | `the_bridge_members_the_page_uses_match_the_shell_contract` |
 | 6 | `drafts-buffer.log`: one `BufferLine` per line, fsynced at most once a second, off the main thread, reduced by the rules below | `crates/tc-api/src/buffer.rs` (`BufferLine`); `tc_ui::app::buffer::current_lines` in `crates/tc-ui/src/app/buffer.rs`; `fixtures/shell/buffer-vectors.json` | `the_buffer_reduction_matches_the_shell_contract_vectors`; `crates/tc-api/tests/buffer.rs` |
 | 7 | `TC4_BUILD_COMMIT` is set for both the server build and the UI build; the UI is built by `crates/tc-ui/build-app.sh` with wasm-bindgen 0.2.129 | `crates/tc-api/src/app.rs` (`BUILD_COMMIT`); `crates/tc-ui/build-app.sh`; `docs/APP-DESIGN.md` §3.10 | `crates/tc-ui/tests/app/client.rs` `the_same_build_proceeds`; `crates/tc-server/tests/routes.rs` (`hello.build.commit`) |
 | 8 | The English bundle: `cargo run -p tc-app --example bundle_store -- --from bundle/en --out <dir>`; the OBS image pack is fetched at its pinned commit and checked against `bundle/en/fetched.lock`; a build missing a pinned file fails | `bundle/en/README.md` "Fetched when the app is packaged"; `bundle/en/fetched.lock` | `crates/tc-resources/tests/fetched_lock.rs` (`the_bundled_lexicons_match_the_trees_door43_reported`, `the_fixture_folder_matches_its_lock`). The OBS pack check is G3's (to create) |
@@ -29,7 +30,9 @@ fail CI: `the_buffer_reduction_matches_the_shell_contract_vectors` and
 
 `window.tc4Shell`: `printPdf`, `chooseFolder`, `chooseFile`, `openExternal`, `setCanClose`,
 `onCloseRequested` (5 s), `onDownloadDone`, `feedbackSend` → `{ok, reason?: offline | timeout |
-refused | not-configured}`, `bufferChanged`, `takeBuffered`, `platform`.
+refused | not-configured}`, `bufferChanged`, `takeBuffered`, `platform`, `setSaveTitle(title)`
+(fire and forget: the title of a download's Save dialog in the app language; the shell keeps the
+last one, and "Save file" until the first or for an empty one).
 
 ## Item 6: how `drafts-buffer.log` is reduced
 

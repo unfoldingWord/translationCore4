@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const lib = require('../lib.cjs');
 
 const TOKEN = 'A'.repeat(21) + '_-' + 'z'.repeat(20);
@@ -81,4 +83,13 @@ test('links_on_the_app_origin_stay_in_the_app', () => {
   for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'tc4://app/', 'not a url']) {
     assert.equal(lib.linkTarget(url, ORIGIN), 'refuse', url);
   }
+});
+
+// The shell's English fallback is the catalog's English, so the catalogs stay the one source of
+// the words (#1098).
+test('the_save_title_fallback_is_the_english_catalog_text', () => {
+  const en = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'crates', 'tc-ui', 'assets', 'i18n-rebuild', 'en.json'), 'utf8'));
+  assert.equal(lib.saveTitle(), en['export.saveDialogTitle'], 'INV-SAVE-TITLE-FOLLOWS-THE-APP-LANGUAGE: the fallback is en.json\'s export.saveDialogTitle');
+  assert.equal(lib.saveTitle('\tLưu tệp\n'), 'Lưu tệp');
+  for (const nothing of [undefined, '', ' \n', 0, {}, ['Save']]) assert.equal(lib.saveTitle(nothing), en['export.saveDialogTitle'], String(nothing));
 });

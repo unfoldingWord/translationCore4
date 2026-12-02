@@ -96,6 +96,7 @@
   "export.frameConflictsOne": "1 bingkai memiliki dua versi. Ekspor menggunakan versi yang ditampilkan. Tinjau terlebih dahulu?",
   "export.markupKept": "Ayat-ayat ini ada di berkas seperti yang disimpan, dengan markup penyelarasan, karena aplikasi tidak dapat menghapusnya: {refs}",
   "export.review": "Tinjau",
+  "export.saveDialogTitle": "Simpan berkas",
   "export.skipped": "Penyelarasan Anda untuk ayat-ayat ini tidak ada di berkas. Periksa di Selaraskan: {refs}",
   "feedback.attachmentEnglish": "Lampiran ini dalam bahasa Inggris agar pusat bantuan dapat membacanya.",
   "feedback.attachmentFailed": "translationCore tidak dapat mengumpulkan detail ini ({reason}), sehingga tombol Kirim tetap nonaktif. Tutup jendela ini dan buka lagi untuk mencoba lagi.",
