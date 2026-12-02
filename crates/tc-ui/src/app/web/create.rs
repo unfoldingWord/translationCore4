@@ -73,7 +73,7 @@ impl Actions {
             .try_update(|np| {
                 let np = np.as_mut()?;
                 let versification = np.versification.clone();
-                let (files, burrito) = (np.usfm.sent(), np.burrito_upload());
+                let (files, burrito) = (np.usfm.sent(), np.burrito_create());
                 let books = match np.burrito_found() {
                     Some(found) => found.books.clone(),
                     None => np.file_books(),

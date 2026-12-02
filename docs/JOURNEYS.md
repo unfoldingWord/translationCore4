@@ -243,12 +243,12 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - J9d steps: New Bible · From a Scripture Burrito · pick the `.zip`; it is opened and checked
   before anything is written (work for a project goes to Receive work; a tC4 project with a
   journal or another flavor is refused in words) · the New Bible fields, filled from its
-  `metadata.json`, with its books and other files listed and its own versification kept (no
+  `metadata.json` (including abbreviation, copyright and carried license files, #951), with its
+  books and other files listed and its own versification kept (no
   choice, H13; without `vrs.json` the one its books fit) · a name in use is flagged and Create
   stays off · Create, which makes the project, books, sidecars, metadata and files in one write ·
   Add a book, as after a blank project.
-- **Differs from tC4:** a Burrito starts in New Bible rather than in Import, and its
-  abbreviation, copyright and license are kept as written, not shown as fields (#845,
+- **Differs from tC4:** a Burrito starts in New Bible rather than in Import (#845, #951,
   `docs/DIFFERENCES.md`). The books a file or a Burrito holds, and the import's review, are
   listed by their names in the interface language (#1043, `docs/DIFFERENCES.md`).
 

@@ -23,6 +23,11 @@ pub fn few<T: Arbitrary>() -> impl Strategy<Value = Vec<T>> {
     proptest::collection::vec(any::<T>(), 0..3)
 }
 
+/// At least one value, and at most a few.
+pub fn some_few<T: Arbitrary>() -> impl Strategy<Value = Vec<T>> {
+    proptest::collection::vec(any::<T>(), 1..4)
+}
+
 /// A few lists of a few values.
 pub fn few_lists<T: Arbitrary>() -> impl Strategy<Value = Vec<Vec<T>>> {
     proptest::collection::vec(few::<T>(), 0..3)

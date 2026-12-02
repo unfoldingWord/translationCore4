@@ -40,7 +40,9 @@ pub trait Message {
 )]
 pub enum Refusal {
     Open(OpenRefusal),
-    Create(CreateRefusal),
+    Create(
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::boxed()"))] CreateRefusal,
+    ),
     Settings(SettingsRefusal),
     Import(ImportRefusal),
     Export(ExportRefusal),
@@ -195,6 +197,11 @@ pub enum CreateRefusal {
         code: String,
         reason: String,
     },
+    /// Another project detail (abbreviation, copyright or license) is not valid in a Scripture
+    /// Burrito (#951). Nothing was created.
+    MetadataNotHeld {
+        reason: String,
+    },
     Failed {
         reason: String,
     },
@@ -233,6 +240,7 @@ impl Message for CreateRefusal {
             Self::CodeRequired => "wizard.codeRequired",
             Self::AbbrRequired => "wizard.abbrRequired",
             Self::CodeNotHeld { .. } => "wizard.codeNotHeld",
+            Self::MetadataNotHeld { .. } => "newBible.metadataNotHeld",
             Self::Failed { .. } => "wizard.error",
             Self::CopyUnsafe { .. } => "readOnly.copyUnsafe",
             Self::BurritoForReceive => "newBible.burritoForReceive",
@@ -250,6 +258,7 @@ impl Message for CreateRefusal {
             Self::NameRequired
             | Self::CodeRequired
             | Self::AbbrRequired
+            | Self::MetadataNotHeld { .. }
             | Self::Failed { .. }
             | Self::CopyUnsafe { .. } => Vec::new(),
         }
@@ -258,6 +267,7 @@ impl Message for CreateRefusal {
         match self {
             Self::Failed { reason }
             | Self::CodeNotHeld { reason, .. }
+            | Self::MetadataNotHeld { reason }
             | Self::BurritoUnusable { reason } => Some(reason),
             Self::NameInUse { .. }
             | Self::NameRequired

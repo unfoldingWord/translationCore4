@@ -16,6 +16,23 @@
         "direction": "rtl",
         "font": "Noto Sans (default)"
       },
+      "meta": {
+        "abbreviation": "kr_ulb",
+        "copyright": {
+          "type": "shortStatements",
+          "value": [
+            {
+              "statement": "CC BY-SA 4.0"
+            }
+          ]
+        },
+        "licenseFiles": [
+          {
+            "path": "ingredients/LICENSE.md",
+            "text": "# License\n\nCC BY-SA 4.0\n"
+          }
+        ]
+      },
       "guess": null,
       "books": [
         "TIT",

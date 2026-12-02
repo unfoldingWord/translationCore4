@@ -371,6 +371,7 @@ fn new_bible_from_a_burrito_fills_the_fields_and_flags_a_name_in_use() {
     };
     let found = tc_api::create::BurritoFound {
         details: details.clone(),
+        meta: tc_api::create::BurritoMeta::default(),
         guess: None,
         books: vec![BookId::Titus],
         carried: Vec::new(),
@@ -386,13 +387,19 @@ fn new_bible_from_a_burrito_fills_the_fields_and_flags_a_name_in_use() {
     assert_eq!(form.step, NewStep::Details);
     assert_eq!(form.details(), details);
     assert!(form.own_versification());
-    assert_eq!(form.burrito_upload(), Some(upload.clone()));
+    assert_eq!(
+        form.burrito_create(),
+        Some(tc_api::create::BurritoCreate {
+            upload: upload.clone(),
+            meta: found.meta.clone(),
+        })
+    );
     assert!(form.burrito_name_in_use(["sample_burrito"]));
     form.name = "Equipo Tito".into();
     assert!(!form.burrito_name_in_use(["sample_burrito"]));
     form.back_to_start();
     assert_eq!(form.burrito, BurritoPick::None);
-    assert_eq!(form.burrito_upload(), None);
+    assert_eq!(form.burrito_create(), None);
     // Back while a Burrito is read: its late answer opens no fields.
     form.choose_start(NewStart::Burrito);
     let third = form.pick_burrito("sb.zip".into());
@@ -1259,4 +1266,126 @@ fn a_late_add_book_completion_never_changes_a_newer_dialogs_row() {
     }
     assert_eq!(new.rows(), before, "the new row is unchanged");
     assert!(uploads.is_current(opening));
+}
+
+#[test]
+fn burrito_meta_form_round_trips_and_edits_without_losing_entries() {
+    use tc_api::create::{
+        BurritoCopyright, BurritoFound, BurritoLicenseFile, BurritoMeta, CopyrightLicense,
+        CopyrightStatement, Details,
+    };
+    use tc_ui::app::forms::{CopyrightKind, LicenseKind};
+
+    let details = Details {
+        name: "Sample Burrito".into(),
+        language_name: "Español".into(),
+        code: "es-419".into(),
+        door43_code: None,
+        direction: Direction::Ltr,
+        font: "Noto Sans (default)".into(),
+    };
+    let statements_meta = BurritoMeta {
+        abbreviation: "sb".into(),
+        copyright: BurritoCopyright::ShortStatements(vec![
+            CopyrightStatement {
+                statement: "© 2026 Equipo".into(),
+                lang: Some("es-419".into()),
+                mimetype: Some("text/plain".into()),
+            },
+            CopyrightStatement {
+                statement: "CC BY-SA 4.0".into(),
+                lang: None,
+                mimetype: None,
+            },
+        ]),
+        license_files: vec![BurritoLicenseFile {
+            path: "ingredients/LICENSE.md".into(),
+            text: "# License\n".into(),
+        }],
+    };
+    let mut form = NewProjectForm::bible(Ok(vec!["eng".into()]));
+    form.choose_start(NewStart::Burrito);
+    let pick = form.pick_burrito("sb.zip".into());
+    let upload = UploadId::parse(&format!("{:032x}", 7)).unwrap();
+    let found = BurritoFound {
+        details: details.clone(),
+        meta: statements_meta.clone(),
+        guess: None,
+        books: vec![BookId::Titus],
+        carried: vec!["ingredients/LICENSE.md".into()],
+    };
+    assert!(form.burrito_read(pick, Ok((upload.clone(), found))));
+    assert_eq!(
+        form.burrito_create().unwrap().meta,
+        statements_meta,
+        "ShortStatements round-trips untouched with lang and mimetype"
+    );
+
+    // Switching copyright kind and back preserves original statements.
+    {
+        let meta = form.burrito_meta_mut().unwrap();
+        meta.copyright_kind = CopyrightKind::PublicDomain;
+        assert_eq!(meta.to_meta().copyright, BurritoCopyright::PublicDomain);
+        meta.copyright_kind = CopyrightKind::ShortStatements;
+        assert_eq!(meta.to_meta().copyright, statements_meta.copyright);
+
+        // Editing 2nd statement, adding, removing; cannot drop below 1 row.
+        let second_id = meta.statements[1].id;
+        meta.set_statement(second_id, "CC BY 4.0".into());
+        meta.add_statement();
+        let third_id = meta.statements[2].id;
+        meta.set_statement(third_id, "Extra".into());
+        meta.remove_statement(second_id);
+        assert_eq!(meta.statements.len(), 2);
+        let first_id = meta.statements[0].id;
+        meta.remove_statement(first_id);
+        assert_eq!(meta.statements.len(), 1);
+        meta.remove_statement(third_id);
+        assert_eq!(meta.statements.len(), 1, "at least one statement stays");
+
+        meta.abbreviation = "sb2".into();
+        meta.set_license_file("ingredients/LICENSE.md", "Updated text".into());
+        let out = meta.to_meta();
+        assert_eq!(out.abbreviation, "sb2");
+        assert_eq!(out.license_files[0].text, "Updated text");
+    }
+
+    // Licenses (URL + Ingredient) round-trip and edits.
+    let licenses_meta = BurritoMeta {
+        abbreviation: String::new(),
+        copyright: BurritoCopyright::Licenses(vec![
+            CopyrightLicense::Url("https://example.com/license".into()),
+            CopyrightLicense::Ingredient("ingredients/LICENSE.md".into()),
+        ]),
+        license_files: Vec::new(),
+    };
+    let mut form2 = NewProjectForm::bible(Ok(vec!["eng".into()]));
+    form2.choose_start(NewStart::Burrito);
+    let pick2 = form2.pick_burrito("lic.zip".into());
+    assert!(form2.burrito_read(
+        pick2,
+        Ok((
+            upload,
+            BurritoFound {
+                details,
+                meta: licenses_meta.clone(),
+                guess: None,
+                books: vec![BookId::Titus],
+                carried: Vec::new(),
+            },
+        )),
+    ));
+    assert_eq!(form2.burrito_create().unwrap().meta, licenses_meta);
+    {
+        let meta = form2.burrito_meta_mut().unwrap();
+        let first_id = meta.licenses[0].id;
+        meta.set_license_kind(first_id, LicenseKind::Ingredient);
+        meta.set_license_value(first_id, "ingredients/OTHER.md".into());
+        meta.add_license();
+        assert_eq!(meta.licenses.len(), 3);
+        meta.remove_license(first_id);
+        assert_eq!(meta.licenses.len(), 2);
+    }
+    form2.back_to_start();
+    assert!(form2.burrito_meta().is_none());
 }
