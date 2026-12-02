@@ -7,6 +7,7 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const h = require('./harness.cjs');
 
@@ -287,27 +288,66 @@ h.shellTest(
   { hooks: true },
 );
 
+// The title the page gives a download's Save dialog in language `id`: that language's catalog
+// text, or English's while the key is pending there (crates/tc-ui/assets/i18n-rebuild/README.md).
+const SAVE_TITLE_KEY = 'export.saveDialogTitle';
+const rebuildCatalog = (id) => JSON.parse(fs.readFileSync(path.join(h.REPO, 'crates', 'tc-ui', 'assets', 'i18n-rebuild', `${id}.json`), 'utf8'));
+const saveTitleIn = (id) => rebuildCatalog(id)[SAVE_TITLE_KEY] ?? rebuildCatalog('en')[SAVE_TITLE_KEY];
+
+// #833.2, #1098: the title is never the download's internal address, and it follows the app
+// language with no restart. A pending translation equals the English, so the test also counts
+// what the page sends: once when it starts, and again when the language changes.
 h.shellTest('download_save_dialog_has_a_readable_title', async () => {
   const dir = h.appDataDir('download-title');
   const app = await h.launch(dir);
   try {
     const page = await h.home(app);
-    await app.evaluate(({ session }) => {
+    await app.evaluate(({ ipcMain, session }) => {
       globalThis.__downloadSaveTitles = [];
+      globalThis.__sentSaveTitles = [];
+      ipcMain.on('shell:setSaveTitle', (_e, title) => globalThis.__sentSaveTitles.push(title));
       session.defaultSession.on('will-download', (_e, item) => {
         globalThis.__downloadSaveTitles.push(item.getSaveDialogOptions().title);
         item.cancel();
       });
     });
-    await page.evaluate(() => {
-      const link = document.createElement('a');
-      link.href = '/help/al-open.html';
-      link.download = 'al-open.html';
-      document.body.append(link);
-      link.click();
-    });
-    await h.until('the download dialog options', async () => (await app.evaluate(() => globalThis.__downloadSaveTitles.length)) > 0, 30000);
-    assert.deepEqual(await app.evaluate(() => globalThis.__downloadSaveTitles), ['Save file']);
+    const sent = () => app.evaluate(() => globalThis.__sentSaveTitles);
+    const titleOfADownload = async () => {
+      const before = await app.evaluate(() => globalThis.__downloadSaveTitles.length);
+      await page.evaluate(() => {
+        const link = document.createElement('a');
+        link.href = '/help/al-open.html';
+        link.download = 'al-open.html';
+        document.body.append(link);
+        link.click();
+        link.remove();
+      });
+      await h.until('the download dialog options', async () => (await app.evaluate(() => globalThis.__downloadSaveTitles.length)) > before, 30000);
+      return app.evaluate((_electron, i) => globalThis.__downloadSaveTitles[i], before);
+    };
+
+    // Loaded again, so the page's first send comes after the recorder.
+    await page.reload();
+    await page.getByTestId('account-menu').waitFor({ timeout: 60000 });
+    await h.until('the page sent its English title', async () => (await sent()).length > 0);
+    assert.ok((await sent()).every((title) => title === saveTitleIn('en')), 'INV-SAVE-TITLE-FOLLOWS-THE-APP-LANGUAGE: the page sends its English title when it starts');
+    assert.equal(await titleOfADownload(), saveTitleIn('en'));
+    const sentBefore = (await sent()).length;
+
+    // Through the App language dialog, not the API and a reload, so the page must follow a
+    // change while it runs.
+    await page.getByTestId('account-menu').click();
+    await page.getByTestId('account-menu-panel').waitFor();
+    await page.getByTestId('account-language').click();
+    await page.getByTestId('language-dialog').waitFor();
+    await page.getByTestId('language-select').click();
+    await page.getByRole('listbox').getByRole('option', { name: 'العربية', exact: true }).click();
+    await page.getByTestId('language-apply').click();
+    await h.until('the dialog closes', async () => (await page.getByTestId('language-dialog').count()) === 0);
+    await h.until('the page in Arabic', () => page.evaluate(() => document.documentElement.lang === 'ar'));
+    await h.until('the page sent its title again', async () => (await sent()).length > sentBefore);
+    assert.equal((await sent()).at(-1), saveTitleIn('ar'), 'INV-SAVE-TITLE-FOLLOWS-THE-APP-LANGUAGE: the page sends the Arabic title');
+    assert.equal(await titleOfADownload(), saveTitleIn('ar'), 'INV-SAVE-TITLE-FOLLOWS-THE-APP-LANGUAGE: the dialog is titled in Arabic');
   } finally {
     await h.finish(app);
   }

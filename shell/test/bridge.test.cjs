@@ -13,7 +13,7 @@ const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.cjs'), 'utf8
 const ORIGIN = 'http://127.0.0.1:4100';
 
 test('bridge_methods_equal_the_contract', () => {
-  assert.equal(contract.version, 1);
+  assert.equal(contract.version, 2);
   assert.deepEqual(Object.keys(bridge.BRIDGE).sort(), [...contract.methods].sort());
   // The members preload.cjs exposes, and the channel each uses, are the table's.
   const exposed = preload.slice(preload.indexOf("exposeInMainWorld('tc4Shell'"));
@@ -100,6 +100,17 @@ test('export_save_dialog_has_a_readable_title', async () => {
   assert.deepEqual(ctx.calls.find(([what]) => what === 'write'), ['write', '/home/p/Book.pdf', 4]);
   assert.equal(bridge.pdfName(''), 'translationCore4.pdf');
   assert.equal(bridge.pdfName('a/b:c'), 'a b c.pdf');
+});
+
+test('set_save_title_gives_the_shell_a_title_and_never_an_empty_one', () => {
+  const titles = [];
+  const ctx = fakeCtx({ setSaveTitle: (title) => titles.push(title) });
+  for (const sent of ['Enregistrer le fichier', ' حفظ الملف ', '', '   ', null, 7]) call('setSaveTitle', ctx, sent);
+  assert.deepEqual(
+    titles,
+    ['Enregistrer le fichier', 'حفظ الملف', 'Save file', 'Save file', 'Save file', 'Save file'],
+    'INV-SAVE-TITLE-FOLLOWS-THE-APP-LANGUAGE: the page\'s words, else English, never empty',
+  );
 });
 
 test('print_pdf_refuses_another_origin_and_a_cancelled_dialog_writes_nothing', async () => {

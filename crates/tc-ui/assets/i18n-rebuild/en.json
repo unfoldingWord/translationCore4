@@ -96,6 +96,7 @@
   "export.frameConflictsOne": "1 frame has two versions. The export uses the version shown. Review first?",
   "export.markupKept": "These verses are in the file as stored, with their alignment markup, because the app could not take it out: {refs}",
   "export.review": "Review",
+  "export.saveDialogTitle": "Save file",
   "export.skipped": "Your alignment of these verses is not in the file. Check them in Align: {refs}",
   "feedback.attachmentEnglish": "This attachment is in English so the help desk can read it.",
   "feedback.attachmentFailed": "translationCore could not gather these details ({reason}), so Send stays off. Close this window and open it again to try again.",

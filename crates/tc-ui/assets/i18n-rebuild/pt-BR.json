@@ -97,6 +97,7 @@
   "export.frameConflictsOne": "1 quadro tem duas versões. A exportação usa a versão exibida. Deseja revisar primeiro?",
   "export.markupKept": "Estes versículos estão no arquivo como foram gravados, com a marcação de alinhamento, porque o aplicativo não pôde removê-la: {refs}",
   "export.review": "Revisar",
+  "export.saveDialogTitle": "Salvar arquivo",
   "export.skipped": "Seu alinhamento destes versículos não está no arquivo. Verifique-os em Alinhar: {refs}",
   "feedback.attachmentEnglish": "Este anexo está em inglês para que a central de ajuda possa lê-lo.",
   "feedback.attachmentFailed": "O translationCore não pôde coletar estes detalhes ({reason}), portanto o envio permanece desativado. Feche esta janela e abra-a novamente para tentar de novo.",
