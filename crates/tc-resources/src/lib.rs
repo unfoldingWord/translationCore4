@@ -88,7 +88,7 @@ pub use lexicon::{
 };
 pub use load::{
     BookResources, Missing, ObsResources, PaneBook, PartStatus, SourceText, TextRole, TextStatus,
-    literal_pane_book, load_book, load_obs,
+    english_literal_book, literal_pane_book, load_book, load_obs,
 };
 pub use pin::{
     AQUIFER_OWNER, AquiferLanguage, AquiferPin, AquiferRepo, AssetName, BookCoverage, DCS_HOST,

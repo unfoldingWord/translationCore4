@@ -343,9 +343,17 @@ fn verse_keys(pane: &PaneChapter) -> Vec<String> {
 }
 
 /// tC4's `understandUnits` for a project in the source's numbering: one unit per section in
-/// Section view (the whole chapter when the source marks no section), one per verse in Verse
+/// Section view (falling back to the translation's own sections, then the pinned English ULT's,
+/// else the whole chapter when none marks more than one start; #1050), one per verse in Verse
 /// view. No pane, or a pane with no chapter: no unit.
-pub fn units(mode: UnitMode, book: BookId, chapter: u16, pane: Option<&PaneChapter>) -> Vec<Unit> {
+pub fn units(
+    mode: UnitMode,
+    book: BookId,
+    chapter: u16,
+    pane: Option<&PaneChapter>,
+    translation_sections: &[u16],
+    fallback_sections: &[u16],
+) -> Vec<Unit> {
     let Some(pane) = pane else {
         return Vec::new();
     };
@@ -362,32 +370,37 @@ pub fn units(mode: UnitMode, book: BookId, chapter: u16, pane: Option<&PaneChapt
                 notice: None,
             })
             .collect(),
-        UnitMode::Section if pane.sections.is_empty() => keys
-            .first()
-            .map(|head| Unit {
-                key: "whole".to_owned(),
-                head: head.clone(),
-                label: format!("{} {chapter}", book_name(book)),
-                verses: keys.clone(),
-                number: None,
-                notice: None,
-            })
-            .into_iter()
-            .collect(),
         UnitMode::Section => {
-            let starts = &pane.sections;
-            starts
-                .iter()
-                .enumerate()
-                .filter_map(|(i, from)| {
-                    let from = u32::from(*from);
-                    let to = starts.get(i + 1).map_or(u32::MAX, |n| u32::from(*n) - 1);
-                    let within: Vec<String> = keys
-                        .iter()
-                        .filter(|k| leading_num(k).is_some_and(|n| n >= from && n <= to))
-                        .cloned()
-                        .collect();
+            let starts = crate::app::translate::section_starts(
+                Some(pane),
+                translation_sections,
+                fallback_sections,
+            );
+            if starts.is_empty() {
+                return keys
+                    .first()
+                    .map(|head| {
+                        let (key, label) = match pane.sections.first() {
+                            Some(first) => (format!("s{first}"), ref_label(book, chapter, &keys)),
+                            None => ("whole".to_owned(), format!("{} {chapter}", book_name(book))),
+                        };
+                        Unit {
+                            key,
+                            head: head.clone(),
+                            label,
+                            verses: keys.clone(),
+                            number: None,
+                            notice: None,
+                        }
+                    })
+                    .into_iter()
+                    .collect();
+            }
+            crate::app::translate::section_ranges(starts, &keys)
+                .into_iter()
+                .filter_map(|within| {
                     let head = within.first()?.clone();
+                    let from = leading_num(&head).unwrap_or(0);
                     Some(Unit {
                         key: format!("s{from}"),
                         head,

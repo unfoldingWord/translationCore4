@@ -72,26 +72,67 @@ fn sections_split_where_the_source_marks_them_and_keep_every_verse() {
         vec![1],
     );
     let ult = pane(&["1", "2", "3", "4", "5", "6", "7"], vec![1, 4, 6]);
-    assert_eq!(
-        sections(Some(&ult), &text, false),
-        [keys(&["1", "2", "3"]), keys(&["4", "5"]), keys(&["6", "7"])]
-    );
-    // A source that marks nothing: the translation's own sections, else the whole chapter.
-    let plain = pane(&["1"], vec![1]);
+    let en_fallback = [1, 4, 6];
+    let other_fallback = [1, 3, 5];
+    // Gateway source with \ts\* wins even when translation and English fallback differ (AC2).
     let own = chapter(text.verses.clone(), vec![1, 5]);
     assert_eq!(
-        sections(Some(&plain), &own, false),
+        sections(Some(&ult), &own, &other_fallback, false),
+        [keys(&["1", "2", "3"]), keys(&["4", "5"]), keys(&["6", "7"])]
+    );
+    // Source marks nothing: translation's own sections win over English fallback (AC3).
+    let plain = pane(&["1"], vec![1]);
+    assert_eq!(
+        sections(Some(&plain), &own, &en_fallback, false),
         [keys(&["1", "2", "3", "4"]), keys(&["5", "6", "7"])]
     );
-    assert_eq!(sections(None, &text, false).len(), 1);
-    // In another numbering, one per verse (#118).
-    assert_eq!(sections(Some(&ult), &text, true).len(), 7);
+    // Neither source nor translation marks sections: fall back to English ULT starts (AC1, AC6).
+    assert_eq!(
+        sections(Some(&plain), &text, &en_fallback, false),
+        [keys(&["1", "2", "3"]), keys(&["4", "5"]), keys(&["6", "7"])]
+    );
+    assert_eq!(
+        sections(None, &text, &en_fallback, false),
+        [keys(&["1", "2", "3"]), keys(&["4", "5"]), keys(&["6", "7"])]
+    );
+    // Neither marks sections and English fallback has none (or only one start): one section (AC6).
+    assert_eq!(sections(Some(&plain), &text, &[], false).len(), 1);
+    assert_eq!(sections(Some(&plain), &text, &[1], false).len(), 1);
+    assert_eq!(sections(None, &text, &[], false).len(), 1);
+    // In another numbering, one per verse even with English fallback (#118, AC4).
+    assert_eq!(sections(Some(&ult), &text, &en_fallback, true).len(), 7);
+    assert_eq!(sections(Some(&plain), &text, &en_fallback, true).len(), 7);
     // Keys before the first start are a section of their own, never dropped; a span counts by
-    // its first verse.
+    // its first verse and splits when crossing a fallback start.
     assert_eq!(
         section_ranges(&[3, 5], &keys(&["1", "2", "3-4", "5"])),
         [keys(&["1", "2"]), keys(&["3-4"]), keys(&["5"])]
     );
+    assert_eq!(
+        section_ranges(&[1, 4, 6], &keys(&["1", "2", "3-4", "5", "6"])),
+        [keys(&["1", "2", "3-4"]), keys(&["5"]), keys(&["6"])]
+    );
+}
+
+#[test]
+fn helps_follow_fallback_section_or_clicked_verse() {
+    let text = chapter(
+        (1..=7).map(|n| row(&n.to_string(), None, None)).collect(),
+        vec![1],
+    );
+    let plain = pane(&["1"], vec![1]);
+    let fallback_sections = sections(Some(&plain), &text, &[1, 4, 6], false);
+    assert_eq!(
+        fallback_sections,
+        [keys(&["1", "2", "3"]), keys(&["4", "5"]), keys(&["6", "7"])]
+    );
+    let picked = PickedUnit::clicked(UnitMode::Section, false, &fallback_sections[1], Some("5"))
+        .expect("section pick");
+    assert_eq!(picked.verses(&fallback_sections), keys(&["4", "5"]));
+    let verse_picked =
+        PickedUnit::clicked(UnitMode::Verse, false, &fallback_sections[1], Some("5"))
+            .expect("verse pick");
+    assert_eq!(verse_picked.verses(&fallback_sections), keys(&["5"]));
 }
 
 #[test]

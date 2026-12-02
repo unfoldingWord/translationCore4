@@ -121,7 +121,7 @@ fn titus_1() -> PaneChapter {
 #[test]
 fn units_follow_the_sections_or_the_verses() {
     let pane = titus_1();
-    let sections = units(UnitMode::Section, BookId::Titus, 1, Some(&pane));
+    let sections = units(UnitMode::Section, BookId::Titus, 1, Some(&pane), &[], &[]);
     let shown: Vec<(&str, &str)> = sections
         .iter()
         .map(|u| (u.key.as_str(), u.label.as_str()))
@@ -134,7 +134,7 @@ fn units_follow_the_sections_or_the_verses() {
             ("s6", "Titus 1:6–8")
         ]
     );
-    let verses = units(UnitMode::Verse, BookId::Titus, 1, Some(&pane));
+    let verses = units(UnitMode::Verse, BookId::Titus, 1, Some(&pane), &[], &[]);
     assert_eq!(verses.len(), 7);
     assert_eq!(verses[6].label, "Titus 1:7–8", "a bridge's own label");
     assert_eq!(verses[0].key, "v1");
@@ -146,13 +146,15 @@ fn units_follow_the_sections_or_the_verses() {
             sections: vec![],
             ..titus_1()
         }),
+        &[],
+        &[],
     );
     assert_eq!(whole.len(), 1);
     assert_eq!(
         (whole[0].key.as_str(), whole[0].label.as_str()),
         ("whole", "Titus 2")
     );
-    assert!(units(UnitMode::Section, BookId::Titus, 1, None).is_empty());
+    assert!(units(UnitMode::Section, BookId::Titus, 1, None, &[], &[]).is_empty());
     assert_eq!(
         ref_label(BookId::Jonah, 1, &["17-18".to_owned()]),
         "Jonah 1:17–18"
@@ -160,9 +162,79 @@ fn units_follow_the_sections_or_the_verses() {
 }
 
 #[test]
+fn units_fall_back_to_translation_then_english_sections_when_source_marks_none() {
+    let unmarked = PaneChapter {
+        sections: vec![1],
+        ..titus_1()
+    };
+    let labels = |list: Vec<tc_ui::app::understand::Unit>| -> Vec<(String, String)> {
+        list.into_iter().map(|u| (u.key, u.label)).collect()
+    };
+    // Gateway marks `\ts\*` -> source wins even if translation and English differ (AC2).
+    assert_eq!(
+        labels(units(
+            UnitMode::Section,
+            BookId::Titus,
+            1,
+            Some(&titus_1()),
+            &[1, 5],
+            &[1, 3, 5]
+        )),
+        [
+            ("s1".into(), "Titus 1:1–3".into()),
+            ("s4".into(), "Titus 1:4–5".into()),
+            ("s6".into(), "Titus 1:6–8".into()),
+        ]
+    );
+    // Gateway marks nothing, translation marks `\ts\*` -> translation wins over English (AC3).
+    assert_eq!(
+        labels(units(
+            UnitMode::Section,
+            BookId::Titus,
+            1,
+            Some(&unmarked),
+            &[1, 5],
+            &[1, 4, 6]
+        )),
+        [
+            ("s1".into(), "Titus 1:1–4".into()),
+            ("s5".into(), "Titus 1:5–8".into()),
+        ]
+    );
+    // Neither gateway nor translation marks `\ts\*` -> English fallback supplies breaks (AC1).
+    assert_eq!(
+        labels(units(
+            UnitMode::Section,
+            BookId::Titus,
+            1,
+            Some(&unmarked),
+            &[1],
+            &[1, 4, 6]
+        )),
+        [
+            ("s1".into(), "Titus 1:1–3".into()),
+            ("s4".into(), "Titus 1:4–5".into()),
+            ("s6".into(), "Titus 1:6–8".into()),
+        ]
+    );
+    // Neither marks `\ts\*` and English fallback is absent -> stays one section (AC6).
+    assert_eq!(
+        labels(units(
+            UnitMode::Section,
+            BookId::Titus,
+            1,
+            Some(&unmarked),
+            &[1],
+            &[]
+        )),
+        [("s1".into(), "Titus 1:1–8".into())]
+    );
+}
+
+#[test]
 fn a_paragraph_mark_opens_a_paragraph_with_its_level() {
     let pane = titus_1();
-    let sections = units(UnitMode::Section, BookId::Titus, 1, Some(&pane));
+    let sections = units(UnitMode::Section, BookId::Titus, 1, Some(&pane), &[], &[]);
     let shape = |i: usize| -> Vec<(Vec<String>, u8)> {
         paragraphs(&sections[i], &pane)
             .into_iter()
@@ -200,7 +272,7 @@ fn comment(chapter: u16, verse: u16, text: &str, at: i64) -> CommentView {
 #[test]
 fn the_box_shows_the_head_comment_or_the_only_one_and_counts_the_rest() {
     let pane = titus_1();
-    let sections = units(UnitMode::Section, BookId::Titus, 1, Some(&pane));
+    let sections = units(UnitMode::Section, BookId::Titus, 1, Some(&pane), &[], &[]);
     let unit = &sections[0];
     assert_eq!(shown_comment(&[], 1, unit).text, "");
     // One comment in the unit, not at its head: shown, and saved on its own verse.

@@ -72,12 +72,24 @@ pub fn section_ranges(starts: &[u16], keys: &[String]) -> Vec<Vec<String>> {
     }
     let mut ranges: Vec<Vec<String>> = Vec::new();
     let mut current: Vec<String> = Vec::new();
+    let mut prev: Option<u32> = None;
     for key in keys {
         let n = leading_num(key);
-        let starts_here = n.is_some_and(|n| starts.iter().any(|s| u32::from(*s) == n));
+        let starts_here = n.is_some_and(|n| {
+            starts.iter().any(|s| {
+                let s = u32::from(*s);
+                match prev {
+                    Some(p) => p < s && s <= n,
+                    None => s == n,
+                }
+            })
+        });
         let head = current.first().and_then(|k| leading_num(k));
         if !current.is_empty() && starts_here && n != head {
             ranges.push(std::mem::take(&mut current));
+        }
+        if n.is_some() {
+            prev = n;
         }
         current.push(key.clone());
     }
@@ -87,24 +99,39 @@ pub fn section_ranges(starts: &[u16], keys: &[String]) -> Vec<Vec<String>> {
     ranges
 }
 
+/// The `\ts\*` section starts for a chapter in the same versification (#1050):
+/// 1. the source pane's starts, when it marks more than one;
+/// 2. the translation's own starts, when it marks more than one;
+/// 3. the pinned English ULT's starts, when it marks more than one;
+/// 4. empty (the whole chapter is one section).
+pub fn section_starts<'a>(
+    pane: Option<&'a PaneChapter>,
+    translation: &'a [u16],
+    fallback: &'a [u16],
+) -> &'a [u16] {
+    let marked = |starts: &[u16]| starts.len() > 1;
+    match pane {
+        Some(pane) if marked(&pane.sections) => &pane.sections,
+        _ if marked(translation) => translation,
+        _ if marked(fallback) => fallback,
+        _ => &[],
+    }
+}
+
 /// tC4's `chapterSections`: in another numbering one section per verse (tC4's D30 rule, as in
 /// Understand); otherwise the source pane's `\ts\*` sections, else the translation's own, else
-/// the whole chapter.
+/// the pinned English ULT's, else the whole chapter (#1050).
 pub fn sections(
     pane: Option<&PaneChapter>,
     text: &ChapterText,
+    fallback: &[u16],
     cross_frame: bool,
 ) -> Vec<Vec<String>> {
     let keys = verse_keys(text);
     if cross_frame {
         return keys.into_iter().map(|k| vec![k]).collect();
     }
-    let marked = |starts: &[u16]| starts.len() > 1;
-    let starts: &[u16] = match pane {
-        Some(pane) if marked(&pane.sections) => &pane.sections,
-        _ if marked(&text.sections) => &text.sections,
-        _ => &[],
-    };
+    let starts = section_starts(pane, &text.sections, fallback);
     section_ranges(starts, &keys)
 }
 
