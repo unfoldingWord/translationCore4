@@ -888,3 +888,33 @@ fn version_edit_tracks_dirty_choice_and_clears_on_navigation() {
     assert_eq!(state.pick, ReviewPick::None);
     assert!(!state.is_editing_any());
 }
+
+/// #1014 (review round 1): an edit whose card a sync took away keeps its editor on screen.
+/// A teammate's B replaced by B2 while the record stays in conflict (A/B to A/B2) leaves no
+/// card for the edit, exactly like the conflict leaving the list.
+#[test]
+fn an_edit_whose_version_a_sync_replaced_has_no_card_and_draws_on_its_own() {
+    use tc_ui::app::review::{SeenTokens, VersionEdit};
+
+    let entries = three();
+    let edit = VersionEdit {
+        conflict: entries[0].conflict.clone(),
+        record: entries[0].record.clone(),
+        version: entries[0].versions[0].clone(),
+        reference: "Titus 1:1".into(),
+        tokens: SeenTokens::AtOpen(Vec::new()),
+        initial: "Pablo".into(),
+        text: "Pablo, siervo".into(),
+    };
+    assert!(!edit.has_no_card(Some(&entries[0])), "its card is shown");
+    assert!(edit.has_no_card(None), "the conflict left the list");
+    assert!(edit.has_no_card(Some(&entries[1])), "another record is shown");
+
+    let b2 = vec![
+        version('c', person(Who::Teammate(2))),
+        version('a', person(Who::Mine)),
+    ];
+    let replaced = entry('1', 1, 0, b2);
+    assert_eq!(replaced.record, edit.record);
+    assert!(edit.has_no_card(Some(&replaced)), "B was replaced by B2");
+}

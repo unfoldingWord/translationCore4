@@ -84,6 +84,17 @@ impl VersionEdit {
             }
         }
     }
+
+    /// True when `shown` draws no card for this edit: nothing is shown, another record is, or
+    /// a sync replaced the version being edited while the record stays in conflict. The
+    /// editor is then drawn on its own so the typed text, Cancel and Keep stay on screen.
+    #[must_use]
+    pub fn has_no_card(&self, shown: Option<&ConflictEntry>) -> bool {
+        shown.is_none_or(|entry| {
+            entry.record != self.record
+                || entry.versions.iter().all(|v| v.change != self.version.change)
+        })
+    }
 }
 
 /// The review as it stands: tC4's `s.conflictReview` and the view's own state.

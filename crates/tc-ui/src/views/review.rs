@@ -291,13 +291,17 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
         let review = review.clone();
         Memo::new(move |_| review.with(|r| r.as_ref().and_then(|r| r.keep.outcome())))
     };
-    let editing_record: Memo<Option<tc_api::ids::RecordRef>> = {
+    // A bool, so keystrokes in the editor never rerun `content` or `footer`.
+    let orphan: Memo<bool> = {
         let review = review.clone();
         Memo::new(move |_| {
-            review.with(|r| {
-                r.as_ref()
-                    .and_then(|r| r.editing())
-                    .map(|e| e.record.clone())
+            shown.with(|s| {
+                let entry = s.as_ref().map(|(_, entry, _)| entry);
+                review.with(|r| {
+                    r.as_ref()
+                        .and_then(|r| r.editing())
+                        .is_some_and(|e| e.has_no_card(entry))
+                })
             })
         })
     };
@@ -306,14 +310,8 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
         let (s, actions, at) = (s.clone(), actions.clone(), at.clone());
         let outside = outside.clone();
         move || {
-            let orphan = editing_record.get().filter(|rec| {
-                shown
-                    .get()
-                    .as_ref()
-                    .is_none_or(|(_, entry, _)| &entry.record != rec)
-            });
-            if orphan.is_some() {
-                return orphan_editing(&s, &actions, busy);
+            if orphan.get() {
+                return orphan_editing(&s, &actions, shown.get(), busy);
             }
             view.with(|v| match v.as_ref().map(|v| &v.entries) {
                 Some(ReviewEntries::Conflicts(entries)) => match shown.get() {
@@ -355,13 +353,7 @@ fn review_tab(s: &AppState, actions: &Actions, at: Scope, tab: ReviewTab) -> Any
     let footer = {
         let (s, actions) = (s.clone(), actions.clone());
         move || {
-            let orphan = editing_record.get().filter(|rec| {
-                shown
-                    .get()
-                    .as_ref()
-                    .is_none_or(|(_, entry, _)| &entry.record != rec)
-            });
-            if orphan.is_some() {
+            if orphan.get() {
                 return Some(keep_bar_for_orphan(&s).into_any());
             }
             shown.get().map(|(i, entry, _)| match offered(tab, &entry) {
@@ -993,15 +985,24 @@ fn edit_version_card(
     .into_any()
 }
 
-/// Shown when the conflict being edited left the list during a sync while typing, so the typed
-/// text stays visible for copying, Cancel, or Keep (`LookAgain`).
-fn orphan_editing(s: &AppState, actions: &Actions, busy: Signal<bool>) -> AnyView {
+/// Shown when a sync while typing took the edited version's card away (the conflict left the
+/// list, or its version was replaced), so the typed text stays visible for copying, Cancel, or
+/// Keep. When the record is still in conflict, Keep after a `LookAgain` uses its live tokens.
+fn orphan_editing(
+    s: &AppState,
+    actions: &Actions,
+    shown: Option<(usize, ConflictEntry, usize)>,
+    busy: Signal<bool>,
+) -> AnyView {
     let Some(edit) = s
         .review
         .with_untracked(|r| r.as_ref().and_then(|r| r.editing().cloned()))
     else {
         return none(t(keys::conflicts::NONE, &[])).into_any();
     };
+    let current = shown
+        .filter(|(_, entry, _)| entry.record == edit.record)
+        .map(|(i, entry, _)| (entry, i));
     let group = measure().merge(&crate::css! {
         "display": "flex",
         "flex-direction": "column",
@@ -1021,7 +1022,7 @@ fn orphan_editing(s: &AppState, actions: &Actions, busy: Signal<bool>) -> AnyVie
         None,
         edit.reference.clone(),
         edit.text,
-        None,
+        current,
         busy,
         dir,
     );
