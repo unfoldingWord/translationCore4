@@ -19,7 +19,7 @@ pub enum Which {
 /// `ItemNavButton`: `testid` is the test id (`align-prev`, `check-next`).
 pub fn item_nav_button(
     which: Which,
-    enabled: bool,
+    enabled: Signal<bool>,
     testid: &'static str,
     on_click: Callback<()>,
 ) -> impl IntoView {
@@ -47,27 +47,30 @@ pub fn item_nav_button(
     } else {
         format!("{label} {arrow}")
     };
-    let mut style = Css::new();
-    style.set(
-        if prev {
-            "margin-inline-end"
-        } else {
-            "margin-inline-start"
-        },
-        4,
-    );
-    if enabled {
-        style.set("color", "var(--accent)");
-    }
+    let style = Signal::derive(move || {
+        let mut style = Css::new();
+        style.set(
+            if prev {
+                "margin-inline-end"
+            } else {
+                "margin-inline-start"
+            },
+            4,
+        );
+        if enabled.get() {
+            style.set("color", "var(--accent)");
+        }
+        style
+    });
     view! {
         <Button
             variant=ButtonVariant::Secondary
             size=Size::Sm
             attrs=Attrs::from([("data-testid", testid)])
             title=Some(title)
-            disabled=!enabled
+            disabled=Signal::derive(move || !enabled.get())
             on_click=Callback::new(move |_| {
-                if enabled {
+                if enabled.get_untracked() {
                     on_click.run(());
                 }
             })

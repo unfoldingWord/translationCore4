@@ -238,7 +238,9 @@
         "tests": [
           "j5_align_steps_that_do_not_save",
           "j5_clear_alignments_asks_then_starts_the_verse_over",
-          "j5_the_check_tab_in_align_saves_links_first_and_shows_all_checking_tools"
+          "j5_the_check_tab_in_align_saves_links_first_and_shows_all_checking_tools",
+          "switching_align_verses_updates_in_place_without_unmounting",
+          "switching_align_verses_saves_queued_edits_and_survives_refused_open"
         ]
       },
       {
