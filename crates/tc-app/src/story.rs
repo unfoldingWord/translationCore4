@@ -785,7 +785,7 @@ impl App {
 
 /// Content validation is typed; storage's diagnostic strings are for reports, while the
 /// editor gives the person a concrete correction without referring to a file format.
-fn story_text_problem(problem: tc_obs::TextProblem, reference: bool) -> &'static str {
+pub(crate) fn story_text_problem(problem: tc_obs::TextProblem, reference: bool) -> &'static str {
     use tc_obs::TextProblem;
     match problem {
         TextProblem::Empty => "The reference needs text.",

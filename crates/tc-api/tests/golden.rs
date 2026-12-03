@@ -3055,6 +3055,7 @@ fn version(change: char, who: Who, at: i64, shown: bool, text: &str) -> Version 
         clock_ahead: false,
         shown,
         value: VersionValue::Text(text.into()),
+        editable: None,
     }
 }
 
