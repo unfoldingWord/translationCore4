@@ -1225,7 +1225,11 @@ fn a_cancel_during_a_forget_ends_the_session_the_forget_would_restore() {
                 sign_in: rid(2),
             },
         );
-        assert_eq!(after.view().user, None, "cancelled B still shown: {state:?}");
+        assert_eq!(
+            after.view().user,
+            None,
+            "cancelled B still shown: {state:?}"
+        );
         assert!(after.held_session().is_none());
         assert!(
             after.data().early_cancels.is_empty(),
