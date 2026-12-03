@@ -1,0 +1,49 @@
+\id LAM EN_ULT en_English_ltr Thu Dec 17 2020 22:33:34 GMT-0600 (Central Standard Time) tc
+\usfm 3.0
+\ide UTF-8
+\h Lamentations
+\toc1 The Book of Lamentations
+\toc2 Lamentations
+\toc3 Lam
+\mt1 Lamentations
+
+\ts\*
+\c 1
+\qa ALEPH
+\q1 \v 1 \zaln-s |x-strong="H0349b" x-lemma="אֵיךְ" x-morph="He,Ti" x-occurrence="1" x-occurrences="1" x-content="אֵיכָ֣ה"\*\w How|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
+\zaln-s |x-strong="H3427" x-lemma="יָשַׁב" x-morph="He,Vqp3fs" x-occurrence="1" x-occurrences="1" x-content="יָשְׁבָ֣ה"\*\w she|x-occurrence="1" x-occurrences="1"\w*
+\w sits|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
+\zaln-s |x-strong="H0910" x-lemma="בָּדָד" x-morph="He,Ncmsa" x-occurrence="1" x-occurrences="1" x-content="בָדָ֗ד"\*\w alone|x-occurrence="1" x-occurrences="1"\w*,\zaln-e\*
+\q2 \zaln-s |x-strong="d:H5892b" x-lemma="עִיר" x-morph="He,Td:Ncfsa" x-occurrence="1" x-occurrences="1" x-content="הָ⁠עִיר֙"\*\w the|x-occurrence="1" x-occurrences="3"\w*
+\w city|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
+\zaln-s |x-strong="H7227a" x-lemma="רַב" x-morph="He,Aafsc" x-occurrence="1" x-occurrences="1" x-content="רַבָּ֣תִי"\*\zaln-s |x-strong="H5971a" x-lemma="עַם" x-morph="He,Ncmsa" x-occurrence="1" x-occurrences="1" x-content="עָ֔ם"\*\w that|x-occurrence="1" x-occurrences="1"\w*
+\w was|x-occurrence="1" x-occurrences="2"\w*
+\w great|x-occurrence="1" x-occurrences="2"\w*
+\w with|x-occurrence="1" x-occurrences="1"\w*
+\w people|x-occurrence="1" x-occurrences="1"\w*!\zaln-e\*\zaln-e\*
+\q1 \zaln-s |x-strong="H1961" x-lemma="הָיָה" x-morph="He,Vqp3fs" x-occurrence="1" x-occurrences="2" x-content="הָיְתָ֖ה"\*\w She|x-occurrence="1" x-occurrences="1"\w*
+\w has|x-occurrence="1" x-occurrences="2"\w*
+\w become|x-occurrence="1" x-occurrences="2"\w*\zaln-e\*
+\zaln-s |x-strong="k:H0490" x-lemma="אַלְמָנָה" x-morph="He,R:Ncfsa" x-occurrence="1" x-occurrences="1" x-content="כְּ⁠אַלְמָנָ֑ה"\*\w like|x-occurrence="1" x-occurrences="1"\w*
+\w a|x-occurrence="1" x-occurrences="2"\w*
+\w widow|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
+\q2 \zaln-s |x-strong="H7227a" x-lemma="רַב" x-morph="He,Aafsc" x-occurrence="1" x-occurrences="1" x-content="רַּבָּ֣תִי"\*\zaln-s |x-strong="b:H1471a" x-lemma="גּוֹי" x-morph="He,Rd:Ncmpa" x-occurrence="1" x-occurrences="1" x-content="בַ⁠גּוֹיִ֗ם"\*\w who|x-occurrence="1" x-occurrences="1"\w*
+\w was|x-occurrence="2" x-occurrences="2"\w*
+\w great|x-occurrence="2" x-occurrences="2"\w*
+\w among|x-occurrence="1" x-occurrences="2"\w*
+\w the|x-occurrence="2" x-occurrences="3"\w*
+\w nations|x-occurrence="1" x-occurrences="1"\w*.\zaln-e\*\zaln-e\*
+\q1 \zaln-s |x-strong="H8282" x-lemma="שָׂרָה" x-morph="He,Ncfsc" x-occurrence="1" x-occurrences="1" x-content="שָׂרָ֨תִי֙"\*\w The|x-occurrence="1" x-occurrences="1"\w*
+\w princess|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
+\zaln-s |x-strong="b:H4082" x-lemma="מְדִינָה" x-morph="He,Rd:Ncfpa" x-occurrence="1" x-occurrences="1" x-content="בַּ⁠מְּדִינ֔וֹת"\*\w among|x-occurrence="2" x-occurrences="2"\w*
+\w the|x-occurrence="3" x-occurrences="3"\w*
+\w provinces|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
+\q2 \zaln-s |x-strong="H1961" x-lemma="הָיָה" x-morph="He,Vqp3fs" x-occurrence="2" x-occurrences="2" x-content="הָיְתָ֖ה"\*\w has|x-occurrence="2" x-occurrences="2"\w*
+\w become|x-occurrence="2" x-occurrences="2"\w*\zaln-e\*
+\zaln-s |x-strong="l:H4522" x-lemma="מַס" x-morph="He,R:Ncmsa" x-occurrence="1" x-occurrences="1" x-content="לָ⁠מַֽס"\*\w a|x-occurrence="2" x-occurrences="2"\w*
+\w forced|x-occurrence="1" x-occurrences="1"\w*
+\w laborer|x-occurrence="1" x-occurrences="1"\w*.\zaln-e\*
+
+\ts\*
+\qa BETH
+\q1 \v 2 

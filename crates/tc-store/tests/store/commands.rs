@@ -2142,10 +2142,10 @@ fn adding_a_book_from_a_file_loses_no_byte_of_it() {
         .unwrap();
 }
 
-/// The ULT v91 book `code` as the app ships it.
+/// The ULT v92 book `code` as the app ships it.
 fn bundled_ult(code: &str) -> String {
     use std::io::Read;
-    let file = std::fs::File::open(repo_root().join("bundle/en/en_ult_v91.sb.zip")).unwrap();
+    let file = std::fs::File::open(repo_root().join("bundle/en/en_ult_v92.sb.zip")).unwrap();
     let mut archive = zip::ZipArchive::new(file).unwrap();
     let mut entry = archive
         .by_name(&format!("en_ult/ingredients/{code}.usfm"))

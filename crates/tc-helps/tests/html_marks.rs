@@ -39,14 +39,14 @@ fn articles(zip: &str) -> Vec<(String, String)> {
 
 #[test]
 fn no_bundled_article_shows_an_html_mark_as_text() {
-    for zip in ["en_ta_v91.sb.zip", "en_tw_v91.sb.zip"] {
+    for zip in ["en_ta_v92.sb.zip", "en_tw_v92.sb.zip"] {
         let all = articles(zip);
         let with_marks = all
             .iter()
             .filter(|(_, md)| ["<br", "<sup", "<u>"].iter().any(|m| md.contains(m)))
             .count();
         assert!(
-            zip != "en_ta_v91.sb.zip" || with_marks >= 28,
+            zip != "en_ta_v92.sb.zip" || with_marks >= 28,
             "{zip}: the scan reads the articles that hold the marks ({with_marks})"
         );
         for (name, md) in &all {

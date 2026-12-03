@@ -13,23 +13,23 @@
  },
  "inputs": {
   "en_tn": {
-   "file": "bundle/en/en_tn_v91.sb.zip",
-   "sha256": "53943fdfa3d87f59b2810a61693f5df7703b89bc3a79879bd2fbb8c39075d92c"
+   "file": "bundle/en/en_tn_v92.sb.zip",
+   "sha256": "6e6067fa6bce379137c2aa767c3565b7538eba73e7bc98999977d71d03530ab1"
   },
   "en_twl": {
-   "file": "bundle/en/en_twl_v91.sb.zip",
-   "sha256": "2fbd8e56ab64d412383af8ba3ff347f044e28305753a72d0a292133e4499ff5c"
+   "file": "bundle/en/en_twl_v92.sb.zip",
+   "sha256": "aa57acae50cfa3c6e2097a20fb57b8e81d5d9e0b12ab9bfbcc1550c049bff8d3"
   },
   "en_tq": {
-   "file": "bundle/en/en_tq_v91.sb.zip",
-   "sha256": "010096509ce29cf7658b0d68f1e94ac6e8168b2341b7d4509eac390241ad60eb"
+   "file": "bundle/en/en_tq_v92.sb.zip",
+   "sha256": "c096cb19e56ee2c6f87550c36e7ab63d3522d590e2d9752a3333b39df8fc527b"
   },
   "en_tw": {
-   "file": "bundle/en/en_tw_v91.sb.zip",
-   "sha256": "7e5fa483c5c9783b7f85d7107c8bec8f6ae9bd2cb7736287d5bfce409e0d6577"
+   "file": "bundle/en/en_tw_v92.sb.zip",
+   "sha256": "221aeda574b8975ee3dfa5eb4f6c59e3c1cacd0466b06d0db91ea0ca346ae79c"
   }
  },
- "note": "deriveForProject on the Psalms rows; twArticles from en_tw v91 metadata.json for translationWords; schemes from fixtures/tc4/test-fixtures/vrs",
+ "note": "deriveForProject on the Psalms rows; twArticles from en_tw v92 metadata.json for translationWords; schemes from fixtures/tc4/test-fixtures/vrs",
  "cases": [
   {
    "tool": "translationNotes",
@@ -32046,14 +32046,14 @@
    },
    "ACT": {
     "checks": 3352,
-    "md5": "175f4dd107bdec424d644e391e56f32b",
+    "md5": "90c13250fb89bb1224abc2f3668e8aba",
     "every": [
      ["a116",2,17]
     ]
    },
    "AMO": {
-    "checks": 565,
-    "md5": "c6a5cab711bbd8b1d852153bfa62d169",
+    "checks": 566,
+    "md5": "055a6b8aeb24179280e148b8f29c0c09",
     "every": []
    },
    "COL": {
@@ -32072,6 +32072,11 @@
    "DEU": {
     "checks": 2956,
     "md5": "6dfa4a8f32312ca3f6d3e1ec84b63649",
+    "every": []
+   },
+   "ECC": {
+    "checks": 629,
+    "md5": "9387ff93cf9b164eb0958384c4788f1d",
     "every": []
    },
    "EPH": {
@@ -32191,8 +32196,8 @@
     "every": []
    },
    "LUK": {
-    "checks": 3815,
-    "md5": "38816fadecd38f86cb0751c8b38c507d",
+    "checks": 3814,
+    "md5": "d4ea76502087edeac177e715bac17390",
     "every": [
      ["m315",19,33]
     ]
@@ -32278,6 +32283,11 @@
     "md5": "74b9bab5af5ecbd69706d2dc132affeb",
     "every": []
    },
+   "NUM": {
+    "checks": 3440,
+    "md5": "c628f523b7967a96b93273e126fdf168",
+    "every": []
+   },
    "OBA": {
     "checks": 139,
     "md5": "1572df080d46b79c0f32b04b53378d5e",
@@ -32306,8 +32316,8 @@
     "every": []
    },
    "REV": {
-    "checks": 1302,
-    "md5": "c4165d0a8d70f9ba8ebe67090534699a",
+    "checks": 1300,
+    "md5": "a38663e0f76e0341ed11536a892ccfd8",
     "every": []
    },
    "ROM": {
@@ -32339,7 +32349,7 @@
    },
    "ZEC": {
     "checks": 804,
-    "md5": "fcf905d285f6715ab4445484695ee186",
+    "md5": "a33dc12c5a66042ed7be4c6449d47e33",
     "every": []
    },
    "ZEP": {
@@ -32371,7 +32381,7 @@
    },
    "1SA": {
     "checks": 4017,
-    "md5": "a24c160ece72ba219ea6f8d9f9242bcf",
+    "md5": "e0bfce99694c6c03abd4bfc21b0a0145",
     "every": []
    },
    "1TH": {
@@ -32445,8 +32455,13 @@
     "every": []
    },
    "DEU": {
-    "checks": 3984,
-    "md5": "73ecba3c15e2383ca1829d058565848e",
+    "checks": 3985,
+    "md5": "b9dfd275555c96fbf31d85c35a376950",
+    "every": []
+   },
+   "ECC": {
+    "checks": 610,
+    "md5": "1f02cc5d34100af536083d34a1d5517b",
     "every": []
    },
    "EPH": {
@@ -32475,8 +32490,8 @@
     "every": []
    },
    "GEN": {
-    "checks": 5640,
-    "md5": "b051fbd84c1fd46272bdeb1bb380751a",
+    "checks": 5641,
+    "md5": "ba0eb9ef050bb50f183de358c5391aa7",
     "every": []
    },
    "HAB": {
@@ -32546,7 +32561,7 @@
    },
    "LEV": {
     "checks": 1982,
-    "md5": "6cb1b8d852ad73377726e9f6bcb0d439",
+    "md5": "cbdace3cef1bf3ce504751af36ca8726",
     "every": []
    },
    "LUK": {
@@ -32582,6 +32597,11 @@
    "NEH": {
     "checks": 1442,
     "md5": "57027ce13c860fe4b6f5041a37d3aefe",
+    "every": []
+   },
+   "NUM": {
+    "checks": 4706,
+    "md5": "69ad26d83603ec3157bd30e53726f7bf",
     "every": []
    },
    "OBA": {

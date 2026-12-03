@@ -10,20 +10,30 @@ benchmarks and the scale corpus (`docs/PERFORMANCE.md`) also read these files.
 As in tC4, a pin with a version tag ships as the DCS burrito export of that tag. An export is
 installed only when its `metadata.json` names the pinned commit as its DCS revision and every
 ingredient matches its md5 and size. `SHA256SUMS` lists each file. The project owner
-downloaded the exports on 2026-10-15 (the timestamp in each `metadata.json`), and every one
-passed those checks against the pins below.
+downloaded the UHB, UGNT and OBS exports on 2026-10-15 (the timestamp in each
+`metadata.json`), and every one passed those checks against the pins below.
+
+The seven v92 exports (ULT, UST, tN, TWL, tW, tA, tQ) replace tC4's v91 pins. Door43 released
+v92 on 2026-11-18, the first release with Numbers and Ecclesiastes. The exports were
+downloaded on 2026-12-02 from `https://git.door43.org/unfoldingWord/<repo>/sb/v92.zip`, the
+address `tc_door43::Door43Client::download_sb_export` builds; their `metadata.json`
+timestamps are the tag's time (2026-11-18), not the download's. Each commit below is the
+answer of `GET /api/v1/repos/unfoldingWord/<repo>/tags/v92` (the call
+`Door43Client::tag_commit` makes), and `GET /api/v1/repos/unfoldingWord/<repo>/releases/latest`
+named v92 for all seven. Each export's `metadata.json` names that commit as its revision, and
+every ingredient matched its md5 and size.
 
 | Pin (tC4 `installedSuite.js`) | Repository | Version | Commit | File | Ingredients | sha256 |
 |---|---|---|---|---|---:|---|
 | `originalLanguage.ot` | `unfoldingWord/hbo_uhb` | v3.0.0 | `74022f0fed012a3ef169886f595dd98e7b200543` | `hbo_uhb_v3.0.0.sb.zip` | 40 | `7cc625318984213db671eab867ca115d1281e25c0a17b711ae155865d559af45` |
 | `originalLanguage.nt` | `unfoldingWord/el-x-koine_ugnt` | v0.34 | `fc95b2b8aad08bb65ab54628ab685413a1139e97` | `el-x-koine_ugnt_v0.34.sb.zip` | 28 | `748b83459d8ffbb59fbc4cd6d956f37e0f4beab633031e37e21389c55859a549` |
-| `extraScripture` `ult` | `unfoldingWord/en_ult` | v91 | `35d215957f3203fd2e2fac5702ce14902d417f9d` | `en_ult_v91.sb.zip` | 61 | `6a1989e89cd3f152f5cf6a1ad5866abda74ea90d0e8478cd3a5f742979e52e9f` |
-| `extraScripture` `ust`, `simplifiedText` | `unfoldingWord/en_ust` | v91 | `85f274a74245cb418f85266e1a5b524bc3e91e9c` | `en_ust_v91.sb.zip` | 60 | `71b9c711428a0cebc15fb1dae35dfdb02715c9a38d71d489efe99df6d91445c8` |
-| `translationNotes` | `unfoldingWord/en_tn` | v91 | `e586762e330f482a60c52aedd1c7b3a2f155df8a` | `en_tn_v91.sb.zip` | 60 | `53943fdfa3d87f59b2810a61693f5df7703b89bc3a79879bd2fbb8c39075d92c` |
-| `translationWordsLinks` | `unfoldingWord/en_twl` | v91 | `7cbb3419f79780ce84b92ad7d42bd476cc5d8a64` | `en_twl_v91.sb.zip` | 1014 | `2fbd8e56ab64d412383af8ba3ff347f044e28305753a72d0a292133e4499ff5c` |
-| `translationWords` | `unfoldingWord/en_tw` | v91 | `ff5b3852c27c3a0d01b109e482eb26047dcd20e2` | `en_tw_v91.sb.zip` | 1021 | `7e5fa483c5c9783b7f85d7107c8bec8f6ae9bd2cb7736287d5bfce409e0d6577` |
-| `translationAcademy` | `unfoldingWord/en_ta` | v91 | `ce9a1bb9431317ca888e8c1f9620caa7f5fe45fd` | `en_ta_v91.sb.zip` | 735 | `d22c6cbcb6466ebd048f3c04c1f8fbde191baa212b665ca71ccedec0802cd032` |
-| `translationQuestions` | `unfoldingWord/en_tq` | v91 | `8be02772584ff5a5fea893a392b4f019e3efcc77` | `en_tq_v91.sb.zip` | 60 | `010096509ce29cf7658b0d68f1e94ac6e8168b2341b7d4509eac390241ad60eb` |
+| `extraScripture` `ult` | `unfoldingWord/en_ult` | v92 | `e26603a14749fc3c2c908c2aa08b4367658ccf6c` | `en_ult_v92.sb.zip` | 63 | `5a4246a046cd3f4eb7b502a61fcfca12662e8489059209aae1582f40011d6aed` |
+| `extraScripture` `ust`, `simplifiedText` | `unfoldingWord/en_ust` | v92 | `4157b78952915199f044c3d670c2c16d6d4c7b6b` | `en_ust_v92.sb.zip` | 62 | `593f8ce3e190c8b5d65649bdcbb8d41eb013c4b4c2ecc6363183915d9cd7955b` |
+| `translationNotes` | `unfoldingWord/en_tn` | v92 | `dbccdcb3c258d1aefa9ae0d12401e0d05dd9c0c5` | `en_tn_v92.sb.zip` | 62 | `6e6067fa6bce379137c2aa767c3565b7538eba73e7bc98999977d71d03530ab1` |
+| `translationWordsLinks` | `unfoldingWord/en_twl` | v92 | `68117105d1c155d97e648ccdcdd8a70e9280bf11` | `en_twl_v92.sb.zip` | 1016 | `aa57acae50cfa3c6e2097a20fb57b8e81d5d9e0b12ab9bfbcc1550c049bff8d3` |
+| `translationWords` | `unfoldingWord/en_tw` | v92 | `974d9efb41658da7682ca8590cba86f7567c771f` | `en_tw_v92.sb.zip` | 1016 | `221aeda574b8975ee3dfa5eb4f6c59e3c1cacd0466b06d0db91ea0ca346ae79c` |
+| `translationAcademy` | `unfoldingWord/en_ta` | v92 | `f6f5c655b09a496b420eadea05bcfa10f5944c18` | `en_ta_v92.sb.zip` | 735 | `e83d876e0a934ce041e9ac8d68f3965220ced51da62a77687be6bf39ef6e3c4a` |
+| `translationQuestions` | `unfoldingWord/en_tq` | v92 | `ee5d1b99ac4959416d42dd99484f000122f7c22c` | `en_tq_v92.sb.zip` | 62 | `c096cb19e56ee2c6f87550c36e7ab63d3522d590e2d9752a3333b39df8fc527b` |
 | `obs` | `unfoldingWord/en_obs` | v9 | `d39a1dc7a7557ac54e4a8fecc3462147fe7eec3b` | `en_obs_v9.sb.zip` | 53 | `e447e239c1bfc0f7a915bbf69120f0ffcb290dd4ec44ac42d927e1ef328540dc` |
 | `obs-tn` | `unfoldingWord/en_obs-tn` | v13 | `e86138ea13f619f09f7a6dcaa60592716d407fe4` | `en_obs-tn_v13.sb.zip` | 2 | `ccdb79cf2c4b9fd1c95460d182f82f3116ca29d5ae02b192b33dcc74dfd79f4c` |
 | `obs-twl` | `unfoldingWord/en_obs-twl` | v3 | `44ebc9fafe8101665f985007d566f5036a2be85b` | `en_obs-twl_v3.sb.zip` | 2 | `fba8f254438f41ce775500343b3260f043749743c984460089abb84dc1fb375c` |
@@ -37,9 +47,10 @@ The tW and TWL exports each carry a copy of the other resource, and both copies 
 (owner ruling, as tC4 D96 ruling 5). Word-link rows come only from the `translationWordsLinks`
 pin (`en_twl`), and articles come only from the `translationWords` pin (`en_tw`):
 
-- The tW export carries 66 TWL book files that DCS builds from `en_twl` master, not from the
-  pinned release (which has 59 books). They are never read, and they do not make the tW pin
-  cover any book: its articles serve every book.
+- The tW export carries TWL book files that DCS builds from `en_twl` master, not from the
+  pinned release. In the v92 export they are 61 files, with the md5s of the 61 book files of
+  `en_twl` v92 (the v91 export carried 66 against `en_twl` v91's 59). They are never read,
+  and they do not make the tW pin cover any book: its articles serve every book.
 - The TWL export carries 954 tW articles under `ingredients/payload/`. They are never read,
   and they do not make the TWL pin cover the whole Bible: its coverage is its book files.
 
@@ -52,7 +63,7 @@ TSV and USFM files are the same bytes in the export and in the repository.
 ## Read by the scale corpus
 
 The scale corpus generator (`tc-corpus`, `docs/PERFORMANCE.md`) reads its real books from these
-exports: the ULT, tN and TWL v91 book files and the UHB and UGNT books, each
+exports: the ULT, tN and TWL v92 book files and the UHB and UGNT books, each
 `<repo>/ingredients/<BOOK>.<usfm|tsv>`. It reads a TWL link in either form, so the exported
 `./payload/<category>/<slug>.md` gives the same article as the repository's `rc://` link, and
 it skips the ULT's front matter (`FRT.usfm`) and everything under `ingredients/payload/`. The

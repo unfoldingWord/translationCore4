@@ -1,4 +1,4 @@
-// Generates fixtures/usfm/export-vectors.json: which verses of the ULT v91, the UST v91 and
+// Generates fixtures/usfm/export-vectors.json: which verses of the ULT v92, the UST v92 and
 // the scale Psalms tC4's own aligned-USFM export does not write back as published.
 //
 // For each book the script runs tC4's export on the book as tC4 holds it after importing
@@ -132,7 +132,7 @@ const exportBook = (source, usfm) => {
 };
 
 const books = [];
-for (const archive of ["bundle/en/en_ult_v91.sb.zip", "bundle/en/en_ust_v91.sb.zip"]) {
+for (const archive of ["bundle/en/en_ult_v92.sb.zip", "bundle/en/en_ust_v92.sb.zip"]) {
   const files = unzipSync(fs.readFileSync(archive), { filter: (f) => f.name.endsWith(".usfm") });
   for (const entry of Object.keys(files).sort()) books.push(exportBook(`${archive} ${entry}`, strFromU8(files[entry])));
 }
