@@ -93,18 +93,18 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
 
 ## Code
 
-- Build every change down the enforcement funnel (`docs/FUNNEL.md`): make the wrong state
-  impossible in code first, then catch the rest with checks, then explain only what is left in
-  prose, and ask the owner only what a translator would notice.
+- Build every change down [the enforcement funnel](docs/FUNNEL.md), §1–3.
 - Rust 2024 edition, stable toolchain. `unsafe` is forbidden.
 - Parse external data (files, HTTP, JSON, USFM, TSV, user input) into typed values at the
   boundary. Inside the core, trust the types. Use newtypes for identifiers such as
-  `BookId`, `ActorId` and `OpId`, and enums for states, never bags of booleans.
+  `BookId`, `ActorId` and `OpId`, and for numbers with rules. Use enums for states, never bags of
+  booleans.
 - Logic that decides about a translator's work, or any lifecycle (a load, an upload, a save), is
   a typed state machine: a state enum, an event enum, one pure transition function, and an
   executor for the I/O.
 - One job, one function. Before you write code, look for code that already does the job, and
-  reuse it (`CONTRIBUTING.md` "Fix a bug"). Merge copies you find.
+  reuse it (`CONTRIBUTING.md` "Fix a bug"). Merge copies you find. Every write, network call,
+  job and leave has one entry point.
 - Library code returns `Result` with a `thiserror` error type per crate. `unwrap`,
   `expect` and `panic!` are allowed only in tests, or with a comment that proves the
   invariant.
