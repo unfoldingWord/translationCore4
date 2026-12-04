@@ -78,8 +78,8 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
   local fake servers.
 - Count only scenarios a translator can reach: the app's own screens and API, the app or computer
   stopping at any moment, another program editing or holding a project file the app wrote, a
-  teammate's work arriving by sync or file, a full disk, the network dropping. For faults outside
-  that reach, follow [FUNNEL §2](docs/FUNNEL.md#2-how-a-bug-goes-through-the-funnel).
+  teammate's work arriving by sync or file, a full disk, the network dropping. Do not test, fix or
+  file anything else.
 
 ## tC4 and its design system
 

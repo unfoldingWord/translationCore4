@@ -49,13 +49,13 @@ write product code; a reviewer reads it first.
 
 ## 2. How a bug goes through the funnel
 
-1. **Trace a reachable scenario.** Use the reach rule in
-   [AGENTS.md, The rules that protect translators' work](../AGENTS.md#the-rules-that-protect-translators-work).
-   Write a test through the public API that fails today, named after the invariant it breaks
-   (`a_save_never_erases_a_newer_draft_of_its_field`, not `test_bug_123`). A fault outside that
-   reach is dormant: do steps 2 and 3 for it once, then stop. Write no test for it, add no guard
-   for each pair of calls, and ask the owner nothing. Work on a journey a translator can walk
-   comes first.
+1. **Trace it from a screen.** If a screen can send the sequence, write a test through the public
+   API that fails today, named after the invariant it breaks
+   (`a_save_never_erases_a_newer_draft_of_its_field`, not `test_bug_123`). The test drives the
+   API, but reach is decided at the screens. If no screen can send it (a modal covers the button,
+   the button is disabled, leaving the step cancels it), it is a dormant fault: do steps 2 and 3
+   for it once, then stop. Write no test for it, add no guard for each pair of calls, and ask the
+   owner nothing. Work on a journey a translator can walk comes first.
 2. **Ask what structure allowed it.** Was a state representable that should not be? Did a second
    path skip the rule? Did a flag stand in for a state? Was an error matched with a wildcard?
 3. **Fix the structure first**, so the bug cannot be written again: reuse the working code that
@@ -169,7 +169,8 @@ A reviewer reads the funnel section first and asks, in order:
    structural fix where one was possible is a major finding.
 2. **Checks.** Is there a test named after each invariant, shown to fail without the fix, run in
    CI, deterministic and inside the time limits?
-3. **Reach.** Does every scenario meet §2 step 1?
+3. **Reach.** Can a screen send every scenario? A dormant fault gets §2 steps 2 and 3 once, and
+   nothing more.
 4. **Siblings.** Was the same pattern searched for elsewhere?
 5. **No loss.** For a change that touches a translator's saved work: the three verification
    lenses (`docs/GLOSSARY.md`) and a model test with crashes and restarts.
