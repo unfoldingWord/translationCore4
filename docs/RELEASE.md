@@ -152,8 +152,8 @@ pull request carries its part of the release in its `## For the release` section
    Only when every job passed does `publish` make a **draft** GitHub release with the installers
    and manifests.
 4. The owner reads the draft, adds the release notes (what the translator gets, gathered from
-   the `Release note` lines of the pull requests merged since the last tag that the commit to
-   tag holds; the Release template names the command that prints them and the check that
+   the `Release note` lines of the pull requests that the commit to tag holds and the previous
+   tag did not, counted from where the previous tag's line left `main`; the Release template names the command that prints them and the check that
    drops the ones it does not hold), and publishes it. The notes name the
    previous version and the project format (`FORMAT_MAJOR`.`FORMAT_MINOR` in
    `crates/tc-journal/src/format.rs`), so a translator who has to go back knows which version

@@ -190,19 +190,25 @@ What Help may say about its own version is still the owner's open question Q31
       translator who goes back knows which version to take and what it can open
       (`docs/RELEASE.md` "Rolling back").
 - [ ] The notes, and the website's "What's new" page, are gathered from the `Release note` lines
-      of the pull requests merged since the previous tag. This prints them, with each pull
-      request that has no such line:
+      of the pull requests the release holds that the previous tag did not. This prints them,
+      each with its merge commit `<m>`, and each pull request that has no such line:
 
       ```
-      gh pr list -R unfoldingWord/translationCore4 --base main --state merged --limit 1000 --search "merged:>=$(git log -1 --format=%cs v<previous>)" --json number,title,body --jq '.[] | (first((.body // "") | capture("(?m)^- \\*\\*Release note:\\*\\* *(?<n>.+)$").n) // null) as $n | select(($n // "") | test("^none\\.?\\s*$"; "i") | not) | "#\(.number) \($n // "(no Release note line) \(.title)")"'
+      gh pr list -R unfoldingWord/translationCore4 --base main --state merged --limit 1000 --search "merged:>=$(git log -1 --format=%cs "$(git merge-base v<previous> <sha>)")" --json number,title,body,mergeCommit --jq '.[] | (first((.body // "") | capture("(?m)^- \\*\\*Release note:\\*\\* *(?<n>.+)$").n) // null) as $n | select(($n // "") | test("^none\\.?\\s*$"; "i") | not) | "#\(.number) \(.mergeCommit.oid) \($n // "(no Release note line) \(.title)")"'
       ```
 
+      The date is that of the commit where the previous tag's line left `main`
+      (`git merge-base v<previous> <sha>`), not of the previous tag: a fix merged to `main`
+      before a patch tag, and not picked to it, first ships in the next minor (#1128).
       It prints candidates: every pull request merged to `main` since that date, including
       those this release does not hold (a fix that was not picked to a patch, or one merged
       after the cut). Keep a pull request's line only when its merge commit `<m>` is on the
       commit to tag and not on the previous tag: `git merge-base --is-ancestor <m> <sha>`
       succeeds and `git merge-base --is-ancestor <m> v<previous>` fails, or
-      `git log --grep='cherry picked from commit <m>' v<previous>..<sha>` names its pick.
+      `git log -F --grep='cherry picked from commit <m>' v<previous>..<sha>` names its pick.
+      Drop it again when its pick already shipped in the previous tag:
+      `git log -F --grep='cherry picked from commit <m>' "$(git merge-base v<previous> <sha>)"..v<previous>`
+      names a commit. Use the full `<m>` the command prints, not the pull request's head.
 
       They say, in a translator's words, what this version gives them, the previous version,
       the project format, and the known limits (macOS unsigned and not notarized; anything
