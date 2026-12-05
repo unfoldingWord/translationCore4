@@ -322,7 +322,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.status == "completed" and .name != "nightly-issue" and .conclusion != "success" and .conclusion != "skipped") | [.id, .name, ([(.steps // [])[] | select(.conclusion == "failure")][0].name // "")] | @tsv' > failed.tsv
           while IFS=$'\t' read -r id name check; do
             job=$(sed -E 's/ \(([^,)]*).*$/ \1/' <<< "$name")
-            gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > "job-$id.log" 2> /dev/null || : > "job-$id.log"
+            gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > "job-$id.log" || { echo "::warning::no log for job $id"; : > "job-$id.log"; }
             NIGHTLY_CHECK="$check" scripts/nightly-issue.sh "release:$job" "job-$id.log" $DRY || code=1
           done < failed.tsv
           exit "${code:-0}"
