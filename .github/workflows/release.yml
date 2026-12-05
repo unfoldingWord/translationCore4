@@ -251,7 +251,10 @@ jobs:
           gh release download "$tag" -R "$GITHUB_REPOSITORY" --dir previous --pattern 'translationCore4-*-${{ matrix.platform }}*'
           ls -l previous
           echo "TC4_UPGRADE_FROM=previous" >> "$GITHUB_ENV"
+      # #1046: under the job's 30 minutes, so the step ends first and its logs upload. Each step of
+      # the script has its own limit inside this one.
       - name: install over the previous release, smoke-test, start, uninstall, reinstall
+        timeout-minutes: 25
         run: scripts/release/smoke-installed.sh ${{ matrix.platform }} dist
       - if: always()
         uses: actions/upload-artifact@v7
