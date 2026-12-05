@@ -77,19 +77,28 @@ org.unfoldingword.translationcore4`) carry the app's whole version, such as `4.1
 ## Release branches
 
 A release goes out from its release branch, so work keeps merging to `main` while a release is
-prepared (ruling `docs/rulings/2026-11-19-release-branches.md`).
+prepared (ruling `docs/rulings/2026-11-19-release-branches.md`). Each epic is a minor release,
+and a patch is only for a critical fix or new content (ruling
+`docs/rulings/2026-12-05-release-per-epic.md`).
 
 - **One branch for each minor release**, named `release/<major>.<minor>` (`release/4.1`). It
   gets fixes only, never a feature.
-- **The cut.** At the cut date of an `X.Y.0` release, a release manager cuts `release/X.Y` from
-  a commit of `main` whose checks are green:
-  `git push origin <sha>:refs/heads/release/X.Y`. The release managers are the people who may
-  push `v*` tags; nobody else can create a `release/*` branch. From the cut on, `main` takes the
-  next minor's work, and a pull request sets the version on `main` to the next minor's.
+- **The cut.** When an epic's last child merges, or when 3 weeks pass with no tag while fixes
+  wait on `main`, a release manager cuts `release/X.Y` from the newest commit of `main` whose
+  nightly `release` run passed: `git push origin <sha>:refs/heads/release/X.Y`. The release
+  managers are the people who may push `v*` tags; nobody else can create a `release/*` branch.
+  One pull request then sets the branch's version to `X.Y.0`. `main` keeps its version, and
+  takes the next minor's work.
 - **A fix.** Merge the fix to `main` first, through the merge queue. Then open a pull request to
   the release branch that holds `git cherry-pick -x <commit>`; the `-x` line records the commit
   on `main`. If the fix cannot apply to `main` (the code there changed, or the change is the
   version of a patch), write it on the release branch and give the reason in the pull request.
+- **What is picked.** A `Priority/Critical` fix, a content-only update (bundled resource pins,
+  help), or a fix to the new minor's own work while its preview is out. Open the pick when the
+  fix merges to `main`. Any other fix rides the next minor.
+- **Content lands as it is published.** A bundled-resource upgrade (`bundle/en/fetched.lock`)
+  merges to `main` when its upstream version is published, not at a release. A patch may carry
+  it as a pick.
 - **The checks.** A release branch has no merge queue. A pull request to it runs the checks a
   change to `main` must pass (`AGENTS.md` "How work lands") and needs one approving review. It
   must be up to date with the release branch before it merges. Nobody can push to a release
@@ -119,9 +128,16 @@ steps below and for what the pipeline does not check: the translations handed to
 help pages re-vendored from translationCore-Suite-website, the download page, the installed check by a person, and
 the evidence written afterwards. A box is ticked only with a link to its evidence.
 
+The release issue is opened when its milestone gets its first issue, and its first group of
+boxes ("When this issue opens") is done then; it does not wait for the fixes. Its "Waiting on
+the owner" is the one place a question to the owner is kept, and it holds only questions that
+the standing answers do not cover (`docs/rulings/2026-12-05-release-per-epic.md`, rule 5). Each
+pull request carries its part of the release in its `## For the release` section
+(`.github/pull_request_template.md`): the help change, a release note, the new interface text.
+
 1. Set `[workspace.package] version` in `Cargo.toml` to the tag's, less its `v`, by pull request
-   to the release branch (`Cargo.lock` changes with it). An `X.Y.0` needs no such pull request
-   when `main` carried that version at the cut. About, the installer names and
+   to the release branch (`Cargo.lock` changes with it). For an `X.Y.0` this is the one pull
+   request after the cut. About, the installer names and
    `BUILD-MANIFEST.json` carry that version; the release is titled from the tag. Then, on the
    release branch, the owner (or someone the owner names) pushes the tag:
    `git tag v4.1.0 && git push origin v4.1.0`. Nobody else pushes release tags.
@@ -135,10 +151,12 @@ the evidence written afterwards. A box is ticked only with a link to its evidenc
 3. Each platform is built, installed on a fresh runner of its own system and smoke-tested there.
    Only when every job passed does `publish` make a **draft** GitHub release with the installers
    and manifests.
-4. The owner reads the draft, adds the release notes (what the translator gets, from the merge
-   subjects since the last tag), and publishes it. The notes name the previous version and the
-   project format (`FORMAT_MAJOR`.`FORMAT_MINOR` in `crates/tc-journal/src/format.rs`), so a
-   translator who has to go back knows which version to take and what it can open.
+4. The owner reads the draft, adds the release notes (what the translator gets, gathered from
+   the `Release note` lines of the pull requests merged since the last tag; the Release
+   template names the command that prints them), and publishes it. The notes name the
+   previous version and the project format (`FORMAT_MAJOR`.`FORMAT_MINOR` in
+   `crates/tc-journal/src/format.rs`), so a translator who has to go back knows which version
+   to take and what it can open.
 
 A tag run signs the Windows build inside the `windows-signing` environment (below), once a
 release manager has approved that job on the run's page. Until signing is set up, the tag's
@@ -151,7 +169,8 @@ branch with **sign** ticked.
 
 Help and guides shows translationcore.com's help in the app's language (#1036). The help is built
 from translationCore-Suite-website at one commit, the pin, and copied into `crates/tc-ui/help`
-(APP-DESIGN AD29). That repository holds the help pages as sources, so a refresh builds the site:
+(APP-DESIGN AD29). That repository holds the help pages as sources, so a refresh builds the site.
+Refresh when a help change merges in translationCore-Suite-website, not once for each release:
 
 1. Change the help in translationCore-Suite-website first. A page cannot be edited in this
    repository.
@@ -238,6 +257,21 @@ Get-AuthenticodeSignature .\translationCore4-4.1.0-windows-x64.exe | Format-List
 A push that changes `.github/workflows/release.yml` or `scripts/release/` runs every build and
 smoke test on that branch, unsigned, and publishes nothing. Once the workflow is on the default
 branch, it can also be run by hand from the Actions tab on any branch.
+
+## The nightly release run
+
+Each night the nightly `ci` run starts `release` on `main` (job `nightly-release`, ruling
+`docs/rulings/2026-10-24-test-process.md`): every job but `publish`, unsigned. A job that does
+not pass becomes an issue through `scripts/nightly-issue.sh`, titled `Nightly release: <job>
+fails on main`; while that issue is open, the next failure adds a comment to it. The issue for
+`translations` lists the keys still pending. A cancelled run files nothing.
+
+The night's installers of `main` are that run's artifacts `release-linux-x64`,
+`release-windows-x64` and `release-macos-arm64`, kept 14 days: open the newest `release` run
+on `main` started by `workflow_dispatch` in the Actions tab, or run
+`gh run list -R unfoldingWord/translationCore4 -w release -b main -e workflow_dispatch -L 1`
+and then `gh run download <run id> -R unfoldingWord/translationCore4 -n release-<platform>`.
+So the installed check by a person can be done during the cycle, not only on a tag's draft.
 
 ## The checks on every release
 
