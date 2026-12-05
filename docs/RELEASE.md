@@ -6,7 +6,8 @@ H3, H4, H10 and H16). The pipeline is `.github/workflows/release.yml`; its scrip
 
 ## What a release is
 
-- **Version:** semver, from `[workspace.package] version` in `Cargo.toml`. The first public
+- **Version:** semver, from `[workspace.package] version` in `Cargo.toml`; a preview tag adds
+  its `-previewN` to it ("Cutting a release"). The first public
   release is 4.1.0 (H16 part 1). Before it, `4.1.0-preview` (tag `v4.1.0-preview`) goes to named testers only: About says "preview". `4.1.0-preview2` (tag `v4.1.0-preview2`) is the build at the format 1.0 freeze, for the same testers; CI's `format-older-reader` job drives that build on every merge-queue run (H9, `rulings/2026-10-27-H9.md` and `rulings/2026-11-09-H9-freeze.md`; STORAGE §12.3). A patch fixes, a minor adds, a major breaks an older
   project or sync peer.
 - **Names (H16 part 3):** the app shows itself as **translationCore**; it is installed as
@@ -119,13 +120,20 @@ steps below and for what the pipeline does not check: the translations handed to
 help pages re-vendored from translationCore-Suite-website, the download page, the installed check by a person, and
 the evidence written afterwards. A box is ticked only with a link to its evidence.
 
-1. Set `[workspace.package] version` in `Cargo.toml` to the tag's, less its `v`, by pull request
-   to the release branch (`Cargo.lock` changes with it). An `X.Y.0` needs no such pull request
-   when `main` carried that version at the cut. About, the installer names and
-   `BUILD-MANIFEST.json` carry that version; the release is titled from the tag. Then, on the
-   release branch, the owner (or someone the owner names) pushes the tag:
-   `git tag v4.1.0 && git push origin v4.1.0`. Nobody else pushes release tags.
-2. The tag runs `release`. It builds nothing for a tag that is not `v` and that version, or
+1. Set `[workspace.package] version` in `Cargo.toml` to the tag's, less its `v` and any
+   `-preview` part, by pull request to the release branch (`Cargo.lock` changes with it). An
+   `X.Y.0` needs no such pull request when `main` carried that version at the cut. A preview tag,
+   `vX.Y.Z-preview` or `vX.Y.Z-previewN` (N a whole number from 2), builds from version `X.Y.Z`,
+   so `v4.2.0-preview`, `v4.2.0-preview2` and then `v4.2.0` need no version pull request
+   between them (#1127). About, the feedback report, the installer names and
+   `BUILD-MANIFEST.json` carry the tag less its `v`, such as `4.2.0-preview2`: `release.yml`
+   passes the tag to every build as `TC4_BUILD_TAG`, and `Cargo.toml` never carries the
+   `-preview` part. The release is titled from the tag. Then, on the release branch, the owner
+   (or someone the owner names) pushes the tag: `git tag v4.1.0 && git push origin v4.1.0`.
+   Nobody else pushes release tags.
+2. The tag runs `release`. It builds nothing for a tag that is not `v` and that version, alone
+   or followed by `-preview` or `-previewN` (INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW;
+   `v4.2.0-rc.1`, `v4.2.0-preview1` and `v4.2.1-preview` are refused on version `4.2.0`), or
    while any interface string is untranslated (job `translations`,
    `cargo test --release -p tc-api --test refusals`; rulings/2026-10-22-H10.md). A `-preview` tag
    skips the translation check only, so testers see any pending string in English (#848).

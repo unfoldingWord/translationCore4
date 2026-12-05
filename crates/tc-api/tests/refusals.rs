@@ -653,36 +653,70 @@ fn release_has_no_pending_translation() {
     }
 }
 
-/// Why a release tag is refused, or `None` when it is `v` and the version: the release is
-/// titled from the tag, while About, the installer names and the manifest carry the version.
+/// Why a release tag is refused, or `None` when it is `v` and the version, or `v`, the version
+/// and `-preview` or `-previewN` (N a whole number from 2): a preview builds from the version its
+/// public tag will have (#1127). The release is titled from the tag, and About, the installer
+/// names and the manifest carry the tag less its `v` (`TC4_BUILD_TAG`, release.yml).
 fn tag_refusal(tag: &str, version: &str) -> Option<String> {
-    (tag.strip_prefix('v') != Some(version)).then(|| {
+    let preview = |rest: &str| match rest.strip_prefix("-preview") {
+        Some("") => true,
+        Some(n) => {
+            !n.starts_with('0')
+                && n.bytes().all(|b| b.is_ascii_digit())
+                && n.parse::<u64>().is_ok_and(|n| n >= 2)
+        }
+        None => false,
+    };
+    let accepted = tag
+        .strip_prefix('v')
+        .and_then(|rest| rest.strip_prefix(version))
+        .is_some_and(|rest| rest.is_empty() || preview(rest));
+    (!accepted).then(|| {
         format!(
-            "INV-A-RELEASE-TAG-IS-ITS-VERSION: the tag is {tag}, but [workspace.package] version in Cargo.toml is {version}; set the version to the tag's on main, then tag that commit (docs/RELEASE.md \"Cutting a release\")"
+            "INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW: the tag is {tag}, but [workspace.package] version in Cargo.toml is {version}; a tag is v{version}, v{version}-preview or v{version}-previewN (N from 2). Set the version to the tag's on the release branch, then tag that commit (docs/RELEASE.md \"Cutting a release\")"
         )
     })
 }
 
 #[test]
-fn a_tag_is_refused_unless_it_is_v_and_the_version() {
-    assert_eq!(tag_refusal("v4.1.0-preview", "4.1.0-preview"), None);
-    for tag in ["v4.1.1", "4.1.0-preview", "v4.1.0-preview2"] {
-        let refusal = tag_refusal(tag, "4.1.0-preview").expect(tag);
+fn a_tag_is_refused_unless_it_is_the_version_or_its_preview() {
+    for tag in ["v4.2.0", "v4.2.0-preview", "v4.2.0-preview2", "v4.2.0-preview10"] {
+        assert_eq!(tag_refusal(tag, "4.2.0"), None, "{tag}");
+    }
+    for tag in [
+        "v4.2.0-rc.1",
+        "v4.2.0-preview1",
+        "v4.2.0-previewx",
+        "v4.2.1-preview",
+        "v4.2.0-preview0",
+        "v4.2.0-preview02",
+        "v4.2.0-preview2x",
+        "v4.2.0-preview-2",
+        "4.2.0",
+        "v4.2.1",
+    ] {
+        let refusal = tag_refusal(tag, "4.2.0").expect(tag);
         assert!(
-            refusal.contains(&format!("is {tag},")) && refusal.contains("is 4.1.0-preview;"),
+            refusal.contains(&format!("is {tag},")) && refusal.contains("is 4.2.0;"),
             "{tag}: the refusal names the tag and the version: {refusal:?}"
         );
     }
 }
 
-/// A tag run builds nothing unless its tag is the version About shows (#966).
+/// A tag run builds nothing unless its tag is Cargo.toml's version or a preview of it, and About
+/// shows the tag less its `v` (#966, #1127).
 #[test]
 fn tag_is_the_version_about_shows() {
     if std::env::var("GITHUB_REF_TYPE").as_deref() != Ok("tag") {
         return;
     }
     let tag = std::env::var("GITHUB_REF_NAME").expect("GitHub names the tag of a tag run");
-    if let Some(refusal) = tag_refusal(&tag, tc_api::app::BUILD_VERSION) {
+    if let Some(refusal) = tag_refusal(&tag, env!("CARGO_PKG_VERSION")) {
         panic!("{refusal}");
     }
+    assert_eq!(
+        format!("v{}", tc_api::app::BUILD_VERSION),
+        tag,
+        "INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW: About shows the tag less its `v`; release.yml sets TC4_BUILD_TAG"
+    );
 }

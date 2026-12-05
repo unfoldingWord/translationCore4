@@ -32,13 +32,17 @@ concurrency:
 env:
   ELECTRONITE: v44.9.3-graphite
   TC4_BUILD_COMMIT: ${{ github.sha }}
+  # A tag run's builds name themselves by the tag less its `v`: About, the feedback report, the
+  # installer names and the manifest. A preview tag builds from its minor's version, so
+  # v4.2.0-preview2 builds from 4.2.0 and shows 4.2.0-preview2 (#1127). Empty on other runs.
+  TC4_BUILD_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
 jobs:
   # INV-NO-UNTRANSLATED-STRING-SHIPS (rulings/2026-10-22-H10.md rule 2): a tag builds nothing while
   # a rebuild key is untranslated; other runs still build, to test the pipeline. A `-preview` tag
   # is for testers and may show pending keys in English (#848); a final release may not.
-  # INV-A-RELEASE-TAG-IS-ITS-VERSION (#966): a tag, preview or not, builds nothing unless it is `v`
-  # and Cargo.toml's version.
+  # INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW (#966, #1127): a tag builds nothing unless it
+  # is `v` and Cargo.toml's version, optionally followed by `-preview` or `-previewN` (N from 2).
   translations:
     runs-on: ubuntu-24.04
     timeout-minutes: 40

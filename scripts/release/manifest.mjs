@@ -114,7 +114,8 @@ if (fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     if (!/^[0-9a-f]{40}$/.test(commit ?? '')) throw new Error('TC4_BUILD_COMMIT must be the 40-hex commit the build used');
     const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
     const cargo = fs.readFileSync(path.join(repo, 'Cargo.toml'), 'utf8');
-    const version = cargo.match(/\[workspace\.package\][^[]*?\nversion\s*=\s*"([^"]+)"/)?.[1];
+    // A tag run records its tag less the `v` (TC4_BUILD_TAG, release.yml), as About shows (#1127).
+    const version = process.env.TC4_BUILD_TAG?.replace(/^v/, '') || cargo.match(/\[workspace\.package\][^[]*?\nversion\s*=\s*"([^"]+)"/)?.[1];
     if (!version) throw new Error('no [workspace.package] version in Cargo.toml');
     const made = manifest(values.root, {
       commit,
