@@ -75,7 +75,7 @@ fn sup() -> String {
 }
 
 /// The translation's type at the design's reading step (tC4's `targetTypeFor(s, 'lg')`).
-fn target_type() -> crate::css::Css {
+pub(super) fn target_type() -> crate::css::Css {
     crate::css! {
         "font-family": "var(--font-scripture)",
         "font-size": "var(--fs-verse-lg)",

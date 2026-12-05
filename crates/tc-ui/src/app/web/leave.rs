@@ -38,6 +38,11 @@ impl Actions {
     /// Drains every field, then takes the checkpoint of `to`; answers whether the caller may
     /// switch. A standing failure keeps the person where they are (FR-32).
     pub(crate) async fn leave(&self, to: LeaveTo) -> bool {
+        // An unkept inline edit in Review conflicts asks before any move discards it (#1014),
+        // including clicking the current mode tab (which also closes the review).
+        if !self.review_edit_may_go().await {
+            return false;
+        }
         // Words selected in Check that no mark saved: the person is asked before anything is
         // done, so Stay changes nothing (#853).
         let same_tab = matches!(&to, LeaveTo::Tab(view) if *view == self.s().view.get_untracked());

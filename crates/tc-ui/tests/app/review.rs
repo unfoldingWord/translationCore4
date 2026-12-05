@@ -60,6 +60,7 @@ fn version(c: char, by: MadeBy) -> Version {
         clock_ahead: false,
         shown: false,
         value: VersionValue::Text("Pablo".into()),
+        editable: None,
     }
 }
 
@@ -186,17 +187,17 @@ fn the_review_shows_the_conflict_asked_for_and_steps_clear_the_selection() {
     let mut state = ReviewState::at(ReviewTab::Text, Some(conflict('2')));
     assert_eq!(state.shown(&entries), Some(1));
     assert_eq!(state.shown(&[]), None, "no conflict: nothing shows");
-    state.selected = Some(change('a'));
+    state.select(change('a'));
     state.history = Some(entries[1].record.clone());
     state.show(conflict('2'), 1);
     assert_eq!(
-        state.selected,
-        Some(change('a')),
+        state.selected(),
+        Some(&change('a')),
         "the same conflict keeps its selection"
     );
     state.show(conflict('4'), 2);
     assert_eq!(state.shown(&entries), Some(2));
-    assert_eq!((state.selected, state.history), (None, None));
+    assert_eq!((state.selected(), state.history.as_ref()), (None, None));
 }
 
 /// tC4 "after it the conflict leaves the list": once kept, the conflict now at its place
@@ -383,7 +384,7 @@ fn the_tab_strip_shows_only_when_another_kind_holds_something() {
         ]
     );
     let mut state = ReviewState::at(ReviewTab::Text, Some(conflict('1')));
-    state.selected = Some(change('a'));
+    state.select(change('a'));
     state.choose_tab(ReviewTab::Alignments);
     assert_eq!(state, ReviewState::at(ReviewTab::Alignments, None));
 }
@@ -803,4 +804,155 @@ fn restore_prompt_builds_confirmation_only_for_unshown_versions() {
         prompt_many.consequence,
         "This version replaces the other 2 versions. They stay in the project history."
     );
+}
+
+/// #1014: editing one version card is exclusive with selecting another, keeps dirty state
+/// distinct from an unchanged edit (which sends KeepChoice::Candidate), and clears on
+/// step/tab/cancel.
+#[test]
+fn version_edit_tracks_dirty_choice_and_clears_on_navigation() {
+    use tc_ui::app::review::{ReviewPick, SeenTokens, VersionEdit, edited_kept_name};
+
+    let entries = three();
+    let v = Version {
+        editable: Some("Pablo".into()),
+        ..entries[0].versions[1].clone()
+    };
+    let mut state = ReviewState::at(ReviewTab::Text, Some(entries[0].conflict.clone()));
+    assert!(!state.has_unsaved_edit());
+    assert!(!state.is_editing_any());
+
+    state.select(v.change.clone());
+    assert_eq!(state.selected(), Some(&v.change));
+
+    let edit = VersionEdit {
+        conflict: entries[0].conflict.clone(),
+        record: entries[0].record.clone(),
+        version: v.clone(),
+        reference: "Titus 1:1".into(),
+        tokens: SeenTokens::AtOpen(Vec::new()),
+        initial: "Pablo".into(),
+        text: "Pablo".into(),
+    };
+    state.start_edit(edit);
+    assert_eq!(state.selected(), None, "editing replaces selection");
+    assert!(state.is_editing(&v.change));
+    assert!(!state.has_unsaved_edit());
+    assert_eq!(
+        state.editing().unwrap().keep_choice(),
+        KeepChoice::Candidate {
+            change: v.change.clone()
+        }
+    );
+    assert_eq!(edited_kept_name(&v, false), "Your version");
+
+    state.set_edit_text("Pablo, siervo".into());
+    assert!(state.has_unsaved_edit());
+    assert_eq!(
+        state.editing().unwrap().keep_choice(),
+        KeepChoice::Edited {
+            from: v.change.clone(),
+            text: "Pablo, siervo".into(),
+        }
+    );
+    assert_eq!(edited_kept_name(&v, true), "Your edited version");
+
+    // Mark stale preserves typed text.
+    state.mark_edit_stale();
+    assert!(matches!(
+        state.editing().unwrap().tokens,
+        SeenTokens::NeedsRefresh(_)
+    ));
+    assert_eq!(state.editing().unwrap().text, "Pablo, siervo");
+
+    // Stepping to another conflict clears the edit.
+    state.show(entries[1].conflict.clone(), 1);
+    assert_eq!(state.pick, ReviewPick::None);
+    assert!(!state.has_unsaved_edit());
+
+    // `clear_editing` removes an active edit without disturbing a card selection.
+    state.select(v.change.clone());
+    state.clear_editing();
+    assert_eq!(state.selected(), Some(&v.change));
+    state.start_edit(VersionEdit {
+        conflict: entries[0].conflict.clone(),
+        record: entries[0].record.clone(),
+        version: v.clone(),
+        reference: "Titus 1:1".into(),
+        tokens: SeenTokens::AtOpen(Vec::new()),
+        initial: "Pablo".into(),
+        text: "Pablo edited".into(),
+    });
+    assert!(state.is_editing_any());
+    state.clear_editing();
+    assert_eq!(state.pick, ReviewPick::None);
+    assert!(!state.is_editing_any());
+}
+
+/// #1014 (review round 1): an edit whose card a sync took away keeps its editor on screen.
+/// A teammate's B replaced by B2 while the record stays in conflict (A/B to A/B2) leaves no
+/// card for the edit, exactly like the conflict leaving the list.
+#[test]
+fn an_edit_whose_version_a_sync_replaced_has_no_card_and_draws_on_its_own() {
+    use tc_ui::app::review::{SeenTokens, VersionEdit};
+
+    let entries = three();
+    let edit = VersionEdit {
+        conflict: entries[0].conflict.clone(),
+        record: entries[0].record.clone(),
+        version: entries[0].versions[0].clone(),
+        reference: "Titus 1:1".into(),
+        tokens: SeenTokens::AtOpen(Vec::new()),
+        initial: "Pablo".into(),
+        text: "Pablo, siervo".into(),
+    };
+    assert!(!edit.is_orphan(Some(&entries[0])));
+    assert!(edit.is_orphan(None), "the conflict left the list");
+    assert!(edit.is_orphan(Some(&entries[1])), "another record is shown");
+    assert!(!edit.has_no_card(Some(&entries[0])), "its card is shown");
+    assert!(edit.has_no_card(None), "the conflict left the list");
+    assert!(
+        edit.has_no_card(Some(&entries[1])),
+        "another record is shown"
+    );
+
+    let b2 = vec![
+        version('c', person(Who::Teammate(2))),
+        version('a', person(Who::Mine)),
+    ];
+    let mut replaced = entry('1', 1, 0, b2);
+    replaced.conflict = entries[1].conflict.clone();
+    assert_eq!(replaced.record, edit.record);
+    assert!(
+        !edit.is_orphan(Some(&replaced)),
+        "same record stays in conflict beside the replaced draft"
+    );
+    assert!(edit.has_no_card(Some(&replaced)), "B was replaced by B2");
+
+    // Unchanged text collapses to Candidate while live, and switches to Edited once LookAgain
+    // marks the edit stale and the original candidate is no longer on the live card.
+    let mut unchanged = VersionEdit {
+        text: "Pablo".into(),
+        ..edit.clone()
+    };
+    assert!(matches!(
+        unchanged.keep_choice_for(Some(&entries[0])),
+        KeepChoice::Candidate { .. }
+    ));
+    unchanged.tokens = SeenTokens::NeedsRefresh(Vec::new());
+    assert!(matches!(
+        unchanged.keep_choice_for(Some(&entries[0])),
+        KeepChoice::Candidate { .. }
+    ));
+    assert!(matches!(
+        unchanged.keep_choice_for(Some(&replaced)),
+        KeepChoice::Edited { .. }
+    ));
+
+    // ReviewState::shown stays on `edit.record` even if a sync changes its ConflictId and shifts
+    // its index.
+    let mut state = ReviewState::at(ReviewTab::Text, Some(edit.conflict.clone()));
+    state.start_edit(edit);
+    let shifted = vec![entries[1].clone(), replaced.clone()];
+    assert_eq!(state.shown(&shifted), Some(1));
 }
