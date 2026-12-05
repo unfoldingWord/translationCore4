@@ -275,8 +275,8 @@ mod tests {
         let seen = seen.lock().unwrap();
         assert!(!seen.is_empty());
         let first = &seen[0].0;
-        // No wall-clock upper bound: a busy runner can wake the reporter late (#1041). The
-        // first report must still come while reading, not from `finish()`.
+        // A busy runner can wake the reporter late (#1041), so the upper bound is `finish()`,
+        // not a fixed time.
         assert!(
             first.at >= FIRST_REPORT && first.at < finish_called && first.phase == Phase::Reading,
             "first report at {:?} in {:?}; finish() called at {finish_called:?}",
