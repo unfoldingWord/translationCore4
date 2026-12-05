@@ -673,7 +673,7 @@ fn tag_refusal(tag: &str, version: &str) -> Option<String> {
         .is_some_and(|rest| rest.is_empty() || preview(rest));
     (!accepted).then(|| {
         format!(
-            "INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW: the tag is {tag}, but [workspace.package] version in Cargo.toml is {version}; a tag is v{version}, v{version}-preview or v{version}-previewN (N from 2). Set the version to the tag's on the release branch, then tag that commit (docs/RELEASE.md \"Cutting a release\")"
+            "INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW: the tag is {tag}, but [workspace.package] version in Cargo.toml is {version}; a tag is v{version}, v{version}-preview or v{version}-previewN (N from 2). Tag the commit whose version is the tag's X.Y.Z, or set the version to it on the release branch first (docs/RELEASE.md \"Cutting a release\")"
         )
     })
 }
