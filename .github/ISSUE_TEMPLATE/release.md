@@ -226,8 +226,8 @@ the variables and the secrets are there; check here what they hold, since a tag'
 fails at signing without them and nothing is published. -->
 
 - [ ] The `windows-signing` environment's required reviewers are the release managers.
-- [ ] Only release managers may bypass the `v*` tag ruleset (create, update or delete a release
-      tag).
+- [ ] The `v*` tag ruleset holds the rules restrict creations, restrict updates and restrict
+      deletions, and only release managers are on its bypass list (`docs/RELEASE.md` "Signing").
 - [ ] The two `release/*` branch rulesets hold what `docs/RELEASE.md` "Signing" lists: a pull
       request with one approval, the checks `main` requires and `release-base`, and only release
       managers create a release branch.
