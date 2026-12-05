@@ -14,6 +14,8 @@ Open it when its milestone gets its first issue, and do "When this issue opens" 
 release's last days.
 Never type live state into this issue (which jobs are green, how many strings are pending): link
 the run, the file or the test that shows it. A box is ticked only with a link to its evidence.
+The one exception is the output of `scripts/release/ready.sh`, pasted under "Readiness": it names
+its commit and the time it was read, and it is run again for each new commit to tag.
 Two kinds of tag:
 - A `-preview` tag goes to named testers only. Its `translations` job skips the one test
   `release_has_no_pending_translation`, so testers see pending strings in English (#848); About
@@ -140,12 +142,23 @@ list is redone for it. -->
       request says why it could not (`docs/RELEASE.md` "Release branches").
 - [ ] The commit to tag is named here: `<sha>`. It is on `release/<major>.<minor>`.
 
+### Readiness
+
+<!-- `docs/RELEASE.md` "Release readiness (`ready.sh`)": run it with your own `gh` login (a
+collaborator's: it lists the secrets' names), not in CI. Its rows are the version, the pending
+translations, `HELP_PIN`, the required checks, the `release` run, the repository settings
+(`windows-signing`, the rulesets, the `AZURE_*` variables, the help-desk secrets) and the open
+`Priority/Critical` issues. -->
+
+- [ ] `scripts/release/ready.sh v<version> <sha>` on the commit to tag shows every row green;
+      its output is pasted below.
+
+<!-- Paste the output here. -->
+
 ### Scope
 
-- [ ] The required checks of `main` (`AGENTS.md` "How work lands") passed on the commit to tag.
-      They hold the `docs/P-LEDGER.md` claims (`scripts/tools/claims.test.mjs`),
-      `format-older-reader` and the help journeys. If this release raises the format, its
-      capsule set and `FROZEN` marker are merged first.
+- [ ] If this release raises the project format, its capsule set and `FROZEN` marker are merged
+      before the commit to tag.
 - [ ] *(public only)* The project format this release writes is frozen (H9,
       `docs/rulings/2026-11-09-H9-freeze.md`): `fixtures/capsules/<major>.<minor>/FROZEN`
       exists for `FORMAT_MAJOR`.`FORMAT_MINOR` in `crates/tc-journal/src/format.rs`, and the
@@ -154,9 +167,6 @@ list is redone for it. -->
 
 ### Localization
 
-- [ ] `cargo test --release -p tc-api --test refusals` passes on the release's branch.
-- [ ] *(public only)* `release_has_no_pending_translation` passes too, so no
-      `<id>.pending.json` holds a key.
 - [ ] A preview: the release notes say which languages still show some English.
 - [ ] The Arabic interface, and Hebrew and Arabic scripture text, were opened once on a built
       app after the string changes; the P8 journeys are green on the tip.
@@ -166,8 +176,6 @@ list is redone for it. -->
 What Help may say about its own version is still the owner's open question Q31
 (`docs/TC4-DELTA-2026-10-19.md`); if it is answered for this release, link the answer.
 
-- [ ] `HELP_PIN` in `crates/tc-ui/tests/help_pages.rs` is translationCore-Suite-website's newest
-      commit that changed the help.
 - [ ] The licence record in the header of `help-pages.txt` still says CC BY-SA 4.0, as the owner
       decided (APP-DESIGN Q-19, #1031).
 
@@ -182,10 +190,6 @@ What Help may say about its own version is still the owner's open question Q31
 
 ### Version and notes
 
-- [ ] `[workspace.package] version` in `Cargo.toml` equals the tag without its `v`, on the
-      release's branch, before the tag is pushed (the tag's `translations` job refuses a tag
-      that differs, #966). About, the installer names and `BUILD-MANIFEST.json` all read it. It
-      is set by one pull request to `release/<major>.<minor>`, for an `X.Y.0` as for a patch.
 - [ ] The release notes draft names the previous version and the project format, so a
       translator who goes back knows which version to take and what it can open
       (`docs/RELEASE.md` "Rolling back").
@@ -216,35 +220,28 @@ What Help may say about its own version is still the owner's open question Q31
 
 ### Signing and protections
 
-<!-- `docs/RELEASE.md` "Signing" (ruling H4). Set up once by someone with admin rights; check
-each release that it is still so, since a tag's Windows build fails at signing without it and
-nothing is published. -->
+<!-- `docs/RELEASE.md` "Signing" (ruling H4). Set up once by someone with admin rights. The
+Repository settings row of `ready.sh` checks each release that the environment, the rulesets,
+the variables and the secrets are there; check here what they hold, since a tag's Windows build
+fails at signing without them and nothing is published. -->
 
-- [ ] The `windows-signing` environment allows only the default branch, `release/*` branches
-      and `v*` tags, and its required reviewers are the release managers.
-- [ ] The `v*` tag ruleset lets only release managers create, update or delete release tags.
-- [ ] The two `release/*` branch rulesets are as `docs/RELEASE.md` "Signing" lists them: a pull
-      request with one approval, the checks `main` requires and `release-base`, and only
-      release managers create a release branch.
-- [ ] The five `AZURE_*` repository variables and the federated credential are present (names
-      only; never paste values).
-- [ ] `TC_HELP_DESK_TOKEN` and `TC_HELP_DESK_EMAIL` are present, so the installed app can send
-      Feedback (`docs/RELEASE.md` "Secrets").
+- [ ] The `windows-signing` environment's required reviewers are the release managers.
+- [ ] The `v*` tag ruleset holds the rules restrict creations, restrict updates and restrict
+      deletions, and only release managers are on its bypass list (`docs/RELEASE.md` "Signing").
+- [ ] The two `release/*` branch rulesets hold what `docs/RELEASE.md` "Signing" lists: a pull
+      request with one approval, the checks `main` requires and `release-base`, and only release
+      managers create a release branch.
+
 - [ ] A manual run of `release` on the release's branch with **sign** ticked, approved by a
       release manager, produced a signed Windows installer, checked with
       `Get-AuthenticodeSignature` (command in `RELEASE.md`).
 
 ### The tip of the release's branch
 
-- [ ] `scripts/gates.sh` is green on the commit to tag. Link the `ci`, `app-e2e` and `shell`
-      runs.
-- [ ] Each P1–P10 row of `docs/P-LEDGER.md` was read against those runs; any row skipped is
-      named here with what it waits for.
-- [ ] A branch run of `release` (a push that touches `.github/workflows/release.yml`,
-      `scripts/release/`, `branding/` or `shell/`, or a manual run) built and smoke-tested all
-      three platforms, unsigned.
-- [ ] Nothing a translator can reach is open with `Priority/Critical`, or it is named below
-      as a known limit with the owner's yes.
+- [ ] Each P1–P10 row of `docs/P-LEDGER.md` was read against the `ci`, `app-e2e` and `shell`
+      runs of the commit to tag; any row skipped is named here with what it waits for.
+- [ ] Each issue the Critical issues row of `ready.sh` lists is closed, or is named below as a
+      known limit with the owner's yes.
 
 ## The tag
 
