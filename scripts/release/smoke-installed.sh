@@ -49,24 +49,37 @@ within() {
 }
 # stop <pid>: lists the process and every process under it with its command line, and kills them.
 stop() {
+  local pids
+  pids=$(tree "$1")
   if [ "$platform" = windows-x64 ]; then
-    local winpid
-    winpid=$(cat "/proc/$1/winpid" 2> /dev/null) || true
+    # Git Bash's own children are not Windows children of the shell that started them, so the
+    # tree is Git Bash's; each of its Windows pids then brings the Windows processes under it.
+    local winpids
+    winpids=$(for p in $pids; do cat "/proc/$p/winpid" 2> /dev/null || true; done | paste -sd, -)
+    [ -n "$winpids" ] || return 0
     MSYS2_ARG_CONV_EXCL='*' powershell -NoProfile -Command "
       \$all = Get-CimInstance Win32_Process
       function under(\$id) { \$all | Where-Object { \$_.ParentProcessId -eq \$id -and \$_.ProcessId -ne \$id } | ForEach-Object { \$_; under \$_.ProcessId } }
-      @(\$all | Where-Object ProcessId -eq $winpid) + @(under $winpid) | Format-Table -AutoSize -Wrap ProcessId, ParentProcessId, CommandLine | Out-String -Width 400" || true
-    MSYS2_ARG_CONV_EXCL='*' taskkill /F /T /PID "$winpid" || true
+      \$seen = @{}
+      @($winpids) | ForEach-Object { @(\$all | Where-Object ProcessId -eq \$_) + @(under \$_) } | Where-Object { -not \$seen[\$_.ProcessId] } | ForEach-Object { \$seen[\$_.ProcessId] = 1; \$_ } |
+        Format-Table -AutoSize -Wrap ProcessId, ParentProcessId, CommandLine | Out-String -Width 400" || true
+    for w in ${winpids//,/ }; do MSYS2_ARG_CONV_EXCL='*' taskkill /F /T /PID "$w" 2> /dev/null || true; done
   else
-    local pids
-    pids=$(tree "$1")
     echo "  PID  PPID  ELAPSED COMMAND"
     for p in $pids; do ps -o pid=,ppid=,etime=,command= -p "$p" || true; done
     # sudo for the root processes macOS's installer runs; plain kill where sudo asks for a password.
     { sudo -n kill -KILL $pids || kill -KILL $pids; } 2> /dev/null || true
   fi
 }
-tree() { echo "$1"; for p in $(pgrep -P "$1"); do tree "$p"; done; }
+children() {
+  if [ "$platform" = windows-x64 ]; then
+    # Git Bash's ps: PID PPID PGID WINPID ..., with a status letter before PID on some lines.
+    ps | awk -v parent="$1" '$1 !~ /^[0-9]+$/ { $1 = ""; $0 = $0 } $2 == parent { print $1 }'
+  else
+    pgrep -P "$1" || true
+  fi
+}
+tree() { echo "$1"; for p in $(children "$1"); do tree "$p"; done; }
 
 case "$platform" in
   linux-x64)
@@ -93,9 +106,10 @@ case "$platform" in
       for _ in $(seq 60); do [ -e "$root" ] || break; sleep 1; done; }
     ;;
   macos-arm64)
-    install_log() { printf '%s' /var/log/install.log; }
+    install_log() { :; }
     uninstall_log=
-    install() { sudo installer -pkg "$(ls "$1"/translationCore4-*-macos-arm64*.pkg)" -target /; }
+    # -verboseR: the installer's phases and progress go to the step's output, its log.
+    install() { sudo installer -verboseR -pkg "$(ls "$1"/translationCore4-*-macos-arm64*.pkg)" -target /; }
     root="/Applications/translationCore 4.app"
     resources="$root/Contents/Resources"
     start=(node "$here/app-starts.mjs" --exe "$root/Contents/MacOS/Electron")
@@ -144,7 +158,7 @@ if [ -n "$upgrade_from" ]; then
   echo "ok the_previous_release_installs_and_starts: $older"
 fi
 # TEMPORARY (#1046): the install of this build sleeps past its limit. Removed in the next commit.
-stall() { echo "stalling the install"; sleep 400; install "$@"; }
+stall() { echo "stalling the install"; if [ "$platform" = windows-x64 ]; then MSYS2_ARG_CONV_EXCL='*' ping -n 400 127.0.0.1 > /dev/null; else sleep 400; fi; install "$@"; }
 within "$limit_install" smoke-logs/install-first.txt "$(install_log first)" stall "$dist" first
 if [ "$platform" = macos-arm64 ]; then
   # #1016: Finder and the receipt name the app's version, as the installer's file name does.
