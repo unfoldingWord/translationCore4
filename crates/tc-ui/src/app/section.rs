@@ -53,7 +53,7 @@ pub fn hints(held: Option<&str>, bank: usize, words: usize) -> Hints {
     }
 }
 
-/// A section remains open until its server draft was durably discarded.
+/// A verse or section card remains open until its server draft was durably discarded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum CancelState {
     #[default]
@@ -62,7 +62,7 @@ pub enum CancelState {
     Error(DiscardError),
 }
 
-/// Why Cancel could not discard the section's draft; the draft and the card stay.
+/// Why Cancel could not discard the card's draft; the draft and the card stay.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DiscardError {
     /// The field has no writer that can discard its draft.
