@@ -197,6 +197,13 @@ What Help may say about its own version is still the owner's open question Q31
       gh pr list -R unfoldingWord/translationCore4 --base main --state merged --limit 1000 --search "merged:>=$(git log -1 --format=%cs v<previous>)" --json number,title,body --jq '.[] | (first((.body // "") | capture("(?m)^- \\*\\*Release note:\\*\\* *(?<n>.+)$").n) // null) as $n | select(($n // "") | test("^none\\.?\\s*$"; "i") | not) | "#\(.number) \($n // "(no Release note line) \(.title)")"'
       ```
 
+      It prints candidates: every pull request merged to `main` since that date, including
+      those this release does not hold (a fix that was not picked to a patch, or one merged
+      after the cut). Keep a pull request's line only when its merge commit `<m>` is on the
+      commit to tag and not on the previous tag: `git merge-base --is-ancestor <m> <sha>`
+      succeeds and `git merge-base --is-ancestor <m> v<previous>` fails, or
+      `git log --grep='cherry picked from commit <m>' v<previous>..<sha>` names its pick.
+
       They say, in a translator's words, what this version gives them, the previous version,
       the project format, and the known limits (macOS unsigned and not notarized; anything
       struck above).
