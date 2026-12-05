@@ -25,6 +25,21 @@ pub enum Marks {
 }
 
 impl Marks {
+    /// The sentence around a catalog's quoted placeholder, without its quotation marks.
+    /// Catalogs use plain spaces for French; the rendered quote supplies no-break spaces.
+    pub fn split_message<'a>(
+        self,
+        message: &'a str,
+        placeholder: &str,
+    ) -> Option<(&'a str, &'a str)> {
+        let (before, after) = message.split_once(placeholder)?;
+        let (open, close) = self.pair();
+        Some((
+            before.strip_suffix(&open.replace('\u{A0}', " "))?,
+            after.strip_prefix(&close.replace('\u{A0}', " "))?,
+        ))
+    }
+
     /// The opening mark and the closing mark, each with the space that belongs to it. The
     /// space is a no-break space, where the catalog has a plain one: a line then never ends
     /// with « or starts with ».
@@ -191,6 +206,16 @@ mod tests {
                 after.starts_with(&close),
                 "INV-QUOTE-MARKS-FOLLOW-INTERFACE: {} closes with {close:?}, its check.next has {after:?} after {{quote}}",
                 locale.id
+            );
+            let message = format!("{before}{{quote}}{after}");
+            let (prefix, suffix) = locale
+                .marks
+                .split_message(&message, "{quote}")
+                .expect("INV-QUOTE-MARKS-FOLLOW-INTERFACE: the catalog's quote can be isolated");
+            assert_eq!(
+                format!("{prefix}{open}{{quote}}{close}{suffix}"),
+                message,
+                "INV-QUOTE-MARKS-FOLLOW-INTERFACE: keep the sentence around the quote"
             );
         }
     }
