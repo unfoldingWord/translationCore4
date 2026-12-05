@@ -278,12 +278,14 @@ const R = 'repos/unfoldingWord/translationCore4';
 const S = 'repos/unfoldingWord/translationCore-Suite-website';
 const SHA = 'a'.repeat(40);
 const PIN = 'b'.repeat(40);
-const help = (blob) => JSON.stringify({ truncated: false, tree: [{ path: 'src/tc-help/index.md', type: 'blob', sha: blob }, { path: 'src/pages/index.astro', type: 'blob', sha: 'x' }] });
+const help = (blob, css = 'c1') => JSON.stringify({ truncated: false, tree: [{ path: 'src/tc-help/index.md', type: 'blob', sha: blob }, { path: 'public/assets/css/help-i18n.css', type: 'blob', sha: css }, { path: 'src/pages/index.astro', type: 'blob', sha: 'x' }] });
 const NAMES = ['lint-linux', 'test'];
 const allGreen = {
   [`${R}/commits/${SHA}/check-runs`]: NAMES.map((name) => JSON.stringify({ name, status: 'completed', conclusion: 'success', completed_at: '2026-12-05T01:00:00Z', html_url: 'u' })).join('\n'),
   [`${R}/commits/${SHA}`]: JSON.stringify({ sha: SHA }),
   [`${R}/contents/Cargo.toml`]: '[workspace.package]\nversion = "4.2.0"\n',
+  [`${R}/contents/.github/workflows/release.yml`]: `  # ${ready.PREVIEW_RULE} (#966, #1127)\n`,
+  [`${R}/contents/crates/tc-ui/help-pages.txt`]: `commit ${PIN}\n${'d'.repeat(40)} site/assets/css/help-i18n.css\n`,
   [`${R}/contents/crates/tc-ui/assets/i18n-rebuild/fr.pending.json`]: '[]',
   [`${R}/contents/crates/tc-ui/assets/i18n-rebuild`]: JSON.stringify([{ name: 'en.json' }, { name: 'fr.json' }, { name: 'fr.pending.json' }]),
   [`${R}/contents/crates/tc-ui/tests/help_pages.rs`]: `const HELP_PIN: &str = "${PIN}";`,
@@ -335,10 +337,18 @@ test('INV-READINESS-MATCHES-THE-RELEASE-DOC: each row turns red on what it check
   assert.match(by['Release run'].evidence, /is in_progress/);
   assert.match(by['Repository settings'].evidence, /1 active branch rulesets for `release\/\*`, not 2/);
   assert.deepEqual(rows.filter((r) => r.result !== 'red').map((r) => r.name), ['Critical issues']);
-  // A preview tag builds from X.Y.0 (#1127) and skips the translations, as release.yml does.
-  const preview = result(ready.readRows(fakeGh({ ...allGreen, [`${R}/contents/crates/tc-ui/assets/i18n-rebuild/fr.pending.json`]: '["k"]' }), 'v4.2.0-preview2', SHA));
+  // A site file the help loads is part of the help, though its path does not say tc-help.
+  const css = ready.readRows(fakeGh({ ...allGreen, [`${S}/git/trees/`]: (args) => help('h1', args.some((a) => a.includes(PIN)) ? 'c1' : 'c2') }), 'v4.2.0', SHA);
+  assert.match(css.find((r) => r.name === 'Help').evidence, /changed after .*`public\/assets\/css\/help-i18n\.css`/);
+  // From #1127 a preview tag builds from X.Y.0; the translations are skipped, as release.yml does.
+  const pendingK = { ...allGreen, [`${R}/contents/crates/tc-ui/assets/i18n-rebuild/fr.pending.json`]: '["k"]' };
+  const preview = result(ready.readRows(fakeGh(pendingK), 'v4.2.0-preview2', SHA));
   assert.deepEqual([preview['Version'], preview['Translations']], ['green', 'skipped']);
-  assert.equal(ready.parseTag('v4.2.0-preview1'), null);
+  assert.equal(ready.versionRow('v4.2.0-preview1', '[workspace.package]\nversion = "4.2.0"\n', ready.PREVIEW_RULE).result, 'red');
+  // Before #1127 a preview tag is v and the version, -preview part and all, as release.yml then refused any other.
+  const before = { ...pendingK, [`${R}/contents/.github/workflows/release.yml`]: '# INV-A-RELEASE-TAG-IS-ITS-VERSION (#966)\n' };
+  assert.equal(result(ready.readRows(fakeGh(before), 'v4.2.0-preview2', SHA))['Version'], 'red');
+  assert.equal(result(ready.readRows(fakeGh({ ...before, [`${R}/contents/Cargo.toml`]: '[workspace.package]\nversion = "4.2.0-preview2"\n' }), 'v4.2.0-preview2', SHA))['Version'], 'green');
 });
 
 // A login without access to secrets: GitHub answers 403, gh exits 1 and says so on stderr.

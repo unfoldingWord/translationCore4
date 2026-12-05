@@ -55,13 +55,21 @@ function guarded(what, read) {
   }
 }
 
-export function versionRow(tag, cargoToml) {
-  const parsed = parseTag(tag);
-  if (!parsed) return { result: 'red', evidence: `${code(tag)} is not a release tag (\`vX.Y.Z\`, \`vX.Y.Z-preview\` or \`vX.Y.Z-previewN\`, N from 2)` };
+/** The rule `release.yml` names once a preview builds from its minor's version (#1127). */
+export const PREVIEW_RULE = 'INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW';
+
+/**
+ * The version a tag needs, by the rule of the commit's `release.yml`: before #1127 a tag is `v`
+ * and the version, `-preview` part and all; from #1127 the `-preview` part is not in the version.
+ */
+export function versionRow(tag, cargoToml, releaseYml) {
+  const previewFromMinor = releaseYml.includes(PREVIEW_RULE);
+  const needs = previewFromMinor ? parseTag(tag)?.version : /^v(\d+\.\d+\.\d+(?:-preview\d*)?)$/.exec(tag)?.[1];
+  if (!needs) return { result: 'red', evidence: `${code(tag)} is not a release tag (\`vX.Y.Z\`, \`vX.Y.Z-preview\` or \`vX.Y.Z-previewN\`${previewFromMinor ? ', N from 2' : ''})` };
   const section = cargoToml.split(/^\[workspace\.package\]\s*$/m)[1]?.split(/^\[/m)[0] ?? '';
   const version = /^version\s*=\s*"([^"]*)"/m.exec(section)?.[1];
   if (!version) return { result: 'red', evidence: '`Cargo.toml` has no `[workspace.package] version`' };
-  if (version !== parsed.version) return { result: 'red', evidence: `\`[workspace.package] version\` is ${code(version)}; ${code(tag)} needs ${code(parsed.version)}` };
+  if (version !== needs) return { result: 'red', evidence: `\`[workspace.package] version\` is ${code(version)}; ${code(tag)} needs ${code(needs)}` };
   return { result: 'green', evidence: `\`[workspace.package] version\` is ${code(version)}` };
 }
 
@@ -71,21 +79,29 @@ export function translationsRow(tag, pending) {
   const byKey = new Map();
   for (const lang of languages) for (const key of pending[lang]) byKey.set(key, [...(byKey.get(key) ?? []), lang]);
   const listed = [...byKey.keys()].sort().map((key) => `${code(key)} (${byKey.get(key).join(', ')})`);
-  if (parseTag(tag)?.preview) {
+  // As release.yml decides it: contains(github.ref_name, '-preview').
+  if (tag.includes('-preview')) {
     return { result: 'skipped', evidence: `a preview tag ships pending keys in English, as \`release.yml\` does; ${listed.length} pending${listed.length ? `: ${listed.join('; ')}` : ''}` };
   }
   if (listed.length) return { result: 'red', evidence: `${listed.length} keys pending: ${listed.join('; ')}` };
   return { result: 'green', evidence: `no key pending in ${languages.length} languages` };
 }
 
-/** The help files of the site: every path with `tc-help` in it under `src/` or `public/`. */
-export const isHelpPath = (path) => /^(src|public)\//.test(path) && path.includes('tc-help');
+/**
+ * The site's sources of the help: every path with `tc-help` in it under `src/` or `public/`, the
+ * language list `src/i18n/config.ts`, and the site files the help loads, which `help-pages.txt`
+ * lists under `site/` and the site serves from `public/`.
+ */
+export function helpPaths(helpPages) {
+  const site = new Set(helpPages.split('\n').map((l) => /^[0-9a-f]{40} site\/(.+)$/.exec(l)?.[1]).filter(Boolean).map((p) => `public/${p}`));
+  return (path) => (/^(src|public)\//.test(path) && path.includes('tc-help')) || path === 'src/i18n/config.ts' || site.has(path);
+}
 
 /**
  * `pin` and `tip` are the site's recursive trees at HELP_PIN and at its default branch;
- * `onMain` says whether HELP_PIN is on that branch.
+ * `onMain` says whether HELP_PIN is on that branch; `isHelpPath` is `helpPaths(...)`.
  */
-export function helpRow(pinSha, tipSha, onMain, pin, tip) {
+export function helpRow(pinSha, tipSha, onMain, pin, tip, isHelpPath) {
   if (pin.truncated || tip.truncated) return { result: 'red', evidence: 'the site\'s tree is too large for one read' };
   if (!onMain) return { result: 'red', evidence: `\`HELP_PIN\` ${short(pinSha)} is not on the site's default branch` };
   const blobs = (tree) => new Map(tree.tree.filter((e) => e.type === 'blob' && isHelpPath(e.path)).map((e) => [e.path, e.sha]));
@@ -203,7 +219,7 @@ export function readRows(gh, tag, sha) {
     }
   };
   const rows = {
-    'Version': guarded('`Cargo.toml`', () => versionRow(tag, raw(gh, REPO, 'Cargo.toml', sha))),
+    'Version': guarded('`Cargo.toml`', () => versionRow(tag, raw(gh, REPO, 'Cargo.toml', sha), raw(gh, REPO, '.github/workflows/release.yml', sha))),
     'Translations': guarded('the pending translations', () => {
       const dir = 'crates/tc-ui/assets/i18n-rebuild';
       const files = json(gh, `repos/${REPO}/contents/${dir}?ref=${sha}`).map((e) => e.name);
@@ -220,7 +236,8 @@ export function readRows(gh, tag, sha) {
       const tip = json(gh, `repos/${SITE}/branches/${main}`).commit.sha;
       const status = json(gh, `repos/${SITE}/compare/${pin}...${tip}`).status;
       const tree = (s) => json(gh, `repos/${SITE}/git/trees/${s}?recursive=1`);
-      return helpRow(pin, tip, status === 'ahead' || status === 'identical', tree(pin), tree(tip));
+      const isHelpPath = helpPaths(raw(gh, REPO, 'crates/tc-ui/help-pages.txt', sha));
+      return helpRow(pin, tip, status === 'ahead' || status === 'identical', tree(pin), tree(tip), isHelpPath);
     }),
     'Required checks': guarded('the checks', () => {
       const names = requiredChecks(raw(gh, REPO, 'AGENTS.md', sha));

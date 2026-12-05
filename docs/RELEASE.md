@@ -289,9 +289,9 @@ not run in CI. A row it cannot read is red and says why.
 
 | Row | Green when |
 |---|---|
-| Version | `[workspace.package] version` in `Cargo.toml` equals the tag less its `v` and any `-preview` or `-previewN` part. On `main` before the cut it is red: `main` keeps its version (`docs/rulings/2026-12-05-release-per-epic.md`, rule 1) |
+| Version | `[workspace.package] version` in `Cargo.toml` equals the tag less its `v`, and less any `-preview` or `-previewN` part when the commit's `release.yml` builds a preview from its minor's version (#1127). On `main` before the cut it is red: `main` keeps its version (`docs/rulings/2026-12-05-release-per-epic.md`, rule 1) |
 | Translations | no `crates/tc-ui/assets/i18n-rebuild/<id>.pending.json` lists a key; the row names each listed key and its languages. Skipped for a `-preview` tag, as `release.yml` does |
-| Help | `HELP_PIN` (`crates/tc-ui/tests/help_pages.rs`) is on translationCore-Suite-website's default branch, and no help file (a path with `tc-help` under `src/` or `public/`) changed there after it |
+| Help | `HELP_PIN` (`crates/tc-ui/tests/help_pages.rs`) is on translationCore-Suite-website's default branch, and no help source changed there after it: a path with `tc-help` under `src/` or `public/`, the language list `src/i18n/config.ts`, or a site file the help loads (`help-pages.txt` lists it under `site/`; the site keeps it under `public/`) |
 | Required checks | each check `AGENTS.md` "How work lands" names has, on the commit, a newest completed run that passed. Skipped runs are left out, and a check with only skipped runs is red: on `main` the push run skips what the merge queue ran on the same commit |
 | Release run | the newest `release` run on this exact commit passed: on `main`, the nightly run ("The nightly release run"); on a release branch, the run of the push that made the commit, or one started by hand ("Testing the pipeline from a branch") |
 | Repository settings | the `windows-signing` environment allows exactly `main`, `release/*` and `v*`; an active `v*` tag ruleset and two active `release/*` branch rulesets exist; the five `AZURE_*` variables and the `TC_HELP_DESK_TOKEN` and `TC_HELP_DESK_EMAIL` secrets exist (names only, never values; "Signing (H4)", "Secrets") |

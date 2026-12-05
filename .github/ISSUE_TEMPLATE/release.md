@@ -222,9 +222,15 @@ What Help may say about its own version is still the owner's open question Q31
 
 <!-- `docs/RELEASE.md` "Signing" (ruling H4). Set up once by someone with admin rights. The
 Repository settings row of `ready.sh` checks each release that the environment, the rulesets,
-the variables and the secrets are still there; the signed run below proves the federated
-credential and the reviewers, since a tag's Windows build fails at signing without them and
-nothing is published. -->
+the variables and the secrets are there; check here what they hold, since a tag's Windows build
+fails at signing without them and nothing is published. -->
+
+- [ ] The `windows-signing` environment's required reviewers are the release managers.
+- [ ] Only release managers may bypass the `v*` tag ruleset (create, update or delete a release
+      tag).
+- [ ] The two `release/*` branch rulesets hold what `docs/RELEASE.md` "Signing" lists: a pull
+      request with one approval, the checks `main` requires and `release-base`, and only release
+      managers create a release branch.
 
 - [ ] A manual run of `release` on the release's branch with **sign** ticked, approved by a
       release manager, produced a signed Windows installer, checked with
