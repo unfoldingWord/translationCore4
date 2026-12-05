@@ -10,8 +10,7 @@ reference version (`docs/rulings/2026-10-27-p7-review.md`). That comparison is r
 below is a place where the app chose otherwise than tC4, so a person who knows tC4 can find what
 changed and why.
 
-This file is a record. A change adds no entry here
-(`docs/rulings/2026-12-01-no-differences-list.md`).
+This file is a record. A change adds no entry here (owner, 2026-12-01, #1091).
 
 ## The reference version
 
