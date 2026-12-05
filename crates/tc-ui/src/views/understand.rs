@@ -210,6 +210,20 @@ fn chapter_view(
                 .is_some_and(|v| !matches!(v.frame, SourceFrame::Same))
         })
     });
+    let translation_sections = Memo::new(move |_| {
+        text.with(|read| {
+            read.as_ref()
+                .and_then(|v| v.chapters.iter().find(|c| c.chapter == chapter))
+                .map(|c| c.sections.clone())
+                .unwrap_or_default()
+        })
+    });
+    let fallback_sections = Memo::new(move |_| {
+        panes.with(|p| {
+            p.as_ref()
+                .map_or_else(Vec::new, |v| v.fallback_sections.clone())
+        })
+    });
     let all = Memo::new(move |_| {
         let mode = mode.get();
         let rows = panes.with(|p| match p.as_ref().map(|v| &v.frame) {
@@ -219,7 +233,11 @@ fn chapter_view(
         });
         match rows {
             Some(rows) => frame_units(book_id, chapter, &rows),
-            None => chapter_text.with(|c| units(mode, book_id, chapter, c.as_ref())),
+            None => translation_sections.with(|own| {
+                fallback_sections.with(|fallback| {
+                    chapter_text.with(|c| units(mode, book_id, chapter, c.as_ref(), own, fallback))
+                })
+            }),
         }
     });
     // A word lights by Translate's sections in either mode, so it lights alike in both screens.
@@ -229,8 +247,11 @@ fn chapter_view(
             read.as_ref()
                 .and_then(|v| v.chapters.iter().find(|c| c.chapter == chapter))
                 .map(|text| {
-                    chapter_text
-                        .with(|pane| crate::app::translate::sections(pane.as_ref(), text, cross))
+                    fallback_sections.with(|fallback| {
+                        chapter_text.with(|pane| {
+                            crate::app::translate::sections(pane.as_ref(), text, fallback, cross)
+                        })
+                    })
                 })
                 .unwrap_or_default()
         })

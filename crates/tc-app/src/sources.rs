@@ -261,15 +261,54 @@ fn aligned_where(display: &DisplayVerse, keep: impl Fn(&DisplaySource) -> bool) 
     verse
 }
 
+/// What the `\ts\*` walk over a book's segments carries from one segment to the next.
+#[derive(Debug, Default)]
+struct SectionWalk {
+    /// The number the last `\c` gave.
+    chapter: Option<u16>,
+    /// Whether a `\ts\*` came since the previous verse marker.
+    section_mark: bool,
+}
+
+impl SectionWalk {
+    fn reset_chapter(&mut self, mark: &tc_usfm::ChapterMark) {
+        self.chapter = mark.number();
+        self.section_mark = false;
+    }
+
+    fn advance(&mut self, unit: &VerseUnit<'_>) -> Option<(u16, u16, u16, RefPart, bool)> {
+        // A verse in no chapter is not shown and leaves what the walk carries alone; a verse
+        // whose label is no verse number still ends the section it sits in.
+        let chapter = unit.chapter().or(self.chapter)?;
+        let label = unit.label();
+        let body = unit.body();
+        let leading = unit.leading();
+        let starts_section = self.section_mark || leading.contains("\\ts\\*");
+        self.section_mark = body.contains("\\ts\\*");
+        let (from, to) = verse_range(label)?;
+        let key = RefPart::parse(label).ok()?;
+        Some((chapter, from, to, key, starts_section))
+    }
+}
+
+fn push_section_start(
+    sections: &mut Vec<u16>,
+    from: u16,
+    is_first_verse: bool,
+    starts_section: bool,
+) {
+    if (is_first_verse || starts_section) && !sections.contains(&from) {
+        sections.push(from);
+        sections.sort_unstable();
+    }
+}
+
 /// What the walk over a book's segments carries from one segment to the next.
 #[derive(Debug, Default)]
 struct PaneWalk {
-    /// The number the last `\c` gave.
-    chapter: Option<u16>,
+    sections: SectionWalk,
     /// The paragraph marks after the previous verse's text.
     trailing: Vec<String>,
-    /// Whether a `\ts\*` came since the previous verse marker.
-    section_mark: bool,
 }
 
 /// A verse the walk placed in its chapter.
@@ -293,9 +332,8 @@ impl PaneWalk {
         match segment {
             SegmentKind::Header => None,
             SegmentKind::Chapter(mark) => {
-                self.chapter = mark.number();
+                self.sections.reset_chapter(mark);
                 self.trailing.clear();
-                self.section_mark = false;
                 None
             }
             SegmentKind::Verse(unit) => self.verse(unit),
@@ -303,10 +341,6 @@ impl PaneWalk {
     }
 
     fn verse<'a>(&mut self, unit: &VerseUnit<'a>) -> Option<WalkedVerse<'a>> {
-        // A verse in no chapter is not shown and leaves what the walk carries alone; a verse
-        // whose label is no verse number still ends the paragraph and section it sits in.
-        let chapter = unit.chapter().or(self.chapter)?;
-        let label = unit.label();
         let body = unit.body();
         let leading = unit.leading();
         let (lead, tail) = tc_usfm::edge_markers(body);
@@ -314,15 +348,12 @@ impl PaneWalk {
             .last()
             .map(|m| level(m))
             .or_else(|| self.trailing.last().map(|m| level(m)));
-        let starts_section = self.section_mark || leading.contains("\\ts\\*");
         self.trailing = tail
             .into_iter()
             .filter(|m| is_para_mark(m))
             .map(str::to_owned)
             .collect();
-        self.section_mark = body.contains("\\ts\\*");
-        let (from, to) = verse_range(label)?;
-        let key = RefPart::parse(label).ok()?;
+        let (chapter, from, to, key, starts_section) = self.sections.advance(unit)?;
         Some(WalkedVerse {
             chapter,
             from,
@@ -336,6 +367,28 @@ impl PaneWalk {
     }
 }
 
+/// A book's translator's section starts (`\ts\*`) by chapter, without rendering verse text or
+/// alignments (#1050).
+pub fn book_sections(usfm: &str) -> BTreeMap<u16, Vec<u16>> {
+    let book = Book::parse(usfm);
+    let mut out: BTreeMap<u16, Vec<u16>> = BTreeMap::new();
+    let mut walk = SectionWalk::default();
+    for segment in book.segments() {
+        match segment.kind() {
+            SegmentKind::Header => {}
+            SegmentKind::Chapter(mark) => walk.reset_chapter(mark),
+            SegmentKind::Verse(unit) => {
+                if let Some((chapter, from, _, _, starts_section)) = walk.advance(unit) {
+                    let sections = out.entry(chapter).or_default();
+                    let is_first = sections.is_empty();
+                    push_section_start(sections, from, is_first, starts_section);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// A source book cut into what its pane shows.
 pub fn pane_book(usfm: &str) -> PaneBook {
     let book = Book::parse(usfm);
@@ -344,12 +397,12 @@ pub fn pane_book(usfm: &str) -> PaneBook {
     for verse in book.segments().iter().filter_map(|s| walk.step(s.kind())) {
         let display = tc_usfm::display_tokens(verse.body);
         let model = out.chapters.entry(verse.chapter).or_default();
-        if (model.verses.is_empty() || verse.starts_section)
-            && !model.sections.contains(&verse.from)
-        {
-            model.sections.push(verse.from);
-            model.sections.sort_unstable();
-        }
+        push_section_start(
+            &mut model.sections,
+            verse.from,
+            model.verses.is_empty(),
+            verse.starts_section,
+        );
         model.verses.push(VerseModel {
             key: verse.key.clone(),
             from: verse.from,
@@ -392,5 +445,17 @@ mod tests {
     fn a_verse_with_no_section_mark_before_it_stays_in_the_section() {
         let book = pane_book("\\id 3JN\n\\c 1\n\\p\n\\v 1 one\n\\v 1a two three\n\\v 2 four\n");
         assert_eq!(book.chapters[&1].sections, [1]);
+    }
+
+    #[test]
+    fn book_sections_matches_pane_book_sections() {
+        let usfm = "\\id TIT\n\\c 1\n\\p\n\\v 1 a\n\\v 2 b \\ts\\* c\n\\v 3-4 d\n\\v 4a e \\ts\\* f\n\\v 5 g\n\\c 2\n\\p\n\\v 1 h\n\\v 2 i\n";
+        let pane = pane_book(usfm);
+        let expected: BTreeMap<u16, Vec<u16>> = pane
+            .chapters
+            .into_iter()
+            .map(|(c, m)| (c, m.sections))
+            .collect();
+        assert_eq!(book_sections(usfm), expected);
     }
 }
