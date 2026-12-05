@@ -157,9 +157,7 @@ if [ -n "$upgrade_from" ]; then
   grep -q "^$appdata/" smoke-logs/previous-files.txt || { echo "FAIL the_older_build_wrote_app_data: $appdata is empty"; exit 1; }
   echo "ok the_previous_release_installs_and_starts: $older"
 fi
-# TEMPORARY (#1046): the install of this build sleeps past its limit. Removed in the next commit.
-stall() { echo "stalling the install"; if [ "$platform" = windows-x64 ]; then MSYS2_ARG_CONV_EXCL='*' ping -n 400 127.0.0.1 > /dev/null; else sleep 400; fi; install "$@"; }
-within "$limit_install" smoke-logs/install-first.txt "$(install_log first)" stall "$dist" first
+within "$limit_install" smoke-logs/install-first.txt "$(install_log first)" install "$dist" first
 if [ "$platform" = macos-arm64 ]; then
   # #1016: Finder and the receipt name the app's version, as the installer's file name does.
   version=$(basename "$(ls "$dist"/translationCore4-*-macos-arm64*.pkg)" | sed 's/^translationCore4-\(.*\)-macos-arm64.*$/\1/')
