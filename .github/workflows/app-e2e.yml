@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.changes.outputs.code }}
+      help: ${{ steps.changes.outputs.help }}
     steps:
       - uses: actions/checkout@v7
         with:
