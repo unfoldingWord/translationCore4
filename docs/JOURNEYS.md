@@ -105,8 +105,12 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   outside the edited verses is byte for byte the same. When a span was made or broken, the
   alignments and decisions on those verses are marked invalid and kept. "Saved" shows only when
   the save is on disk.
-- Must not: write to another project; save a section before Save; rewrite or drop an alignment or
+- Must not: write to another project; save a verse or section before Save; rewrite or drop an alignment or
   decision.
+- Verse editor (#1061): only Save stores the verse; Cancel discards its draft. A click outside,
+  Escape, or a click on another verse keeps the card open. The editing lock keeps exits off.
+  Blur and idle preserve a draft, and a reload reopens it. A pending or failed Save keeps the
+  text visible until it is stored. OBS, layout and comments keep their own timing.
 - Differs from tC4: a section draft not yet saved survives a reload; its card opens again with
   the typed text. The section card fills the row its source sets (#915). A click on a section's
   translation filters the helps to it, and after Save they stay on that section, or on the verse

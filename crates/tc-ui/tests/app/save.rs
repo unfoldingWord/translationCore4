@@ -545,7 +545,7 @@ fn refusals_are_never_resent_under_their_id() {
         outside: Default::default(),
     };
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -611,7 +611,7 @@ fn writable(epoch: u64) -> OpenSession {
 #[test]
 fn stale_scope_reattaches_with_the_base_token_and_a_new_id() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -640,7 +640,7 @@ fn stale_scope_reattaches_with_the_base_token_and_a_new_id() {
 #[test]
 fn stale_scope_with_no_open_holds_until_the_project_opens_again() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -671,7 +671,7 @@ fn stale_scope_with_no_open_holds_until_the_project_opens_again() {
 #[test]
 fn request_reused_with_no_open_drops_the_answered_request_from_the_entry() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -701,7 +701,7 @@ fn request_reused_with_no_open_drops_the_answered_request_from_the_entry() {
 #[test]
 fn a_session_of_another_project_id_never_takes_a_field() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -762,6 +762,52 @@ fn save_only_fields_save_only_on_save() {
     );
     page.save(&k);
     assert_eq!(page.sent_texts(), ["a new section, more"]);
+}
+
+#[test]
+fn a_verse_saves_only_on_save_and_a_reload_keeps_its_draft() {
+    let mut page = Page::new();
+    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    page.open_with(
+        &k,
+        FieldScope::Project(Some(scope(1))),
+        pair("old", 1, Some(1)),
+    );
+    let commands = page.m.sessions(&[writable(1)], 0.0);
+    page.run(commands);
+    page.focus(&k);
+    page.type_text(&k, "a new verse");
+    page.advance(2500.0);
+    assert_eq!(
+        page.drafts(),
+        ["a new verse"],
+        "INV-VERSE-SAVE-ONLY: idle preserves the draft"
+    );
+    page.blur(&k);
+    page.focus(&k);
+    page.type_text(&k, "a new verse, more");
+    page.blur(&k);
+    assert_eq!(
+        page.drafts(),
+        ["a new verse", "a new verse, more"],
+        "INV-VERSE-SAVE-ONLY: blur preserves the draft"
+    );
+    page.advance(10_000.0);
+    assert!(page.gate(|page, flight| page.stored(&flight), |_| {}));
+    // A reload restores it as a draft, and that does not save it either.
+    let mut after = Page::on(page.store.clone());
+    let (key_back, entry) = tc_ui::app::buffer::entries(&after.store).pop().unwrap();
+    let commands = after
+        .m
+        .restore(key_back, entry, FieldScope::Project(Some(scope(1))), 0.0);
+    after.run(commands);
+    after.advance(10_000.0);
+    assert!(
+        page.sends().is_empty() && after.sends().is_empty(),
+        "INV-VERSE-SAVE-ONLY: blur, idle, gate and reload never save a verse"
+    );
+    page.save(&k);
+    assert_eq!(page.sent_texts(), ["a new verse, more"]);
 }
 
 #[test]
@@ -877,7 +923,7 @@ fn the_gate_never_saves_a_section_buffer_and_is_not_blocked_by_it() {
 #[test]
 fn a_held_field_does_not_block_the_gate() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -999,7 +1045,7 @@ fn ten_seconds_of_typing_send_no_save_and_at_most_ten_drafts() {
 #[test]
 fn read_only_holds_fields_and_keeps_their_entries() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -1137,7 +1183,7 @@ fn a_restart_keeps_only_the_fields_on_screen_sends_nothing_and_ignores_late_repl
 #[test]
 fn stale_scope_before_the_session_event_waits_for_the_new_open() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -1192,7 +1238,7 @@ fn stale_scope_before_the_session_event_waits_for_the_new_open() {
 #[test]
 fn stale_scope_before_the_session_event_holds_once_the_project_is_closed() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
@@ -2016,7 +2062,7 @@ fn a_save_refused_for_good_lets_the_person_go_home_and_keeps_the_text() {
 #[test]
 fn stale_scope_save_keeps_text_and_home_leaves_in_one_click() {
     let mut page = Page::new();
-    let k = key_of(FieldKind::Verse, "TIT 1:1");
+    let k = key_of(FieldKind::Layout, "TIT 1:1");
     page.open_with(
         &k,
         FieldScope::Project(Some(scope(1))),
