@@ -249,3 +249,130 @@ test('INV-NIGHTLY-FAILURE-IS-AN-ISSUE: a release job has one open issue, and a l
   assert.match(longRun, /^Nightly store-model-nightly failed on \d{4}-\d{2}-\d{2}\n/);
   assert.match(longRun, /may be a way to lose work/);
 });
+
+// #1126: scripts/release/ready.sh prints one row for each check docs/RELEASE.md lists.
+const ready = await import('../release/ready.mjs');
+
+/** The first column of the table under "## Release readiness (`ready.sh`)". */
+function readinessDocRows(doc) {
+  const section = doc.split(/^## Release readiness \(`ready\.sh`\)\s*$/m)[1]?.split(/^## /m)[0] ?? '';
+  return [...section.matchAll(/^\| ([^|]+?) \|/gm)].map((m) => m[1]).filter((name) => name !== 'Row' && !/^-+$/.test(name));
+}
+
+test('INV-READINESS-MATCHES-THE-RELEASE-DOC: the rows of ready.sh are the rows docs/RELEASE.md lists', () => {
+  assert.deepEqual(readinessDocRows(read('docs/RELEASE.md')), ready.ROWS);
+});
+
+/** A fake `gh api`: each answer is a string, or a function of the arguments that may throw. */
+function fakeGh(answers) {
+  return (args) => {
+    const path = args.find((a) => a.startsWith('repos/'));
+    const key = Object.keys(answers).find((k) => path.startsWith(k));
+    if (!key) throw new Error(`Not Found (HTTP 404) ${path}`);
+    const answer = answers[key];
+    return typeof answer === 'function' ? answer(args) : answer;
+  };
+}
+
+const R = 'repos/unfoldingWord/translationCore4';
+const S = 'repos/unfoldingWord/translationCore-Suite-website';
+const SHA = 'a'.repeat(40);
+const PIN = 'b'.repeat(40);
+const help = (blob, css = 'c1') => JSON.stringify({ truncated: false, tree: [{ path: 'src/tc-help/index.md', type: 'blob', sha: blob }, { path: 'public/assets/css/help-i18n.css', type: 'blob', sha: css }, { path: 'src/pages/index.astro', type: 'blob', sha: 'x' }] });
+const NAMES = ['lint-linux', 'test'];
+const allGreen = {
+  [`${R}/commits/${SHA}/check-runs`]: NAMES.map((name) => JSON.stringify({ name, status: 'completed', conclusion: 'success', completed_at: '2026-12-05T01:00:00Z', html_url: 'u' })).join('\n'),
+  [`${R}/commits/${SHA}`]: JSON.stringify({ sha: SHA }),
+  [`${R}/contents/Cargo.toml`]: '[workspace.package]\nversion = "4.2.0"\n',
+  [`${R}/contents/.github/workflows/release.yml`]: `  # ${ready.PREVIEW_RULE} (#966, #1127)\n`,
+  [`${R}/contents/crates/tc-ui/help-pages.txt`]: `commit ${PIN}\n${'d'.repeat(40)} site/assets/css/help-i18n.css\n`,
+  [`${R}/contents/crates/tc-ui/assets/i18n-rebuild/fr.pending.json`]: '[]',
+  [`${R}/contents/crates/tc-ui/assets/i18n-rebuild`]: JSON.stringify([{ name: 'en.json' }, { name: 'fr.json' }, { name: 'fr.pending.json' }]),
+  [`${R}/contents/crates/tc-ui/tests/help_pages.rs`]: `const HELP_PIN: &str = "${PIN}";`,
+  [`${R}/contents/AGENTS.md`]: '## How work lands\n\nA pull request needs the required checks: `lint-linux` and `test`. A pull request\n',
+  [`${R}/actions/workflows/release.yml/runs`]: JSON.stringify({ workflow_runs: [{ event: 'workflow_dispatch', status: 'completed', conclusion: 'success', html_url: 'u' }] }),
+  [`${R}/environments/windows-signing/deployment-branch-policies`]: JSON.stringify({ branch_policies: [{ name: 'main', type: 'branch' }, { name: 'release/*', type: 'branch' }, { name: 'v*', type: 'tag' }] }),
+  [`${R}/rulesets/1`]: JSON.stringify({ name: 'tags', target: 'tag', enforcement: 'active', conditions: { ref_name: { include: ['refs/tags/v*'] } } }),
+  [`${R}/rulesets/2`]: JSON.stringify({ name: 'b', target: 'branch', enforcement: 'active', conditions: { ref_name: { include: ['refs/heads/release/*'] } } }),
+  [`${R}/rulesets/3`]: JSON.stringify({ name: 'c', target: 'branch', enforcement: 'active', conditions: { ref_name: { include: ['refs/heads/release/*'] } } }),
+  [`${R}/rulesets`]: JSON.stringify([{ id: 1 }, { id: 2 }, { id: 3 }]),
+  [`${R}/actions/variables`]: ['AZURE_SIGNING_ENDPOINT', 'AZURE_SIGNING_ACCOUNT', 'AZURE_SIGNING_PROFILE', 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID'].map((n) => JSON.stringify(n)).join('\n'),
+  [`${R}/actions/secrets`]: '"TC_HELP_DESK_TOKEN"\n"TC_HELP_DESK_EMAIL"\n',
+  [`${R}/issues`]: JSON.stringify([{ number: 7, title: 'A critical bug', milestone: null }]),
+  [`${S}/branches/main`]: JSON.stringify({ commit: { sha: 'c'.repeat(40) } }),
+  [`${S}/compare/`]: JSON.stringify({ status: 'ahead' }),
+  [`${S}/git/trees/`]: help('h1'),
+  [S]: JSON.stringify({ default_branch: 'main' }),
+};
+const result = (rows) => Object.fromEntries(rows.map((r) => [r.name, r.result]));
+
+test('INV-READINESS-MATCHES-THE-RELEASE-DOC: every row is green when everything it reads is as the release needs', () => {
+  const out = [];
+  assert.equal(ready.main(['v4.2.0', SHA], fakeGh(allGreen), { write: (s) => out.push(s) }, 'now'), 0);
+  assert.deepEqual(result(ready.readRows(fakeGh(allGreen), 'v4.2.0', SHA)), { 'Version': 'green', 'Translations': 'green', 'Help': 'green', 'Required checks': 'green', 'Release run': 'green', 'Repository settings': 'green', 'Critical issues': 'info' });
+  assert.match(out.join(''), /^\| Critical issues \| info \| #7 A critical bug \(no milestone\) \|$/m);
+});
+
+test('INV-READINESS-MATCHES-THE-RELEASE-DOC: each row turns red on what it checks, and the script exits non-zero', () => {
+  const rows = ready.readRows(fakeGh({
+    ...allGreen,
+    [`${R}/contents/Cargo.toml`]: '[workspace.package]\nversion = "4.1.0"\n',
+    [`${R}/contents/crates/tc-ui/assets/i18n-rebuild/fr.pending.json`]: '["check.comment.edit"]',
+    [`${S}/git/trees/`]: (args) => help(args.some((a) => a.includes(PIN)) ? 'h1' : 'h2'),
+    // The push run on main skips what the merge queue ran: skipped is left out, not a pass.
+    [`${R}/commits/${SHA}/check-runs`]: [
+      { name: 'lint-linux', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T01:00:00Z' },
+      { name: 'lint-linux', status: 'completed', conclusion: 'skipped', completed_at: '2026-12-05T02:00:00Z' },
+      { name: 'test', status: 'completed', conclusion: 'skipped', completed_at: '2026-12-05T02:00:00Z' },
+      { name: 'test 1/2', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T02:00:00Z' },
+    ].map((r) => JSON.stringify(r)).join('\n'),
+    [`${R}/actions/workflows/release.yml/runs`]: JSON.stringify({ workflow_runs: [{ event: 'workflow_dispatch', status: 'in_progress', conclusion: null, html_url: 'u' }] }),
+    [`${R}/rulesets/3`]: JSON.stringify({ name: 'c', target: 'branch', enforcement: 'disabled', conditions: { ref_name: { include: ['refs/heads/release/*'] } } }),
+  }), 'v4.2.0', SHA);
+  const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+  assert.match(by['Version'].evidence, /is `4\.1\.0`; `v4\.2\.0` needs `4\.2\.0`/);
+  assert.match(by['Translations'].evidence, /`check\.comment\.edit` \(fr\)/);
+  assert.match(by['Help'].evidence, /changed after `HELP_PIN`.*`src\/tc-help\/index\.md`/);
+  assert.equal(by['Required checks'].evidence, '`test` has no completed run that was not skipped');
+  assert.match(by['Release run'].evidence, /is in_progress/);
+  assert.match(by['Repository settings'].evidence, /1 active branch rulesets for `release\/\*`, not 2/);
+  assert.deepEqual(rows.filter((r) => r.result !== 'red').map((r) => r.name), ['Critical issues']);
+  // A site file the help loads is part of the help, though its path does not say tc-help.
+  const css = ready.readRows(fakeGh({ ...allGreen, [`${S}/git/trees/`]: (args) => help('h1', args.some((a) => a.includes(PIN)) ? 'c1' : 'c2') }), 'v4.2.0', SHA);
+  assert.match(css.find((r) => r.name === 'Help').evidence, /changed after .*`public\/assets\/css\/help-i18n\.css`/);
+  // From #1127 a preview tag builds from X.Y.0; the translations are skipped, as release.yml does.
+  const pendingK = { ...allGreen, [`${R}/contents/crates/tc-ui/assets/i18n-rebuild/fr.pending.json`]: '["k"]' };
+  const preview = result(ready.readRows(fakeGh(pendingK), 'v4.2.0-preview2', SHA));
+  assert.deepEqual([preview['Version'], preview['Translations']], ['green', 'skipped']);
+  assert.equal(ready.versionRow('v4.2.0-preview1', '[workspace.package]\nversion = "4.2.0"\n', ready.PREVIEW_RULE).result, 'red');
+  // Before #1127 a preview tag is v and the version, -preview part and all, as release.yml then refused any other.
+  const before = { ...pendingK, [`${R}/contents/.github/workflows/release.yml`]: '# INV-A-RELEASE-TAG-IS-ITS-VERSION (#966)\n' };
+  assert.equal(result(ready.readRows(fakeGh(before), 'v4.2.0-preview2', SHA))['Version'], 'red');
+  assert.equal(result(ready.readRows(fakeGh({ ...before, [`${R}/contents/Cargo.toml`]: '[workspace.package]\nversion = "4.2.0-preview2"\n' }), 'v4.2.0-preview2', SHA))['Version'], 'green');
+});
+
+// A login without access to secrets: GitHub answers 403, gh exits 1 and says so on stderr.
+test('INV-READINESS-MATCHES-THE-RELEASE-DOC: a row that cannot be read is red and says why', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ready-gh-'));
+  try {
+    writeFileSync(join(dir, 'gh'), '#!/bin/sh\necho "gh: You must have repository read permissions or have the repository secrets fine-grained permission. (HTTP 403)" >&2\nexit 1\n');
+    chmodSync(join(dir, 'gh'), 0o755);
+    const before = process.env.PATH;
+    process.env.PATH = `${dir}:${before}`;
+    let said;
+    try {
+      ready.ghApi([`${R}/actions/secrets`]);
+    } catch (e) {
+      said = e.message;
+    } finally {
+      process.env.PATH = before;
+    }
+    assert.equal(said, 'You must have repository read permissions or have the repository secrets fine-grained permission. (HTTP 403)');
+    const rows = ready.readRows(fakeGh({ ...allGreen, [`${R}/actions/secrets`]: () => { throw new Error(said); } }), 'v4.2.0', SHA);
+    const settings = rows.find((r) => r.name === 'Repository settings');
+    assert.equal(settings.result, 'red');
+    assert.match(settings.evidence, /the secrets could not be read: .*\(HTTP 403\) \(listing secrets needs a collaborator's login\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
