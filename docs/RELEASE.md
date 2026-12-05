@@ -274,6 +274,29 @@ on `main` started by `workflow_dispatch` in the Actions tab, or run
 and then `gh run download <run id> -R unfoldingWord/translationCore4 -n release-<platform>`.
 So the installed check by a person can be done during the cycle, not only on a tag's draft.
 
+## Release readiness (`ready.sh`)
+
+`scripts/release/ready.sh v<version> [<sha>]` says whether a commit can be tagged (#1126). Run it
+on your own computer, any day of the release's cycle. With no `<sha>` it checks the tip of
+`release/<major>.<minor>`, or of `main` while that branch does not exist. It prints one row for
+each check below, green or red, with its evidence, as Markdown to paste into the release issue,
+and exits non-zero if any row is red. It reads every file at the commit through the GitHub API,
+so the checkout it runs from does not matter.
+
+It reads with your `gh` login and changes nothing on GitHub. Listing the repository's secrets
+needs a collaborator's login; a workflow's `GITHUB_TOKEN` cannot list them, so the script does
+not run in CI. A row it cannot read is red and says why.
+
+| Row | Green when |
+|---|---|
+| Version | `[workspace.package] version` in `Cargo.toml` equals the tag less its `v` and any `-preview` or `-previewN` part. On `main` before the cut it is red: `main` keeps its version (`docs/rulings/2026-12-05-release-per-epic.md`, rule 1) |
+| Translations | no `crates/tc-ui/assets/i18n-rebuild/<id>.pending.json` lists a key; the row names each listed key and its languages. Skipped for a `-preview` tag, as `release.yml` does |
+| Help | `HELP_PIN` (`crates/tc-ui/tests/help_pages.rs`) is on translationCore-Suite-website's default branch, and no help file (a path with `tc-help` under `src/` or `public/`) changed there after it |
+| Required checks | each check `AGENTS.md` "How work lands" names has, on the commit, a newest completed run that passed. Skipped runs are left out, and a check with only skipped runs is red: on `main` the push run skips what the merge queue ran on the same commit |
+| Release run | the newest `release` run on this exact commit passed: on `main`, the nightly run ("The nightly release run"); on a release branch, the run of the push that made the commit, or one started by hand ("Testing the pipeline from a branch") |
+| Repository settings | the `windows-signing` environment allows exactly `main`, `release/*` and `v*`; an active `v*` tag ruleset and two active `release/*` branch rulesets exist; the five `AZURE_*` variables and the `TC_HELP_DESK_TOKEN` and `TC_HELP_DESK_EMAIL` secrets exist (names only, never values; "Signing (H4)", "Secrets") |
+| Critical issues | information, never red: the open issues labelled `Priority/Critical`, with their milestones. A person decides which are known limits |
+
 ## The checks on every release
 
 | Check | Job | What it proves |
