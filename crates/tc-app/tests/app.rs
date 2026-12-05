@@ -19,6 +19,7 @@ mod store_world;
 
 mod app {
     mod account;
+    mod account_machine;
     mod align;
     mod app_data;
     mod app_start;
