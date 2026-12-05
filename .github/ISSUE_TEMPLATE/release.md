@@ -182,10 +182,11 @@ What Help may say about its own version is still the owner's open question Q31
 
 ### Version and notes
 
-- [ ] `[workspace.package] version` in `Cargo.toml` equals the tag without its `v`, on the
-      release's branch, before the tag is pushed (the tag's `translations` job refuses a tag
-      that differs, #966). About, the installer names and `BUILD-MANIFEST.json` all read it. It
-      is set by one pull request to `release/<major>.<minor>`, for an `X.Y.0` as for a patch.
+- [ ] `[workspace.package] version` in `Cargo.toml` equals the tag without its `v` and any
+      `-preview` part (`v4.2.0-preview2` builds from `4.2.0`), on the release's branch, before
+      the tag is pushed (the tag's `translations` job refuses any other tag, #966, #1127). About,
+      the installer names and `BUILD-MANIFEST.json` show the tag without its `v`. It is set by
+      one pull request to `release/<major>.<minor>`, for an `X.Y.0` as for a patch.
 - [ ] The release notes draft names the previous version and the project format, so a
       translator who goes back knows which version to take and what it can open
       (`docs/RELEASE.md` "Rolling back").

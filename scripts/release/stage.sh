@@ -34,7 +34,10 @@ if [ "$platform" = windows-x64 ]; then
   [ "$got" = "$rcedit_want" ] || { echo "stage.sh: $TC4_RCEDIT has sha256 $got, not the pinned $rcedit_want" >&2; exit 1; }
 fi
 
-version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' "$repo/Cargo.toml")
+# A tag run names the build by its tag less the `v` (TC4_BUILD_TAG, release.yml), so a preview of
+# 4.2.0 is 4.2.0-preview2 (#1127); any other run by Cargo.toml's version.
+tag=${TC4_BUILD_TAG:-} version=${tag#v}
+[ -n "$version" ] || version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' "$repo/Cargo.toml")
 rm -rf "$out"
 mkdir -p "$out"
 if [ "$platform" = macos-arm64 ]; then

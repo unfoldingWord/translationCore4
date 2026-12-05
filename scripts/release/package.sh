@@ -9,7 +9,10 @@
 set -euo pipefail
 platform=$1 stage=$2 dist=$3
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' "$repo/Cargo.toml")
+# A tag run names the build by its tag less the `v` (TC4_BUILD_TAG, release.yml), so a preview of
+# 4.2.0 is 4.2.0-preview2 (#1127); any other run by Cargo.toml's version.
+tag=${TC4_BUILD_TAG:-} version=${tag#v}
+[ -n "$version" ] || version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' "$repo/Cargo.toml")
 mkdir -p "$dist"
 # Absolute, since ISCC reads a relative path against the .iss file's folder.
 stage=$(cd "$stage" && pwd) dist=$(cd "$dist" && pwd)
