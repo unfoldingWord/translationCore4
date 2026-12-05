@@ -680,7 +680,12 @@ fn tag_refusal(tag: &str, version: &str) -> Option<String> {
 
 #[test]
 fn a_tag_is_refused_unless_it_is_the_version_or_its_preview() {
-    for tag in ["v4.2.0", "v4.2.0-preview", "v4.2.0-preview2", "v4.2.0-preview10"] {
+    for tag in [
+        "v4.2.0",
+        "v4.2.0-preview",
+        "v4.2.0-preview2",
+        "v4.2.0-preview10",
+    ] {
         assert_eq!(tag_refusal(tag, "4.2.0"), None, "{tag}");
     }
     for tag in [
