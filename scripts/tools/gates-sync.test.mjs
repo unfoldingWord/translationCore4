@@ -2,7 +2,9 @@
 // name, the Windows VM's list equals it, and the workflows run the script.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -183,4 +185,67 @@ test('INV-A-HUNG-TEST-IS-NAMED-AND-STOPPED: every gate test has a time limit (CH
   const limit = Number(kit.match(/export function browserTest\([^)]*timeout = ([\d_]+)/)?.[1].replaceAll('_', ''));
   if (!(limit > 0 && limit <= 120_000)) problems.push('browserTest in parity/app/journeys/kit.mjs has no default timeout of 2 minutes or less');
   assert.deepEqual(problems, []);
+});
+
+// #1102: each night main is built, installed and smoke-tested as a release is, unsigned and
+// unpublished. The timer starts ci on main; ci starts release on its own ref; release's last job
+// files an issue for each job that did not pass.
+test('INV-MAIN-MEETS-THE-RELEASE-CHECKS-EVERY-NIGHT: the nightly run starts release on main, and a failed job files an issue', () => {
+  const problems = [];
+  if (!/gh workflow run ci --repo unfoldingWord\/translationCore4 --ref main -f nightly=true/.test(read('scripts/tools/nightly/tc-nightly.service'))) problems.push('the timer does not start ci on main with nightly=true');
+  const starter = jobsOf(ci).find((job) => /gh workflow run release\.yml .*--ref "\$GITHUB_REF_NAME" -f nightly=true/.test(job.text));
+  if (!starter) problems.push('no ci.yml job runs gh workflow run release.yml --ref "$GITHUB_REF_NAME" -f nightly=true');
+  else {
+    if (!/^ {4}if: github\.event_name == 'workflow_dispatch' && inputs\.nightly$/m.test(starter.text)) problems.push(`ci.yml job ${starter.id} does not run for the nightly run only`);
+    if (!/^ {6}actions: write$/m.test(starter.text)) problems.push(`ci.yml job ${starter.id} lacks actions: write, which a workflow_dispatch needs`);
+    if (/-f sign=/.test(starter.text)) problems.push(`ci.yml job ${starter.id} asks release to sign`);
+  }
+  const release = read('.github/workflows/release.yml');
+  if (!/^ {6}nightly:\n {8}description: .*\n {8}type: boolean$/m.test(release.split(/^jobs:/m)[0])) problems.push('release.yml has no workflow_dispatch input nightly');
+  const jobs = jobsOf(release);
+  const publish = jobs.find((job) => job.id === 'publish');
+  if (!/^ {4}if: startsWith\(github\.ref, 'refs\/tags\/v'\)$/m.test(publish?.text ?? '')) problems.push('release.yml publish runs for something other than a v* tag');
+  const reporter = jobs.find((job) => job.id === 'nightly-issue');
+  if (!reporter) problems.push('release.yml has no nightly-issue job');
+  else {
+    const needs = reporter.text.match(/^ {4}needs: \[(.*)\]$/m)?.[1].split(/,\s*/) ?? [];
+    const others = jobs.map((job) => job.id).filter((id) => id !== 'publish' && id !== 'nightly-issue');
+    if (others.join() !== [...needs].sort((a, b) => others.indexOf(a) - others.indexOf(b)).join()) problems.push(`release.yml nightly-issue needs [${needs}], not every job but publish [${others}]`);
+    if (!/^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m.test(reporter.text)) problems.push('release.yml nightly-issue is skipped when a job fails, or runs for a cancelled run');
+    if (!/^ {6}issues: write$/m.test(reporter.text)) problems.push('release.yml nightly-issue cannot file an issue');
+    if (!/DRY: \$\{\{ !inputs\.nightly && '--dry-run' \|\| '' \}\}/.test(reporter.text) || !/scripts\/nightly-issue\.sh "release:\$job" "job-\$id\.log" \$DRY/.test(reporter.text)) problems.push('release.yml nightly-issue does not file through scripts/nightly-issue.sh, for the nightly run only');
+  }
+  assert.deepEqual(problems.map((p) => `INV-MAIN-MEETS-THE-RELEASE-CHECKS-EVERY-NIGHT: ${p}`), []);
+});
+
+// A stub gh on PATH answers the open-issue lookup with $OPEN_ISSUE.
+function nightlyIssue(job, log, open) {
+  const dir = mkdtempSync(join(tmpdir(), 'nightly-issue-'));
+  try {
+    writeFileSync(join(dir, 'gh'), '#!/bin/sh\nprintf "%s" "$OPEN_ISSUE"\n');
+    chmodSync(join(dir, 'gh'), 0o755);
+    writeFileSync(join(dir, 'job.log'), log);
+    return execFileSync('bash', [join(ROOT, 'scripts/nightly-issue.sh'), job, join(dir, 'job.log'), '--dry-run'], {
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, OPEN_ISSUE: open, GITHUB_REF_NAME: 'main', NIGHTLY_CHECK: 'no test hooks in the shipped binary' },
+    }).toString();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('INV-NIGHTLY-FAILURE-IS-AN-ISSUE: a release job has one open issue, and a long-run job one issue a night', () => {
+  const log = '2026-12-02T15:29:28.3324291Z test release_has_no_test_hooks ... FAILED\n2026-12-02T15:29:28.3324291Z    Compiling thiserror v2.0.21\n';
+  const first = nightlyIssue('release:build linux-x64', log, '');
+  assert.match(first, /^Nightly release: build linux-x64 fails on main\n/);
+  assert.match(first, /The release check that failed: no test hooks in the shipped binary/);
+  assert.match(first, /^test release_has_no_test_hooks \.\.\. FAILED$/m);
+  assert.doesNotMatch(first, /thiserror|may be a way to lose work/);
+  const again = nightlyIssue('release:build linux-x64', log, '1234');
+  assert.match(again, /^A comment on #1234\n\nFailed again on /);
+  const pending = JSON.parse(read('crates/tc-ui/assets/i18n-rebuild/fr.pending.json'));
+  const translations = nightlyIssue('release:translations', log, '');
+  for (const key of pending) assert.match(translations, new RegExp(`- \`fr\`: .*\`${key.replaceAll('.', '\\.')}\``));
+  const longRun = nightlyIssue('store-model-nightly', log, '1234');
+  assert.match(longRun, /^Nightly store-model-nightly failed on \d{4}-\d{2}-\d{2}\n/);
+  assert.match(longRun, /may be a way to lose work/);
 });

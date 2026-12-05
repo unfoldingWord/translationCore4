@@ -86,10 +86,16 @@ Every change goes through these steps. Skip none; most take minutes.
 7. **Open the pull request.** Its description says which issue it closes (`Closes #n`), the
    funnel section, each decision you made and why, what you ran and what it printed, and each
    review finding you did not fix with its reason. A new owner ruling becomes a file in
-   `docs/rulings/`, and the documents it changes are updated in the same pull request.
+   `docs/rulings/`, and the documents it changes are updated in the same pull request. Fill its
+   `## For the release` section (`.github/pull_request_template.md`): the help change, a release
+   note in a translator's words, and the new interface text, each filled or "none".
 8. **Land.** The pull request needs one approving review and the required checks, and lands
-   through the merge queue (`AGENTS.md` "How work lands"). A fix that a release branch needs
-   then goes to it by a second pull request (`docs/RELEASE.md` "Release branches").
+   through the merge queue (`AGENTS.md` "How work lands"). A fix is picked to a release branch
+   only under the owner's rule of 2026-12-05 (`docs/rulings/2026-12-05-release-per-epic.md`,
+   rule 2): a `Priority/Critical` fix, a content-only update (bundled resource pins, help), or a
+   fix to the new minor's own work while its preview is out. Open that pick when the fix merges
+   to `main`, not when the release is cut (`docs/RELEASE.md` "Release branches"). Any other fix
+   rides the next minor.
 
 ## Fix a bug
 
