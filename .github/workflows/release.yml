@@ -314,7 +314,8 @@ jobs:
             crates/tc-ui/assets/i18n-rebuild
           sparse-checkout-cone-mode: false
       # The run is still going, so its job logs come from the API (gh run view --log waits for
-      # the whole run). A matrix job's name carries every matrix value; its platform is enough.
+      # the whole run), by curl: gh api refuses a log's colour codes. A matrix job's name carries
+      # every matrix value; its platform is enough.
       - env:
           GH_TOKEN: ${{ github.token }}
           DRY: ${{ !inputs.nightly && '--dry-run' || '' }}
@@ -322,7 +323,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.status == "completed" and .name != "nightly-issue" and .conclusion != "success" and .conclusion != "skipped") | [.id, .name, ([(.steps // [])[] | select(.conclusion == "failure")][0].name // "")] | @tsv' > failed.tsv
           while IFS=$'\t' read -r id name check; do
             job=$(sed -E 's/ \(([^,)]*).*$/ \1/' <<< "$name")
-            gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > "job-$id.log" || { echo "::warning::no log for job $id"; : > "job-$id.log"; }
+            curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -o "job-$id.log" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" || { echo "::warning::no log for job $id"; : > "job-$id.log"; }
             NIGHTLY_CHECK="$check" scripts/nightly-issue.sh "release:$job" "job-$id.log" $DRY || code=1
           done < failed.tsv
           exit "${code:-0}"
