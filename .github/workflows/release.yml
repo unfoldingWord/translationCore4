@@ -35,7 +35,7 @@ env:
   # A tag run's builds name themselves by the tag less its `v`: About, the feedback report, the
   # installer names and the manifest. A preview tag builds from its minor's version, so
   # v4.2.0-preview2 builds from 4.2.0 and shows 4.2.0-preview2 (#1127). Empty on other runs.
-  TC4_BUILD_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+  TC4_BUILD_TAG: v4.1.0-preview2  # TEST ONLY (#1127 proof): a branch run as if tagged v4.1.0-preview2
 
 jobs:
   # INV-NO-UNTRANSLATED-STRING-SHIPS (rulings/2026-10-22-H10.md rule 2): a tag builds nothing while
