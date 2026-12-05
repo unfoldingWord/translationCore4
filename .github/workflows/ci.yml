@@ -392,7 +392,7 @@ jobs:
       - if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: touch nightly.log && scripts/nightly-issue.sh nightly-release nightly.log
+        run: touch nightly.log && scripts/nightly-issue.sh release:start nightly.log
 
   # The store and sync tests on macOS, nightly or on request: APFS ignores letter case, which
   # no Linux job sees (#964). The runner's bash is 3.2, which cannot run scripts/gates.sh, so

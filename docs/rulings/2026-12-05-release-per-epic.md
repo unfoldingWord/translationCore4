@@ -27,8 +27,9 @@
 
 These rules work inside `docs/rulings/2026-11-19-release-branches.md`, whose rules 1 to 8 stand.
 Rule 1 replaces one line of that ruling's "What follows from the rules" ("The version of a
-patch"): `main` is no longer set to the next minor's version when `release/X.Y` is cut. The
-owner did not want a build of `main` to name a version that has not been released.
+patch"), which was that session's reading and not one of the owner's rules: `main` is no longer
+set to the next minor's version when `release/X.Y` is cut. In the session of 2026-12-05 the
+owner was concerned that builds of `main` would name a version not yet released.
 
 ## Effect for translators
 

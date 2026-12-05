@@ -163,8 +163,8 @@ list is redone for it. -->
 
 ### Help in the app
 
-<!-- What Help may say about its own version is still the owner's open question Q31
-(`docs/TC4-DELTA-2026-10-19.md`); if it is answered for this release, link the answer. -->
+What Help may say about its own version is still the owner's open question Q31
+(`docs/TC4-DELTA-2026-10-19.md`); if it is answered for this release, link the answer.
 
 - [ ] `HELP_PIN` in `crates/tc-ui/tests/help_pages.rs` is translationCore-Suite-website's newest
       commit that changed the help.
@@ -184,8 +184,8 @@ list is redone for it. -->
 
 - [ ] `[workspace.package] version` in `Cargo.toml` equals the tag without its `v`, on the
       release's branch, before the tag is pushed (the tag's `translations` job refuses a tag
-      that differs, #966). About, the installer names and `BUILD-MANIFEST.json` all read it. A
-      patch sets it by a pull request to `release/<major>.<minor>`.
+      that differs, #966). About, the installer names and `BUILD-MANIFEST.json` all read it. It
+      is set by one pull request to `release/<major>.<minor>`, for an `X.Y.0` as for a patch.
 - [ ] The release notes draft names the previous version and the project format, so a
       translator who goes back knows which version to take and what it can open
       (`docs/RELEASE.md` "Rolling back").
@@ -194,7 +194,7 @@ list is redone for it. -->
       request that has no such line:
 
       ```
-      gh pr list -R unfoldingWord/translationCore4 --state merged --limit 1000 --search "merged:>=$(git log -1 --format=%cs v<previous>)" --json number,title,body --jq '.[] | (first((.body // "") | capture("(?m)^- \\*\\*Release note:\\*\\* *(?<n>.+)$").n) // null) as $n | select(($n // "") | test("^none\\.?$"; "i") | not) | "#\(.number) \($n // "(no Release note line) \(.title)")"'
+      gh pr list -R unfoldingWord/translationCore4 --base main --state merged --limit 1000 --search "merged:>=$(git log -1 --format=%cs v<previous>)" --json number,title,body --jq '.[] | (first((.body // "") | capture("(?m)^- \\*\\*Release note:\\*\\* *(?<n>.+)$").n) // null) as $n | select(($n // "") | test("^none\\.?\\s*$"; "i") | not) | "#\(.number) \($n // "(no Release note line) \(.title)")"'
       ```
 
       They say, in a translator's words, what this version gives them, the previous version,
@@ -308,5 +308,5 @@ release carry over unless an issue closed them (rule 5). -->
 the owner", not here. Standing ones:
 - The help pages are not also published on translationcore.com with the commit the app
   vendored: no document in this repository says they are.
-- A `-preview` tag builds from its minor's version (rule 4), so it goes on `release/X.Y` after
-  the cut. -->
+- A `-preview` tag goes on `release/X.Y` after the cut: it builds from its minor's version
+  (rule 4, #1127), which `main` does not carry (rule 1). -->
