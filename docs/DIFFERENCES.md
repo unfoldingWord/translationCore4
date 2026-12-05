@@ -24,6 +24,10 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
 
 ## Where the rebuild differs from tC4 4.0 on purpose
 
+- Bible Translate's verse editor stays open until Save or Cancel (#1061, Birch's answer in
+  #1060, 2026-11-18). Blur, Escape and idle preserve a draft without storing the verse; a reload
+  reopens its card. tC4 4.0 (`d25b7871:src/views/Draft.jsx`) saves and closes on blur.
+
 - Inside an open project, `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd+1`, `Cmd+2` and `Cmd+3` on macOS)
   switch between Understand, Translate and Check through the same navigation path as clicking the
   header tabs (honoring the editing lock and the Check unsaved-words prompt, returning to All

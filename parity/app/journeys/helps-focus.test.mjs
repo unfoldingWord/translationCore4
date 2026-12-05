@@ -132,13 +132,15 @@ browserTest('a_source_click_in_verse_mode_filters_the_helps_to_that_verse_unless
     await sourceVerse(page, '8').click();
     await notesOnlyAt(page, ['8'], 'a click on the source of verse 8 moves the filter to 8');
     // A press on the source while verse 4's card is open leaves the helps on the card's verse
-    // (owner, 2026-11-18). The press still leaves the card, which saves it, as any press does.
+    // (owner, 2026-11-18). The card stays open until Save or Cancel (#1061).
     await page.getByTitle('Edit this verse').nth(3).click();
     const box = page.getByLabel('Verse 4', { exact: true });
     await box.waitFor();
     await notesOnlyAt(page, ['4'], 'the open card filters the helps to verse 4');
     await box.fill(`${await box.inputValue()} revisado`);
     await sourceVerse(page, '5').click();
+    assert.equal(await box.count(), 1, 'an outside press keeps the card');
+    await page.getByRole('button', { name: 'Save verse' }).click();
     await box.waitFor({ state: 'detached' });
     await saved(page);
     await notesOnlyAt(page, ['4'], 'INV-HELPS-FOLLOW-THE-UNIT-CLICKED: a press on the source while verse 4\'s card is open leaves the helps on verse 4');
@@ -152,7 +154,7 @@ browserTest('a_source_click_in_verse_mode_filters_the_helps_to_that_verse_unless
 
 // #991's held save: verse 4's save waits while the source of verse 8 is clicked, and its landing
 // leaves the filter the click set.
-browserTest('a_source_click_keeps_the_helps_when_a_held_save_lands_after_it', async () => {
+browserTest('a_source_click_during_a_held_save_keeps_the_helps_on_the_open_card', async () => {
   await withApp(async ({ page, env }) => {
     await openTranslate(page);
     await page.getByRole('tab', { name: 'Verse', exact: true }).click();
@@ -162,13 +164,15 @@ browserTest('a_source_click_keeps_the_helps_when_a_held_save_lands_after_it', as
     await box.waitFor();
     await box.fill(`${await box.inputValue()} revisado`);
     await page.getByRole('button', { name: 'Save verse' }).click();
-    await box.waitFor({ state: 'detached' });
     await until('saving', async () => (await indicator(page).getAttribute('data-state')) === 'saving', 5_000);
     await sourceVerse(page, '8').click();
-    await notesOnlyAt(page, ['8'], 'a click on the source of verse 8 while verse 4 saves filters the helps to 8');
+    await notesOnlyAt(page, ['4'], 'a click on verse 8 while verse 4 saves keeps the open card filter');
     await env.call('test/release', { request: newRequestId(), at: 'save' });
     await saved(page);
-    await notesOnlyAt(page, ['8'], 'the helps stay on verse 8, clicked in the source, after verse 4\'s save lands');
+    await box.waitFor({ state: 'detached' });
+    await notesOnlyAt(page, ['4'], 'the helps stay on verse 4 after Save');
+    await sourceVerse(page, '8').click();
+    await notesOnlyAt(page, ['8'], 'after Save a source click moves the filter');
     await shot(page, '7e-translate-source-click-after-a-held-save');
   }, SCENARIO);
 });

@@ -34,6 +34,98 @@ use crate::ds::{
 };
 use crate::i18n::{keys, t};
 
+pub(super) struct ExplicitCard {
+    pub save: Callback<()>,
+    pub cancel: Callback<web_sys::MouseEvent>,
+    pub saving: Memo<bool>,
+    pub cancel_state: RwSignal<CancelState>,
+}
+
+/// Verse and section cards close only after their explicit save or durable discard.
+pub(super) fn explicit_card(
+    saves: &crate::app::web::Saves,
+    key: &BufferKey,
+    close: Callback<()>,
+) -> ExplicitCard {
+    let requested = RwSignal::new(false);
+    let cancel_state = RwSignal::new(CancelState::Idle);
+    let changes = saves.changes();
+    let saving = {
+        let (saves, key) = (
+            SendWrapper::new(saves.clone()),
+            SendWrapper::new(key.clone()),
+        );
+        let changes = changes.clone();
+        Memo::new(move |_| {
+            changes.get();
+            matches!(saves.state(&key), Some(FieldSave::Saving { .. }))
+                || cancel_state.with(|state| matches!(state, CancelState::Pending))
+        })
+    };
+    // The card closes when its save has stored the text; a failure or a hold keeps it open
+    // with the text, and the indicator offers Retry.
+    {
+        let (saves, key) = (
+            SendWrapper::new(saves.clone()),
+            SendWrapper::new(key.clone()),
+        );
+        let changes = changes.clone();
+        Effect::new(move |_| {
+            changes.get();
+            if requested.get()
+                && !matches!(
+                    saves.state(&key),
+                    Some(
+                        FieldSave::Dirty { .. }
+                            | FieldSave::Saving { .. }
+                            | FieldSave::Failed(_)
+                            | FieldSave::Held(_)
+                    )
+                )
+            {
+                close.run(());
+            }
+        });
+    }
+
+    let save = {
+        let (saves, key) = (
+            SendWrapper::new(saves.clone()),
+            SendWrapper::new(key.clone()),
+        );
+        Callback::new(move |()| {
+            requested.set(true);
+            saves.save(&key);
+        })
+    };
+    let cancel = {
+        let (saves, key) = (
+            SendWrapper::new(saves.clone()),
+            SendWrapper::new(key.clone()),
+        );
+        Callback::new(move |_| {
+            if cancel_state.with_untracked(|state| matches!(state, CancelState::Pending)) {
+                return;
+            }
+            cancel_state.set(CancelState::Pending);
+            let (saves, key) = (saves.clone(), key.clone());
+            wasm_bindgen_futures::spawn_local(async move {
+                match saves.discard_confirmed(&key).await {
+                    Ok(true) => close.run(()),
+                    Ok(false) => cancel_state.set(CancelState::Idle),
+                    Err(error) => cancel_state.set(CancelState::Error(error)),
+                }
+            });
+        })
+    };
+    ExplicitCard {
+        save,
+        cancel,
+        saving,
+        cancel_state,
+    }
+}
+
 /// tC4's `SUP`: a verse number.
 fn sup() -> String {
     crate::css! {
@@ -139,47 +231,16 @@ pub fn SectionEditor(
     let empties = Memo::new(move |_| buffer.with(SectionBuffer::is_empty));
     let mode = RwSignal::new(Mode::Type);
     let asking = RwSignal::new(false);
-    let requested = RwSignal::new(false);
-    let cancel_state = RwSignal::new(CancelState::Idle);
-    let changes = saves.changes();
-    let saving = {
-        let (saves, key) = (
-            SendWrapper::new(saves.clone()),
-            SendWrapper::new(key.clone()),
-        );
-        let changes = changes.clone();
-        Memo::new(move |_| {
-            changes.get();
-            matches!(saves.state(&key), Some(FieldSave::Saving { .. }))
-                || cancel_state.with(|state| matches!(state, CancelState::Pending))
-        })
-    };
-    // The card closes when its save has stored the text; a failure or a hold keeps it open
-    // with the text, and the indicator offers Retry.
-    {
-        let (saves, key) = (
-            SendWrapper::new(saves.clone()),
-            SendWrapper::new(key.clone()),
-        );
+    let close = {
         let actions = actions.clone();
-        let changes = changes.clone();
-        Effect::new(move |_| {
-            changes.get();
-            if requested.get()
-                && !matches!(
-                    saves.state(&key),
-                    Some(
-                        FieldSave::Dirty { .. }
-                            | FieldSave::Saving { .. }
-                            | FieldSave::Failed(_)
-                            | FieldSave::Held(_)
-                    )
-                )
-            {
-                actions.close_section();
-            }
-        });
-    }
+        Callback::new(move |()| actions.close_section())
+    };
+    let ExplicitCard {
+        save: request_save,
+        cancel,
+        saving,
+        cancel_state,
+    } = explicit_card(&saves, &key, close);
     {
         let saves = SendWrapper::new(saves.clone());
         let key = SendWrapper::new(key.clone());
@@ -234,19 +295,11 @@ pub fn SectionEditor(
             mode.set(to);
         }
     };
-    let save = {
-        let (saves, key) = (
-            SendWrapper::new(saves.clone()),
-            SendWrapper::new(key.clone()),
-        );
-        move || {
-            asking.set(false);
-            requested.set(true);
-            saves.save(&key);
-        }
+    let save = move || {
+        asking.set(false);
+        request_save.run(());
     };
     let on_save = {
-        let save = save.clone();
         Callback::new(move |_| {
             if !can_save(empties.get_untracked(), any_drafted) {
                 return;
@@ -256,27 +309,6 @@ pub fn SectionEditor(
             } else {
                 save();
             }
-        })
-    };
-    let cancel = {
-        let (saves, key) = (
-            SendWrapper::new(saves.clone()),
-            SendWrapper::new(key.clone()),
-        );
-        let actions = actions.clone();
-        Callback::new(move |_| {
-            if cancel_state.with_untracked(|state| matches!(state, CancelState::Pending)) {
-                return;
-            }
-            cancel_state.set(CancelState::Pending);
-            let (saves, key, actions) = (saves.clone(), key.clone(), actions.clone());
-            wasm_bindgen_futures::spawn_local(async move {
-                match saves.discard_confirmed(&key).await {
-                    Ok(true) => actions.close_section(),
-                    Ok(false) => cancel_state.set(CancelState::Idle),
-                    Err(error) => cancel_state.set(CancelState::Error(error)),
-                }
-            });
         })
     };
 
@@ -374,13 +406,8 @@ pub fn SectionEditor(
     };
 
     let question = {
-        let save = save.clone();
         let span = span.clone();
-        move || {
-            asking
-                .get()
-                .then(|| empty_question(&span, asking, save.clone()))
-        }
+        move || asking.get().then(|| empty_question(&span, asking, save))
     };
     let card = editing_card(
         header,
