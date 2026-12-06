@@ -64,7 +64,7 @@ fn tc4_serve_answers_hello_with_real_state() {
     let mut first = start(&dirs);
     let before = hello(&first);
     assert_eq!(before["api"], 1);
-    assert_eq!(before["build"]["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(before["build"]["version"], tc_api::app::BUILD_VERSION);
     assert_eq!(before["internet"], false);
     assert_eq!(before["prefs"]["appLocale"], "en");
     assert_eq!(before["sessions"], json!([]));
