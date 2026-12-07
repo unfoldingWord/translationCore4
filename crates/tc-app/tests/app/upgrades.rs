@@ -1592,8 +1592,8 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
         titus_sources
             .panes
             .iter()
-            .all(|p| p.dir == tc_api::shown::Direction::Ltr),
-        "#1137: a fallback book reads in the direction of the English text it shows"
+            .all(|p| p.dir == tc_api::shown::Direction::Ltr && p.lang.as_deref() == Some("en")),
+        "#1137: a fallback book reads in the direction and language of the English text it shows"
     );
     for pane in &titus_sources.panes {
         assert!(

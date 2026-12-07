@@ -2121,6 +2121,7 @@ impl Example for SourcesView {
                     title: Some("unfoldingWord® Literal Text".into()),
                     version: Some("v91".into()),
                     dir: Direction::Ltr,
+                    lang: Some("en".into()),
                     text: PaneText::Ready(PaneChapter {
                         sections: vec![1, 4],
                         verses: vec![PaneVerse {
@@ -2148,6 +2149,7 @@ impl Example for SourcesView {
                     title: None,
                     version: Some("v88".into()),
                     dir: Direction::Ltr,
+                    lang: None,
                     text: PaneText::NotInstalled,
                 },
                 SourcePane {
@@ -2156,6 +2158,7 @@ impl Example for SourcesView {
                     title: Some("Texto Puente Literal".into()),
                     version: None,
                     dir: Direction::Rtl,
+                    lang: Some("ar".into()),
                     text: PaneText::Error {
                         reason: "the book could not be read".into(),
                     },
@@ -2167,6 +2170,7 @@ impl Example for SourcesView {
                 title: None,
                 version: Some("v0.34".into()),
                 dir: Direction::Ltr,
+                lang: Some("el".into()),
                 text: PaneText::Missing,
             }),
             // A project in another numbering: `rsc` Jonah 2 holds `eng` 1:17 and 2:1-10.
@@ -2497,6 +2501,8 @@ impl Example for AlignerView {
             original: "Παῦλος δοῦλος Θεοῦ".into(),
             gateway: Some(GatewayLens {
                 text: "Paul, a servant of God".into(),
+                dir: Direction::Ltr,
+                lang: Some("en".into()),
             }),
             gateway_pane: Some("ult".into()),
             gateway_abbreviation: Some("ULT".into()),

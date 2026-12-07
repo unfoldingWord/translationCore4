@@ -157,7 +157,10 @@ pub struct SourcePane {
     /// The pinned version, `v91` (Translate's caption "· v91 · pinned"); none when the pin
     /// names no version.
     pub version: Option<String>,
+    /// The direction of the text that loaded: its metadata's, else its package's (#1137).
     pub dir: Direction,
+    /// The language tag of the text that loaded (`ar`), when it is known: the text's `lang`.
+    pub lang: Option<String>,
     pub text: PaneText,
 }
 

@@ -124,6 +124,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   (#1075, DIFFERENCES). The heading, the book rail and each verse's reference name the book in
   the interface language, with Western digits (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and
   `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check (#569, DIFFERENCES).
+  A gateway Bible in the source column reads in its own direction and language, in its script's
+  face (Amiri for Arabic), where tC4 sets every gateway Bible left to right in Charis (#1137,
+  DIFFERENCES).
 
 ### J3 Get pinned resources
 
@@ -185,7 +188,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   quotation marks (#1075, `docs/DIFFERENCES.md`). "← All checking tools" is a bordered button,
   and the Check tab inside Align saves the verse's links and returns to the tools list (#854,
   `docs/DIFFERENCES.md`). A verse's reference names the book in the interface language (#1043,
-  `docs/DIFFERENCES.md`).
+  `docs/DIFFERENCES.md`). The gateway lens's verse and the gateway words over its cards read in
+  the literal Bible's direction and language, in its script's face, where tC4 sets them left to
+  right in Charis (#1137, `docs/DIFFERENCES.md`).
 
 ### J6 Edit a checked verse
 
@@ -321,7 +326,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   A note card's phrase has the interface language's quotation marks, at its two ends whichever
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
   interface language (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch
-  between Understand, Translate and Check (#569, DIFFERENCES).
+  between Understand, Translate and Check (#569, DIFFERENCES). The passage reads in its Bible's
+  own direction and language, in its script's face (Amiri for Arabic), where tC4 sets it left to
+  right in Charis (#1137, DIFFERENCES).
 
 ### J17 Open a shared project on another computer
 

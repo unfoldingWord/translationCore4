@@ -44,7 +44,7 @@ use crate::app::translate::{
     editing_verse, range_span, sections, shown_words, source_place, source_unit, target_paragraphs,
 };
 use crate::app::understand::{
-    HelpFocus, UnitMode, bible_long_name, bible_name, literal_pane, shown_source_tab,
+    HelpFocus, TextLook, UnitMode, bible_long_name, bible_name, literal_pane, shown_source_tab,
 };
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
@@ -297,12 +297,13 @@ fn chapter_view(
                 .map(|pane| pane.text.clone())
         })
     });
-    let pane_dir = Memo::new(move |_| {
+    let pane_look = Memo::new(move |_| {
         let id = chosen.get();
         panes.with(|p| {
             p.as_ref()
                 .and_then(|v| id.as_deref().and_then(|id| chosen_pane(v, id)))
-                .map_or(TextDir::Ltr, |pane| pane.dir)
+                .map(TextLook::of_pane)
+                .unwrap_or_default()
         })
     });
     let frame = Memo::new(move |_| {
@@ -468,7 +469,7 @@ fn chapter_view(
                                     _ => SourcePlace::Same,
                                 });
                                 pane_text.with(|text| {
-                                    source_cell(book_id, &pane, pane_dir.get(), text.as_ref(), &keys, &label, &place, pane_focus, pick)
+                                    source_cell(book_id, &pane, &pane_look.get(), text.as_ref(), &keys, &label, &place, pane_focus, pick)
                                 })
                             }
                         };
@@ -772,7 +773,7 @@ fn target_head(
 fn source_cell(
     book: BookId,
     pane: &str,
-    dir: TextDir,
+    look: &TextLook,
     text: Option<&PaneText>,
     keys: &[String],
     label: &str,
@@ -831,7 +832,7 @@ fn source_cell(
         }
         .into_any(),
         Some(PaneText::Ready(chapter)) => {
-            source_paragraphs(book, pane, dir, chapter, keys, number.as_deref(), focus, pick)
+            source_paragraphs(book, pane, look, chapter, keys, number.as_deref(), focus, pick)
         }
         None => ().into_any(),
     };
@@ -845,7 +846,7 @@ fn source_cell(
 fn source_paragraphs(
     book: BookId,
     pane: &str,
-    dir: TextDir,
+    look: &TextLook,
     chapter: &PaneChapter,
     keys: &[String],
     number: Option<&str>,
@@ -855,22 +856,24 @@ fn source_paragraphs(
     let number = number.map(str::to_owned);
     let orig = pane == "orig";
     let ot = book.testament() == Testament::Old;
-    let (lang, family) = match (orig, ot) {
-        (true, true) => (Some("hbo"), "var(--font-hebrew)"),
-        (true, false) => (Some("el"), "var(--font-greek)"),
-        _ => (None, "var(--font-scripture)"),
+    // The original keeps tC4's faces; a gateway Bible is set in its script's (#1137).
+    let face = match (orig, ot) {
+        (true, true) => crate::css! { "font-family": "var(--font-hebrew)" },
+        (true, false) => crate::css! { "font-family": "var(--font-greek)" },
+        _ => look.face(),
     };
-    let dir = crate::app::print::dir_attr(dir);
-    let style = crate::css! {
+    let lang = look.lang.clone();
+    let dir = look.dir_attr();
+    let mut style = crate::css! {
         "direction": dir,
         "text-align": "start",
-        "font-family": family,
         "font-size": "var(--fs-verse-lg)",
         "line-height": "var(--lh-verse-lg)",
         "color": "var(--text-scripture)",
         "margin": "0 0 10px",
-    }
-    .to_style();
+    };
+    style.extend(&face);
+    let style = style.to_style();
     let waiting = crate::css! {
         "font-size": "var(--fs-ui-sm)",
         "color": "var(--uw-haze)",
@@ -915,7 +918,7 @@ fn source_paragraphs(
                 })
                 .collect_view();
             let on_click = move |e: web_sys::MouseEvent| pick.run(clicked_verse(&e));
-            view! { <p data-testid="draft-source-text" dir=dir lang=lang style=style.clone() on:click=on_click>{body}</p> }
+            view! { <p data-testid="draft-source-text" dir=dir lang=lang.clone() style=style.clone() on:click=on_click>{body}</p> }
         })
         .collect_view()
         .into_any()
