@@ -202,6 +202,14 @@ fn chapter_view(
                 })
         })
     });
+    let pane_dir = Memo::new(move |_| {
+        let id = chosen.get();
+        panes.with(|p| {
+            p.as_ref()
+                .and_then(|v| v.panes.iter().find(|pane| Some(&pane.id) == id.as_ref()))
+                .map_or(TextDir::Ltr, |pane| pane.dir)
+        })
+    });
     // tC4's `crossFrame`: the project numbers its verses otherwise, or its numbering is not
     // known (#118).
     let cross_frame = Memo::new(move |_| {
@@ -380,6 +388,7 @@ fn chapter_view(
         let (s, at) = (s.clone(), open.at.clone());
         move || {
             let pane = chosen.get().unwrap_or_default();
+            let dir = pane_dir.get();
             chapter_text.with(|text| {
                 text.as_ref().map(|text| {
                     all.with(|units| {
@@ -392,6 +401,7 @@ fn chapter_view(
                                     unit,
                                     text,
                                     &pane,
+                                    dir,
                                     focus,
                                     focused_key,
                                     active_key,
@@ -664,6 +674,7 @@ fn understand_unit(
     unit: &Unit,
     text: &PaneChapter,
     pane: &str,
+    dir: TextDir,
     focus: Memo<Option<HelpFocus>>,
     focused_key: Memo<Option<String>>,
     active_key: RwSignal<Option<String>>,
@@ -754,7 +765,7 @@ fn understand_unit(
         .into_iter()
         .map(|(verses, level)| {
             let mut p = crate::css! {
-                "direction": "ltr",
+                "direction": crate::app::print::dir_attr(dir),
                 "text-align": "start",
                 "font-family": "var(--font-scripture)",
                 "font-size": "var(--fs-verse-lg)",

@@ -63,6 +63,8 @@ struct LoadedPane {
     abbreviation: Option<String>,
     /// The full name in that metadata (`Texto Puente Literal`).
     title: Option<String>,
+    /// The direction of the text that loaded.
+    dir: Direction,
     text: LoadedText,
 }
 
@@ -404,6 +406,7 @@ fn load(
                 id,
                 version,
                 abbreviation: identity.as_ref().and_then(|i| i.abbreviation.clone()),
+                dir: identity.as_ref().map_or(Direction::Ltr, text_dir),
                 title: identity.and_then(|i| i.title),
                 text: status.map_or(LoadedText::Missing, text_state),
             }
@@ -422,6 +425,11 @@ fn load(
             // The Greek and Hebrew tabs keep their own names.
             abbreviation: None,
             title: None,
+            // The Hebrew Bible reads right to left (tC4's `SourceCell`).
+            dir: match book.testament() {
+                tc_core::Testament::Old => Direction::Rtl,
+                tc_core::Testament::New => Direction::Ltr,
+            },
             text: text_state(status),
         });
     // The tab is named after the text that loaded: a book the package's simplified Bible lacks
@@ -468,6 +476,21 @@ fn load(
 /// labels show in place of GLT or GST (#1045), and its full name. Read with the book, from the
 /// install the text came from, so a book that fell back to English is named after the English
 /// text.
+/// A text's direction: its metadata's, else the gateway registry's for its language (an RC
+/// manifest may leave it out), else left to right.
+fn text_dir(identity: &ResourceIdentity) -> Direction {
+    use tc_helps::metadata::ScriptDirection;
+    use tc_resources::gateways::{Direction as GatewayDir, GATEWAYS};
+    match identity.direction {
+        Some(ScriptDirection::Rtl) => Direction::Rtl,
+        Some(ScriptDirection::Ltr) => Direction::Ltr,
+        None => match GATEWAYS.iter().find(|g| g.language == identity.language) {
+            Some(g) if g.direction == GatewayDir::Rtl => Direction::Rtl,
+            _ => Direction::Ltr,
+        },
+    }
+}
+
 fn loaded_identity(store: &ResourceStore, status: Option<&TextStatus>) -> Option<ResourceIdentity> {
     let Some(TextStatus::Loaded { pin, .. }) = status else {
         return None;
@@ -862,12 +885,12 @@ impl Handle<Sources> for App {
         let session = self.read(&req.at)?;
         let loaded = self.loaded_book(&session, req.book).await?;
         let frame = loaded.frame(&session.read(), req.chapter);
-        let pane_view = |pane: &LoadedPane, dir: Direction| SourcePane {
+        let pane_view = |pane: &LoadedPane| SourcePane {
             id: pane.id.clone(),
             abbreviation: pane.abbreviation.clone(),
             title: pane.title.clone(),
             version: pane.version.clone(),
-            dir,
+            dir: pane.dir,
             text: match &pane.text {
                 LoadedText::Ready(book) => PaneText::Ready(match &frame {
                     SourceFrame::Same => book
@@ -885,20 +908,8 @@ impl Handle<Sources> for App {
                 },
             },
         };
-        let panes = loaded
-            .panes
-            .iter()
-            .map(|pane| pane_view(pane, Direction::Ltr))
-            .collect();
-        // The Hebrew Bible reads right to left (tC4's `SourceCell`).
-        let original_dir = match req.book.testament() {
-            tc_core::Testament::Old => Direction::Rtl,
-            tc_core::Testament::New => Direction::Ltr,
-        };
-        let original = loaded
-            .original
-            .as_ref()
-            .map(|pane| pane_view(pane, original_dir));
+        let panes = loaded.panes.iter().map(pane_view).collect();
+        let original = loaded.original.as_ref().map(pane_view);
         Ok(SourcesView {
             panes,
             original,

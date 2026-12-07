@@ -297,6 +297,14 @@ fn chapter_view(
                 .map(|pane| pane.text.clone())
         })
     });
+    let pane_dir = Memo::new(move |_| {
+        let id = chosen.get();
+        panes.with(|p| {
+            p.as_ref()
+                .and_then(|v| id.as_deref().and_then(|id| chosen_pane(v, id)))
+                .map_or(TextDir::Ltr, |pane| pane.dir)
+        })
+    });
     let frame = Memo::new(move |_| {
         panes.with(|p| p.as_ref().map_or(SourceFrame::Same, |v| v.frame.clone()))
     });
@@ -460,7 +468,7 @@ fn chapter_view(
                                     _ => SourcePlace::Same,
                                 });
                                 pane_text.with(|text| {
-                                    source_cell(book_id, &pane, text.as_ref(), &keys, &label, &place, pane_focus, pick)
+                                    source_cell(book_id, &pane, pane_dir.get(), text.as_ref(), &keys, &label, &place, pane_focus, pick)
                                 })
                             }
                         };
@@ -764,6 +772,7 @@ fn target_head(
 fn source_cell(
     book: BookId,
     pane: &str,
+    dir: TextDir,
     text: Option<&PaneText>,
     keys: &[String],
     label: &str,
@@ -822,16 +831,21 @@ fn source_cell(
         }
         .into_any(),
         Some(PaneText::Ready(chapter)) => {
-            source_paragraphs(book, pane, chapter, keys, number.as_deref(), focus, pick)
+            source_paragraphs(book, pane, dir, chapter, keys, number.as_deref(), focus, pick)
         }
         None => ().into_any(),
     };
     view! { <div style=style.to_style()>{overline}{body}</div> }.into_any()
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a view's inputs: the state, handles and signals it reads"
+)]
 fn source_paragraphs(
     book: BookId,
     pane: &str,
+    dir: TextDir,
     chapter: &PaneChapter,
     keys: &[String],
     number: Option<&str>,
@@ -841,13 +855,14 @@ fn source_paragraphs(
     let number = number.map(str::to_owned);
     let orig = pane == "orig";
     let ot = book.testament() == Testament::Old;
-    let (dir, lang, family) = match (orig, ot) {
-        (true, true) => (Some("rtl"), Some("hbo"), "var(--font-hebrew)"),
-        (true, false) => (Some("ltr"), Some("el"), "var(--font-greek)"),
-        _ => (None, None, "var(--font-scripture)"),
+    let (lang, family) = match (orig, ot) {
+        (true, true) => (Some("hbo"), "var(--font-hebrew)"),
+        (true, false) => (Some("el"), "var(--font-greek)"),
+        _ => (None, "var(--font-scripture)"),
     };
+    let dir = crate::app::print::dir_attr(dir);
     let style = crate::css! {
-        "direction": dir.unwrap_or("ltr"),
+        "direction": dir,
         "text-align": "start",
         "font-family": family,
         "font-size": "var(--fs-verse-lg)",

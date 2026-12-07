@@ -1588,6 +1588,13 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
         Some("ULT"),
         "#1045: a fallback book is named after the English text it shows"
     );
+    assert!(
+        titus_sources
+            .panes
+            .iter()
+            .all(|p| p.dir == tc_api::shown::Direction::Ltr),
+        "#1137: a fallback book reads in the direction of the English text it shows"
+    );
     for pane in &titus_sources.panes {
         assert!(
             matches!(pane.text, tc_api::editor::PaneText::Ready(_)),

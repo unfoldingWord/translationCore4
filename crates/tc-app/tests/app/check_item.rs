@@ -366,6 +366,53 @@ fn indonesian_named(abbreviation: Option<&str>) -> ScenarioState {
     ScenarioState::from_files(files).unwrap()
 }
 
+/// The Indonesian state with the literal Bible's `languages` entry replaced by `language`.
+fn indonesian_in(language: serde_json::Value) -> ScenarioState {
+    let mut files = indonesian(Gst::Installed).files().clone();
+    let path = "repos/_local_/_sideloaded_/id_glt/metadata.json";
+    let mut metadata: serde_json::Value = serde_json::from_slice(&files[path]).unwrap();
+    metadata["languages"] = serde_json::json!([language]);
+    files.insert(
+        path.to_owned(),
+        serde_json::to_vec_pretty(&metadata).unwrap(),
+    );
+    ScenarioState::from_files(files).unwrap()
+}
+
+/// #1137 (J2, J3): a gateway Bible pane reads in its own direction: the one its metadata
+/// states, else the gateway registry's for its language. (A book the pane lacks shows the
+/// English Bible, read from the English metadata: `upgrades.rs` holds that case.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_gateway_bible_pane_reads_in_its_own_direction() {
+    use tc_api::shown::Direction;
+    let stated = serde_json::json!({ "tag": "id", "scriptDirection": "rtl" });
+    let registry = serde_json::json!({ "tag": "ar" });
+    let unstated_ltr = serde_json::json!({ "tag": "id" });
+    for (language, expected) in [
+        (stated, Direction::Rtl),
+        (registry, Direction::Rtl),
+        (unstated_ltr, Direction::Ltr),
+    ] {
+        let (_dir, t) = start_over(&indonesian_in(language.clone())).await;
+        let at = opened(&t.app).await.session.at;
+        let sources = ok(
+            &t.app,
+            &tc_api::editor::Sources {
+                at,
+                book: BookId::Titus,
+                chapter: 1,
+            },
+        )
+        .await;
+        let panes: Vec<_> = sources
+            .panes
+            .iter()
+            .map(|p| (p.id.as_str(), p.dir))
+            .collect();
+        assert_eq!(panes, [("glt", expected)], "{language}");
+    }
+}
+
 /// #1045 (J2, J4, J5): a source Bible is named by the abbreviation in its metadata wherever the
 /// app showed GLT or GST: Translate's pane, the Check cards, the helps' simplified tab and
 /// Align. The pane keeps its id (`glt`). A Bible whose metadata gives none has none, and each

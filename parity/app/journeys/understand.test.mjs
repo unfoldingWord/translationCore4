@@ -341,6 +341,28 @@ browserTest('arabic_helps_panes_are_rtl_in_an_english_interface', async () => {
   }, { scenario: 'en-pins' });
 });
 
+// #1137: a gateway Bible that reads right to left reads so in Understand's passage and in
+// Translate's source column, in an English interface. The sample's Bible is English, so the
+// reply is the server's for a pane whose text is Arabic.
+browserTest('an_arabic_bible_pane_reads_right_to_left_in_understand_and_translate', async () => {
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      for (const pane of reply.value.panes) pane.dir = 'rtl';
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await openTitus(page);
+    const direction = (locator) => locator.evaluate((el) => getComputedStyle(el).direction);
+    assert.equal(await direction(page.getByTestId('understand-unit-s1').locator('p').first()), 'rtl', 'Understand');
+    await page.getByTestId('mode-switch').getByRole('tab', { name: 'Translate' }).click();
+    const source = page.getByTestId('draft-source-text').first();
+    await source.waitFor();
+    assert.equal(await direction(source), 'rtl', 'Translate');
+    assert.equal(await direction(page.getByTestId('draft-target-text').first()), 'ltr', 'the translation keeps its own');
+    assert.equal(await page.evaluate(() => document.documentElement.dir || 'ltr'), 'ltr', 'the interface stays English');
+  }, { scenario: 'en-pins' });
+});
+
 // tC4 #836: an English question under an Arabic set keeps its own direction; the pane's
 // direction lays the cards out, each text reads as it is written.
 browserTest('an_english_question_under_an_arabic_set_reads_left_to_right', async () => {
