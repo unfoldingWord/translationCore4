@@ -160,7 +160,7 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   the tools list through the same close path (#854, `docs/DIFFERENCES.md`). Bookmark and
   Comment sit as icon controls in the Your translation header with the saved-comment preview and
   editor at the card's bottom, one split action bar holds decisions and History opposite
-  Previous and Next, and "Edit in Draft" beside the check's place replaces the rail's "← Back
+  Previous and Next, and "Edit in Translate" beside the check's place replaces the rail's "← Back
   to translating" footer (`docs/DIFFERENCES.md`). The tool picker
   and a check's header name the book in the interface language (#1043, `docs/DIFFERENCES.md`).
   `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check
