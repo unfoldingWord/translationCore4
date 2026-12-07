@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { browserTest, openMenu, rebuildCatalog, until, withApp } from './kit.mjs';
+import { browserTest, openMenu, rebuildCatalog, sleep, trigger, until, withApp } from './kit.mjs';
 
 const en = rebuildCatalog('en');
 const OWNER = 'unfoldingWord';
@@ -107,6 +107,36 @@ browserTest('the check asks first, and Not now sends nothing to GitHub', async (
     assert.deepEqual(await githubRequests(env.door43), [], 'Not now sends nothing');
     assert.deepEqual(filesIn(updatesDir(env)), [], 'nothing was downloaded');
     assert.equal(await page.evaluate(() => window.__tcInstall), undefined);
+  }, opts);
+});
+
+browserTest('a check closed while GitHub is slow asks nothing again when the internet goes off under it', async () => {
+  await withApp(async ({ page, env }) => {
+    const { next } = await versions(env);
+    await publish(env, next);
+    await env.door43.clear();
+    const listing = `/github/repos/${OWNER}/${REPO_NAME}/releases`;
+    await env.door43.fault({ method: 'GET', path: listing, times: 1, fault: { type: 'hold' } });
+    await openRow(page);
+    await answer(page, true);
+    await until('GitHub holds the listing', async () => (await env.door43.held()) === 1);
+    await page.getByTestId('app-update-not-now').click();
+    await dialog(page).waitFor({ state: 'detached' });
+    // The switch goes off before GitHub's answer arrives: tc4 reads it as NeedsInternet.
+    await openMenu(page);
+    await page.getByTestId('account-internet').click();
+    await until('off', async () => (await trigger(page).getAttribute('data-internet')) === 'off');
+    await page.keyboard.press('Escape');
+    await env.door43.release();
+    await until('the server is quiet', async () => !(await env.call('test/quiet', {})).busy);
+    await sleep(500);
+    assert.equal(await page.getByTestId('net-ask').count(), 0, 'the closed check asks nothing again');
+    assert.equal(await dialog(page).count(), 0, 'the dialog stays closed');
+    assert.deepEqual(
+      (await githubRequests(env.door43)).map((r) => r.path),
+      [listing],
+      'the closed check sends nothing more',
+    );
   }, opts);
 });
 
