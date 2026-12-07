@@ -97,7 +97,7 @@ fn dialog(flow: &ArcRwSignal<AppUpdateFlow>, question: Memo<bool>, actions: &Act
         let actions = actions.clone();
         Arc::new(move || {
             let actions = actions.clone();
-            (move || body(&stage.get(), progress, question, &actions)).into_any()
+            (move || body(&stage.get(), progress, question, &actions, can_install)).into_any()
         })
     };
     let footer: ChildrenFn = {
@@ -182,18 +182,39 @@ fn offer_body(running: &ReleaseVersion, offer: &AppUpdateOffer, actions: &Action
             {line("app-update-available", available)}
             {preview}
             {line("app-update-keeps-work", t(keys::app_update::KEEPS_WORK, &[]))}
-            <div>
-                <Button
-                    variant=ButtonVariant::Ghost
-                    attrs=Attrs::from([("data-testid", "app-update-notes")])
-                    on_click=Callback::new(move |_| actions.app_update_notes(notes.clone()))
-                >
-                    {move || t(keys::app_update::NOTES, &[])}
-                </Button>
-            </div>
+            {link(
+                "app-update-notes",
+                keys::app_update::NOTES,
+                move || actions.app_update_notes(notes.clone()),
+            )}
         </div>
     }
     .into_any()
+}
+
+/// A link under the body's text: "Read what is new", "Open the download page".
+fn link(testid: &'static str, label: Key, run: impl Fn() + Send + Sync + 'static) -> AnyView {
+    view! {
+        <div>
+            <Button
+                variant=ButtonVariant::Ghost
+                attrs=Attrs::from([("data-testid", testid)])
+                on_click=Callback::new(move |_| run())
+            >
+                {move || t(label, &[])}
+            </Button>
+        </div>
+    }
+    .into_any()
+}
+
+fn page_link(actions: &Actions) -> AnyView {
+    let actions = actions.clone();
+    link(
+        "app-update-download-page",
+        keys::app_update::DOWNLOAD_PAGE,
+        move || actions.app_update_download_page(),
+    )
 }
 
 fn ready_line(ready: &ReadyUpdate) -> AnyView {
@@ -242,7 +263,11 @@ fn body(
     progress: Memo<Option<(u64, Option<u64>)>>,
     question: Memo<bool>,
     actions: &Actions,
+    can_install: bool,
 ) -> AnyView {
+    // With the shell these failures already fill the footer with two buttons; a third one
+    // does not fit the dialog's width, so the download page is a link under the message.
+    let page = || can_install.then(|| page_link(actions));
     match flow {
         AppUpdateFlow::Closed => ().into_any(),
         // Opening reads only this run's status; Checking waits for the internet question
@@ -258,9 +283,12 @@ fn body(
             said(keys::app_update::CURRENT, running),
         ),
         AppUpdateFlow::Offer { running, offer } => offer_body(running, offer, actions),
-        AppUpdateFlow::CheckFailed { message } | AppUpdateFlow::DownloadFailed { message, .. } => {
-            failure(message.clone(), None)
+        AppUpdateFlow::CheckFailed { message } => failure(message.clone(), None),
+        AppUpdateFlow::DownloadFailed { message, .. } => view! {
+            {failure(message.clone(), None)}
+            {page()}
         }
+        .into_any(),
         AppUpdateFlow::Downloading { version, .. } | AppUpdateFlow::Cancelling { version, .. } => {
             view! {
                 {line("app-update-downloading", said(keys::app_update::DOWNLOADING, version))}
@@ -278,6 +306,7 @@ fn body(
         AppUpdateFlow::InstallRefused { ready, why } => view! {
             {ready_line(ready)}
             {failure(t(why.key(), &[]), Some(refusal_name(*why)))}
+            {(*why == InstallRefusal::Failed).then(page).flatten()}
         }
         .into_any(),
         AppUpdateFlow::Saved { ready, file } => {
@@ -392,7 +421,6 @@ fn buttons(flow: &AppUpdateFlow, actions: &Actions, can_install: bool) -> AnyVie
         }
         .into_any(),
         AppUpdateFlow::DownloadFailed { .. } => view! {
-            {page()}
             {close("app-update-close", keys::app_update::CLOSE)}
             {download("app-update-download", keys::app_update::INSTALL)}
         }
@@ -427,14 +455,10 @@ fn buttons(flow: &AppUpdateFlow, actions: &Actions, can_install: bool) -> AnyVie
             {download("app-update-download-again", keys::app_update::DOWNLOAD_AGAIN)}
         }
         .into_any(),
-        AppUpdateFlow::InstallRefused { ready, why } => {
-            let page = (*why == InstallRefusal::Failed).then(page);
-            view! {
-                {page}
-                {close("app-update-not-now", keys::app_update::NOT_NOW)}
-                {install(ready, false)}
-            }
-            .into_any()
+        AppUpdateFlow::InstallRefused { ready, .. } => view! {
+            {close("app-update-not-now", keys::app_update::NOT_NOW)}
+            {install(ready, false)}
         }
+        .into_any(),
     }
 }

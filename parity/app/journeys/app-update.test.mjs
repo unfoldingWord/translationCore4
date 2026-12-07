@@ -253,6 +253,18 @@ browserTest('a download whose digest does not match is refused and leaves no fil
     assert.equal(await stateOf(page), 'downloadFailed');
     assert.equal((await error.textContent()).trim(), en['appUpdate.error.mismatch']);
     assert.deepEqual(filesIn(updatesDir(env)), [], 'the file was removed');
+    // The download page is a link under the message, so the footer keeps two buttons, and
+    // every button is drawn inside the dialog (three in a row did not fit its width).
+    await dialog(page).getByTestId('app-update-download-page').waitFor();
+    const outside = await dialog(page).evaluate((root) => {
+      // The dialog's card: the DS Modal's surface, which clips what does not fit.
+      const card = root.querySelector('[role="dialog"]').firstElementChild;
+      const c = card.getBoundingClientRect();
+      return [...card.querySelectorAll('button')]
+        .filter((b) => { const r = b.getBoundingClientRect(); return r.left < c.left || r.right > c.right; })
+        .map((b) => b.textContent.trim() || b.getAttribute('aria-label'));
+    });
+    assert.deepEqual(outside, [], 'every button is drawn inside the dialog');
     assert.equal(await page.getByTestId('app-update-install').count(), 0, 'nothing to install');
     assert.equal(await page.evaluate(() => window.__tcInstall), undefined);
     await page.getByTestId('app-update-close').click();
