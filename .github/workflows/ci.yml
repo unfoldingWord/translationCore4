@@ -366,6 +366,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/nightly-issue.sh nightly-windows nightly.log
 
+  # INV-MAIN-MEETS-THE-RELEASE-CHECKS-EVERY-NIGHT (#1102): the nightly run starts `release` on its
+  # own ref (main, from the timer): every job but publish, unsigned. That run files an issue for
+  # each job that fails. GITHUB_TOKEN starts no run for most events, but it does for a
+  # workflow_dispatch, which needs actions: write.
+  nightly-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name == 'workflow_dispatch' && inputs.nightly
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/nightly-issue.sh
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f nightly=true 2>&1 | tee nightly.log
+      - if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: touch nightly.log && scripts/nightly-issue.sh release:start nightly.log
+
   # The store and sync tests on macOS, nightly or on request: APFS ignores letter case, which
   # no Linux job sees (#964). The runner's bash is 3.2, which cannot run scripts/gates.sh, so
   # the job runs the gate list's `test-macos` command as it stands (gates-sync.test.mjs holds

@@ -1,6 +1,6 @@
 //! The detail column of a tool's session (tC4 `CheckDetail`, `CompareCard`, `OrigPane`,
 //! `UltPane`, `StoryPane`, `TargetWords`, `CheckMarks`, `CheckSessionNotices`, `AcademyDrawer`;
-//! units B5b and C4): the check's place with `Edit in Draft`, its counter, quote, "What to
+//! units B5b and C4): the check's place with `Edit in Translate`, its counter, quote, "What to
 //! check", the Academy link, the compare card with Bookmark and Comment controls in the
 //! "Your translation" header (and comment preview/editor at its footer), and the split action
 //! bar (triage + History on inline-start, Previous + Next on inline-end). The compare card is

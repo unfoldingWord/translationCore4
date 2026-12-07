@@ -6,8 +6,17 @@ use crate::account::AccountView;
 use crate::event::{SessionMode, StartupState};
 use crate::ids::{LocaleId, ProjectId, ProjectRef, RequestId, Scope, ServerInstance, WallMs};
 
-/// The version the About dialog shows: the workspace's package version.
-pub const BUILD_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The version the About dialog, the feedback report and the boot log show: the release tag less
+/// its `v` when the release pipeline sets `TC4_BUILD_TAG` (a tag run), else the workspace's
+/// package version. A preview tag `v4.2.0-preview2` builds from version `4.2.0` and shows
+/// `4.2.0-preview2` (#1127); the `translations` job refuses any other tag
+/// (INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW). Set it for the server and the wasm build
+/// alike, as `TC4_BUILD_COMMIT`.
+pub const BUILD_VERSION: &str = match option_env!("TC4_BUILD_TAG") {
+    // A branch run sets the variable empty.
+    Some(tag) if !tag.is_empty() => tag.split_at(1).1,
+    _ => env!("CARGO_PKG_VERSION"),
+};
 
 /// The commit this build was made from: the release pipeline sets `TC4_BUILD_COMMIT` for the
 /// server and the wasm build alike, and `dev` stands when it is not set. The UI compares

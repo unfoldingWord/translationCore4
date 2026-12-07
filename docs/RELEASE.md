@@ -6,7 +6,8 @@ H3, H4, H10 and H16). The pipeline is `.github/workflows/release.yml`; its scrip
 
 ## What a release is
 
-- **Version:** semver, from `[workspace.package] version` in `Cargo.toml`. The first public
+- **Version:** semver, from `[workspace.package] version` in `Cargo.toml`; a preview tag adds
+  its `-previewN` to it ("Cutting a release"). The first public
   release is 4.1.0 (H16 part 1). Before it, `4.1.0-preview` (tag `v4.1.0-preview`) goes to named testers only: About says "preview". `4.1.0-preview2` (tag `v4.1.0-preview2`) is the build at the format 1.0 freeze, for the same testers; CI's `format-older-reader` job drives that build on every merge-queue run (H9, `rulings/2026-10-27-H9.md` and `rulings/2026-11-09-H9-freeze.md`; STORAGE §12.3). A patch fixes, a minor adds, a major breaks an older
   project or sync peer.
 - **Names (H16 part 3):** the app shows itself as **translationCore**; it is installed as
@@ -77,19 +78,28 @@ org.unfoldingword.translationcore4`) carry the app's whole version, such as `4.1
 ## Release branches
 
 A release goes out from its release branch, so work keeps merging to `main` while a release is
-prepared (ruling `docs/rulings/2026-11-19-release-branches.md`).
+prepared (ruling `docs/rulings/2026-11-19-release-branches.md`). Each epic is a minor release,
+and a patch is only for a critical fix or new content (ruling
+`docs/rulings/2026-12-05-release-per-epic.md`).
 
 - **One branch for each minor release**, named `release/<major>.<minor>` (`release/4.1`). It
   gets fixes only, never a feature.
-- **The cut.** At the cut date of an `X.Y.0` release, a release manager cuts `release/X.Y` from
-  a commit of `main` whose checks are green:
-  `git push origin <sha>:refs/heads/release/X.Y`. The release managers are the people who may
-  push `v*` tags; nobody else can create a `release/*` branch. From the cut on, `main` takes the
-  next minor's work, and a pull request sets the version on `main` to the next minor's.
+- **The cut.** When an epic's last child merges, or when 3 weeks pass with no tag while fixes
+  wait on `main`, a release manager cuts `release/X.Y` from the newest commit of `main` whose
+  nightly `release` run passed: `git push origin <sha>:refs/heads/release/X.Y`. The release
+  managers are the people who may push `v*` tags; nobody else can create a `release/*` branch.
+  One pull request then sets the branch's version to `X.Y.0`. `main` keeps its version, and
+  takes the next minor's work.
 - **A fix.** Merge the fix to `main` first, through the merge queue. Then open a pull request to
   the release branch that holds `git cherry-pick -x <commit>`; the `-x` line records the commit
   on `main`. If the fix cannot apply to `main` (the code there changed, or the change is the
   version of a patch), write it on the release branch and give the reason in the pull request.
+- **What is picked.** A `Priority/Critical` fix, a content-only update (bundled resource pins,
+  help), or a fix to the new minor's own work while its preview is out. Open the pick when the
+  fix merges to `main`. Any other fix rides the next minor.
+- **Content lands as it is published.** A bundled-resource upgrade (`bundle/en/fetched.lock`)
+  merges to `main` when its upstream version is published, not at a release. A patch may carry
+  it as a pick.
 - **The checks.** A release branch has no merge queue. A pull request to it runs the checks a
   change to `main` must pass (`AGENTS.md` "How work lands") and needs one approving review. It
   must be up to date with the release branch before it merges. Nobody can push to a release
@@ -119,13 +129,26 @@ steps below and for what the pipeline does not check: the translations handed to
 help pages re-vendored from translationCore-Suite-website, the download page, the installed check by a person, and
 the evidence written afterwards. A box is ticked only with a link to its evidence.
 
-1. Set `[workspace.package] version` in `Cargo.toml` to the tag's, less its `v`, by pull request
-   to the release branch (`Cargo.lock` changes with it). An `X.Y.0` needs no such pull request
-   when `main` carried that version at the cut. About, the installer names and
-   `BUILD-MANIFEST.json` carry that version; the release is titled from the tag. Then, on the
-   release branch, the owner (or someone the owner names) pushes the tag:
-   `git tag v4.1.0 && git push origin v4.1.0`. Nobody else pushes release tags.
-2. The tag runs `release`. It builds nothing for a tag that is not `v` and that version, or
+The release issue is opened when its milestone gets its first issue, and its first group of
+boxes ("When this issue opens") is done then; it does not wait for the fixes. Its "Waiting on
+the owner" is the one place a question to the owner is kept, and it holds only questions that
+the standing answers do not cover (`docs/rulings/2026-12-05-release-per-epic.md`, rule 5). Each
+pull request carries its part of the release in its `## For the release` section
+(`.github/pull_request_template.md`): the help change, a release note, the new interface text.
+
+1. Set `[workspace.package] version` in `Cargo.toml` to the tag's, less its `v` and any
+   `-preview` part, by pull request to the release branch (`Cargo.lock` changes with it). For an
+   `X.Y.0` this is the one pull request after the cut. A preview tag, `vX.Y.Z-preview` or
+   `vX.Y.Z-previewN` (N a whole number from 2), builds from version `X.Y.Z`, so
+   `v4.2.0-preview`, `v4.2.0-preview2` and then `v4.2.0` need no version pull request between
+   them (#1127). About, the feedback report, the installer names and `BUILD-MANIFEST.json` carry
+   the tag less its `v`, such as `4.2.0-preview2`: `release.yml` passes the tag to every build as
+   `TC4_BUILD_TAG`, and `Cargo.toml` never carries the `-preview` part. The release is titled
+   from the tag. Then, on the release branch, the owner (or someone the owner names) pushes the
+   tag: `git tag v4.1.0 && git push origin v4.1.0`. Nobody else pushes release tags.
+2. The tag runs `release`. It builds nothing for a tag that is not `v` and that version, alone
+   or followed by `-preview` or `-previewN` (INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW;
+   `v4.2.0-rc.1`, `v4.2.0-preview1` and `v4.2.1-preview` are refused on version `4.2.0`), or
    while any interface string is untranslated (job `translations`,
    `cargo test --release -p tc-api --test refusals`; rulings/2026-10-22-H10.md). A `-preview` tag
    skips the translation check only, so testers see any pending string in English (#848).
@@ -135,10 +158,13 @@ the evidence written afterwards. A box is ticked only with a link to its evidenc
 3. Each platform is built, installed on a fresh runner of its own system and smoke-tested there.
    Only when every job passed does `publish` make a **draft** GitHub release with the installers
    and manifests.
-4. The owner reads the draft, adds the release notes (what the translator gets, from the merge
-   subjects since the last tag), and publishes it. The notes name the previous version and the
-   project format (`FORMAT_MAJOR`.`FORMAT_MINOR` in `crates/tc-journal/src/format.rs`), so a
-   translator who has to go back knows which version to take and what it can open.
+4. The owner reads the draft, adds the release notes (what the translator gets, gathered from
+   the `Release note` lines of the pull requests that the commit to tag holds and the previous
+   tag did not, counted from where the previous tag's line left `main`; the Release template names the command that prints them and the check that
+   drops the ones it does not hold), and publishes it. The notes name the
+   previous version and the project format (`FORMAT_MAJOR`.`FORMAT_MINOR` in
+   `crates/tc-journal/src/format.rs`), so a translator who has to go back knows which version
+   to take and what it can open.
 
 A tag run signs the Windows build inside the `windows-signing` environment (below), once a
 release manager has approved that job on the run's page. Until signing is set up, the tag's
@@ -151,7 +177,8 @@ branch with **sign** ticked.
 
 Help and guides shows translationcore.com's help in the app's language (#1036). The help is built
 from translationCore-Suite-website at one commit, the pin, and copied into `crates/tc-ui/help`
-(APP-DESIGN AD29). That repository holds the help pages as sources, so a refresh builds the site:
+(APP-DESIGN AD29). That repository holds the help pages as sources, so a refresh builds the site.
+Refresh when a help change merges in translationCore-Suite-website, not once for each release:
 
 1. Change the help in translationCore-Suite-website first. A page cannot be edited in this
    repository.
@@ -238,6 +265,44 @@ Get-AuthenticodeSignature .\translationCore4-4.1.0-windows-x64.exe | Format-List
 A push that changes `.github/workflows/release.yml` or `scripts/release/` runs every build and
 smoke test on that branch, unsigned, and publishes nothing. Once the workflow is on the default
 branch, it can also be run by hand from the Actions tab on any branch.
+
+## The nightly release run
+
+Each night the nightly `ci` run starts `release` on `main` (job `nightly-release`, ruling
+`docs/rulings/2026-10-24-test-process.md`): every job but `publish`, unsigned. A job that does
+not pass becomes an issue through `scripts/nightly-issue.sh`, titled `Nightly release: <job>
+fails on main`; while that issue is open, the next failure adds a comment to it. The issue for
+`translations` lists the keys still pending. A cancelled run files nothing.
+
+The night's installers of `main` are that run's artifacts `release-linux-x64`,
+`release-windows-x64` and `release-macos-arm64`, kept 14 days: open the newest `release` run
+on `main` started by `workflow_dispatch` in the Actions tab, or run
+`gh run list -R unfoldingWord/translationCore4 -w release -b main -e workflow_dispatch -L 1`
+and then `gh run download <run id> -R unfoldingWord/translationCore4 -n release-<platform>`.
+So the installed check by a person can be done during the cycle, not only on a tag's draft.
+
+## Release readiness (`ready.sh`)
+
+`scripts/release/ready.sh v<version> [<sha>]` says whether a commit can be tagged (#1126). Run it
+on your own computer, any day of the release's cycle. With no `<sha>` it checks the tip of
+`release/<major>.<minor>`, or of `main` while that branch does not exist. It prints one row for
+each check below, green or red, with its evidence, as Markdown to paste into the release issue,
+and exits non-zero if any row is red. It reads every file at the commit through the GitHub API,
+so the checkout it runs from does not matter.
+
+It reads with your `gh` login and changes nothing on GitHub. Listing the repository's secrets
+needs a collaborator's login; a workflow's `GITHUB_TOKEN` cannot list them, so the script does
+not run in CI. A row it cannot read is red and says why.
+
+| Row | Green when |
+|---|---|
+| Version | `[workspace.package] version` in `Cargo.toml` equals the tag less its `v`, and less any `-preview` or `-previewN` part when the commit's `release.yml` builds a preview from its minor's version (#1127). On `main` before the cut it is red: `main` keeps its version (`docs/rulings/2026-12-05-release-per-epic.md`, rule 1) |
+| Translations | no `crates/tc-ui/assets/i18n-rebuild/<id>.pending.json` lists a key; the row names each listed key and its languages. Skipped for a `-preview` tag, as `release.yml` does |
+| Help | `HELP_PIN` (`crates/tc-ui/tests/help_pages.rs`) is on translationCore-Suite-website's default branch, and no help source changed there after it: a path with `tc-help` under `src/` or `public/`, the language list `src/i18n/config.ts`, or a site file the help loads (`help-pages.txt` lists it under `site/`; the site keeps it under `public/`) |
+| Required checks | each check `AGENTS.md` "How work lands" names has, on the commit, a newest completed run that passed. Skipped runs are left out, and a check with only skipped runs is red: on `main` the push run skips what the merge queue ran on the same commit |
+| Release run | the newest `release` run on this exact commit passed: on `main`, the nightly run ("The nightly release run"); on a release branch, the run of the push that made the commit, or one started by hand ("Testing the pipeline from a branch") |
+| Repository settings | the `windows-signing` environment allows exactly `main`, `release/*` and `v*`; an active `v*` tag ruleset and two active `release/*` branch rulesets exist; the five `AZURE_*` variables and the `TC_HELP_DESK_TOKEN` and `TC_HELP_DESK_EMAIL` secrets exist (names only, never values; "Signing (H4)", "Secrets") |
+| Critical issues | information, never red: the open issues labelled `Priority/Critical`, with their milestones. A person decides which are known limits |
 
 ## The checks on every release
 
