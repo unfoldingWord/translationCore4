@@ -189,7 +189,17 @@ mod tests {
                 version("4.2.0-preview1"),
             ),
             ("4.1.0-preview2", vec![pre("v4.2.0")], None),
-            ("4.1.0-preview2", vec![pre("v4.1.0-preview10")], None),
+            (
+                "4.1.0-preview2",
+                vec![pre("v4.1.0-preview10")],
+                version("4.1.0-preview10"),
+            ),
+            ("4.1.0-preview10", vec![pre("v4.1.0-preview9")], None),
+            (
+                "4.1.0-preview9",
+                vec![pre("v4.1.0-preview10"), pre("v4.1.0-preview3")],
+                version("4.1.0-preview10"),
+            ),
             ("4.0.0-rc.2", vec![stable("v4.1.0")], version("4.1.0")),
             (
                 "4.1.0-rc.1",

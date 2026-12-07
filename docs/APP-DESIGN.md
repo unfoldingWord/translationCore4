@@ -1984,8 +1984,8 @@ off), `bufferChanged(entry)` and `takeBuffered()` (the draft mirror, AD21), `pla
 `setSaveTitle(title)` (the title of a download's Save dialog: the page sends it in the shown
 language at start and on every change of language, #1098), `installUpdate({path, sha256, size,
 version})` and `onCheckForUpdates(fn)` (J31: the shell checks the installer tc4 downloaded
-against tc4's own `app/updateStatus` and the file itself, then closes through the close flow and
-starts it, or on Linux copies the zip to Downloads; the macOS app menu's "Check for Updates…"
+against tc4's own `app/updateStatus` and the file itself, then saves through the close flow,
+starts it and quits, or on Linux copies the zip to Downloads; the macOS app menu's "Check for Updates…"
 calls `fn`; contract item 12 and item 5 of `docs/contracts/SHELL.md`). Without the
 bridge (dev, Playwright) the features degrade as tC4's do in a browser: no PDF item, Feedback
 says it was not sent (`tC4:src/state.jsx:4143-4167`), the buffer lives only in

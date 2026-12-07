@@ -265,7 +265,7 @@ the rebuild fixed it or does as tC4 does:
 | #628 | Full Markdown in helps | covered | B3 | `ta_article_with_a_table_renders_a_table` | Done by B3 (§3). Links stay plain text; rc links show their raw address (owner ruling Q38). |
 | #663 | Door43 releases missing books | covered | tc-resources | `coverage_follows_what_the_files_hold` | None. |
 | #139 | Check % on Home tiles | not applicable | B2 if adopted | — | tC4 4.1.0. |
-| #259 | Check for newer releases automatically | not applicable | J31 (`tc-app` `app_update`) | `app_update_offer_follows_the_version_rule`, `bundled_upgrade_leaves_the_pinned_release_and_the_projects_pins_as_they_were` | Post-4.0. Adopted in part as J31: the app looks for a new version of itself only when the person asks (account menu, "Check for a new version of translationCore"), never on its own, which V2 rules out. Pins never move on their own: Check for updates is the person's press, and a release an app upgrade brings is only an offer. |
+| #259 | Check for newer releases automatically | not applicable | C8 if adopted | `bundled_upgrade_leaves_the_pinned_release_and_the_projects_pins_as_they_were` | Post-4.0, not adopted. Pins never move on their own: Check for updates is the person's press, and a release an app upgrade brings is only an offer. |
 | #703 | Lexicon popover | not applicable | B5b or B6 if adopted | — | tC4 4.1.0. |
 | #702 | Text zoom sliders | not applicable | G1 if adopted | — | tC4 4.1.0. |
 | #711 | Aquifer helps built on the translator's machine | owner question | tc-helps, tc-resources, tc-check | `a_project_with_a_tc4_aquifer_pin_opens_and_keeps_it` | Q33. |

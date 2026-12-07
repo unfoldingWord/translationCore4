@@ -49,13 +49,20 @@ fn release_version_orders_by_semver_precedence() {
             "4.1.0",
         ][..],
         &["4.1.0-1", "4.1.0-rc"][..],
-        // ASCII order between whole alphanumeric identifiers: "preview10" < "preview2".
+        // The release tags' previewN compares by N (docs/RELEASE.md), not as text.
         &[
             "4.1.0-preview",
-            "4.1.0-preview10",
             "4.1.0-preview2",
+            "4.1.0-preview9",
+            "4.1.0-preview10",
+            "4.1.0-preview11",
             "4.1.0",
         ][..],
+        // Letters still compare first, as ASCII; digits compare as a number wherever they
+        // stand, so the order stays total ("a1x" < "a2" < "a10", and "a1x" < "a10").
+        &["4.1.0-alpha10", "4.1.0-beta2"][..],
+        &["4.1.0-a1x", "4.1.0-a2", "4.1.0-a10", "4.1.0-a10x"][..],
+        &["4.1.0-preview1", "4.1.0-preview01", "4.1.0-preview2"][..],
         &["4.0.9", "4.1.0", "4.1.1", "4.10.0", "5.0.0", "10.0.0"][..],
     ];
     for list in ascending {
@@ -161,6 +168,44 @@ fn a_disk_refusal_never_shows_its_reason() {
         version: v("4.2.0+b"),
     };
     assert_eq!(version.vars(), vec![("version", "4.2.0+b".to_owned())]);
+}
+
+/// INV-APP-UPDATE-VERSION-ORDER over every pre-release identifier of up to three characters
+/// from letters, digits (a zero among them) and '-': sorted, every earlier one is at most every
+/// later one, so the order is total and transitive, which a random triple seldom tests.
+#[test]
+fn every_short_pre_release_identifier_is_in_one_order() {
+    const CHARS: [char; 7] = ['a', 'b', 'x', '0', '1', '2', '-'];
+    let mut ids: Vec<String> = Vec::new();
+    for len in 1..=3u32 {
+        for n in 0..CHARS.len().pow(len) {
+            let mut rest = n;
+            let id: String = (0..len)
+                .map(|_| {
+                    let c = CHARS[rest % CHARS.len()];
+                    rest /= CHARS.len();
+                    c
+                })
+                .collect();
+            ids.push(id);
+        }
+    }
+    let mut versions: Vec<ReleaseVersion> = ids
+        .iter()
+        .filter_map(|id| ReleaseVersion::parse(&format!("1.0.0-{id}")).ok())
+        .collect();
+    assert!(
+        versions.len() > 300,
+        "{} identifiers parsed",
+        versions.len()
+    );
+    versions.sort();
+    for (i, low) in versions.iter().enumerate() {
+        for high in &versions[i + 1..] {
+            assert!(low <= high, "{low} sorts before {high} but is above it");
+            assert_eq!(low == high, low.as_str() == high.as_str());
+        }
+    }
 }
 
 proptest! {

@@ -32,20 +32,72 @@ enum PreId {
 }
 
 impl PreId {
-    /// SemVer 2.0.0 §11.4: numbers compare as numbers, text as ASCII, and a number sorts
-    /// below text.
+    /// SemVer 2.0.0 §11.4: numbers compare as numbers, text as text, and a number sorts below
+    /// text. One exception: the release tags are `vX.Y.Z-previewN` with N from 2 and no upper
+    /// bound (docs/RELEASE.md), and strict SemVer orders "preview10" below "preview2" as text,
+    /// which would offer preview9 to a preview10 build. So text compares in runs: a run of
+    /// digits by its number, a run of anything else as ASCII ([`runs_cmp`]). This also puts
+    /// "a1" before "a-1", where ASCII puts '-' first; no release tag holds a '-' there.
     fn precedence(&self, other: &Self) -> Ordering {
         match (self, other) {
             (Self::Num(a), Self::Num(b)) => a.cmp(b),
-            (Self::Alnum(a), Self::Alnum(b)) => a.as_bytes().cmp(b.as_bytes()),
+            (Self::Alnum(a), Self::Alnum(b)) => runs_cmp(a, b),
             (Self::Num(_), Self::Alnum(_)) => Ordering::Less,
             (Self::Alnum(_), Self::Num(_)) => Ordering::Greater,
         }
     }
 }
 
+/// Splits "preview10" into "preview" and "10": each run is all digits or has none.
+fn runs(id: &str) -> impl Iterator<Item = &str> {
+    let mut rest = id;
+    std::iter::from_fn(move || {
+        let digit = rest.bytes().next()?.is_ascii_digit();
+        let len = rest
+            .bytes()
+            .take_while(|b| b.is_ascii_digit() == digit)
+            .count();
+        let (run, tail) = rest.split_at(len);
+        rest = tail;
+        Some(run)
+    })
+}
+
+/// A total order on identifiers that agrees with equality: run by run, two digit runs by
+/// their number (any length; "007" after "7" when the numbers tie), two other runs as ASCII,
+/// a digit run before any other run, and a prefix before what it begins.
+fn runs_cmp(a: &str, b: &str) -> Ordering {
+    fn number(run: &str) -> (usize, &str, usize) {
+        let value = run.trim_start_matches('0');
+        (value.len(), value, run.len())
+    }
+    let (mut a, mut b) = (runs(a), runs(b));
+    loop {
+        let order = match (a.next(), b.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(x), Some(y)) => {
+                let digits = |run: &str| run.starts_with(|c: char| c.is_ascii_digit());
+                let (dx, dy) = (digits(x), digits(y));
+                match (dx, dy) {
+                    (true, true) => number(x).cmp(&number(y)),
+                    (true, false) => Ordering::Less,
+                    (false, true) => Ordering::Greater,
+                    (false, false) => x.as_bytes().cmp(y.as_bytes()),
+                }
+            }
+        };
+        if order != Ordering::Equal {
+            return order;
+        }
+    }
+}
+
 /// A release version: strict SemVer 2.0.0 text with no leading "v" ("4.2.0",
-/// "4.1.0-preview2", "4.0.0-rc.2"). Ordered by SemVer precedence.
+/// "4.1.0-preview2", "4.0.0-rc.2"). Ordered by SemVer precedence, except that the digits
+/// inside a text identifier compare as a number, so "preview10" is above "preview2"
+/// (`PreId::precedence`).
 ///
 /// Build metadata ("+...") is accepted and kept in the text, so `as_str()` of "4.2.0+b7" is
 /// "4.2.0+b7": the asset names and the shell's check use the whole text, which is what the

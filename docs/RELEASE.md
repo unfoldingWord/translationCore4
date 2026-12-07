@@ -406,7 +406,8 @@ stays the way to get the app the first time, and the way out when the app's upda
    is withdrawn ("Rolling back a bad release") and never offered. A stable build is offered only
    stable releases; a build whose own version has a pre-release part (`4.1.0-preview2`) is also
    offered newer pre-releases. The offer is the highest of these above the running version, by
-   SemVer precedence (`app_update_offer_follows_the_version_rule`). If that release has no
+   SemVer precedence, except that digits inside a text identifier compare as a number, so
+   `-preview10` is newer than `-preview2` (`app_update_offer_follows_the_version_rule`). If that release has no
    installer for this computer, the app says so and names the download page; it never falls
    back to an older release.
 3. **Pick the file** by the names under "What a release is", for this computer only:
