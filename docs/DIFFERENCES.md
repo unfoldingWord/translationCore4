@@ -683,7 +683,7 @@ for Comment rather than a pencil), a saved comment shows a one-line clickable pr
 bottom of Your translation where the inline comment editor also opens without shifting the
 target words, and one split action bar holds the three decision buttons and History on
 inline-start with Previous and Next grouped together on inline-end. The rail omits the footer
-"← Back to translating" link; instead, "Edit in Draft" beside the check's place opens Draft at
+"← Back to translating" link; instead, "Edit in Translate" beside the check's place opens Translate at
 that chapter or story frame (when the check sits in a numbered chapter or story frame) while
 keeping the checking tool session open. tC4 4.0 keeps
 Previous and Next flanking the decision buttons, draws Bookmark and Comment in a separate row
