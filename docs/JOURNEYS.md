@@ -517,7 +517,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
      "Check for Updates…").
   2. The internet question for GitHub; Yes.
   3. Either "This is the newest version", or the offer with "Read what is new".
-  4. "Download and install": progress, with Cancel.
+  4. "Download and install": progress, with Cancel. (In a browser, without the app's shell, the
+     offer shows "Open the download page" instead, and nothing is downloaded.)
   5. Windows, macOS: "Close and install"; the work is saved, the app closes and the installer
      starts. Linux: "Save to Downloads"; the zip is copied to Downloads, shown in the file
      manager, with the steps to finish.

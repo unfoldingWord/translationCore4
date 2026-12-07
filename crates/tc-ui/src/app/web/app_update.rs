@@ -2,8 +2,9 @@
 //! feeds back what came of it. It holds no decision of its own.
 //!
 //! The check and the download go through the internet question (`Pending::AppUpdateCheck`,
-//! `Pending::AppUpdateDownload`), and through `run_net`, so a `NeedsInternet` answer asks once
-//! more and then drops (AD25). A job that ends refused goes through `net_refusal`, the one place
+//! `Pending::AppUpdateDownload`), and through `run_net` (the check through `net_end`, once it
+//! knows the dialog still waits for it), so a `NeedsInternet` answer asks once more and then
+//! drops (AD25). A job that ends refused goes through `net_refusal`, the one place
 //! a `NeedsInternet` becomes the question (INV-NET-REFUSALS-HANDLED-ONCE).
 
 use leptos::prelude::*;
@@ -97,15 +98,21 @@ impl Actions {
     }
 
     /// The question's yes, or the switch was on: `app/checkUpdate` of the check `check`, whose
-    /// answer goes back with its number.
+    /// answer goes back with its number. A check the dialog no longer waits for (closed, or
+    /// replaced by a newer one) is dropped: it sends nothing, and its refusal does not ask the
+    /// question again.
     pub(super) fn app_update_check_now(&self, check: CheckId) {
+        if !self.awaits_check(check) {
+            return;
+        }
         let this = self.clone();
         spawn_local(async move {
+            let reply = this.runtime().api().call(&CheckUpdate {}).await;
+            if !this.awaits_check(check) {
+                return;
+            }
             let refused = |message| AppUpdateEvent::CheckRefused { check, message };
-            let event = match this
-                .run_net(Pending::AppUpdateCheck(check), &CheckUpdate {})
-                .await
-            {
+            let event = match this.net_end(Pending::AppUpdateCheck(check), reply) {
                 NetEnd::Ok(view) => AppUpdateEvent::Checked { check, view },
                 // The question took over again; its answer resumes or drops the step.
                 NetEnd::Asked => return,
@@ -115,6 +122,12 @@ impl Actions {
             };
             this.app_update(event);
         });
+    }
+
+    fn awaits_check(&self, check: CheckId) -> bool {
+        self.s()
+            .app_update
+            .with_untracked(|flow| flow.awaits_check(check))
     }
 
     /// The question's yes, or the switch was on: `app/downloadUpdate` of the offered version,

@@ -423,7 +423,9 @@ stays the way to get the app the first time, and the way out when the app's upda
    what GitHub lists for the asset; otherwise, or when the stream runs past the listed size, the
    file is removed and nothing is offered to install. A download cut short (a power cut) leaves
    its part file (`app-update-<n>-<n>.part`) there; tc4's next start removes it and keeps every
-   finished installer, which the macOS Installer may still be reading.
+   finished installer, which the macOS Installer may still be reading. Without the shell (the
+   app in a browser) nothing could install the file, so the offer and every retry name the
+   download page instead and nothing is downloaded.
 5. **Install**, only on a second press, after the download was checked:
    - **Windows:** "Close and install". The shell checks the file again (it must be the one tc4
      reports ready, directly in the updates folder, not a link, with this platform's name and the

@@ -905,7 +905,15 @@ impl Actions {
         pending: Pending,
         request: &E,
     ) -> NetEnd<E::Ok> {
-        match self.0.runtime.api().call(request).await {
+        let reply = self.0.runtime.api().call(request).await;
+        self.net_end(pending, reply)
+    }
+
+    /// How a call that may need the internet or a sign-in ended, its two refusals handled by
+    /// [`Self::net_refusal`]. For a caller that first checks its step still stands, so a step
+    /// dropped while the call was out asks nothing again.
+    pub(super) fn net_end<T>(&self, pending: Pending, reply: Result<T, CallError>) -> NetEnd<T> {
+        match reply {
             Ok(ok) => NetEnd::Ok(ok),
             Err(CallError::Api(error)) => match self.net_refusal(pending, error) {
                 None => NetEnd::Asked,

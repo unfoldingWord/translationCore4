@@ -557,6 +557,32 @@ fn a_check_that_waits_can_be_closed_and_its_late_answer_changes_nothing() {
     }
 }
 
+/// The glue asks this before a check sends its listing, and again before its answer or refusal
+/// does anything: a check closed or replaced while GitHub answered, whose refusal is
+/// `NeedsInternet`, does not ask the internet question again or send the listing anew.
+#[test]
+fn only_the_check_the_dialog_waits_for_may_send_or_ask_again() {
+    let waiting = F::Checking { check: check(2) };
+    assert!(waiting.awaits_check(check(2)));
+    assert!(
+        !waiting.awaits_check(check(1)),
+        "a replaced check is dropped"
+    );
+    let (closed, _) = step(&waiting, E::Close, SHELL);
+    assert!(!closed.awaits_check(check(2)), "a closed check is dropped");
+    for other in [
+        F::Opening { check: check(2) },
+        F::Current {
+            running: v("4.1.0"),
+        },
+        F::CheckFailed {
+            message: "GitHub cannot be reached".into(),
+        },
+    ] {
+        assert!(!other.awaits_check(check(2)), "{other:?}");
+    }
+}
+
 /// INV-UI-APP-UPDATE-FLOW: the dialog closed while a check waits and opened again starts a
 /// second check; the first check's late answer, whichever it is, leaves the second one waiting,
 /// and the second check's answer is the one shown.
@@ -648,6 +674,38 @@ fn a_browser_without_the_shell_offers_the_download_page() {
             ready: ready(installer),
         };
         assert_eq!(step(&at, E::InstallPressed, BROWSER), (at.clone(), vec![]));
+    }
+}
+
+/// Without the shell's `installUpdate` (a browser), nothing is downloaded: an installer the app
+/// cannot hand to a shell is of no use, so the offer and every retry point to the download page
+/// and a press of the download button changes nothing and asks nothing.
+#[test]
+fn a_browser_without_the_shell_downloads_nothing() {
+    let r = ready(InstallerKind::LinuxZip);
+    for at in [
+        F::Offer {
+            running: v("4.1.0"),
+            offer: offer(),
+        },
+        F::DownloadFailed {
+            version: v("4.2.0"),
+            message: "m".into(),
+        },
+        F::InstallRefused {
+            ready: r.clone(),
+            why: InstallRefusal::Refused,
+        },
+        F::InstallRefused {
+            ready: r.clone(),
+            why: InstallRefusal::Mismatch,
+        },
+    ] {
+        assert_eq!(
+            step(&at, E::DownloadPressed, BROWSER),
+            (at.clone(), vec![]),
+            "INV-UI-APP-UPDATE-FLOW: no download without the shell, from {at:?}"
+        );
     }
 }
 
@@ -852,7 +910,8 @@ proptest! {
     /// INV-UI-APP-UPDATE-FLOW: whatever happens in whatever order, only the press of the install
     /// button hands a file to the shell, only from Ready or a refused install, only with the
     /// shell's member, and only the file shown; a request to GitHub is only ever asked for
-    /// (the question first), and a job is only followed when its id came from the server.
+    /// (the question first), an installer is downloaded only with the shell's member, and a job
+    /// is only followed when its id came from the server.
     #[test]
     fn nothing_installs_without_a_press(
         events in proptest::collection::vec(any_event(), 0..40),
@@ -872,6 +931,9 @@ proptest! {
                         }
                         other => prop_assert!(false, "an install from {:?}", other),
                     }
+                }
+                if let Effect::AskThenDownload(_) = effect {
+                    prop_assert!(can_install, "a download without the shell, from {:?}", flow);
                 }
                 if let Effect::AskThenCheck(asked) = effect {
                     prop_assert_eq!(&flow, &F::Opening { check: *asked });

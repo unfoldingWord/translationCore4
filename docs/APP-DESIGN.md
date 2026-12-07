@@ -1989,7 +1989,8 @@ starts it, or on Linux copies the zip to Downloads; the macOS app menu's "Check 
 calls `fn`; contract item 12 and item 5 of `docs/contracts/SHELL.md`). Without the
 bridge (dev, Playwright) the features degrade as tC4's do in a browser: no PDF item, Feedback
 says it was not sent (`tC4:src/state.jsx:4143-4167`), the buffer lives only in
-`localStorage`, and the app update offers the download page instead of an install. Playwright
+`localStorage`, and the app update offers the download page instead of a download and an
+install: it downloads nothing it could not hand to a shell. Playwright
 injects a stub with `addInitScript` where a journey needs a folder, a
 file path or the mirror.
 

@@ -116,7 +116,7 @@ pub enum AppUpdateEvent {
     /// refusal (AD25).
     DownloadDeclined,
     /// "Download and install", its retry after a failure, or "Download again" after the shell
-    /// found the kept file gone or changed.
+    /// found the kept file gone or changed. Only with the shell's `installUpdate`.
     DownloadPressed,
     DownloadStarted(JobId),
     DownloadRefused(String),
@@ -243,7 +243,8 @@ pub enum Effect {
 /// What the shell around the page can do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShellCaps {
-    /// The bridge has `installUpdate`. Without it (a browser), Ready offers the download page.
+    /// The bridge has `installUpdate`. Without it (a browser), nothing is downloaded: the offer,
+    /// every retry and Ready offer the download page.
     pub can_install: bool,
 }
 
@@ -283,6 +284,13 @@ impl AppUpdateFlow {
                 | Self::Installing { .. }
                 | Self::Quitting
         )
+    }
+
+    /// Whether the dialog still waits for the check `check`. Only then may that check send its
+    /// listing, take its answer, or ask the internet question again: a check the dialog closed
+    /// or replaced meanwhile is dropped, whatever comes back for it.
+    pub fn awaits_check(&self, check: CheckId) -> bool {
+        matches!(self, Self::Checking { check: c } if *c == check)
     }
 
     /// The job the dialog follows, if any: only its events count.
@@ -370,20 +378,27 @@ pub fn step(
 
         // Only the answer of the check the dialog shows: a late one of an earlier check, closed
         // while it waited, changes nothing.
-        (F::Checking { check: c }, E::CheckDeclined { check }) if *c == check => to(F::Closed),
-        (F::Checking { check: c }, E::Checked { check, view }) if *c == check => match view.offer {
-            None => to(F::Current {
-                running: view.running,
-            }),
-            Some(offer) => to(F::Offer {
-                running: view.running,
-                offer,
-            }),
-        },
-        (F::Checking { check: c }, E::CheckRefused { check, message }) if *c == check => {
+        (F::Checking { .. }, E::CheckDeclined { check }) if flow.awaits_check(check) => {
+            to(F::Closed)
+        }
+        (F::Checking { .. }, E::Checked { check, view }) if flow.awaits_check(check) => {
+            match view.offer {
+                None => to(F::Current {
+                    running: view.running,
+                }),
+                Some(offer) => to(F::Offer {
+                    running: view.running,
+                    offer,
+                }),
+            }
+        }
+        (F::Checking { .. }, E::CheckRefused { check, message }) if flow.awaits_check(check) => {
             to(F::CheckFailed { message })
         }
 
+        // Without the shell nothing could install or save the file: the dialog offers the
+        // download page in place of the download, and no press downloads one.
+        (_, E::DownloadPressed) if !shell.can_install => same(),
         (F::Offer { offer, .. }, E::DownloadPressed) => (
             F::Downloading {
                 version: offer.version.clone(),

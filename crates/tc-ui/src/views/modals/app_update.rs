@@ -340,14 +340,20 @@ fn buttons(flow: &AppUpdateFlow, actions: &Actions, can_install: bool) -> AnyVie
             move || actions.app_update_download_page(),
         )
     };
-    let download = || {
-        button(
-            "app-update-download",
-            ButtonVariant::Primary,
-            keys::app_update::INSTALL,
-            false,
-            send(AppUpdateEvent::DownloadPressed),
-        )
+    // Without the shell a downloaded installer could not be installed or saved: the download
+    // page stands in for every button that downloads (the flow ignores the press too).
+    let download = |testid, label| {
+        if can_install {
+            button(
+                testid,
+                ButtonVariant::Primary,
+                label,
+                false,
+                send(AppUpdateEvent::DownloadPressed),
+            )
+        } else {
+            page()
+        }
     };
     let install = |ready: &ReadyUpdate, busy: bool| {
         if can_install {
@@ -372,7 +378,7 @@ fn buttons(flow: &AppUpdateFlow, actions: &Actions, can_install: bool) -> AnyVie
         }
         AppUpdateFlow::Offer { .. } => view! {
             {close("app-update-not-now", keys::app_update::NOT_NOW)}
-            {download()}
+            {download("app-update-download", keys::app_update::INSTALL)}
         }
         .into_any(),
         AppUpdateFlow::CheckFailed { .. } => view! {
@@ -380,10 +386,15 @@ fn buttons(flow: &AppUpdateFlow, actions: &Actions, can_install: bool) -> AnyVie
             {close("app-update-close", keys::app_update::CLOSE)}
         }
         .into_any(),
+        AppUpdateFlow::DownloadFailed { .. } if !can_install => view! {
+            {page()}
+            {close("app-update-close", keys::app_update::CLOSE)}
+        }
+        .into_any(),
         AppUpdateFlow::DownloadFailed { .. } => view! {
             {page()}
             {close("app-update-close", keys::app_update::CLOSE)}
-            {download()}
+            {download("app-update-download", keys::app_update::INSTALL)}
         }
         .into_any(),
         AppUpdateFlow::Downloading { job, .. } => button(
@@ -413,13 +424,7 @@ fn buttons(flow: &AppUpdateFlow, actions: &Actions, can_install: bool) -> AnyVie
             ..
         } => view! {
             {close("app-update-not-now", keys::app_update::NOT_NOW)}
-            {button(
-                "app-update-download-again",
-                ButtonVariant::Primary,
-                keys::app_update::DOWNLOAD_AGAIN,
-                false,
-                send(AppUpdateEvent::DownloadPressed),
-            )}
+            {download("app-update-download-again", keys::app_update::DOWNLOAD_AGAIN)}
         }
         .into_any(),
         AppUpdateFlow::InstallRefused { ready, why } => {

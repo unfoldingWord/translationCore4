@@ -208,6 +208,39 @@ browserTest('a newer release is offered, downloaded with progress, checked, and 
   }, opts);
 });
 
+browserTest('without the shell the offer points to the download page and downloads nothing', async () => {
+  // No `init`: the page has no `window.tc4Shell`, as in a browser, so nothing could install or
+  // save an installer it downloaded.
+  await withApp(async ({ page, env }) => {
+    const { next } = await versions(env);
+    await publish(env, next);
+    await env.door43.clear();
+    const asked = [];
+    page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+    assert.equal(await page.evaluate(() => typeof window.tc4Shell), 'undefined');
+    await openRow(page);
+    await answer(page, true);
+    const offer = page.getByTestId('app-update-offer');
+    await offer.waitFor();
+    assert.equal(await offer.getAttribute('data-version'), next);
+    assert.equal(await stateOf(page), 'offer');
+    const downloadPage = dialog(page).getByTestId('app-update-download-page');
+    await downloadPage.waitFor();
+    assert.equal((await downloadPage.textContent()).trim(), en['appUpdate.downloadPage']);
+    assert.equal(await dialog(page).getByTestId('app-update-download').count(), 0, 'no download button');
+    await until('the server is quiet', async () => !(await env.call('test/quiet', {})).busy);
+    assert.deepEqual(asked.filter((p) => p.endsWith('/app/downloadUpdate')), [], 'no app/downloadUpdate request');
+    assert.deepEqual(
+      (await githubRequests(env.door43)).map((r) => r.path),
+      [`/github/repos/${OWNER}/${REPO_NAME}/releases`],
+      'only the listing was read',
+    );
+    assert.deepEqual(filesIn(updatesDir(env)), [], 'nothing was downloaded');
+    await page.getByTestId('app-update-not-now').click();
+    await dialog(page).waitFor({ state: 'detached' });
+  }, { door43: true });
+});
+
 browserTest('a download whose digest does not match is refused and leaves no file', async () => {
   await withApp(async ({ page, env }) => {
     const { next } = await versions(env);
