@@ -6,11 +6,13 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use tc_door43::ServerUrl;
+#[cfg(feature = "test-hooks")]
+use tc_door43::github::GithubBases;
 
 #[cfg(feature = "test-hooks")]
 macro_rules! hook_flags {
     () => {
-        " [--test-hooks] [--real-sync] [--test-seed-pace <ms>]"
+        " [--test-hooks] [--real-sync] [--test-seed-pace <ms>] [--test-github <url>]"
     };
 }
 #[cfg(not(feature = "test-hooks"))]
@@ -68,6 +70,10 @@ pub(crate) struct Args {
     /// can watch it and close it on any disk. Exists only with the cargo feature.
     #[cfg(feature = "test-hooks")]
     pub seed_pace: Option<Duration>,
+    /// `--test-github <url>`: where the app's own releases are read (J31), one base for the API
+    /// and the web pages: the fake's `<url>/github`. Exists only with the cargo feature.
+    #[cfg(feature = "test-hooks")]
+    pub test_github: Option<GithubBases>,
     /// `--scenario <state dir>`: the projects are a parity scenario's, written into the
     /// `--projects` folder through the store (or held by the memory backend with `--backend
     /// memory`), and its sideloaded resources are installed into the app's store (APP-DESIGN
@@ -131,6 +137,8 @@ pub(crate) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Args, Ar
     let mut seed_pace = None;
     #[cfg(feature = "test-hooks")]
     let mut real_sync = false;
+    #[cfg(feature = "test-hooks")]
+    let mut test_github = None;
     #[cfg(feature = "fixture-backend")]
     let mut scenario = None;
     #[cfg(feature = "fixture-backend")]
@@ -180,6 +188,16 @@ pub(crate) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Args, Ar
                     Duration::from_millis(ms),
                 )?;
             }
+            #[cfg(feature = "test-hooks")]
+            "--test-github" => {
+                let text = value("--test-github", &mut args)?;
+                let bases = GithubBases::parse_single(
+                    text.to_str()
+                        .ok_or_else(|| bad("--test-github", "not text"))?,
+                )
+                .map_err(|error| bad("--test-github", error))?;
+                once("--test-github", &mut test_github, bases)?;
+            }
             #[cfg(feature = "fixture-backend")]
             "--scenario" => once("--scenario", &mut scenario, value("--scenario", &mut args)?)?,
             #[cfg(feature = "fixture-backend")]
@@ -220,6 +238,8 @@ pub(crate) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Args, Ar
         real_sync,
         #[cfg(feature = "test-hooks")]
         seed_pace,
+        #[cfg(feature = "test-hooks")]
+        test_github,
         #[cfg(feature = "fixture-backend")]
         scenario: scenario.map(PathBuf::from),
         #[cfg(feature = "fixture-backend")]
@@ -345,6 +365,42 @@ mod tests {
         assert_eq!(
             with(&["--notices", "/n.txt", "--notices", "/m.txt"]),
             Err(ArgsError::Repeated("--notices"))
+        );
+    }
+
+    #[cfg(feature = "test-hooks")]
+    #[test]
+    fn the_test_github_base_is_read_once_as_an_address() {
+        let with = |extra: &[&str]| {
+            let mut all = vec!["serve", "--app-data", "/a", "--ui", "/u"];
+            all.extend_from_slice(extra);
+            parse_all(&all).map(|args| args.test_github)
+        };
+        assert_eq!(with(&[]), Ok(None));
+        let bases = with(&["--test-github", "http://127.0.0.1:4000/github"])
+            .unwrap()
+            .unwrap();
+        assert_eq!(bases.api.as_str(), "http://127.0.0.1:4000/github");
+        assert_eq!(bases.web, bases.api);
+        assert!(matches!(
+            with(&["--test-github", "not an address"]),
+            Err(ArgsError::BadValue {
+                flag: "--test-github",
+                ..
+            })
+        ));
+        assert_eq!(
+            with(&["--test-github"]),
+            Err(ArgsError::MissingValue("--test-github"))
+        );
+        assert_eq!(
+            with(&[
+                "--test-github",
+                "http://127.0.0.1:1/github",
+                "--test-github",
+                "http://127.0.0.1:2/github"
+            ]),
+            Err(ArgsError::Repeated("--test-github"))
         );
     }
 

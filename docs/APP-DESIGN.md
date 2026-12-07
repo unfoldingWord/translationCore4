@@ -499,6 +499,9 @@ pub enum Refusal {
     Exchange(ExchangeRefusal),
     Feedback(FeedbackRefusal),
     Prefs(PrefsRefusal),        // a failed app-language save keeps the dialog (tC4:e2e/app-language.spec.ts:263)
+    AppUpdate(AppUpdateRefusal), // appUpdate.error.* (J31): Unreachable, RateLimited, Server,
+                                // NoInstaller, NoDigest, NotOffered, Mismatch, Interrupted, Disk,
+                                // VersionUnknown
 }
 // DELTA:740-800; tC4 SYNC_REFUSALS (tC4:src/views/SyncResult.jsx:14-51)
 pub enum SyncBlock {            // found before intake (STORAGE §9.1 S0, §9.2 N1, N2) *(A1)*
@@ -517,7 +520,8 @@ two `refusal.import.*` codes; F1 adds the importer's), Open from Door43 (`name-e
 `no-journal`, `removed`), Create (`wizard.nameInUse`, `wizard.error`), Resources (tC4's sources,
 fix, upgrade and gateway messages), Exchange (STORAGE §10: damaged, newer format, verify failed,
 not written, unreadable), Feedback (tC4's five `feedback.reason.*`, which the shell answers, Q-2)
-and Prefs (`language.saveFailed`). A unit that builds a flow adds the refusals it meets, with
+and Prefs (`language.saveFailed`); J31 adds App update (`appUpdate.error.*`). A unit that
+builds a flow adds the refusals it meets, with
 their keys.
 
 A sync refusal maps to a message by DELTA §3.15.2's table. After intake *(A1, PLAN Q8)*: an
@@ -622,7 +626,7 @@ impl QueryKey { pub fn depends_on(&self, scope: &ChangeScope) -> bool }  // one 
 // job.rs
 pub enum JobKind { Open, Create, Join, Sync, Share, ExchangeExport, ExchangeReceive, Import,
                    ImportVersions, AddUsfmBooks, Download, UpgradePlan, GatewayPlan, FixFetch,
-                   Export, HomeSummary, Train, Seed }
+                   Export, HomeSummary, Train, Seed, AppUpdate }
 pub enum JobState { Queued, Running(Progress), Done(JobOutcome), Failed(ApiError), Cancelling, Cancelled }
 pub struct Progress { pub phase: Phase, pub done: u64, pub total: Option<u64>, pub item: Option<String> }
 pub enum Phase {
@@ -631,11 +635,12 @@ pub enum Phase {
     Share(SharePhase), Exchange(ExchangePhase), Install { repo: String }, Import(ImportPhase),
     Export(ExportPhase), Plan { book: Option<BookId> }, Train, Seed, Summary,
     PinnedVersion { pin: PinLabel, left: u32 },   // a version a project pins, before it is added (#1013)
+    AppUpdate,         // the app's own installer: done and total count bytes, item is its file name (J31)
 }
 ```
 
 `JobOutcome` is typed per kind: `Opened(OpenedSession)`, `Synced(SyncResultView)`,
-`ExportReady(Exported { file: ExportedFile::{Download { download, file_name } | Print { file_name }}, facts })`, `PlanReady { plan, consequences }`, `Created { project }`.
+`ExportReady(Exported { file: ExportedFile::{Download { download, file_name } | Print { file_name }}, facts })`, `PlanReady { plan, consequences }`, `Created { project }`, `UpdateReady(ReadyUpdate)` (J31).
 A final outcome stays readable through `jobs/get` for 10 minutes.
 
 *(B1b: `tc_app::wire::scope::change_scope` builds `ChangeParts` from a fold `Delta`. tc-journal
@@ -827,7 +832,7 @@ has no `sync: SyncAction`: by the owner's ruling Q2 every shared project, Bible 
 
 | Service | Endpoints |
 |---|---|
-| `app` | `hello` → `{api, build, instance, internet, account, sessions, prefs, startup}`; `quit`; `clientError` |
+| `app` | `hello` → `{api, build, instance, internet, account, sessions, prefs, startup}`; `quit`; `clientError`; `updateStatus` (sends nothing: the app update this run already holds, `Idle`, `Downloading` or `Ready`), `checkUpdate` [appUpdate] (the releases on GitHub against the running version: the offer or none), `downloadUpdate { request, version }` [appUpdate] (job, ending `UpdateReady`) *(J31, `docs/RELEASE.md` "How the app updates itself")* |
 | `prefs` | `setLocale`, `setDraftUnit`, `setAlignSuggestions`, `recordPlace` |
 | `net` | `state`, `set` |
 | `account` | `state` (sends nothing to Door43), `signIn` [signIn], `cancelSignIn { signIn }` (the sign-in to cancel, by its request id, A8), `resume` [checkSignIn], `signOut`, `orgs { language }` [share] (the share dialog's first step: the user and each organization with `canCreate` and `recommended`, B9b), `profileLink` [profile], `repoLink { url }` [repoLink] (an address on `--door43` only, B9b), `helpLink` [helpLink] |
@@ -1958,6 +1963,16 @@ in Chromium against the real `tc4`, with the request filter of AD11
    `--door43` is the server of account and write calls, and M12 names its host (`signIn.server`);
    read calls (pins, catalog, downloads, pictures) never take it. A8 makes no read call; B9a, the
    first unit that downloads, proves the rest with `debug_build_downloads_resources_from_production`.)*
+10. The app update (J31) has its own kind, `NetKind::AppUpdate`, asked with `net.ask.appUpdate`:
+    `app/checkUpdate` and `app/downloadUpdate` declare it, so the dispatcher refuses both with
+    `NeedsInternet(AppUpdate)` while the switch is off, and `tc_door43::github::GithubClient`
+    sends through `Http`, which refuses too. `app/updateStatus` declares none and sends nothing,
+    so the dialog can reopen on a finished download without the question. Nothing runs the check
+    on its own: only the account menu's row or the macOS app menu starts it. Its refusals are
+    `Refusal::AppUpdate` (one sentence each, `appUpdate.error.*`); the switch turned off during
+    the download ends the job with `NeedsInternet(AppUpdate)`, which the page asks about once
+    (`net_refusal`). The GitHub base is `api.github.com` and `github.com`; tests give the fake's
+    `/github` with `--test-github` (feature `test-hooks`), never the real one.
 
 ### 5.7 The shell bridge (`window.tc4Shell`)
 
@@ -1967,10 +1982,15 @@ the UI asks the internet question with `net.ask.feedback` first, and the main sc
 `net/state` with the token before it sends, answering tC4's `offline` reason while the switch is
 off), `bufferChanged(entry)` and `takeBuffered()` (the draft mirror, AD21), `platform`,
 `setSaveTitle(title)` (the title of a download's Save dialog: the page sends it in the shown
-language at start and on every change of language, #1098). Without the
+language at start and on every change of language, #1098), `installUpdate({path, sha256, size,
+version})` and `onCheckForUpdates(fn)` (J31: the shell checks the installer tc4 downloaded
+against tc4's own `app/updateStatus` and the file itself, then closes through the close flow and
+starts it, or on Linux copies the zip to Downloads; the macOS app menu's "Check for Updates…"
+calls `fn`; contract item 12 and item 5 of `docs/contracts/SHELL.md`). Without the
 bridge (dev, Playwright) the features degrade as tC4's do in a browser: no PDF item, Feedback
-says it was not sent (`tC4:src/state.jsx:4143-4167`), and the buffer lives only in
-`localStorage`. Playwright injects a stub with `addInitScript` where a journey needs a folder, a
+says it was not sent (`tC4:src/state.jsx:4143-4167`), the buffer lives only in
+`localStorage`, and the app update offers the download page instead of an install. Playwright
+injects a stub with `addInitScript` where a journey needs a folder, a
 file path or the mirror.
 
 *(A4b: the page's side of the buffer and close calls, exactly. `bufferChanged(line: string)`

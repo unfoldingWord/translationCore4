@@ -17,8 +17,9 @@ The app is one Rust program, `tc4`, plus a window.
 4. In a release build the window is Electronite. Electronite is an Electron fork whose
    Chromium shapes SIL Graphite fonts. A small Electronite main script starts `tc4`,
    waits for its address, and opens the window. It also gives the UI print-to-PDF and
-   native file dialogs. In development and tests, any Chromium-based browser opens the
-   same address.
+   native file dialogs, and starts a downloaded installer of a new version when the person
+   asks (J31, `docs/RELEASE.md` "How the app updates itself"). In development and tests, any
+   Chromium-based browser opens the same address.
 
 Why a server and a web UI:
 
@@ -67,7 +68,7 @@ Every crate lives in `crates/`. Arrows read "is used by".
 | `tc-versification` | Versification schemes and mapping, ported from Proskomma. |
 | `tc-burrito` | Scripture Burrito metadata, ingredient checksums, validation. |
 | `tc-helps` | Formats of translation helps from Door43 and Aquifer, one model for both. |
-| `tc-door43`, `tc-door43-fake` | The Door43 HTTP client, the internet switch, and a fake server for tests. |
+| `tc-door43`, `tc-door43-fake` | The Door43 HTTP client, the internet switch, the client for GitHub releases (the app update, J31: `tc_door43::github`), and a fake server for tests, with fake GitHub releases under `/github`. |
 | `tc-journal` | Operations, journal segments, the fold, conflicts. See `STORAGE.md`. |
 | `tc-store` | The project folder: atomic writes, rebuilding derived files, recovery, local git history. |
 | `tc-resources` | Installing, pinning, verifying and upgrading resources from Door43 or Aquifer. Seeds the bundled English suite from `bundle/en/`. Repackages each lexicon into one JSON file that the app reads into memory. |
@@ -78,7 +79,7 @@ Every crate lives in `crates/`. Arrows read "is used by".
 | `tc-import` | Import into a new project's records: tC3 projects (unit I). tC4 4.0, raw USFM and Scripture Burrito imports come after the first release. Pure: the store writes the records; `tc-app`'s import port calls it (F1). |
 | `tc-export` | The print model of a book or an OBS project, on `tc-api`'s page setup and print parts; the producers behind `produce`: aligned and plain USFM (on `tc-usfm`'s codec, `tc-align`'s one weave and review rule, `tc-journal`'s alignment value), OBS Markdown, print HTML for PDF. Returns bytes; the app zips and writes them. |
 | `tc-api` | Request and response types shared by the server and the UI. Builds for wasm32. |
-| `tc-app` | Application services: the operations behind every screen. |
+| `tc-app` | Application services: the operations behind every screen, including the app update (`app_update`: the version rule, the choice of installer, the download job). |
 | `tc-server` | The axum HTTP server: routes, token check, events to the UI. |
 | `tc-ui` | The Leptos UI: tC4's screens and design system, with tC4's CSS, fonts and catalogs. |
 | `tc4` | The program: starts the server and the shell. |

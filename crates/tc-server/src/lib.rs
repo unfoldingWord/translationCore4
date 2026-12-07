@@ -210,6 +210,10 @@ impl Server {
         }
         let uploads_dir = fresh_folder(&app_data, "uploads")?;
         let downloads_dir = fresh_folder(&app_data, "downloads")?;
+        // The app's own installers (J31, `<app-data>/updates/`) are not emptied here: the macOS
+        // Installer reads its pkg from there after tc4 has quit, and the translator may open
+        // tc4 again before it finishes. The app's start removes only the part files of a
+        // download cut short there (tc-app), and each new download empties the folder.
         let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(ServerError::Bind)?;
         let port = listener.local_addr().map_err(ServerError::Bind)?.port();
         let token = LaunchToken::new()?;

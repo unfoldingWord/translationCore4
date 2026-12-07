@@ -33,6 +33,10 @@ use tc_api::align::{
 use tc_api::app::{
     AppPrefsView, BuildInfo, ClientError, Hello, HelloView, OpenSession, Quit, SessionRole,
 };
+use tc_api::app_update::{
+    AppUpdateOffer, AppUpdateStatus, AppUpdateView, CheckUpdate, DownloadUpdate, InstallerKind,
+    ReadyUpdate, ReleaseVersion, Sha256Hex, UpdateStatusQuery,
+};
 use tc_api::buffer::{
     BufferEntry, BufferKey, BufferLine, DraftCall, FieldKey, FieldKind, FieldPlace, SentSave,
 };
@@ -339,6 +343,59 @@ impl Example for ClientError {
             project: Some(ProjectRef::parse("kr_ulb").unwrap()),
             message: "index out of bounds".into(),
             at: WallMs(1_792_000_000_000),
+        }
+    }
+}
+
+impl Example for UpdateStatusQuery {
+    fn example() -> Self {
+        UpdateStatusQuery {}
+    }
+}
+
+impl Example for AppUpdateStatus {
+    fn example() -> Self {
+        AppUpdateStatus::Ready(ReadyUpdate {
+            version: ReleaseVersion::parse("4.2.0").unwrap(),
+            path: "/home/ana/.local/share/translationCore4/updates/translationCore4-4.2.0-linux-x64.zip"
+                .into(),
+            file_name: "translationCore4-4.2.0-linux-x64.zip".into(),
+            size: 98_304_000,
+            sha256: Sha256Hex::parse(&"3f".repeat(32)).unwrap(),
+            installer: InstallerKind::LinuxZip,
+        })
+    }
+}
+
+impl Example for CheckUpdate {
+    fn example() -> Self {
+        CheckUpdate {}
+    }
+}
+
+impl Example for AppUpdateView {
+    fn example() -> Self {
+        AppUpdateView {
+            running: ReleaseVersion::parse("4.1.0").unwrap(),
+            offer: Some(AppUpdateOffer {
+                version: ReleaseVersion::parse("4.2.0").unwrap(),
+                notes: WebUrl::parse(
+                    "https://github.com/unfoldingWord/translationCore4/releases/tag/v4.2.0",
+                )
+                .unwrap(),
+                installer: InstallerKind::WindowsExe,
+                file_name: "translationCore4-4.2.0-windows-x64.exe".into(),
+                size: 112_640_000,
+            }),
+        }
+    }
+}
+
+impl Example for DownloadUpdate {
+    fn example() -> Self {
+        DownloadUpdate {
+            request: request(91),
+            version: ReleaseVersion::parse("4.2.0").unwrap(),
         }
     }
 }

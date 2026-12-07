@@ -3,7 +3,8 @@
 crates/tc-store/src/vfs.rs	the real filesystem under tc-store's atomic helpers: the one place project files are written
 crates/tc-resources/src/store.rs	the resource store in app data (installs, its index, staging folders), not a project
 crates/tc-resources/src/held.rs	the resource store's rename and removal, retried while a scanner holds a file
-crates/tc-door43/src/download.rs	a downloaded zip in the caller's download folder, removed once used
+crates/tc-door43/src/download.rs	a downloaded file in the caller's download folder (a Door43 zip, or an app installer kept under its asset name until the next download); never a project file
+crates/tc-app/src/app_update/job.rs	empties app data's updates folder before a new download of the app's installer, and removes a cut-short download's part files there at start; never a project file
 crates/tc-door43-fake/src/git.rs	the fake Door43 server's own bare repositories, for tests only
 crates/tc-door43-fake/src/lib.rs	the fake Door43 server removes one of its own bare repositories (remove_repo), for tests only
 crates/tc-app/src/app.rs	creates app data, and the projects folder itself on first launch; no project file

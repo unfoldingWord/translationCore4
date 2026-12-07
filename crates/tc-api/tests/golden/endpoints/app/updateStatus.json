@@ -1,0 +1,29 @@
+{
+  "path": "app/updateStatus",
+  "kind": "query",
+  "net": null,
+  "request": {},
+  "reply": {
+    "type": "ok",
+    "value": {
+      "type": "ready",
+      "value": {
+        "version": "4.2.0",
+        "path": "/home/ana/.local/share/translationCore4/updates/translationCore4-4.2.0-linux-x64.zip",
+        "fileName": "translationCore4-4.2.0-linux-x64.zip",
+        "size": 98304000,
+        "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+        "installer": "linuxZip"
+      }
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}

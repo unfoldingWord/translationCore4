@@ -968,6 +968,16 @@
     },
     "J30": {
       "pending": "AQ1"
+    },
+    "J31": {
+      "file": "parity/app/journeys/app-update.test.mjs",
+      "tests": [
+        "the check asks first, and Not now sends nothing to GitHub",
+        "a newer release is offered, downloaded with progress, checked, and handed to the shell",
+        "a download whose digest does not match is refused and leaves no file",
+        "the newest version says so",
+        "cancel stops the download and leaves no file"
+      ]
     }
   }
 }

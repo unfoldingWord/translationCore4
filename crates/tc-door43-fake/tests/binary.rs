@@ -359,3 +359,44 @@ async fn the_seeded_fake_publishes_the_en_pins_versions() {
         "the notes the sample pins are there: {served:?}"
     );
 }
+
+/// J31: the control port seeds GitHub's releases, and the served listing, redirect and bytes
+/// agree with the facts it answers.
+#[tokio::test]
+async fn the_control_port_seeds_github_releases() {
+    let run = start();
+    let name = "translationCore4-4.2.0-linux-x64.zip";
+    let facts = control_post(
+        &run,
+        "/github-releases",
+        json!({"owner": "unfoldingWord", "repo": "translationCore4", "releases": [
+            {"tag": "v4.2.0", "draft": false, "prerelease": false, "assets": [
+                {"name": name, "bytes": 1000, "digest": "listed", "size": "listed", "paceMs": 0}]}]}),
+    )
+    .await;
+    assert_eq!(facts["assets"][0]["name"], name);
+    assert_eq!(facts["assets"][0]["size"], 1000);
+    let sha256 = facts["assets"][0]["sha256"].as_str().unwrap().to_owned();
+    let listing = json_of(
+        http()
+            .get(format!(
+                "{}/github/repos/unfoldingWord/translationCore4/releases",
+                run.url
+            ))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(listing[0]["tag_name"], "v4.2.0");
+    assert_eq!(
+        listing[0]["assets"][0]["digest"],
+        format!("sha256:{sha256}")
+    );
+    let url = listing[0]["assets"][0]["browser_download_url"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let bytes = http().get(url).send().await.unwrap().bytes().await.unwrap();
+    assert_eq!(bytes.len(), 1000);
+}
