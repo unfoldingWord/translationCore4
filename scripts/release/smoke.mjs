@@ -169,6 +169,16 @@ if (!opt.reopen) {
     }
   });
 
+  // #1127: a preview tag's build names itself by the tag, in About as in the installer's name.
+  await step('about_version_matches_the_release_record', async () => {
+    const manifest = JSON.parse(fs.readFileSync(opt.manifest, 'utf8'));
+    const { build } = await state.app.call('app/hello');
+    if (build.version !== manifest.version) {
+      throw new Error(`app/hello says version ${build.version}, the manifest says ${manifest.version}`);
+    }
+    console.log(`  About shows ${build.version}`);
+  });
+
   await step('bundled_resources_without_network', async () => {
     // `hello.startup` is exact from the first request: a first start with a bundle is preparing.
     const first = (await state.app.call('app/hello')).startup;
