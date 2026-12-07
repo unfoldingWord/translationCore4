@@ -326,6 +326,7 @@ not run in CI. A row it cannot read is red and says why.
 | `app_starts_and_starts_tc4` | smoke | the installed app starts with no arguments and brings up tc4 |
 | `smoke.mjs` steps | smoke | address line, About's commit, resources offline, a project made, a verse saved and read back after a restart, one server per app-data folder |
 | `uninstall_keeps_app_data`, `uninstall_keeps_the_projects_folder` | smoke | removing the app keeps the translator's work (tC4 #44) |
+| `a_step_ends_within_its_limit` | smoke | each install (5 min), `smoke.mjs` run (2 min) and the uninstall (3 min) ends in time; a stalled one prints the processes it waited for with their command lines and the last 50 lines of its logs, is stopped and fails the job with no retry, and the step's 25-minute limit, under the job's 30, lets the logs upload (#1046) |
 | `smoke.mjs --reopen` steps | smoke | after an uninstall and a reinstall over the kept folders (the previous release's installer once there is one), the project and its verse are there; a project a newer version wrote opens read-only or is refused, and is never written (#46) |
 
 ## Rolling back a bad release
