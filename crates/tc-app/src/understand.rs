@@ -406,7 +406,7 @@ fn load(
                 id,
                 version,
                 abbreviation: identity.as_ref().and_then(|i| i.abbreviation.clone()),
-                dir: identity.as_ref().map_or(Direction::Ltr, text_dir),
+                dir: text_dir(status, identity.as_ref()),
                 title: identity.and_then(|i| i.title),
                 text: status.map_or(LoadedText::Missing, text_state),
             }
@@ -476,26 +476,38 @@ fn load(
 /// labels show in place of GLT or GST (#1045), and its full name. Read with the book, from the
 /// install the text came from, so a book that fell back to English is named after the English
 /// text.
-/// A text's direction: its metadata's, else the gateway registry's for its language (an RC
-/// manifest may leave it out), else left to right.
-fn text_dir(identity: &ResourceIdentity) -> Direction {
-    use tc_helps::metadata::ScriptDirection;
-    use tc_resources::gateways::{Direction as GatewayDir, GATEWAYS};
-    match identity.direction {
-        Some(ScriptDirection::Rtl) => Direction::Rtl,
-        Some(ScriptDirection::Ltr) => Direction::Ltr,
-        None => match GATEWAYS.iter().find(|g| g.language == identity.language) {
-            Some(g) if g.direction == GatewayDir::Rtl => Direction::Rtl,
-            _ => Direction::Ltr,
-        },
-    }
-}
-
 fn loaded_identity(store: &ResourceStore, status: Option<&TextStatus>) -> Option<ResourceIdentity> {
     let Some(TextStatus::Loaded { pin, .. }) = status else {
         return None;
     };
     Some(store.dcs(pin).ok()??.metadata()?.identity)
+}
+
+/// The direction of the text that loaded: its metadata's, else the gateway registry's for its
+/// language, else left to right. A Resource Container has no `metadata.json`, so its language
+/// is the one its repository is named for (`ar_avd`).
+fn text_dir(status: Option<&TextStatus>, identity: Option<&ResourceIdentity>) -> Direction {
+    use tc_helps::metadata::ScriptDirection;
+    use tc_resources::gateways::{Direction as GatewayDir, GATEWAYS};
+    match identity.and_then(|i| i.direction) {
+        Some(ScriptDirection::Rtl) => return Direction::Rtl,
+        Some(ScriptDirection::Ltr) => return Direction::Ltr,
+        None => {}
+    }
+    let language = match (identity, status) {
+        (Some(identity), _) => identity.language.as_str(),
+        (None, Some(TextStatus::Loaded { pin, .. })) => pin
+            .repo
+            .name()
+            .as_str()
+            .split_once('_')
+            .map_or("", |(language, _)| language),
+        (None, _) => "",
+    };
+    match GATEWAYS.iter().find(|g| g.language == language) {
+        Some(g) if g.direction == GatewayDir::Rtl => Direction::Rtl,
+        _ => Direction::Ltr,
+    }
 }
 
 impl App {
@@ -1488,6 +1500,26 @@ impl Handle<Article> for App {
 )]
 mod tests {
     use super::*;
+
+    /// #1137: a Bible installed as a Resource Container has no `metadata.json`; it reads in
+    /// the registry's direction for the language its repository is named for.
+    #[test]
+    fn a_bible_without_metadata_reads_in_its_languages_direction() {
+        let loaded = |repo: &str| TextStatus::Loaded {
+            pin: tc_resources::ResourcePin::new(
+                format!("git.door43.org/{repo}").parse().unwrap(),
+                "1".repeat(40).parse().unwrap(),
+            ),
+            rung: None,
+            usfm: String::new(),
+        };
+        assert_eq!(text_dir(Some(&loaded("BSOJ/ar_avd")), None), Direction::Rtl);
+        assert_eq!(
+            text_dir(Some(&loaded("unfoldingWord/en_ult")), None),
+            Direction::Ltr
+        );
+        assert_eq!(text_dir(None, None), Direction::Ltr);
+    }
 
     /// tC4 #118: in `rsc`, Jonah 2:1 is the sources' 1:17. The pane shows that verse under the
     /// project's key, and the next under the next.
