@@ -285,7 +285,10 @@ fn gateway(loaded: &LoadedBook, chapter: u16, verse: u16, last: u16) -> Option<G
         .verses
         .iter()
         .find(|m| m.from == verse && m.to == last)?;
+    let (dir, lang) = loaded.pane_language(&pane)?;
     Some(Gateway {
         verse: model.aligned.clone(),
+        dir,
+        lang: lang.map(str::to_owned),
     })
 }

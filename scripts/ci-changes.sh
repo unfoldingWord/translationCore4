@@ -1,42 +1,43 @@
 #!/usr/bin/env bash
-# Whether a CI run's change can affect the Rust tests, the journeys or the shell: prints
-# `code=true` or `code=false` (to $GITHUB_OUTPUT when set). Only a change wholly in prose can be
-# false: files under docs/ (but not docs/contracts/, which tests read) and top-level *.md files.
-# The node step still checks the prose. Anything unknown (no base, a failed compare, a dispatch)
-# is true.
-#
-#   scripts/ci-changes.sh                 in CI: BASE, HEAD and GITHUB_REPOSITORY from the event
-#   scripts/ci-changes.sh --classify      the file list on stdin, one path per line
+# Prose skips code checks; help also skips checks that cannot read vendored help (#1097).
+# Unknown changes (no base, failed compare, dispatch, empty list) run all checks.
+# --classify keeps the legacy code boolean; --classify-help prints the help boolean.
 set -uo pipefail
 
 classify() {
-  local path any=false
+  local path kind=prose any=false
   while IFS= read -r path || [[ -n "$path" ]]; do
     [[ -z "$path" ]] && continue
     any=true
     case "$path" in
-      docs/contracts/*) echo true; return ;;
+      crates/tc-ui/help/*|crates/tc-ui/help-pages.txt|crates/tc-ui/vendor-help.sh|crates/tc-ui/tests/help_pages.rs) kind=help ;;
+      docs/contracts/*) echo code; return ;;
       docs/*) ;;
-      */*) echo true; return ;;
+      */*) echo code; return ;;
       *.md) ;;
-      *) echo true; return ;;
+      *) echo code; return ;;
     esac
   done
-  # An empty list is a compare that said nothing: treat it as code.
-  if [[ $any == true ]]; then echo false; else echo true; fi
+  if [[ $any == true ]]; then echo "$kind"; else echo code; fi
 }
 
-if [[ "${1:-}" == --classify ]]; then
-  classify
-  exit 0
-fi
+case "${1:-}" in
+  --classify) [[ $(classify) == prose ]] && echo false || echo true; exit 0 ;;
+  --classify-help) [[ $(classify) == help ]] && echo true || echo false; exit 0 ;;
+esac
 
-code=true
+kind=code
 if [[ -n "${BASE:-}" && -n "${HEAD:-}" && ! "$BASE" =~ ^0+$ ]]; then
   # The compare lists at most 3000 files across its pages; a change that large is code anyway.
   if files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.files[].filename'); then
-    code=$(classify <<< "$files")
+    kind=$(classify <<< "$files")
   fi
 fi
-echo "code=$code"
-if [[ -n "${GITHUB_OUTPUT:-}" ]]; then echo "code=$code" >> "$GITHUB_OUTPUT"; fi
+
+code=true help=false
+[[ $kind == prose ]] && code=false
+[[ $kind == help ]] && help=true
+printf 'code=%s\nhelp=%s\n' "$code" "$help"
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  printf 'code=%s\nhelp=%s\n' "$code" "$help" >> "$GITHUB_OUTPUT"
+fi

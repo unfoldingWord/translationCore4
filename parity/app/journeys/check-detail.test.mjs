@@ -254,7 +254,7 @@ for (const locale of ['en', 'ar']) {
           await page.keyboard.press('Tab');
           assert.equal(await testidOfFocus(page), id);
         }
-        // The header holds Edit in Draft, never Previous or Next.
+        // The header holds Edit in Translate, never Previous or Next.
         assert.deepEqual(
           await page.getByTestId('check-item-counter').locator('..').locator('button').evaluateAll((b) => b.map((x) => x.getAttribute('data-testid'))),
           ['check-edit-draft'],
@@ -1562,7 +1562,7 @@ browserTest('j4_edit_in_draft_opens_the_checks_chapter_and_keeps_the_tool_open',
     const current = await item(env, 'translationNotes', index);
     const expectedChapter = current.place.split(' ').pop().split(':')[0];
 
-    // Switch Draft away to another chapter so Edit in Draft must actually jump to the check's chapter.
+    // Switch Translate away to another chapter so Edit in Translate must actually jump to the check's chapter.
     const draftTab = page.getByTestId('mode-switch').getByRole('tab', { name: catalog('en')['nav.draft'], exact: true });
     const checkTab = page.getByTestId('mode-switch').getByRole('tab', { name: catalog('en')['nav.check'], exact: true });
     const otherChapter = expectedChapter === '3' ? '2' : '3';

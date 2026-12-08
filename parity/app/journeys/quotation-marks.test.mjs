@@ -6,15 +6,18 @@
 // whichever way the phrase and the interface read; the phrase stays on the side of its box
 // where it sat before.
 //
-// The fixtures hold English helps, so a journey reaches only an English phrase of a check or a
-// note: #1075's case b (Arabic interface), case c (English) and the French marks. An Arabic
-// phrase there (cases a and d) needs Arabic helps; the helper's unit tests prove those
+// The fixtures hold English helps, so a journey here reaches only an English phrase of a check
+// or a note: #1075's case b (Arabic interface), case c (English) and the French marks. Case a,
+// an Arabic heading under the English interface, is in `arabic-gateway-package.test.mjs`, whose
+// Arabic Bible's words head the checks (#1139); the helper's unit tests prove case d
 // (crates/tc-ui/src/quotation.rs). The reference on Align starts with the book's name in the
 // interface language (#1043), so under the Arabic interface it reads right to left.
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app node --test parity/app/journeys/quotation-marks.test.mjs
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { applyLanguage, browserTest, catalog, settled, until, withApp } from './kit.mjs';
+import { assertEnds, drawn } from './quote-ends.mjs';
 
 const BIBLE = 'sample_burrito';
 const STORIES = 'sample_burrito_obs';
@@ -23,51 +26,65 @@ const [OPEN_CURLY, CLOSE_CURLY, OPEN_ANGLE, CLOSE_ANGLE, NO_BREAK_SPACE] = ['\u{
 // The text of a place that holds a quoted phrase starts with a quotation mark of some pair.
 const QUOTED = /^[\u{201C}\u{201D}\u{AB}]/u;
 
-/**
- * Where the first and the last character of `el`'s text are drawn: the line (1 is the top one)
- * and the end of that line (`left` or `right`; `inside` when other text is on both sides,
- * `alone` when the line holds nothing else). Also the direction of the run that holds the marks,
- * the lines the text takes, and the side of its box that its last line sits on.
- */
-function drawn(el) {
-  const chars = [];
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    for (let i = 0; i < node.data.length; i += 1) {
-      const range = document.createRange();
-      range.setStart(node, i);
-      range.setEnd(node, i + 1);
-      const r = range.getClientRects()[0];
-      if (r && r.width > 0 && node.data[i].trim() !== '') chars.push({ ch: node.data[i], left: r.left, right: r.right, top: r.top, height: r.height });
+browserTest('j4_the_picker_next_phrase_has_the_interfaces_marks_at_its_own_ends', async () => {
+  await withApp(async ({ page }) => {
+    await openBook(page);
+    await page.getByRole('tab', { name: catalog('ar')['nav.check'], exact: true }).click();
+    for (const locale of ['ar', 'en', 'fr']) {
+      if (locale !== 'ar') await applyLanguage(page, locale);
+      const cards = page.locator('[data-testid^="preflight-"][data-state="ready"]');
+      await until('both checking tools have a next phrase', async () =>
+        await cards.locator('[data-testid="picker-progress-check"] p:last-of-type').count() === 2);
+      await ready(page);
+      if (process.env.TC4_QUOTE_PICTURES) await page.screenshot({
+        path: path.join(process.env.TC4_QUOTE_PICTURES, `picker-${locale}.png`),
+      });
+      for (const card of await cards.all()) {
+        const next = card.locator('[data-testid="picker-progress-check"] p:last-of-type');
+        const found = await next.evaluate((el) => {
+          const chars = [];
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (let i = 0; i < node.length; i += 1) {
+              const range = document.createRange();
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const rect = range.getBoundingClientRect();
+              chars.push({ ch: node.data[i], left: rect.left, right: rect.right });
+            }
+          }
+          const start = chars.findIndex((c) => /[«“]/u.test(c.ch));
+          const end = chars.findLastIndex((c) => /[»”]/u.test(c.ch));
+          const phrase = chars.slice(start + 1, end);
+          const letters = phrase.filter((c) => /\p{L}/u.test(c.ch));
+          return { text: el.textContent, first: chars[start], last: chars[end],
+            firstLetter: letters[0], lastLetter: letters.at(-1),
+            quote: phrase.map((c) => c.ch).join('').trim() };
+        });
+        assert.ok(found.first && found.last && found.firstLetter && found.lastLetter, JSON.stringify(found));
+        assert.ok(found.first.right <= found.firstLetter.left + 0.5,
+          `INV-QUOTE-MARKS-AT-PHRASE-ENDS: ${locale}: opening mark before the English phrase: ${JSON.stringify(found)}`);
+        assert.ok(found.last.left >= found.lastLetter.right - 0.5,
+          `INV-QUOTE-MARKS-AT-PHRASE-ENDS: ${locale}: closing mark after the English phrase: ${JSON.stringify(found)}`);
+        const reference = /·\s*(\d+):(\d+)/u.exec(found.text);
+        assert.ok(reference, 'the next line keeps its chapter and verse');
+        assert.equal(found.text.replaceAll(NO_BREAK_SPACE, ' '), catalog(locale)['check.next']
+          .replace('{quote}', found.quote).replace('{c}', reference[1]).replace('{v}', reference[2]),
+        'the catalog keeps the surrounding sentence and reference');
+        const key = await card.getAttribute('data-testid');
+        await card.locator('button[data-testid^="open-"]').click();
+        await heading(page).waitFor();
+        const quoted = await heading(page).textContent();
+        assert.equal(quoted.replaceAll(NO_BREAK_SPACE, ' '),
+          `${found.first.ch}${locale === 'fr' ? ' ' : ''}${found.quote}${locale === 'fr' ? ' ' : ''}${found.last.ch}`,
+          'the picker and the check heading use the same phrase and marks');
+        await page.getByRole('tab', { name: catalog(locale)['nav.check'], exact: true }).click();
+        await page.getByTestId(key).waitFor();
+      }
     }
-  }
-  if (chars.length === 0) return { text: el.textContent, lines: 0 };
-  const sameLine = (a, b) => Math.abs(a.top - b.top) < a.height / 2;
-  const tops = [];
-  for (const c of chars) if (!tops.some((t) => sameLine(c, t))) tops.push(c);
-  tops.sort((a, b) => a.top - b.top);
-  const at = (c) => {
-    const line = chars.filter((o) => o !== c && sameLine(o, c));
-    const end = line.length === 0 ? 'alone'
-      : c.right <= Math.min(...line.map((o) => o.left)) + 0.5 ? 'left'
-        : c.left >= Math.max(...line.map((o) => o.right)) - 0.5 ? 'right' : 'inside';
-    return { char: c.ch, line: tops.findIndex((t) => sameLine(t, c)) + 1, end };
-  };
-  // The last line is the one with room to spare, so it shows the side.
-  const box = el.getBoundingClientRect();
-  const lastLine = chars.filter((c) => sameLine(c, tops.at(-1)));
-  const gapLeft = Math.min(...lastLine.map((c) => c.left)) - box.left;
-  const gapRight = box.right - Math.max(...lastLine.map((c) => c.right));
-  return {
-    text: el.textContent,
-    dir: (el.querySelector('bdi') ?? el).getAttribute('dir'),
-    lines: tops.length,
-    first: at(chars[0]),
-    last: at(chars.at(-1)),
-    side: Math.abs(gapLeft - gapRight) <= 2 ? 'fills the box' : gapLeft < gapRight ? 'left' : 'right',
-    cutShort: el.scrollWidth > el.clientWidth,
-  };
-}
+  }, { ...SCENARIO, locale: 'ar' });
+});
+
 
 /**
  * Narrows `el` one pixel at a time, down to `narrowest`, and counts the widths at which the
@@ -165,13 +182,6 @@ async function checkWithHeadingOn(page, lines) {
   throw new Error(`no heading on ${lines === 1 ? 'one line' : 'two lines'} among the first row and the ${order.length} tried`);
 }
 
-/** The two marks are `open` and `close`, each at its end of the phrase: `ends` is the end of the
- * first line the opening mark is at and the end of the last line the closing mark is at. */
-function assertEnds(found, { open, close, ends: [first, last], where }) {
-  assert.deepEqual([found.first.char, found.last.char], [open, close], `INV-QUOTE-MARKS-FOLLOW-INTERFACE: ${where}: ${found.text}`);
-  assert.deepEqual([found.first.line, found.first.end], [1, first], `INV-QUOTE-MARKS-AT-PHRASE-ENDS: ${where}: the opening mark is before the first word: ${JSON.stringify(found)}`);
-  assert.deepEqual([found.last.line, found.last.end], [found.lines, last], `INV-QUOTE-MARKS-AT-PHRASE-ENDS: ${where}: the closing mark is after the last word: ${JSON.stringify(found)}`);
-}
 
 // Case b of #1075: an English phrase under the Arabic interface reads left to right, between «
 // and », and stays on the right, where the interface puts it.

@@ -19,9 +19,73 @@ np() { if command -v cygpath > /dev/null; then cygpath -w "$1"; else printf '%s'
 mkdir -p smoke-logs
 manifest="$dist/BUILD-MANIFEST-$platform.json"
 
+# #1046: each step that waits on an installer, the uninstaller or the smoke test has its own limit
+# in minutes, 22 in all, under the job step's 25 (release.yml), so a stall says what it waited for
+# and the logs still upload. No retry: a person reruns the job.
+limit_previous_install=5 limit_install=5 limit_smoke=2 limit_uninstall=3 limit_reinstall=5
+
+# within <minutes> <output file> <the program's own log, or ''> <command...>: runs the command with
+# its output in the output file, and prints that file when the command ends. Past the limit it
+# prints what it waited for, stops the command and every process under it, and fails. macOS has no
+# `timeout`, and Git Bash's cannot stop the Windows processes an installer starts.
+within() {
+  local minutes=$1 out=$2 log=$3
+  shift 3
+  "$@" > "$out" 2>&1 &
+  local pid=$! end=$((SECONDS + minutes * 60)) code=0
+  while kill -0 "$pid" 2> /dev/null && [ "$SECONDS" -lt "$end" ]; do sleep 1; done
+  if kill -0 "$pid" 2> /dev/null; then
+    echo "FAIL a_step_ends_within_its_limit: waited $minutes min for: $*"
+    stop "$pid"
+    for file in "$out" ${log:+"$log"}; do
+      echo "--- the last 50 lines of $file"
+      tail -n 50 "$file" 2> /dev/null || echo "($file is not there)"
+    done
+    exit 1
+  fi
+  wait "$pid" || code=$?
+  cat "$out"
+  return "$code"
+}
+# stop <pid>: lists the process and every process under it with its command line, and kills them.
+stop() {
+  local pids
+  pids=$(tree "$1")
+  if [ "$platform" = windows-x64 ]; then
+    # Git Bash's own children are not Windows children of the shell that started them, so the
+    # tree is Git Bash's; each of its Windows pids then brings the Windows processes under it.
+    local winpids
+    winpids=$(for p in $pids; do cat "/proc/$p/winpid" 2> /dev/null || true; done | paste -sd, -)
+    [ -n "$winpids" ] || return 0
+    MSYS2_ARG_CONV_EXCL='*' powershell -NoProfile -Command "
+      \$all = Get-CimInstance Win32_Process
+      function under(\$id) { \$all | Where-Object { \$_.ParentProcessId -eq \$id -and \$_.ProcessId -ne \$id } | ForEach-Object { \$_; under \$_.ProcessId } }
+      \$seen = @{}
+      @($winpids) | ForEach-Object { @(\$all | Where-Object ProcessId -eq \$_) + @(under \$_) } | Where-Object { -not \$seen[\$_.ProcessId] } | ForEach-Object { \$seen[\$_.ProcessId] = 1; \$_ } |
+        Format-Table -AutoSize -Wrap ProcessId, ParentProcessId, CommandLine | Out-String -Width 400" || true
+    for w in ${winpids//,/ }; do MSYS2_ARG_CONV_EXCL='*' taskkill /F /T /PID "$w" 2> /dev/null || true; done
+  else
+    echo "  PID  PPID  ELAPSED COMMAND"
+    for p in $pids; do ps -o pid=,ppid=,etime=,command= -p "$p" || true; done
+    # sudo for the root processes macOS's installer runs; plain kill where sudo asks for a password.
+    { sudo -n kill -KILL $pids || kill -KILL $pids; } 2> /dev/null || true
+  fi
+}
+children() {
+  if [ "$platform" = windows-x64 ]; then
+    # Git Bash's ps: PID PPID PGID WINPID ..., with a status letter before PID on some lines.
+    ps | awk -v parent="$1" '$1 !~ /^[0-9]+$/ { $1 = ""; $0 = $0 } $2 == parent { print $1 }'
+  else
+    pgrep -P "$1" || true
+  fi
+}
+tree() { echo "$1"; for p in $(children "$1"); do tree "$p"; done; }
+
 case "$platform" in
   linux-x64)
     install="$HOME/apps"
+    install_log() { :; }
+    uninstall_log=
     install() { mkdir -p "$install"; unzip -q "$1"/translationCore4-*-linux-x64.zip -d "$install"; }
     root="$install/translationCore 4"
     resources="$root/resources"
@@ -36,11 +100,16 @@ case "$platform" in
     resources="$root/resources"
     start=(node "$(np "$here/app-starts.mjs")" --exe "$(np "$root/electron.exe")")
     appdata="$(cygpath -u "$APPDATA")/translationCore4/app-data"
-    uninstall() { MSYS2_ARG_CONV_EXCL='*' "$root/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART; # Inno's uninstaller runs a copy of itself and removes the folder last.
+    install_log() { printf '%s' "smoke-logs/install-$1.log"; }
+    uninstall_log=smoke-logs/uninstall.log
+    uninstall() { MSYS2_ARG_CONV_EXCL='*' "$root/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/LOG=$(np "$PWD/$uninstall_log")"; # Inno's uninstaller runs a copy of itself and removes the folder last.
       for _ in $(seq 60); do [ -e "$root" ] || break; sleep 1; done; }
     ;;
   macos-arm64)
-    install() { sudo installer -pkg "$(ls "$1"/translationCore4-*-macos-arm64*.pkg)" -target /; }
+    install_log() { :; }
+    uninstall_log=
+    # -verboseR: the installer's phases and progress go to the step's output, its log.
+    install() { sudo installer -verboseR -pkg "$(ls "$1"/translationCore4-*-macos-arm64*.pkg)" -target /; }
     root="/Applications/translationCore 4.app"
     resources="$root/Contents/Resources"
     start=(node "$here/app-starts.mjs" --exe "$root/Contents/MacOS/Electron")
@@ -69,7 +138,7 @@ copies() {
 upgrade_from=${TC4_UPGRADE_FROM:-}
 if [ -n "$upgrade_from" ]; then
   [ "$platform" != linux-x64 ] || { echo "smoke-installed.sh: Linux is unzipped by hand; there is no install over" >&2; exit 2; }
-  install "$upgrade_from" previous
+  within "$limit_previous_install" smoke-logs/install-previous.txt "$(install_log previous)" install "$upgrade_from" previous
   "${start[@]}" --app-data "$(np "$appdata")" 2>&1 | tee smoke-logs/previous-starts.txt
   older=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).commit)' "$(np "$(find "$root" -name BUILD-MANIFEST.json | head -1)")")
   [ -d "$HOME/translationCore4/projects" ] || { echo "FAIL the_older_build_made_its_projects_folder"; exit 1; }
@@ -88,7 +157,7 @@ if [ -n "$upgrade_from" ]; then
   grep -q "^$appdata/" smoke-logs/previous-files.txt || { echo "FAIL the_older_build_wrote_app_data: $appdata is empty"; exit 1; }
   echo "ok the_previous_release_installs_and_starts: $older"
 fi
-install "$dist" first
+within "$limit_install" smoke-logs/install-first.txt "$(install_log first)" install "$dist" first
 if [ "$platform" = macos-arm64 ]; then
   # #1016: Finder and the receipt name the app's version, as the installer's file name does.
   version=$(basename "$(ls "$dist"/translationCore4-*-macos-arm64*.pkg)" | sed 's/^translationCore4-\(.*\)-macos-arm64.*$/\1/')
@@ -157,11 +226,11 @@ fi
 
 "${start[@]}" --app-data "$(np "$appdata")" 2>&1 | tee smoke-logs/app-starts.txt
 exe=tc4; [ "$platform" = windows-x64 ] && exe=tc4.exe
-node "$(np "$here/smoke.mjs")" --tc4 "$(np "$resources/tc4/$exe")" --ui "$(np "$resources/tc4/ui")" \
-  --bundle "$(np "$resources/tc4/bundle")" --manifest "$(np "$manifest")" 2>&1 | tee smoke-logs/smoke.txt
+within "$limit_smoke" smoke-logs/smoke.txt '' node "$(np "$here/smoke.mjs")" --tc4 "$(np "$resources/tc4/$exe")" \
+  --ui "$(np "$resources/tc4/ui")" --bundle "$(np "$resources/tc4/bundle")" --manifest "$(np "$manifest")"
 cp "$appdata/shell.log" smoke-logs/ 2> /dev/null || true
 
-uninstall
+within "$limit_uninstall" smoke-logs/uninstall.txt "$uninstall_log" uninstall
 [ ! -e "$root" ] || { echo "FAIL uninstall_removes_the_app: $root is still there, holding:"; find "$root" | head -20; exit 1; }
 echo "ok uninstall_removes_the_app"
 [ -f "$appdata/app.lock" ] || [ -d "$appdata/resources" ] || { echo "FAIL uninstall_keeps_app_data: $appdata is gone"; exit 1; }
@@ -173,7 +242,7 @@ made=$(sed -n 's/^projects folder: //p' smoke-logs/smoke.txt | tr -d '\r')
 echo "ok uninstall_keeps_the_smoke_project"
 
 # #46: back to an earlier version over the kept folders.
-install "$previous" again
+within "$limit_reinstall" smoke-logs/install-again.txt "$(install_log again)" install "$previous" again
 echo "ok a_reinstall_over_the_kept_folders_installs"
-node "$(np "$here/smoke.mjs")" --tc4 "$(np "$resources/tc4/$exe")" --ui "$(np "$resources/tc4/ui")" \
-  --bundle "$(np "$resources/tc4/bundle")" --reopen "$made" 2>&1 | tee smoke-logs/reopen.txt
+within "$limit_smoke" smoke-logs/reopen.txt '' node "$(np "$here/smoke.mjs")" --tc4 "$(np "$resources/tc4/$exe")" \
+  --ui "$(np "$resources/tc4/ui")" --bundle "$(np "$resources/tc4/bundle")" --reopen "$made"

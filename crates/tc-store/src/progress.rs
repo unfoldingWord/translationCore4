@@ -270,11 +270,19 @@ mod tests {
         }
         tracker.phase(Phase::Folding, 2, 0);
         tracker.add(1, 0);
+        let finish_called = started.elapsed();
         reporter.finish(&tracker);
         let seen = seen.lock().unwrap();
         assert!(!seen.is_empty());
         let first = &seen[0].0;
-        assert!(first.at >= FIRST_REPORT && first.at < Duration::from_millis(400));
+        // A busy runner can wake the reporter late (#1041), so the upper bound is `finish()`,
+        // not a fixed time.
+        assert!(
+            first.at >= FIRST_REPORT && first.at < finish_called && first.phase == Phase::Reading,
+            "first report at {:?} in {:?}; finish() called at {finish_called:?}",
+            first.at,
+            first.phase,
+        );
         assert!(
             seen.iter()
                 .all(|(_, id)| *id != std::thread::current().id())

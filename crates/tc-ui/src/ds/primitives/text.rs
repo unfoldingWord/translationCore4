@@ -91,26 +91,6 @@ fn tone_color(tone: TextTone) -> Option<&'static str> {
     }
 }
 
-/// Charis covers no Greek, Hebrew or Arabic: the other faces carry `font-size-adjust` to read
-/// at Charis's optical size, except Nastaliq, which keeps its own size and leading.
-fn script_css(script: Script) -> Css {
-    match script {
-        Script::Latin => css! { "font-family": "var(--font-scripture)" },
-        Script::Greek => {
-            css! { "font-family": "var(--font-greek)", "font-size-adjust": "var(--fs-adjust-scripture)" }
-        }
-        Script::Hebrew => {
-            css! { "font-family": "var(--font-hebrew)", "font-size-adjust": "var(--fs-adjust-scripture)" }
-        }
-        Script::Arabic => {
-            css! { "font-family": "var(--font-arabic)", "font-size-adjust": "var(--fs-adjust-scripture)" }
-        }
-        Script::Nastaliq => {
-            css! { "font-family": "var(--font-nastaliq)", "font-size": "var(--fs-verse-nastaliq)", "line-height": "var(--lh-nastaliq)" }
-        }
-    }
-}
-
 /// The inline style Text.jsx writes.
 pub(crate) fn text_css(
     role: TextRole,
@@ -125,7 +105,7 @@ pub(crate) fn text_css(
     let mut s = css! { "font-family": "var(--font-ui)", "margin": 0 };
     s.extend(&role_style);
     if let Some(sc) = script {
-        s.extend(&script_css(sc));
+        s.extend(&sc.face());
     }
     let role_color = role_style.get("color");
     s.set_opt("color", tone_color(tone).map(String::from).or(role_color));

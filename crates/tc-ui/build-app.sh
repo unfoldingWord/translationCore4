@@ -21,7 +21,8 @@
 #
 # The folder is hashed, not each file, because tC4's CSS imports tokens and fonts by relative
 # URL. Set TC4_BUILD_COMMIT for this script and for the build of `tc4` alike: the page reloads
-# once when the server reports another commit (APP-DESIGN 3.10). Needs the wasm32-unknown-unknown
+# once when the server reports another commit (APP-DESIGN 3.10). Set TC4_BUILD_TAG for both alike
+# too: About shows the tag less its `v` (tc_api::app::BUILD_VERSION). Needs the wasm32-unknown-unknown
 # target and wasm-bindgen 0.2.129 on PATH or in ~/.cargo/bin; no trunk, no cargo-leptos.
 set -euo pipefail
 

@@ -68,6 +68,8 @@ agreed to its ruleset change on 2026-11-20.
 - **The version of a patch** is the rule 2 case "cannot apply to `main`": its pull request goes
   to the release branch. When `release/X.Y` is cut, a pull request sets `main` to the next
   minor's version, so a build of `main` never carries the number of a version that shipped.
+  *Replaced on 2026-12-05:* `main` is no longer set to the next minor's version at a cut
+  (`docs/rulings/2026-12-05-release-per-epic.md`, rule 1).
 - **`release/4.0` is closed** (rule 5): 4.1.0 shipped on 2026-11-16.
 
 ## Effect for translators

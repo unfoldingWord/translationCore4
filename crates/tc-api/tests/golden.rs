@@ -33,6 +33,10 @@ use tc_api::align::{
 use tc_api::app::{
     AppPrefsView, BuildInfo, ClientError, Hello, HelloView, OpenSession, Quit, SessionRole,
 };
+use tc_api::app_update::{
+    AppUpdateOffer, AppUpdateStatus, AppUpdateView, CheckUpdate, DownloadUpdate, InstallerKind,
+    ReadyUpdate, ReleaseVersion, Sha256Hex, UpdateStatusQuery,
+};
 use tc_api::buffer::{
     BufferEntry, BufferKey, BufferLine, DraftCall, FieldKey, FieldKind, FieldPlace, SentSave,
 };
@@ -339,6 +343,59 @@ impl Example for ClientError {
             project: Some(ProjectRef::parse("kr_ulb").unwrap()),
             message: "index out of bounds".into(),
             at: WallMs(1_792_000_000_000),
+        }
+    }
+}
+
+impl Example for UpdateStatusQuery {
+    fn example() -> Self {
+        UpdateStatusQuery {}
+    }
+}
+
+impl Example for AppUpdateStatus {
+    fn example() -> Self {
+        AppUpdateStatus::Ready(ReadyUpdate {
+            version: ReleaseVersion::parse("4.2.0").unwrap(),
+            path: "/home/ana/.local/share/translationCore4/updates/translationCore4-4.2.0-linux-x64.zip"
+                .into(),
+            file_name: "translationCore4-4.2.0-linux-x64.zip".into(),
+            size: 98_304_000,
+            sha256: Sha256Hex::parse(&"3f".repeat(32)).unwrap(),
+            installer: InstallerKind::LinuxZip,
+        })
+    }
+}
+
+impl Example for CheckUpdate {
+    fn example() -> Self {
+        CheckUpdate {}
+    }
+}
+
+impl Example for AppUpdateView {
+    fn example() -> Self {
+        AppUpdateView {
+            running: ReleaseVersion::parse("4.1.0").unwrap(),
+            offer: Some(AppUpdateOffer {
+                version: ReleaseVersion::parse("4.2.0").unwrap(),
+                notes: WebUrl::parse(
+                    "https://github.com/unfoldingWord/translationCore4/releases/tag/v4.2.0",
+                )
+                .unwrap(),
+                installer: InstallerKind::WindowsExe,
+                file_name: "translationCore4-4.2.0-windows-x64.exe".into(),
+                size: 112_640_000,
+            }),
+        }
+    }
+}
+
+impl Example for DownloadUpdate {
+    fn example() -> Self {
+        DownloadUpdate {
+            request: request(91),
+            version: ReleaseVersion::parse("4.2.0").unwrap(),
         }
     }
 }
@@ -2121,6 +2178,7 @@ impl Example for SourcesView {
                     title: Some("unfoldingWord® Literal Text".into()),
                     version: Some("v91".into()),
                     dir: Direction::Ltr,
+                    lang: Some("en".into()),
                     text: PaneText::Ready(PaneChapter {
                         sections: vec![1, 4],
                         verses: vec![PaneVerse {
@@ -2148,6 +2206,7 @@ impl Example for SourcesView {
                     title: None,
                     version: Some("v88".into()),
                     dir: Direction::Ltr,
+                    lang: None,
                     text: PaneText::NotInstalled,
                 },
                 SourcePane {
@@ -2156,6 +2215,7 @@ impl Example for SourcesView {
                     title: Some("Texto Puente Literal".into()),
                     version: None,
                     dir: Direction::Rtl,
+                    lang: Some("ar".into()),
                     text: PaneText::Error {
                         reason: "the book could not be read".into(),
                     },
@@ -2167,6 +2227,7 @@ impl Example for SourcesView {
                 title: None,
                 version: Some("v0.34".into()),
                 dir: Direction::Ltr,
+                lang: Some("el".into()),
                 text: PaneText::Missing,
             }),
             // A project in another numbering: `rsc` Jonah 2 holds `eng` 1:17 and 2:1-10.
@@ -2349,6 +2410,7 @@ impl Example for PassageView {
             }),
             simplified_pin: Some("en_ust".into()),
             simplified_abbreviation: Some("UST".into()),
+            simplified_lang: Some("en".into()),
             other_book: None,
         }
     }
@@ -2498,6 +2560,8 @@ impl Example for AlignerView {
             original: "Παῦλος δοῦλος Θεοῦ".into(),
             gateway: Some(GatewayLens {
                 text: "Paul, a servant of God".into(),
+                dir: Direction::Ltr,
+                lang: Some("en".into()),
             }),
             gateway_pane: Some("ult".into()),
             gateway_abbreviation: Some("ULT".into()),
@@ -2951,6 +3015,7 @@ impl Example for CheckItemView {
             check_id: "abcd".into(),
             place: verse_place(BookId::Titus, "1", "1"),
             title: "knowledge".into(),
+            title_lang: Some("en".into()),
             note: vec![ArticleBlock::new(
                 BlockKind::P,
                 0,
@@ -2984,17 +3049,21 @@ impl Example for CheckItemView {
                 gateway: GatewayView::Pane {
                     pane: "ult".into(),
                     abbreviation: Some("ULT".into()),
+                    dir: Direction::Ltr,
+                    lang: Some("en".into()),
                     text: GatewayText::Verse {
                         tokens: vec!["Paul".into(), ", ".into(), "a".into()],
                         lit: vec![0],
                     },
                 },
-                simplified: Some(SimplifiedPane {
+                simplified: Some(Box::new(SimplifiedPane {
                     repo: "en_ust".into(),
                     abbreviation: Some("UST".into()),
+                    dir: Direction::Ltr,
+                    lang: Some("en".into()),
                     tokens: vec!["I".into(), ", ".into(), "Paul".into()],
                     lit: vec![2],
-                }),
+                })),
             },
             target: TargetWords {
                 words: vec!["Pablo".into(), "siervo".into()],

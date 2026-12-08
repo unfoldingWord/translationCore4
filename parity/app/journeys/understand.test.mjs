@@ -341,6 +341,40 @@ browserTest('arabic_helps_panes_are_rtl_in_an_english_interface', async () => {
   }, { scenario: 'en-pins' });
 });
 
+// #1137: a gateway Bible that reads right to left reads so in Understand's passage and in
+// Translate's source column, under its own language and in the Arabic face, in an English
+// interface. The sample's Bible is English, so the reply is the server's for a pane whose text
+// is Arabic: its direction and language, and its first verse's words.
+browserTest('an_arabic_bible_pane_reads_right_to_left_in_understand_and_translate', async () => {
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      for (const pane of reply.value.panes) {
+        Object.assign(pane, { dir: 'rtl', lang: 'ar' });
+        const first = pane.text?.value?.verses?.[0];
+        if (first) Object.assign(first, { text: 'بولس عبد الله', tokens: ['بولس', ' ', 'عبد', ' ', 'الله'] });
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await openTitus(page);
+    const direction = (locator) => locator.evaluate((el) => getComputedStyle(el).direction);
+    const font = (locator) => locator.evaluate((el) => getComputedStyle(el).fontFamily);
+    const passage = page.getByTestId('understand-unit-s1').locator('p').first();
+    assert.equal(await direction(passage), 'rtl', 'Understand');
+    assert.equal(await passage.getAttribute('lang'), 'ar', 'Understand: the language of its Bible');
+    assert.match(await font(passage), /Amiri/, 'Understand: the Arabic face');
+    await page.getByTestId('mode-switch').getByRole('tab', { name: 'Translate' }).click();
+    const source = page.getByTestId('draft-source-text').first();
+    await source.waitFor();
+    assert.equal(await direction(source), 'rtl', 'Translate');
+    assert.equal(await source.getAttribute('lang'), 'ar', 'Translate: the language of its Bible');
+    assert.match(await font(source), /Amiri/, 'Translate: the Arabic face');
+    assert.doesNotMatch(await font(page.getByTestId('draft-target-text').first()), /Amiri/, 'the translation keeps its face');
+    assert.equal(await direction(page.getByTestId('draft-target-text').first()), 'ltr', 'the translation keeps its own');
+    assert.equal(await page.evaluate(() => document.documentElement.dir || 'ltr'), 'ltr', 'the interface stays English');
+  }, { scenario: 'en-pins' });
+});
+
 // tC4 #836: an English question under an Arabic set keeps its own direction; the pane's
 // direction lays the cards out, each text reads as it is written.
 browserTest('an_english_question_under_an_arabic_set_reads_left_to_right', async () => {

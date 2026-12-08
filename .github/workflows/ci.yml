@@ -41,6 +41,7 @@ jobs:
       actions: read
     outputs:
       code: ${{ steps.changes.outputs.code }}
+      help: ${{ steps.changes.outputs.help }}
       tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@v7
@@ -121,7 +122,7 @@ jobs:
     timeout-minutes: 30
     needs: plan
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (!inputs.nightly) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
     steps:
       - uses: actions/checkout@v7
       # The runner image leaves too little disk for this workspace ("No space left on device",
@@ -256,7 +257,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
     # actions: write, so a dropped merge group can cancel its own run (first step).
     permissions:
       contents: read
@@ -315,7 +316,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): a failed part must not skip this job, which would read as a pass.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
     steps:
       - run: '[[ "${{ needs.test-app-shard.result }}" = success ]]'
 
@@ -365,6 +366,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/nightly-issue.sh nightly-windows nightly.log
+
+  # INV-MAIN-MEETS-THE-RELEASE-CHECKS-EVERY-NIGHT (#1102): the nightly run starts `release` on its
+  # own ref (main, from the timer): every job but publish, unsigned. That run files an issue for
+  # each job that fails. GITHUB_TOKEN starts no run for most events, but it does for a
+  # workflow_dispatch, which needs actions: write.
+  nightly-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name == 'workflow_dispatch' && inputs.nightly
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/nightly-issue.sh
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f nightly=true 2>&1 | tee nightly.log
+      - if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: touch nightly.log && scripts/nightly-issue.sh release:start nightly.log
 
   # The store and sync tests on macOS, nightly or on request: APFS ignores letter case, which
   # no Linux job sees (#964). The runner's bash is 3.2, which cannot run scripts/gates.sh, so
@@ -431,7 +460,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
     steps:
       - uses: actions/checkout@v7
       # The runner image leaves too little disk for this workspace ("No space left on device",
@@ -458,7 +487,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/free-disk

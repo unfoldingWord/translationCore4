@@ -226,6 +226,8 @@ browserTest('f. the menu, the previews, Cancel and Apply go to no other origin; 
     await page.keyboard.press('Enter');
     await until('first row', async () => (await focused(page)) === 'account-sign-in');
     await page.keyboard.press('End');
+    await until('Check for a new version', async () => (await focused(page)) === 'account-app-update');
+    await page.keyboard.press('ArrowUp');
     await until('About', async () => (await focused(page)) === 'account-about');
     await page.keyboard.press('ArrowUp');
     await until('Report a problem', async () => (await focused(page)) === 'account-report');

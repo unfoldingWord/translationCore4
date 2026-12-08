@@ -175,7 +175,7 @@ browserTest('j4_the_way_back_to_all_checking_tools_reads_as_a_button_in_every_to
         assert.ok(footBox && footBox.y > metrics.bottom, `${id}: Back to translating stays at the rail's foot`);
       } else if (id !== 'community-checking') {
         assert.equal(await page.getByTestId('check-to-draft').count(), 0, `${id}: no redundant rail Back to translating footer`);
-        assert.equal(await page.getByTestId('check-edit-draft').count(), 1, `${id}: offers Edit in Draft in the check header`);
+        assert.equal(await page.getByTestId('check-edit-draft').count(), 1, `${id}: offers Edit in Translate in the check header`);
       }
 
       await back.focus();

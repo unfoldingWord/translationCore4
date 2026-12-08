@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { newRequestId } from '../env-rust.mjs';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { browserTest, catalog, until, withApp } from './kit.mjs';
 
 const en = catalog('en');
@@ -135,7 +136,7 @@ browserTest('rtl_project_drafts_checks_and_aligns', async () => {
     const before = await placed(page);
     await first.click();
     await until('the word is chosen', async () => (await first.getAttribute('data-armed')) === '1');
-    const greek = await page.locator('[data-testid^="align-card-"] span[lang]').first().textContent();
+    const greek = await page.locator('[data-testid^="align-card-"] span[lang="el"]').first().textContent();
     await page.locator('[data-testid^="align-card-"]').first().click();
     await until('one more word placed', async () => (await placed(page)) !== before);
     await until('the link saved', async () => (await indicator(page).getAttribute('data-state')) === 'saved');
@@ -143,7 +144,7 @@ browserTest('rtl_project_drafts_checks_and_aligns', async () => {
     const alignment = json(env, project, 'ingredients', 'checking', 'alignments', 'TIT.json').chapters['1']['1'];
     assert.ok(alignment.alignments.some((group) => group.topWords.some((w) => w.word === greek)
       && group.bottomWords.some((w) => w.word === 'بولس')), `${greek} keeps بولس on disk`);
-  });
+  }, { editState: sideloadBundledHelps });
 });
 
 // The original of an Old Testament book is Hebrew: its cards carry `hbo` and read right to left.

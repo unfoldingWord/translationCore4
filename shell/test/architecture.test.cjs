@@ -35,11 +35,21 @@ test('only_dispatch_assigns_the_state', () => {
 test('every_action_of_the_machine_has_an_executor', () => {
   const lib = require('../lib.cjs');
   const actions = new Set();
+  // With and without an app install under way, and with tc4 gone while its installer starts.
+  const install = { path: '/data/updates/translationCore4-4.2.0-windows-x64.exe', kind: 'exe' };
   for (const state of Object.values(lib.State)) {
     for (const type of lib.EVENTS) {
-      const event = { type, at: 0, startup: 'preparing', clean: false, close: true };
-      for (const action of lib.next({ ...lib.initial(), state, startedAt: 0, quickExits: 2 }, event).actions) actions.add(action);
+      for (const clean of [false, true]) {
+        for (const [held, serverGone] of [[null, false], [install, false], [install, true]]) {
+          const event = { type, at: 0, startup: 'preparing', clean, close: true, ...install };
+          const machine = { ...lib.initial(), state, startedAt: 0, quickExits: 2, install: held, serverGone };
+          for (const action of lib.next(machine, event).actions) actions.add(action);
+        }
+      }
     }
+  }
+  for (const action of ['launchInstaller', 'answerInstallQuitting', 'refuseInstallUnsaved', 'refuseInstallFailed', 'refuseInstallBusy']) {
+    assert.ok(actions.has(action), `the walk reaches ${action}`);
   }
   const executor = main.slice(main.indexOf('const ACTIONS = {'), main.indexOf('};', main.indexOf('const ACTIONS = {')));
   for (const action of actions) assert.match(executor, new RegExp(`\\b${action}\\b`), action);

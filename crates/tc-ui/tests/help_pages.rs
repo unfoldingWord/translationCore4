@@ -323,3 +323,81 @@ fn help_pages_load_nothing_from_another_origin() {
         "only {checked} pages and style sheets checked"
     );
 }
+
+fn portable_help_paths(paths: impl IntoIterator<Item = String>) -> Result<(), String> {
+    let mut spelling = std::collections::BTreeMap::new();
+    for path in paths {
+        tc_core::check_path(&path)
+            .map_err(|e| format!("INV-HELP-PORTABLE-PATHS: {path:?}: {e}"))?;
+        let mut prefix = String::new();
+        for name in path.split('/') {
+            if !prefix.is_empty() {
+                prefix.push('/');
+            }
+            prefix.push_str(name);
+            if let Some(previous) = spelling.insert(prefix.to_lowercase(), prefix.clone())
+                && previous != prefix
+            {
+                return Err(format!(
+                    "INV-HELP-PORTABLE-PATHS: {previous:?} and {prefix:?} differ only by case"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn help_paths_work_on_case_insensitive_and_windows_filesystems() {
+    portable_help_paths(help_files()).unwrap();
+}
+
+#[test]
+fn help_path_check_refuses_case_collisions_and_windows_names() {
+    let real = help_files().into_iter().next().unwrap();
+    assert!(
+        portable_help_paths(vec![real.clone(), real.to_uppercase()]).is_err(),
+        "INV-HELP-PORTABLE-PATHS: accepted a case collision"
+    );
+    assert!(
+        portable_help_paths(vec![
+            format!("Folder/{real}"),
+            format!("folder/other/{real}")
+        ])
+        .is_err(),
+        "INV-HELP-PORTABLE-PATHS: accepted a folder case collision"
+    );
+    for name in [
+        "CON",
+        "nul.html",
+        "AUX.txt",
+        "PRN",
+        "COM1.png",
+        "LPT9",
+        "COM¹.txt",
+        "bad:name",
+        "bad<name",
+        "bad>name",
+        "bad\"name",
+        "bad\\name",
+        "bad|name",
+        "bad?name",
+        "bad*name",
+        "bad\u{1f}name",
+        "trailing.",
+        "trailing ",
+    ] {
+        assert!(
+            portable_help_paths(vec![format!("es/{name}")]).is_err(),
+            "INV-HELP-PORTABLE-PATHS: accepted {name:?}"
+        );
+    }
+    assert!(
+        portable_help_paths(vec![
+            real,
+            "es/COM10.html".into(),
+            "es/auxiliary.html".into()
+        ])
+        .is_ok()
+    );
+}
