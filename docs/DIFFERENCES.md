@@ -259,7 +259,10 @@ Under the same rule, tC4 4.0 bugs the rebuild fixes on purpose (FIX-R, 2026-10-2
   English. A mark is before the first word of the phrase and the other after its last word,
   on one line and on two, whichever way the phrase and the interface read; a French mark stays
   with its word. Around a right-to-left phrase, “…” keeps “ at the left end and ” at the right
-  end. tC4 types “ and ” in the four places for every language
+  end. The tool picker's "Next:" line also isolates the phrase and its marks in the phrase's
+  direction. tC4 inserts the phrase into `check.next` without isolation
+  (`d25b7871:src/views/Check.jsx`); the surrounding translated sentence stays the same (#1086).
+  tC4 types “ and ” in the four places for every language
   (`d25b7871:src/views/Check.jsx`, `src/views/Align.jsx`,
   `src/ds/components/surfaces/HelpCard.jsx`), so an Arabic interface shows them at the wrong
   ends (#1075).

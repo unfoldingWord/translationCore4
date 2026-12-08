@@ -153,7 +153,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   card is named after its Bible alone, by the abbreviation in its metadata (`ULT`, `TPL`),
   with no "Gateway ·" (#1045, `docs/DIFFERENCES.md`). The quotation marks around a check's
   phrase, in its heading and on its row of the list, are the interface language's, at the two
-  ends of the phrase whichever way it reads (#1075, `docs/DIFFERENCES.md`). The tool picker
+  ends of the phrase whichever way it reads (#1075, `docs/DIFFERENCES.md`). The tool picker's
+  "Next:" line uses the same marks and phrase direction (#1086, `docs/DIFFERENCES.md`). The tool picker
   and a check's header name the book in the interface language (#1043, `docs/DIFFERENCES.md`).
 - Must not: store a check comment anywhere but its decision; count a bookmarked or commented check
   differently from a plain one.
@@ -385,7 +386,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   and keeps them; the story file is unchanged.
 - Must not: offer an Align tool; write a PDF (that is J23).
 - Differs from tC4: the quotation marks around a check's phrase are the interface language's,
-  as in J4 (#1075, DIFFERENCES).
+  as in J4 (#1075, DIFFERENCES). The tool picker's "Next:" line uses the phrase's direction,
+  also as in J4 (#1086, DIFFERENCES).
 
 ### J23 Export an OBS project as Markdown and PDF
 
