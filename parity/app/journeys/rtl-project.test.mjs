@@ -136,7 +136,7 @@ browserTest('rtl_project_drafts_checks_and_aligns', async () => {
     const before = await placed(page);
     await first.click();
     await until('the word is chosen', async () => (await first.getAttribute('data-armed')) === '1');
-    const greek = await page.locator('[data-testid^="align-card-"] span[lang]').first().textContent();
+    const greek = await page.locator('[data-testid^="align-card-"] span[lang="el"]').first().textContent();
     await page.locator('[data-testid^="align-card-"]').first().click();
     await until('one more word placed', async () => (await placed(page)) !== before);
     await until('the link saved', async () => (await indicator(page).getAttribute('data-state')) === 'saved');
