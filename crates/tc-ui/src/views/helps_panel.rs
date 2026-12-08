@@ -16,7 +16,7 @@ use tc_api::story::FrameComment;
 use super::panel_icons::helps_icon;
 use crate::app::load::Load;
 use crate::app::understand::{
-    HelpFocus, HelpsTab, PREVIEW_CHARS, blocks_len, drag_width, in_focus, preview_blocks,
+    HelpFocus, HelpsTab, PREVIEW_CHARS, TextLook, blocks_len, drag_width, in_focus, preview_blocks,
     simplified_label, slot_state, word_panes,
 };
 use crate::app::web::understand::ArticleState;
@@ -355,7 +355,9 @@ fn helps_tab(
             words_tab(s, actions, &view.words, focus, pane, frame, &sections)
         }
         HelpsTab::Questions => questions_tab(s, &view.questions, focus, frame),
-        HelpsTab::Simplified => simplified_tab(&view.simplified, focus),
+        HelpsTab::Simplified => {
+            simplified_tab(&view.simplified, view.simplified_lang.as_deref(), focus)
+        }
         HelpsTab::Comments => match story.and_then(|s| s.comments) {
             Some(comments) => story_comments_tab(s, comments, focus),
             None => ().into_any(),
@@ -827,6 +829,7 @@ fn questions_tab(
 
 fn simplified_tab(
     slot: &Slot<tc_api::helps::SimplifiedVerse>,
+    lang: Option<&str>,
     focus: Option<&[String]>,
 ) -> AnyView {
     let Slot::Ready(ready) = slot else {
@@ -849,7 +852,15 @@ fn simplified_tab(
         "padding": 16,
         "background": "var(--surface-app)",
     };
-    let p = crate::css! {
+    // The Bible reads in its own language and face (#1139), judged by its first verse with
+    // words, as the source panes are (#1137).
+    let sample = verses
+        .iter()
+        .map(|v| v.text.as_str())
+        .find(|t| t.chars().any(char::is_alphabetic))
+        .unwrap_or_default();
+    let look = TextLook::of(ready.dir.unwrap_or(TextDir::Ltr), lang, sample);
+    let mut p = crate::css! {
         "text-align": "start",
         "font-family": "var(--font-scripture)",
         "font-size": "var(--fs-verse)",
@@ -857,6 +868,8 @@ fn simplified_tab(
         "color": "var(--text-scripture)",
         "margin": "10px 0 0",
     };
+    p.extend(&look.face());
+    let lang = (!verses.is_empty()).then(|| look.lang.clone()).flatten();
     // #621: the verse numbers are superscript, as in the main passage.
     let sup = crate::css! {
         "font-size": "var(--fs-label)",
@@ -896,7 +909,7 @@ fn simplified_tab(
         {banners(ready)}
         <div style=boxed.to_style() data-testid="understand-simplified">
             <Overline>{t(keys::understand::SIMPLIFIED_TITLE, &[])}</Overline>
-            <p dir=dir style=p.to_style()>{body}</p>
+            <p dir=dir lang=lang style=p.to_style()>{body}</p>
         </div>
     }
     .into_any()

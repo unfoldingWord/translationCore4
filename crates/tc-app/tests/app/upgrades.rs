@@ -1662,8 +1662,10 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
             tc_api::check::GatewayView::Pane {
                 pane,
                 abbreviation,
-                text: tc_api::check::GatewayText::Verse { tokens, .. }
-            } if pane == "ult" && abbreviation.as_deref() == Some("ULT") && !tokens.is_empty()
+                dir: tc_api::shown::Direction::Ltr,
+                lang,
+                text: tc_api::check::GatewayText::Verse { tokens, .. },
+            } if pane == "ult" && abbreviation.as_deref() == Some("ULT") && lang.as_deref() == Some("en") && !tokens.is_empty()
         ),
         "INV-PANE-BOOK-FALLBACK: Check's gateway card shows the English fallback ULT verse on a missing book"
     );

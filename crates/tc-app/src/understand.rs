@@ -86,6 +86,8 @@ pub(crate) struct LoadedBook {
     simplified_pin: Option<String>,
     /// The abbreviation in the metadata of the simplified text that loaded (`GST`, #1045).
     simplified_abbreviation: Option<String>,
+    /// The language tag of the simplified text that loaded; its direction is the slot's.
+    simplified_lang: Option<String>,
     /// How the project numbers the book's verses against its sources.
     pub(crate) numbering: Numbering,
     /// Read with the Door43 helps, whatever the project's helps setting: the check lists'
@@ -117,6 +119,20 @@ impl LoadedBook {
             .iter()
             .find(|p| p.id == id)
             .map(|p| (p.dir, p.lang.as_deref()))
+    }
+
+    /// The language tag of the book's original-language text (`el` or `hbo`).
+    pub(crate) fn original_language(&self) -> Option<&str> {
+        self.original.as_ref().and_then(|pane| pane.lang.as_deref())
+    }
+
+    /// The direction and language tag of the simplified text that loaded.
+    pub(crate) fn simplified_language(&self) -> (Direction, Option<&str>) {
+        let dir = match &self.simplified {
+            Slot::Ready(ready) => ready.dir.unwrap_or(Direction::Ltr),
+            _ => Direction::Ltr,
+        };
+        (dir, self.simplified_lang.as_deref())
     }
 
     /// The book's original-language text (the UGNT or the UHB of its testament).
@@ -471,12 +487,24 @@ fn load(
             }),
     }
     .map(|pin| pin.repo.name().as_str().to_owned());
-    let simplified_abbreviation =
-        loaded_identity(store, resources.text(&TextRole::Simplified)).and_then(|i| i.abbreviation);
+    let simplified_identity = loaded_identity(store, resources.text(&TextRole::Simplified));
+    // The text reads in its own direction and language, by the rule of the source panes
+    // (#1139): its metadata's, else its package's.
+    let (simplified_dir, simplified_lang) = text_language(
+        pins.as_ref(),
+        resources.text(&TextRole::Simplified),
+        simplified_identity.as_ref(),
+    );
+    let simplified_abbreviation = simplified_identity.and_then(|i| i.abbreviation);
+    let loaded = matches!(
+        resources.text(&TextRole::Simplified),
+        Some(TextStatus::Loaded { .. })
+    );
+    let simplified_lang = simplified_lang.filter(|_| loaded);
     let simplified = match resources.text(&TextRole::Simplified) {
-        Some(TextStatus::Loaded { usfm, rung, .. }) => Slot::Ready(ReadySlot {
+        Some(TextStatus::Loaded { usfm, .. }) => Slot::Ready(ReadySlot {
             items: vec![pane_book(usfm)],
-            dir: rung_dir(pins.as_ref(), *rung),
+            dir: Some(simplified_dir),
             fallback: false,
         }),
         Some(TextStatus::Missing(missing)) => missing_slot(missing),
@@ -492,6 +520,7 @@ fn load(
         simplified,
         simplified_pin,
         simplified_abbreviation,
+        simplified_lang,
         numbering: Numbering::of(register),
         door43: matches!(choice, HelpsChoice::Dcs),
     }
@@ -1286,6 +1315,7 @@ impl LoadedBook {
             simplified,
             simplified_pin: self.simplified_pin.clone(),
             simplified_abbreviation: self.simplified_abbreviation.clone(),
+            simplified_lang: self.simplified_lang.clone(),
             other_book,
         }
     }
