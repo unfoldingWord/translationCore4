@@ -1,0 +1,911 @@
+{
+  "format": "scripture burrito",
+  "meta": {
+    "version": "1.0.0",
+    "category": "source",
+    "generator": {
+      "softwareName": "go-rc2sb",
+      "softwareVersion": "v0.9.1",
+      "userName": ""
+    },
+    "defaultLocale": "en",
+    "dateCreated": "2025-12-30T06:35:17.000Z",
+    "normalization": "NFC"
+  },
+  "idAuthorities": {
+    "dcs": {
+      "id": "https://git.door43.org",
+      "name": {
+        "en": "Door43 Content Service"
+      }
+    }
+  },
+  "identification": {
+    "primary": {
+      "dcs": {
+        "translationCore-Create-BCS/hi_glt": {
+          "revision": "dc667b73062633734efbda6919fb48fa4433def2",
+          "timestamp": "2025-12-30T06:35:17.000Z"
+        }
+      }
+    },
+    "name": {
+      "en": "हिन्दी भाषा शाब्दिक पाठ"
+    },
+    "description": {
+      "en": "हिन्दी भाषा शाब्दिक पाठ"
+    },
+    "abbreviation": {
+      "en": "HGLT"
+    }
+  },
+  "languages": [
+    {
+      "tag": "hi",
+      "name": {
+        "en": "हिन्दी, हिंदी"
+      },
+      "scriptDirection": "ltr"
+    }
+  ],
+  "type": {
+    "flavorType": {
+      "name": "scripture",
+      "flavor": {
+        "name": "textTranslation",
+        "usfmVersion": "3.0",
+        "translationType": "revision",
+        "audience": "common",
+        "projectType": "standard"
+      },
+      "currentScope": {
+        "1CO": [],
+        "1JN": [],
+        "1PE": [],
+        "1TH": [],
+        "1TI": [],
+        "2CO": [],
+        "2JN": [],
+        "2PE": [],
+        "2TH": [],
+        "2TI": [],
+        "3JN": [],
+        "ACT": [],
+        "COL": [],
+        "EPH": [],
+        "EST": [],
+        "EZR": [],
+        "GAL": [],
+        "HEB": [],
+        "JAS": [],
+        "JHN": [],
+        "JON": [],
+        "JUD": [],
+        "LUK": [],
+        "MAT": [],
+        "MRK": [],
+        "NEH": [],
+        "OBA": [],
+        "PHM": [],
+        "PHP": [],
+        "REV": [],
+        "ROM": [],
+        "RUT": [],
+        "TIT": []
+      }
+    }
+  },
+  "confidential": false,
+  "localizedNames": {
+    "book-1co": {
+      "abbr": {
+        "en": "1Co",
+        "hi": "1co"
+      },
+      "short": {
+        "en": "First Corinthians",
+        "hi": "1 कुरिन्थियों"
+      },
+      "long": {
+        "en": "The First Letter of Paul to the Corinthians",
+        "hi": "कुरिन्थियों के नाम पौलुस प्रेरित की पहली पत्री"
+      }
+    },
+    "book-1jn": {
+      "abbr": {
+        "en": "1Jn",
+        "hi": "1jn"
+      },
+      "short": {
+        "en": "First John",
+        "hi": "1 यूहन्ना"
+      },
+      "long": {
+        "en": "The First Letter of John",
+        "hi": "1 यूहन्ना"
+      }
+    },
+    "book-1pe": {
+      "abbr": {
+        "en": "1Pe",
+        "hi": "1pe"
+      },
+      "short": {
+        "en": "First Peter",
+        "hi": "1 पतरस"
+      },
+      "long": {
+        "en": "The First Letter of Peter",
+        "hi": "पतरस की पहली पत्री"
+      }
+    },
+    "book-1th": {
+      "abbr": {
+        "en": "1Th",
+        "hi": "1th"
+      },
+      "short": {
+        "en": "First Thessalonians",
+        "hi": "1 थिस्सलुनीकियों"
+      },
+      "long": {
+        "en": "The First Letter of Paul to the Thessalonians",
+        "hi": "1 थिस्सलुनीकियों"
+      }
+    },
+    "book-1ti": {
+      "abbr": {
+        "en": "1Ti",
+        "hi": "1ti"
+      },
+      "short": {
+        "en": "First Timothy",
+        "hi": "1 तीमुथियुस"
+      },
+      "long": {
+        "en": "The First Letter of Paul to Timothy",
+        "hi": "1 तीमुथियुस"
+      }
+    },
+    "book-2co": {
+      "abbr": {
+        "en": "2Co",
+        "hi": "2co"
+      },
+      "short": {
+        "en": "Second Corinthians",
+        "hi": "2 कुरिन्थियों"
+      },
+      "long": {
+        "en": "The Second Letter of Paul to the Corinthians",
+        "hi": "कुरिन्थियों के नाम पौलुस प्रेरित की दूसरी पत्री"
+      }
+    },
+    "book-2jn": {
+      "abbr": {
+        "en": "2Jn",
+        "hi": "2jn"
+      },
+      "short": {
+        "en": "Second John",
+        "hi": "2 यूहन्ना"
+      },
+      "long": {
+        "en": "The Second Letter of John",
+        "hi": "2 यूहन्ना"
+      }
+    },
+    "book-2pe": {
+      "abbr": {
+        "en": "2Pe",
+        "hi": "2pe"
+      },
+      "short": {
+        "en": "Second Peter",
+        "hi": "2 पतरस"
+      },
+      "long": {
+        "en": "The Second Letter of Peter",
+        "hi": "2 पतरस"
+      }
+    },
+    "book-2th": {
+      "abbr": {
+        "en": "2Th",
+        "hi": "2th"
+      },
+      "short": {
+        "en": "Second Thessalonians",
+        "hi": "2 थिस्सलुनीकियों"
+      },
+      "long": {
+        "en": "The Second Letter of Paul to the Thessalonians",
+        "hi": "थिस्सलुनीकियों के नाम पौलुस प्रेरित की दूसरी पत्री"
+      }
+    },
+    "book-2ti": {
+      "abbr": {
+        "en": "2Ti",
+        "hi": "2ti"
+      },
+      "short": {
+        "en": "Second Timothy",
+        "hi": "2 तीमुथियुस"
+      },
+      "long": {
+        "en": "The Second Letter of Paul to Timothy",
+        "hi": "2 तीमुथियुस"
+      }
+    },
+    "book-3jn": {
+      "abbr": {
+        "en": "3Jn",
+        "hi": "3jn"
+      },
+      "short": {
+        "en": "Third John",
+        "hi": "3 यूहन्ना"
+      },
+      "long": {
+        "en": "The Third Letter of John",
+        "hi": "यूहन्ना की तीसरी पत्री"
+      }
+    },
+    "book-act": {
+      "abbr": {
+        "en": "Act",
+        "hi": "प्रेरि."
+      },
+      "short": {
+        "en": "Acts",
+        "hi": "प्रेरितों के काम"
+      },
+      "long": {
+        "en": "The Acts of the Apostles",
+        "hi": "प्रेरितों के काम"
+      }
+    },
+    "book-col": {
+      "abbr": {
+        "en": "Col",
+        "hi": "col"
+      },
+      "short": {
+        "en": "Colossians",
+        "hi": "कुलुस्सियों"
+      },
+      "long": {
+        "en": "The Letter of Paul to the Colossians",
+        "hi": "कुलुस्सियों"
+      }
+    },
+    "book-eph": {
+      "abbr": {
+        "en": "Eph",
+        "hi": "eph"
+      },
+      "short": {
+        "en": "Ephesians",
+        "hi": "इफिसियों"
+      },
+      "long": {
+        "en": "The Letter of Paul to the Ephesians",
+        "hi": "इफिसियों"
+      }
+    },
+    "book-est": {
+      "abbr": {
+        "en": "Est",
+        "hi": "est"
+      },
+      "short": {
+        "en": "Esther",
+        "hi": "एस्तेर"
+      },
+      "long": {
+        "en": "The Book of Esther",
+        "hi": "एस्तेर"
+      }
+    },
+    "book-ezr": {
+      "abbr": {
+        "en": "Ezr",
+        "hi": "ezr"
+      },
+      "short": {
+        "en": "Ezra",
+        "hi": "एज्रा"
+      },
+      "long": {
+        "en": "The Book of Ezra",
+        "hi": "एज्रा"
+      }
+    },
+    "book-gal": {
+      "abbr": {
+        "en": "Gal",
+        "hi": "गला."
+      },
+      "short": {
+        "en": "Galatians",
+        "hi": "गलातियों"
+      },
+      "long": {
+        "en": "The Letter of Paul to the Galatians",
+        "hi": "गलातियों के नाम पौलुस प्रेरित की पत्री"
+      }
+    },
+    "book-heb": {
+      "abbr": {
+        "en": "Heb",
+        "hi": "इब्रा."
+      },
+      "short": {
+        "en": "Hebrews",
+        "hi": "इब्रानियों"
+      },
+      "long": {
+        "en": "The Letter to the Hebrews",
+        "hi": "इब्रानियों की पत्री"
+      }
+    },
+    "book-jas": {
+      "abbr": {
+        "en": "Jas",
+        "hi": "jas"
+      },
+      "short": {
+        "en": "James",
+        "hi": "याकूब"
+      },
+      "long": {
+        "en": "The Letter of James",
+        "hi": "याकूब"
+      }
+    },
+    "book-jhn": {
+      "abbr": {
+        "en": "Jhn",
+        "hi": "jhn"
+      },
+      "short": {
+        "en": "John",
+        "hi": "यूहन्ना"
+      },
+      "long": {
+        "en": "The Gospel of John",
+        "hi": "यूहन्ना रचित सुसमाचार"
+      }
+    },
+    "book-jon": {
+      "abbr": {
+        "en": "Jon",
+        "hi": "jon"
+      },
+      "short": {
+        "en": "Jonah",
+        "hi": "योना"
+      },
+      "long": {
+        "en": "The Book of Jonah",
+        "hi": "योना"
+      }
+    },
+    "book-jud": {
+      "abbr": {
+        "en": "Jud",
+        "hi": "jud"
+      },
+      "short": {
+        "en": "Jude",
+        "hi": "यहूदा"
+      },
+      "long": {
+        "en": "The Letter of Jude",
+        "hi": "यहूदा"
+      }
+    },
+    "book-luk": {
+      "abbr": {
+        "en": "Luk",
+        "hi": "luk"
+      },
+      "short": {
+        "en": "Luke",
+        "hi": "लूका"
+      },
+      "long": {
+        "en": "The Gospel of Luke",
+        "hi": "लूका"
+      }
+    },
+    "book-mat": {
+      "abbr": {
+        "en": "Mat",
+        "hi": "मत्ती"
+      },
+      "short": {
+        "en": "Matthew",
+        "hi": "मत्ती"
+      },
+      "long": {
+        "en": "The Gospel of Matthew",
+        "hi": "मत्ती रचित सुसमाचार"
+      }
+    },
+    "book-mrk": {
+      "abbr": {
+        "en": "Mrk",
+        "hi": "मर."
+      },
+      "short": {
+        "en": "Mark",
+        "hi": "मरकुस"
+      },
+      "long": {
+        "en": "The Gospel of Mark",
+        "hi": "मरकुस रचित सुसमाचार"
+      }
+    },
+    "book-neh": {
+      "abbr": {
+        "en": "Neh",
+        "hi": "neh"
+      },
+      "short": {
+        "en": "Nehemiah",
+        "hi": "नहेम्याह"
+      },
+      "long": {
+        "en": "The Book of Nehemiah",
+        "hi": "नहेम्याह"
+      }
+    },
+    "book-oba": {
+      "abbr": {
+        "en": "Oba",
+        "hi": "oba"
+      },
+      "short": {
+        "en": "Obadiah",
+        "hi": "ओबद्याह"
+      },
+      "long": {
+        "en": "The Book of Obadiah",
+        "hi": "ओबद्याह"
+      }
+    },
+    "book-phm": {
+      "abbr": {
+        "en": "Phm",
+        "hi": "phm"
+      },
+      "short": {
+        "en": "Philemon",
+        "hi": "फिलेमोन"
+      },
+      "long": {
+        "en": "The Letter of Paul to Philemon",
+        "hi": "फिलेमोन"
+      }
+    },
+    "book-php": {
+      "abbr": {
+        "en": "Php",
+        "hi": "php"
+      },
+      "short": {
+        "en": "Philippians",
+        "hi": "फिलिप्पियों"
+      },
+      "long": {
+        "en": "The Letter of Paul to the Philippians",
+        "hi": "फिलिप्पियों"
+      }
+    },
+    "book-rev": {
+      "abbr": {
+        "en": "Rev",
+        "hi": "प्रका."
+      },
+      "short": {
+        "en": "Revelation",
+        "hi": "प्रकाशितवाक्य"
+      },
+      "long": {
+        "en": "The Book of Revelation",
+        "hi": "यूहन्ना का प्रकाशितवाक्य"
+      }
+    },
+    "book-rom": {
+      "abbr": {
+        "en": "Rom",
+        "hi": "रोम."
+      },
+      "short": {
+        "en": "Romans",
+        "hi": "रोमियों"
+      },
+      "long": {
+        "en": "The Letter of Paul to the Romans",
+        "hi": "रोमियों के नाम पौलुस प्रेरित की पत्री"
+      }
+    },
+    "book-rut": {
+      "abbr": {
+        "en": "Rut",
+        "hi": "rut"
+      },
+      "short": {
+        "en": "Ruth",
+        "hi": "रूत"
+      },
+      "long": {
+        "en": "The Book of Ruth",
+        "hi": "रूत"
+      }
+    },
+    "book-tit": {
+      "abbr": {
+        "en": "Tit",
+        "hi": "tit"
+      },
+      "short": {
+        "en": "Titus",
+        "hi": "तीतुस"
+      },
+      "long": {
+        "en": "The Letter of Paul to Titus",
+        "hi": "तीतुस के नाम प्रेरित पौलुस की पत्री"
+      }
+    }
+  },
+  "ingredients": {
+    "ingredients/1CO.usfm": {
+      "checksum": {
+        "md5": "25145af9ce6b4795dd903f37d2a1b5a3"
+      },
+      "mimeType": "text/plain",
+      "size": 1669357,
+      "scope": {
+        "1CO": []
+      }
+    },
+    "ingredients/1JN.usfm": {
+      "checksum": {
+        "md5": "77a2a4e9edb5d98891715aa540e61cd7"
+      },
+      "mimeType": "text/plain",
+      "size": 493628,
+      "scope": {
+        "1JN": []
+      }
+    },
+    "ingredients/1PE.usfm": {
+      "checksum": {
+        "md5": "2efd0e82c638149ee0a85de1ce0a57a4"
+      },
+      "mimeType": "text/plain",
+      "size": 410536,
+      "scope": {
+        "1PE": []
+      }
+    },
+    "ingredients/1TH.usfm": {
+      "checksum": {
+        "md5": "0d860bfe4919327e51ef717e226184dd"
+      },
+      "mimeType": "text/plain",
+      "size": 339717,
+      "scope": {
+        "1TH": []
+      }
+    },
+    "ingredients/1TI.usfm": {
+      "checksum": {
+        "md5": "c1fdecb68377e8a1d275ce3d19db01c7"
+      },
+      "mimeType": "text/plain",
+      "size": 379847,
+      "scope": {
+        "1TI": []
+      }
+    },
+    "ingredients/2CO.usfm": {
+      "checksum": {
+        "md5": "dc36f3c48b5c03eb87c6c8bc7c3b854a"
+      },
+      "mimeType": "text/plain",
+      "size": 1104845,
+      "scope": {
+        "2CO": []
+      }
+    },
+    "ingredients/2JN.usfm": {
+      "checksum": {
+        "md5": "ff5d0658e1b6db39f652af92ce4cb528"
+      },
+      "mimeType": "text/plain",
+      "size": 53907,
+      "scope": {
+        "2JN": []
+      }
+    },
+    "ingredients/2PE.usfm": {
+      "checksum": {
+        "md5": "fd443892426409b8ba6a6108a574321f"
+      },
+      "mimeType": "text/plain",
+      "size": 271544,
+      "scope": {
+        "2PE": []
+      }
+    },
+    "ingredients/2TH.usfm": {
+      "checksum": {
+        "md5": "62c0f40209b1b9321ff0b97318dd2c20"
+      },
+      "mimeType": "text/plain",
+      "size": 193280,
+      "scope": {
+        "2TH": []
+      }
+    },
+    "ingredients/2TI.usfm": {
+      "checksum": {
+        "md5": "c6d2d571a67db86e83900af2b07046b1"
+      },
+      "mimeType": "text/plain",
+      "size": 279594,
+      "scope": {
+        "2TI": []
+      }
+    },
+    "ingredients/3JN.usfm": {
+      "checksum": {
+        "md5": "076ee36dd9bf23ba33fe472dfdc575a4"
+      },
+      "mimeType": "text/plain",
+      "size": 52907,
+      "scope": {
+        "3JN": []
+      }
+    },
+    "ingredients/ACT.usfm": {
+      "checksum": {
+        "md5": "297e85fa4738e0586cecd99fbeaab880"
+      },
+      "mimeType": "text/plain",
+      "size": 4070965,
+      "scope": {
+        "ACT": []
+      }
+    },
+    "ingredients/COL.usfm": {
+      "checksum": {
+        "md5": "5e1a7d0be6e13da35f86709222f746bc"
+      },
+      "mimeType": "text/plain",
+      "size": 354286,
+      "scope": {
+        "COL": []
+      }
+    },
+    "ingredients/EPH.usfm": {
+      "checksum": {
+        "md5": "531db4054d27468756ab43f371401f70"
+      },
+      "mimeType": "text/plain",
+      "size": 528388,
+      "scope": {
+        "EPH": []
+      }
+    },
+    "ingredients/EST.usfm": {
+      "checksum": {
+        "md5": "18aec718997c6d03800e34130ef6a7c1"
+      },
+      "mimeType": "text/plain",
+      "size": 843737,
+      "scope": {
+        "EST": []
+      }
+    },
+    "ingredients/EZR.usfm": {
+      "checksum": {
+        "md5": "15ea230956d0c59a5cc9774235ec93b4"
+      },
+      "mimeType": "text/plain",
+      "size": 736880,
+      "scope": {
+        "EZR": []
+      }
+    },
+    "ingredients/GAL.usfm": {
+      "checksum": {
+        "md5": "31e1e5c7b75a95c982b475f7195641fa"
+      },
+      "mimeType": "text/plain",
+      "size": 539688,
+      "scope": {
+        "GAL": []
+      }
+    },
+    "ingredients/HEB.usfm": {
+      "checksum": {
+        "md5": "7ca45d377ef1e98610895f493d3f71da"
+      },
+      "mimeType": "text/plain",
+      "size": 1220797,
+      "scope": {
+        "HEB": []
+      }
+    },
+    "ingredients/JAS.usfm": {
+      "checksum": {
+        "md5": "14eb196f186aa863da476a0afe9f9e17"
+      },
+      "mimeType": "text/plain",
+      "size": 409059,
+      "scope": {
+        "JAS": []
+      }
+    },
+    "ingredients/JHN.usfm": {
+      "checksum": {
+        "md5": "639b75783f10a37c27b04cccd499df00"
+      },
+      "mimeType": "text/plain",
+      "size": 3601047,
+      "scope": {
+        "JHN": []
+      }
+    },
+    "ingredients/JON.usfm": {
+      "checksum": {
+        "md5": "b4595c6a8498ba74e13c4f1b54f3f1ab"
+      },
+      "mimeType": "text/plain",
+      "size": 200996,
+      "scope": {
+        "JON": []
+      }
+    },
+    "ingredients/JUD.usfm": {
+      "checksum": {
+        "md5": "c3b50d76d522c944b489a7d7b4b41af6"
+      },
+      "mimeType": "text/plain",
+      "size": 116436,
+      "scope": {
+        "JUD": []
+      }
+    },
+    "ingredients/LICENSE.md": {
+      "checksum": {
+        "md5": "5d75b94e643371d7899307c8615dc9e3"
+      },
+      "mimeType": "text/markdown",
+      "size": 1498
+    },
+    "ingredients/LUK.usfm": {
+      "checksum": {
+        "md5": "612e6851f5dad720d1b438fcd8eafe04"
+      },
+      "mimeType": "text/plain",
+      "size": 4332921,
+      "scope": {
+        "LUK": []
+      }
+    },
+    "ingredients/MAT.usfm": {
+      "checksum": {
+        "md5": "05e815f13c3ed025f8404b147d7da357"
+      },
+      "mimeType": "text/plain",
+      "size": 3955944,
+      "scope": {
+        "MAT": []
+      }
+    },
+    "ingredients/MRK.usfm": {
+      "checksum": {
+        "md5": "480d7a7d48364c4f2a5d25dc49d88f35"
+      },
+      "mimeType": "text/plain",
+      "size": 2566534,
+      "scope": {
+        "MRK": []
+      }
+    },
+    "ingredients/NEH.usfm": {
+      "checksum": {
+        "md5": "0260158b55816c6fba7fed8203661717"
+      },
+      "mimeType": "text/plain",
+      "size": 558561,
+      "scope": {
+        "NEH": []
+      }
+    },
+    "ingredients/OBA.usfm": {
+      "checksum": {
+        "md5": "ab24181287eefafa7ee5811c50a7516a"
+      },
+      "mimeType": "text/plain",
+      "size": 86403,
+      "scope": {
+        "OBA": []
+      }
+    },
+    "ingredients/PHM.usfm": {
+      "checksum": {
+        "md5": "66f3f0f472e31ac1fc4cd2bb968589eb"
+      },
+      "mimeType": "text/plain",
+      "size": 80398,
+      "scope": {
+        "PHM": []
+      }
+    },
+    "ingredients/PHP.usfm": {
+      "checksum": {
+        "md5": "ba3349c47edb74b072db9a5594769e17"
+      },
+      "mimeType": "text/plain",
+      "size": 374177,
+      "scope": {
+        "PHP": []
+      }
+    },
+    "ingredients/REV.usfm": {
+      "checksum": {
+        "md5": "3580344fab03d8a727da5717264cf75d"
+      },
+      "mimeType": "text/plain",
+      "size": 2031450,
+      "scope": {
+        "REV": []
+      }
+    },
+    "ingredients/ROM.usfm": {
+      "checksum": {
+        "md5": "55204f0a354369f3a8c92917ac0e2bbf"
+      },
+      "mimeType": "text/plain",
+      "size": 1603375,
+      "scope": {
+        "ROM": []
+      }
+    },
+    "ingredients/RUT.usfm": {
+      "checksum": {
+        "md5": "9586af0ad023d26c98a29c72426cd9c0"
+      },
+      "mimeType": "text/plain",
+      "size": 328953,
+      "scope": {
+        "RUT": []
+      }
+    },
+    "ingredients/TIT.usfm": {
+      "checksum": {
+        "md5": "5ad1409c2745e61f2110b008de6498e1"
+      },
+      "mimeType": "text/plain",
+      "size": 160690,
+      "scope": {
+        "TIT": []
+      }
+    }
+  },
+  "copyright": {
+    "shortStatements": [
+      {
+        "statement": "© BCS 2025, CC BY-SA 4.0",
+        "mimetype": "text/plain",
+        "lang": "en"
+      }
+    ]
+  }
+}
