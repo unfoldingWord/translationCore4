@@ -122,7 +122,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   The helps tabs wrap at narrow panel widths so they do not push the panel sideways (#993,
   DIFFERENCES). A note card's phrase has the interface language's quotation marks, as in J16
   (#1075, DIFFERENCES). The heading, the book rail and each verse's reference name the book in
-  the interface language, with Western digits (#1043, DIFFERENCES).
+  the interface language, with Western digits (#1043, DIFFERENCES). A gateway Bible in the
+  source column reads in its own direction and language, in its script's face (Amiri for
+  Arabic), where tC4 sets every gateway Bible left to right in Charis (#1137, DIFFERENCES).
 
 ### J3 Get pinned resources
 
@@ -174,7 +176,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   literal Bible by the abbreviation in its metadata (`ULT`, `TPL`), with no "Gateway ·"
   (#1045, `docs/DIFFERENCES.md`). The reference in the heading has the interface language's
   quotation marks (#1075, `docs/DIFFERENCES.md`). A verse's reference names the book in the
-  interface language (#1043, `docs/DIFFERENCES.md`).
+  interface language (#1043, `docs/DIFFERENCES.md`). The gateway lens's verse and the gateway
+  words over its cards read in the literal Bible's direction and language, in its script's face,
+  where tC4 sets them left to right in Charis (#1137, `docs/DIFFERENCES.md`).
 
 ### J6 Edit a checked verse
 
@@ -309,7 +313,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   tabs wrap at narrow panel widths so they do not push the panel sideways (#993, DIFFERENCES).
   A note card's phrase has the interface language's quotation marks, at its two ends whichever
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
-  interface language (#1043, DIFFERENCES).
+  interface language (#1043, DIFFERENCES). The passage reads in its Bible's own direction and
+  language, in its script's face (Amiri for Arabic), where tC4 sets it left to right in Charis
+  (#1137, DIFFERENCES).
 
 ### J17 Open a shared project on another computer
 

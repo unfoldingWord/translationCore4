@@ -63,6 +63,10 @@ struct LoadedPane {
     abbreviation: Option<String>,
     /// The full name in that metadata (`Texto Puente Literal`).
     title: Option<String>,
+    /// The direction of the text that loaded.
+    dir: Direction,
+    /// The language tag of the text that loaded (`ar`), when it is known.
+    lang: Option<String>,
     text: LoadedText,
 }
 
@@ -105,6 +109,14 @@ impl LoadedBook {
             .iter()
             .find(|p| p.id == id)
             .and_then(|p| p.abbreviation.as_deref())
+    }
+
+    /// The direction and language tag of the text pane `id` shows.
+    pub(crate) fn pane_language(&self, id: &str) -> Option<(Direction, Option<&str>)> {
+        self.panes
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| (p.dir, p.lang.as_deref()))
     }
 
     /// The book's original-language text (the UGNT or the UHB of its testament).
@@ -334,12 +346,18 @@ pub(crate) fn missing_slot<T>(missing: &Missing) -> Slot<T> {
 /// The direction of the helps a rung answered with (#650): its gateway's, when the app knows
 /// the gateway.
 pub(crate) fn rung_dir(pins: Option<&ProjectPins>, rung: Option<Rung>) -> Option<Direction> {
-    let set = pins?.set(rung?)?;
-    let gateway = tc_resources::gateways::of_set(set)?;
-    Some(match gateway.direction {
+    package_gateway(pins, rung).map(|gateway| match gateway.direction {
         tc_resources::gateways::Direction::Ltr => Direction::Ltr,
         tc_resources::gateways::Direction::Rtl => Direction::Rtl,
     })
+}
+
+/// The registry's gateway of the set a rung names, when the app knows it.
+fn package_gateway(
+    pins: Option<&ProjectPins>,
+    rung: Option<Rung>,
+) -> Option<&'static tc_resources::gateways::Gateway> {
+    tc_resources::gateways::of_set(pins?.set(rung?)?)
 }
 
 /// A part's slot, with `items` when it loaded.
@@ -400,10 +418,13 @@ fn load(
                 ),
             };
             let identity = loaded_identity(store, status);
+            let (dir, lang) = text_language(pins.as_ref(), status, identity.as_ref());
             LoadedPane {
                 id,
                 version,
                 abbreviation: identity.as_ref().and_then(|i| i.abbreviation.clone()),
+                dir,
+                lang,
                 title: identity.and_then(|i| i.title),
                 text: status.map_or(LoadedText::Missing, text_state),
             }
@@ -422,6 +443,18 @@ fn load(
             // The Greek and Hebrew tabs keep their own names.
             abbreviation: None,
             title: None,
+            // The Hebrew Bible reads right to left (tC4's `SourceCell`).
+            dir: match book.testament() {
+                tc_core::Testament::Old => Direction::Rtl,
+                tc_core::Testament::New => Direction::Ltr,
+            },
+            lang: Some(
+                match book.testament() {
+                    tc_core::Testament::Old => "hbo",
+                    tc_core::Testament::New => "el",
+                }
+                .to_owned(),
+            ),
             text: text_state(status),
         });
     // The tab is named after the text that loaded: a book the package's simplified Bible lacks
@@ -473,6 +506,31 @@ fn loaded_identity(store: &ResourceStore, status: Option<&TextStatus>) -> Option
         return None;
     };
     Some(store.dcs(pin).ok()??.metadata()?.identity)
+}
+
+/// The direction and language of a source pane's text: its metadata's, else those of the
+/// package it came from (the rule the helps read in, [`rung_dir`]), else left to right. A pane's
+/// own pin is the primary rung's; a book it lacks loads the fallback rung's English text.
+fn text_language(
+    pins: Option<&ProjectPins>,
+    status: Option<&TextStatus>,
+    identity: Option<&ResourceIdentity>,
+) -> (Direction, Option<String>) {
+    use tc_helps::metadata::ScriptDirection;
+    let rung = match status {
+        Some(TextStatus::Loaded { rung, .. }) => rung.unwrap_or(Rung::Primary),
+        _ => Rung::Primary,
+    };
+    let dir = match identity.and_then(|i| i.direction) {
+        Some(ScriptDirection::Rtl) => Direction::Rtl,
+        Some(ScriptDirection::Ltr) => Direction::Ltr,
+        None => rung_dir(pins, Some(rung)).unwrap_or(Direction::Ltr),
+    };
+    let lang = match identity {
+        Some(identity) => Some(identity.language.clone()),
+        None => package_gateway(pins, Some(rung)).map(|g| g.language.to_owned()),
+    };
+    (dir, lang)
 }
 
 impl App {
@@ -862,12 +920,13 @@ impl Handle<Sources> for App {
         let session = self.read(&req.at)?;
         let loaded = self.loaded_book(&session, req.book).await?;
         let frame = loaded.frame(&session.read(), req.chapter);
-        let pane_view = |pane: &LoadedPane, dir: Direction| SourcePane {
+        let pane_view = |pane: &LoadedPane| SourcePane {
             id: pane.id.clone(),
             abbreviation: pane.abbreviation.clone(),
             title: pane.title.clone(),
             version: pane.version.clone(),
-            dir,
+            dir: pane.dir,
+            lang: pane.lang.clone(),
             text: match &pane.text {
                 LoadedText::Ready(book) => PaneText::Ready(match &frame {
                     SourceFrame::Same => book
@@ -885,20 +944,8 @@ impl Handle<Sources> for App {
                 },
             },
         };
-        let panes = loaded
-            .panes
-            .iter()
-            .map(|pane| pane_view(pane, Direction::Ltr))
-            .collect();
-        // The Hebrew Bible reads right to left (tC4's `SourceCell`).
-        let original_dir = match req.book.testament() {
-            tc_core::Testament::Old => Direction::Rtl,
-            tc_core::Testament::New => Direction::Ltr,
-        };
-        let original = loaded
-            .original
-            .as_ref()
-            .map(|pane| pane_view(pane, original_dir));
+        let panes = loaded.panes.iter().map(pane_view).collect();
+        let original = loaded.original.as_ref().map(pane_view);
         Ok(SourcesView {
             panes,
             original,
@@ -1477,6 +1524,53 @@ impl Handle<Article> for App {
 )]
 mod tests {
     use super::*;
+
+    /// #1137: a pane's text reads in its metadata's direction and language, else its
+    /// package's: the primary set's for the pane's own text, the fallback set's for the English
+    /// text of a book the pane lacks. A text with no metadata (a Resource Container) takes the
+    /// set's language too.
+    #[test]
+    fn a_pane_reads_in_its_metadatas_else_its_packages_direction() {
+        let mut pins = tc_resources::suite::project_pins();
+        let primary = pins.primary.as_mut().unwrap();
+        primary.gateway = tc_resources::SetGateway::Named {
+            gateway: tc_resources::GatewayLanguage {
+                language: "ar".to_owned(),
+                owner: "BSOJ".parse().unwrap(),
+            },
+            extra: serde_json::Map::new(),
+        };
+        let loaded = |rung: Option<Rung>| TextStatus::Loaded {
+            pin: tc_resources::ResourcePin::new(
+                "git.door43.org/BSOJ/ar_avd".parse().unwrap(),
+                "1".repeat(40).parse().unwrap(),
+            ),
+            rung,
+            usfm: String::new(),
+        };
+        let pins = Some(&pins);
+        assert_eq!(
+            text_language(pins, Some(&loaded(None)), None),
+            (Direction::Rtl, Some("ar".to_owned())),
+            "the pane's own text, with no metadata"
+        );
+        assert_eq!(
+            text_language(pins, Some(&loaded(Some(Rung::Fallback))), None),
+            (Direction::Ltr, Some("en".to_owned())),
+            "a book the pane lacks: the fallback set's English"
+        );
+        let stated = tc_helps::metadata::parse_rc_manifest(
+            "dublin_core:\n  identifier: avd\n  language:\n    identifier: ar\n    direction: ltr\n",
+        )
+        .unwrap()
+        .identity;
+        assert_eq!(
+            text_language(pins, Some(&loaded(None)), Some(&stated)),
+            (Direction::Ltr, Some("ar".to_owned())),
+            "a stated direction wins"
+        );
+        assert_eq!(text_language(None, None, None), (Direction::Ltr, None));
+    }
 
     /// tC4 #118: in `rsc`, Jonah 2:1 is the sources' 1:17. The pane shows that verse under the
     /// project's key, and the next under the next.

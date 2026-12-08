@@ -229,6 +229,35 @@ browserTest('align_by_keyboard_only', async () => {
   });
 });
 
+// #1137: the gateway lens of a Bible that reads right to left reads so, under its own language
+// and in the Arabic face: the verse over the cards and the gateway words that head them. The
+// sample's Bible is English, so the reply is the server's for an Arabic literal Bible; the bank
+// keeps the translation's.
+browserTest('an_arabic_gateway_lens_reads_right_to_left_in_align', async () => {
+  await withApp(async ({ page }) => {
+    const arabic = (value) => {
+      if (!value || typeof value !== 'object') return;
+      if (value.gateway && typeof value.gateway.text === 'string') Object.assign(value.gateway, { dir: 'rtl', lang: 'ar', text: 'بولس عبد الله' });
+      for (const v of Object.values(value)) arabic(v);
+    };
+    await page.route('**/api/v1/align/open', async (route) => {
+      const reply = await (await route.fetch()).json();
+      arabic(reply);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await openAlign(page);
+    const text = page.getByTestId('align-ref-text').locator('p');
+    await until('the gateway lens', async () => (await text.getAttribute('lang')) === 'ar');
+    assert.equal(await text.evaluate((el) => getComputedStyle(el).direction), 'rtl', 'the lens verse');
+    assert.match(await text.evaluate((el) => getComputedStyle(el).fontFamily), /Amiri/, 'the lens verse is in the Arabic face');
+    const heads = page.locator('[data-testid^="align-card-"] span[lang="ar"]');
+    assert.ok((await heads.count()) > 0, 'the cards are headed by gateway words');
+    assert.equal(await heads.first().evaluate((el) => getComputedStyle(el).direction), 'rtl', 'a gateway word');
+    assert.match(await heads.first().evaluate((el) => getComputedStyle(el).fontFamily), /Amiri/, 'a gateway word is in the Arabic face');
+    assert.equal(await page.getByTestId('align-bank').evaluate((el) => getComputedStyle(el).direction), 'ltr', 'the translation keeps its own');
+  });
+});
+
 /** The painted round trip of a click on a bank word: from the click to the paint of the frame
  * that holds the reply. */
 browserTest('align_click_round_trip_p95', async () => {

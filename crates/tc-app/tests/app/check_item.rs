@@ -366,6 +366,87 @@ fn indonesian_named(abbreviation: Option<&str>) -> ScenarioState {
     ScenarioState::from_files(files).unwrap()
 }
 
+/// The Indonesian state with the literal Bible's `languages` entry replaced by `language`, its
+/// package's gateway named `gateway` (`languageId`, `owner`).
+fn indonesian_in(language: serde_json::Value, gateway: (&str, &str)) -> ScenarioState {
+    let mut files = indonesian(Gst::Installed).files().clone();
+    let path = "repos/_local_/_sideloaded_/id_glt/metadata.json";
+    let mut metadata: serde_json::Value = serde_json::from_slice(&files[path]).unwrap();
+    metadata["languages"] = serde_json::json!([language]);
+    files.insert(
+        path.to_owned(),
+        serde_json::to_vec_pretty(&metadata).unwrap(),
+    );
+    let mut pins: serde_json::Value = serde_json::from_slice(&files[BIBLE_PINS]).unwrap();
+    pins["languageSets"]["primary"]["gatewayLanguage"] =
+        serde_json::json!({ "languageId": gateway.0, "owner": gateway.1 });
+    files.insert(
+        BIBLE_PINS.to_owned(),
+        serde_json::to_vec_pretty(&pins).unwrap(),
+    );
+    ScenarioState::from_files(files).unwrap()
+}
+
+/// #1137 (J2, J5, J16): a gateway Bible pane reads in its own direction and language: the
+/// ones its metadata states, else its package's (the helps' rule). (A Bible with no metadata and
+/// the English text of a book the pane lacks: `understand.rs`'s unit test, since a sideloaded
+/// Bible is a burrito export, which always has metadata.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_gateway_bible_pane_reads_in_its_own_direction() {
+    use tc_api::shown::Direction;
+    let stated = serde_json::json!({ "tag": "id", "scriptDirection": "rtl" });
+    let unstated = serde_json::json!({ "tag": "id" });
+    for (language, gateway, expected) in [
+        (stated, ("id", "bahtraku"), (Direction::Rtl, "id")),
+        (unstated.clone(), ("ar", "BSOJ"), (Direction::Rtl, "id")),
+        (unstated, ("id", "bahtraku"), (Direction::Ltr, "id")),
+    ] {
+        let (_dir, t) = start_over(&indonesian_in(language.clone(), gateway)).await;
+        let at = opened(&t.app).await.session.at;
+        let sources = ok(
+            &t.app,
+            &tc_api::editor::Sources {
+                at: at.clone(),
+                book: BookId::Titus,
+                chapter: 1,
+            },
+        )
+        .await;
+        let panes: Vec<_> = sources
+            .panes
+            .iter()
+            .map(|p| (p.id.as_str(), p.dir, p.lang.as_deref()))
+            .collect();
+        assert_eq!(
+            panes,
+            [("glt", expected.0, Some(expected.1))],
+            "{language} in {gateway:?}"
+        );
+        let tc_api::align::Opened::Ready(aligner) = ok(
+            &t.app,
+            &tc_api::align::Open {
+                at: at.clone(),
+                request: rid(46),
+                book: BookId::Titus,
+                verse: Some(tc_api::align::OpenVerse {
+                    chapter: 1,
+                    verse: 1,
+                }),
+            },
+        )
+        .await
+        else {
+            panic!("the aligner opens on Titus 1:1");
+        };
+        let lens = aligner.gateway.expect("the gateway lens on Titus 1:1");
+        assert_eq!(
+            (lens.dir, lens.lang.as_deref()),
+            (expected.0, Some(expected.1)),
+            "Align: {language} in {gateway:?}"
+        );
+    }
+}
+
 /// #1045 (J2, J4, J5): a source Bible is named by the abbreviation in its metadata wherever the
 /// app showed GLT or GST: Translate's pane, the Check cards, the helps' simplified tab and
 /// Align. The pane keeps its id (`glt`). A Bible whose metadata gives none has none, and each
