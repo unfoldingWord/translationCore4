@@ -1669,6 +1669,12 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
         ),
         "INV-PANE-BOOK-FALLBACK: Check's gateway card shows the English fallback ULT verse on a missing book"
     );
+    assert_eq!(
+        check_item.title_lang.as_deref(),
+        Some("en"),
+        "#1139: a fallback book's check heading is in the English text's language: {}",
+        check_item.title
+    );
 
     let align_open = ok(
         &w.t.app,

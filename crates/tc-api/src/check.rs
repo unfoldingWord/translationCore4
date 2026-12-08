@@ -656,7 +656,7 @@ pub enum CheckSources {
         gateway: GatewayView,
         /// The simplified Bible's verse (#996); none when it has no text to show at the
         /// check's place, so the card is never empty.
-        simplified: Option<SimplifiedPane>,
+        simplified: Option<Box<SimplifiedPane>>,
     },
     Story {
         pane: StoryPane,

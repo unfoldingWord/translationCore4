@@ -400,7 +400,11 @@ fn lit_verse(
 /// has no simplified text for the book on this computer, when the text numbers its verses
 /// otherwise than the project, or when it has no such verse. A check on a verse range (`9-10`)
 /// has the card only when the text holds the range inside one span; a list (`3,5`) has none.
-fn simplified(loaded: &LoadedBook, place: &CheckPlace, item: &CheckItem) -> Option<SimplifiedPane> {
+fn simplified(
+    loaded: &LoadedBook,
+    place: &CheckPlace,
+    item: &CheckItem,
+) -> Option<Box<SimplifiedPane>> {
     if !matches!(loaded.numbering, Numbering::Same) {
         return None;
     }
@@ -412,14 +416,14 @@ fn simplified(loaded: &LoadedBook, place: &CheckPlace, item: &CheckItem) -> Opti
     let (model, aligned) = chapter.holding(verse.as_str())?;
     let (tokens, lit) = lit_verse(model, &aligned, item);
     let (dir, lang) = loaded.simplified_language();
-    Some(SimplifiedPane {
+    Some(Box::new(SimplifiedPane {
         repo: repo.to_owned(),
         abbreviation: abbreviation.map(str::to_owned),
         dir,
         lang: lang.map(str::to_owned),
         tokens,
         lit,
-    })
+    }))
 }
 
 /// A verse's tokens as tC4's usfm-js hands them to the pane: the USFM breaks a line between the

@@ -496,19 +496,17 @@ fn load(
         simplified_identity.as_ref(),
     );
     let simplified_abbreviation = simplified_identity.and_then(|i| i.abbreviation);
-    let loaded = matches!(
-        resources.text(&TextRole::Simplified),
-        Some(TextStatus::Loaded { .. })
-    );
-    let simplified_lang = simplified_lang.filter(|_| loaded);
-    let simplified = match resources.text(&TextRole::Simplified) {
-        Some(TextStatus::Loaded { usfm, .. }) => Slot::Ready(ReadySlot {
-            items: vec![pane_book(usfm)],
-            dir: Some(simplified_dir),
-            fallback: false,
-        }),
-        Some(TextStatus::Missing(missing)) => missing_slot(missing),
-        None => Slot::None,
+    let (simplified, simplified_lang) = match resources.text(&TextRole::Simplified) {
+        Some(TextStatus::Loaded { usfm, .. }) => (
+            Slot::Ready(ReadySlot {
+                items: vec![pane_book(usfm)],
+                dir: Some(simplified_dir),
+                fallback: false,
+            }),
+            simplified_lang,
+        ),
+        Some(TextStatus::Missing(missing)) => (missing_slot(missing), None),
+        None => (Slot::None, None),
     };
     LoadedBook {
         book,

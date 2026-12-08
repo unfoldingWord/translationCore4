@@ -953,7 +953,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                     } => view! {
                         {original_pane(original)}
                         {gateway_pane(gateway)}
-                        {simplified.as_ref().map(simplified_pane)}
+                        {simplified.as_deref().map(simplified_pane)}
                     }
                     .into_any(),
                     CheckSources::Story { pane } => super::story::story_pane(pane),

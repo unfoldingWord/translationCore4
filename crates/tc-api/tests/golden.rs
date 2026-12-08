@@ -3055,14 +3055,14 @@ impl Example for CheckItemView {
                         lit: vec![0],
                     },
                 },
-                simplified: Some(SimplifiedPane {
+                simplified: Some(Box::new(SimplifiedPane {
                     repo: "en_ust".into(),
                     abbreviation: Some("UST".into()),
                     dir: Direction::Ltr,
                     lang: Some("en".into()),
                     tokens: vec!["I".into(), ", ".into(), "Paul".into()],
                     lit: vec![2],
-                }),
+                })),
             },
             target: TargetWords {
                 words: vec!["Pablo".into(), "siervo".into()],

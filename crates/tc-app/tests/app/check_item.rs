@@ -289,7 +289,7 @@ async fn first_note_sources(state: &ScenarioState) -> (Vec<String>, Option<Simpl
         panic!("{gateway:?}");
     };
     assert_eq!(pane, "glt");
-    (tokens, simplified)
+    (tokens, simplified.map(|s| *s))
 }
 
 /// #996 (J4): on the Indonesian package, a check shows the package's simplified Bible (GST)

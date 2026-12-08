@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { REPO } from '../env-rust.mjs';
 import { browserTest, until, withApp } from './kit.mjs';
+import { assertEnds, drawn } from './quote-ends.mjs';
 
 const BIBLE = 'sample_burrito';
 const RESOURCE_SLICES = path.join(REPO, 'fixtures', 'tc4', 'test-fixtures', 'resources');
@@ -22,11 +23,12 @@ const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, 
 
 /** The scenario's state with BSOJ's package as the project's primary gateway: its literal Bible
  * (`ar_avd`) as the only source pane (`glt`) and its simplified Bible (`ar_arst`) in the primary
- * set, both sideloaded as burritos of Titus. The helps stay the English fallback's. */
-const arabicPackage = (state) => {
+ * set, both sideloaded as burritos of Titus. The helps stay the English fallback's. With
+ * `literal` false, the literal Bible is pinned and not on the computer. */
+const arabicPackage = ({ literal = true } = {}) => (state) => {
   const records = path.join(state, 'client_settings', 'uw-tc4.json');
   const installed = readJson(records);
-  const slice = (repo, tag) => {
+  const slice = (repo, tag, install = true) => {
     const from = path.join(RESOURCE_SLICES, `${repo}@${tag}`);
     const metadata = readJson(path.join(from, 'metadata.json'));
     const pin = {
@@ -35,6 +37,7 @@ const arabicPackage = (state) => {
       sha: metadata.identification.primary.dcs[`BSOJ/${repo}`].revision,
       flavor: 'scripture/textTranslation',
     };
+    if (!install) return pin;
     const to = path.join(state, 'repos', '_local_', '_sideloaded_', repo);
     fs.mkdirSync(path.join(to, 'ingredients'), { recursive: true });
     metadata.ingredients = { 'ingredients/TIT.usfm': metadata.ingredients['ingredients/TIT.usfm'] };
@@ -47,7 +50,7 @@ const arabicPackage = (state) => {
   const pins = readJson(file);
   pins.languageSets.primary.gatewayLanguage = { languageId: 'ar', owner: 'BSOJ' };
   pins.languageSets.primary.simplifiedText = slice('ar_arst', 'v4.9');
-  pins.extraScripture = [{ id: 'glt', ...slice('ar_avd', 'v6.9') }];
+  pins.extraScripture = [{ id: 'glt', ...slice('ar_avd', 'v6.9', literal) }];
   writeJson(file, pins);
   writeJson(records, installed);
 };
@@ -134,6 +137,12 @@ browserTest('arabic_gateway_package_from_package_to_screen', async () => {
     assert.doesNotMatch(await font(orig), /Amiri/, 'the original keeps its face');
     const heading = await headingOf(page, ARABIC_LETTER);
     await readsArabic(heading, 'Check quote heading');
+    // #1075 under the English interface: the phrase reads right to left, “ stays at the left end
+    // and ” at the right, so the text's first mark (”) is drawn at the right.
+    await page.evaluate(() => document.fonts.ready);
+    assertEnds(await page.getByTestId('check-quote').evaluate(drawn), {
+      open: '\u{201D}', close: '\u{201C}', ends: ['right', 'left'], where: 'the Arabic heading',
+    });
     await evidence(page, 'check');
 
     // J5: Align's gateway lens and the gateway words heading its cards.
@@ -145,7 +154,23 @@ browserTest('arabic_gateway_package_from_package_to_screen', async () => {
     await readsArabic(lens, 'Align gateway lens');
     assert.equal(await direction(page.getByTestId('align-bank')), 'ltr', 'the translation keeps its own direction');
     await evidence(page, 'align');
-  }, { scenario: 'en-pins', editState: arabicPackage });
+  }, { scenario: 'en-pins', editState: arabicPackage() });
+});
+
+// With the literal Bible not on the computer, no gateway words render a quote: the heading is
+// the original quote, in Greek and in the Greek face, not the Arabic one.
+browserTest('a_heading_of_the_original_quote_reads_in_greek', async () => {
+  await withApp(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openTitus(page);
+    await openTool(page, 'translationNotes');
+    const heading = await headingOf(page, /[\u0370-\u03FF\u1F00-\u1FFF]/u);
+    assert.equal(await heading.getAttribute('lang'), 'el');
+    assert.equal(await heading.getAttribute('dir'), 'ltr');
+    assert.match(await font(heading), /^["']?Noto Serif/, 'the Greek face');
+    assert.doesNotMatch(await font(heading), /Amiri/);
+    await evidence(page, 'check-original-quote');
+  }, { scenario: 'en-pins', editState: arabicPackage({ literal: false }) });
 });
 
 // The same screens on the English gateway read as they did: left to right, in Charis SIL.
@@ -157,6 +182,7 @@ browserTest('an_english_gateway_reads_left_to_right_on_the_same_screens', async 
     await readsEnglish(page.getByTestId('understand-simplified').locator('p'), 'helps Bible box');
     await openTool(page, 'translationNotes');
     await readsEnglish(page.getByTestId('ult-pane-text'), 'Check gateway card');
+    await readsEnglish(page.getByTestId('simplified-pane-text'), 'Check simplified card');
     const heading = await headingOf(page, /[A-Za-z]/);
     await readsEnglish(heading, 'Check quote heading');
   }, { scenario: 'en-pins' });

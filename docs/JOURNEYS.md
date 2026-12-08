@@ -171,8 +171,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check
   (#569, `docs/DIFFERENCES.md`). The literal and simplified cards and the check's heading read in
   their Bible's direction and language, in its script's face (Amiri for Arabic), and a heading
-  that shows the original quote in the original's, where tC4 sets them in Charis (#1139,
-  `docs/DIFFERENCES.md`).
+  that shows the original quote in the original's, where tC4 sets them in Charis with no
+  language and the literal card in `dir="auto"` (#1139, `docs/DIFFERENCES.md`).
 - Must not: store a check comment anywhere but its decision; count a bookmarked or commented check
   differently from a plain one.
 
@@ -333,8 +333,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   interface language (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch
   between Understand, Translate and Check (#569, DIFFERENCES). The passage reads in its Bible's
   own direction and language, in its script's face (Amiri for Arabic), where tC4 sets it left to
-  right in Charis (#1137, DIFFERENCES); so does the helps panel's simplified Bible (#1139,
-  DIFFERENCES).
+  right in Charis (#1137, DIFFERENCES). The helps panel's simplified Bible is in its language and
+  face too, where tC4 sets it in Charis (#1139, DIFFERENCES).
 
 ### J17 Open a shared project on another computer
 
