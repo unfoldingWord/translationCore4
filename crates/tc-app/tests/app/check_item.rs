@@ -1989,8 +1989,17 @@ async fn a_book_the_package_lacks_reads_its_english_fallback_as_english() {
     )
     .unwrap();
     let (english_literal, _) = tc_resources::suite::english_bibles();
-    let zip =
-        std::fs::read(super::common::repo_root().join("bundle/en/en_ult_v92.sb.zip")).unwrap();
+    // The bundle holds one export of each release, its version in the file's name.
+    let export = std::fs::read_dir(super::common::repo_root().join("bundle/en"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("en_ult_") && name.ends_with(".sb.zip"))
+        })
+        .unwrap();
+    let zip = std::fs::read(export).unwrap();
     tc_resources::install_dcs_zip(&store, english_literal, &zip, 1 << 30).unwrap();
     let at = opened(&t.app).await.session.at;
     let passage = ok(

@@ -4,18 +4,19 @@
 // Translate's source column, Check's gateway and simplified cards and its quote heading, and
 // Align's gateway lens. The package is the whole of Titus from `ar_avd` v6.9 (the literal
 // Bible) and `ar_arst` v4.9 (the simplified one), in `fixtures/tc4/test-fixtures/resources/`.
-// The same rig proves the edges: a heading of the original quote keeps Greek or Hebrew, and a book
-// the package lacks reads its English fallback as English.
+// The edges are proved beside it: a heading of the original quote keeps Greek (this package) or
+// Hebrew (Jonah on the English gateway), and a book the package lacks reads its English fallback
+// as English.
 //
 // With TC4_EVIDENCE set to a folder, each screen is also saved there as a screenshot.
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app TC4_EVIDENCE=target/evidence/1139 \
 //     node --test parity/app/journeys/arabic-gateway-package.test.mjs
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { REPO } from '../env-rust.mjs';
 import { browserTest, until, withApp } from './kit.mjs';
 import { assertEnds, drawn } from './quote-ends.mjs';
@@ -61,28 +62,6 @@ const arabicPackage = ({ literal = true, book = 'TIT' } = {}) => (state) => {
   writeJson(records, installed);
 };
 
-/** The installer's English literal Bible (`en_ult` v92, `bundle/en/`), which a gateway pane falls
- * back to on a book its own Bible lacks (#1048), sideloaded with its Titus alone. */
-const bundledEnglishLiteral = (state) => {
-  const zip = path.join(REPO, 'bundle', 'en', 'en_ult_v92.sb.zip');
-  const entry = (name) => execFileSync('unzip', ['-p', zip, `en_ult/${name}`], { maxBuffer: 1 << 26 });
-  const metadata = JSON.parse(entry('metadata.json'));
-  const to = path.join(state, 'repos', '_local_', '_sideloaded_', 'en_ult_v92');
-  fs.mkdirSync(path.join(to, 'ingredients'), { recursive: true });
-  metadata.ingredients = { 'ingredients/TIT.usfm': metadata.ingredients['ingredients/TIT.usfm'] };
-  writeJson(path.join(to, 'metadata.json'), metadata);
-  fs.writeFileSync(path.join(to, 'ingredients', 'TIT.usfm'), entry('ingredients/TIT.usfm'));
-  const records = path.join(state, 'client_settings', 'uw-tc4.json');
-  const installed = readJson(records);
-  installed.installedResources['_local_/_sideloaded_/en_ult_v92'] = {
-    repoPath: 'git.door43.org/unfoldingWord/en_ult',
-    version: 'v92',
-    sha: metadata.identification.primary.dcs['unfoldingWord/en_ult'].revision,
-    flavor: 'scripture/textTranslation',
-  };
-  writeJson(records, installed);
-};
-
 /** The scenario's installed Translation Notes with Jonah's: v86's `JON.tsv` stands in for v91's,
  * its checksum and size recorded in the metadata. No English literal Bible holds Jonah here, so
  * no gateway words render a note's quote. */
@@ -115,6 +94,7 @@ async function readsArabic(locator, where) {
 /** `locator` reads left to right in English, in Charis SIL and not in the Arabic face. */
 async function readsEnglish(locator, where) {
   await locator.waitFor();
+  assert.equal(await locator.getAttribute('dir'), 'ltr', `${where}: dir`);
   assert.equal(await direction(locator), 'ltr', `${where}: direction`);
   const lang = await locator.getAttribute('lang');
   assert.ok(lang === null || lang === 'en', `${where}: lang ${lang}`);
@@ -213,6 +193,11 @@ browserTest('a_heading_of_the_original_quote_reads_in_greek', async () => {
     assert.equal(await heading.getAttribute('dir'), 'ltr');
     assert.match(await font(heading), /^["']?Noto Serif/, 'the Greek face');
     assert.doesNotMatch(await font(heading), /Amiri/);
+    // #1075 under the English interface: a left-to-right phrase, “ at its left end.
+    await page.evaluate(() => document.fonts.ready);
+    assertEnds(await page.getByTestId('check-quote').evaluate(drawn), {
+      open: '\u{201C}', close: '\u{201D}', ends: ['left', 'right'], where: 'the Greek heading',
+    });
     await evidence(page, 'check-original-quote');
   }, { scenario: 'en-pins', editState: arabicPackage({ literal: false }) });
 });
@@ -254,7 +239,8 @@ browserTest('a_book_the_arabic_package_lacks_reads_its_english_fallback_as_engli
     await evidence(page, 'check-english-fallback');
   }, { scenario: 'en-pins', editState: (state) => {
     arabicPackage({ book: 'JON' })(state);
-    bundledEnglishLiteral(state);
+    // The English Bibles a gateway pane falls back to are the installer's (#1048).
+    sideloadBundledHelps(state);
   } });
 });
 
