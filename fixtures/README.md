@@ -31,7 +31,10 @@ their `metadata.json` says. `tc4/test-fixtures/resources/ar_avd@v6.9/` and `ar_a
 Titus slices of BSOJ's Arabic gateway package (its literal and simplified Bibles), fetched from
 Door43 on 2026-12-07 for #1139 and listed in the same README. They are CC BY-SA 4.0, © BSOJ
 2024, as their `metadata.json` says, and unfoldingWord has BSOJ's full permission to use the
-text.
+text. `tc4/test-fixtures/resources/hi_glt@v8/` and `hi_gst@v8/` are Titus
+slices of translationCore-Create-BCS's Hindi literal and simplified Bibles, fetched from Door43
+on 2026-12-08 for #1147 and listed in the same README. They are CC BY-SA 4.0, © BCS 2025, as
+their `LICENSE.md` and `metadata.json` say.
 
 ## `tc3/`
 

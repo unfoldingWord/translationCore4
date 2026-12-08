@@ -27,11 +27,13 @@ fact that these are one-book slices of the full export.
 | `id_glt@v105/` | `git.door43.org/bahtraku/id_glt/sb/v105.zip` (fetched 2026-11-11, same way, 209,491 bytes, sha256 `71672e23d5df5c0bfe013aeeba188a6ac019cc8e053d05396e24f3429d6790ba`; the whole `TIT.usfm` and the export's `metadata.json`; © BAHTRAKU 2025, CC BY-SA 4.0; issue #996) | `1cf26ea1b15f2a24da71d4a517145f3ccab7c0bc` | the Indonesian package's literal Bible pane (`glt`) |
 | `ar_avd@v6.9/` | `git.door43.org/BSOJ/ar_avd/sb/v6.9.zip` (fetched 2026-12-07 with `curl`, 9,954,095 bytes, sha256 `3e9b4afccead417cd29912307b5edf420698e97483c9491129d76d15742096d4`; the whole `TIT.usfm`, 132,692 bytes, and the export's `metadata.json`, 67 ingredients; © BSOJ 2024, CC BY-SA 4.0, and unfoldingWord has BSOJ's full permission to use the text (Birch, 2026-12-07); issue #1139) | `3ba2e7f1d2fb3c5b9c9682dcc20d09b6f3770c06` | the Arabic package's literal Bible pane (`glt`) |
 | `ar_arst@v4.9/` | `git.door43.org/BSOJ/ar_arst/sb/v4.9.zip` (fetched 2026-12-07, same way, 11,322,443 bytes, sha256 `826ac4646542eb81dc09a5942ce249124c1afe0d61d4300d498ea1ffc5b66c15`; the whole `TIT.usfm`, 178,942 bytes, and the export's `metadata.json`, 67 ingredients; © BSOJ 2024, CC BY-SA 4.0, same permission; issue #1139) | `4ca61e76462b4ce5b86116306f7bcdf1d25447f9` | the Arabic package's `simplifiedText` |
+| `hi_glt@v8/` | `git.door43.org/translationCore-Create-BCS/hi_glt/sb/v8.zip` (fetched 2026-12-08 with `curl`, 3,317,180 bytes, sha256 `0e2c9186943e58714df296fce39935c5ca9549af154a0ea88326d37d135ce203`; the whole `TIT.usfm`, 160,690 bytes, sha256 `38a7f95cf25cdbb2636d7e0ab1cc03b1aa4b1f57dfda32d2a99df0a27fb9c93b`, and the export's `metadata.json`, 34 ingredients; © BCS 2025, CC BY-SA 4.0, by the export's `LICENSE.md` and its `metadata.json`; issue #1147) | `dc667b73062633734efbda6919fb48fa4433def2` | a Hindi gateway package's literal Bible pane (`glt`) |
+| `hi_gst@v8/` | `git.door43.org/translationCore-Create-BCS/hi_gst/sb/v8.zip` (fetched 2026-12-08, same way, 4,462,012 bytes, sha256 `663ec418ae91cba92b2242c189c6bf0e8433445e4ab6d470363c9721b8c543cd`; the whole `TIT.usfm`, 226,909 bytes, sha256 `0d8601f13462c7360229c575adb459ee6f06d2074ac7d08db425a9887ae8be2d`, and the export's `metadata.json`, 34 ingredients; © BCS 2025, CC BY-SA 4.0, same way; issue #1147) | `a7a594d463312c31a7f8822d1178e2df17552747` | a Hindi gateway package's `simplifiedText` |
 
 Slice contents (paths flattened, `ingredients/` prefix dropped, `/` → `-`):
 
 - `*_tn/twl`: `TIT.tsv` — the whole Titus TSV, byte-identical to the export.
-- `ar_avd`, `ar_arst`: `TIT.usfm` — the whole Titus book, byte-identical to the
+- `ar_avd`, `ar_arst`, `hi_glt`, `hi_gst`: `TIT.usfm` — the whole Titus book, byte-identical to the
   export (its `ingredients` entry's md5 and size match).
 - `en_ta`: `translate-toc.yaml` (the translate manual's toc — the tN groupId
   target space) + one full article (`translate-figs-abstractnouns-01.md` +
