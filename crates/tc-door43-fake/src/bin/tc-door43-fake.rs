@@ -21,6 +21,7 @@
 //! | `POST /sample-pins` | — | `{}`: Door43 gives the versions the parity samples pin |
 //! | `GET /tokens/{login}` | — | `[{"id", "name", "scopes"}]` |
 //! | `GET /secret/{login}/{name}` | — | `{"secret": <text> or null}` |
+//! | `POST /github-releases` | `{"owner", "repo", "releases": [{"tag", "draft", "prerelease", "assets": [{"name", "bytes", "digest": "listed" or "none" or "wrong", "size": "listed" or "wrong", "paceMs", "uploaded"}]}]}` (the last four optional: `listed`, `listed`, 0, true) | `{"assets": [{"tag", "name", "size", "sha256"}]}`: replaces `owner/repo`'s GitHub releases ([`tc_door43_fake::github`]) |
 
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
@@ -34,6 +35,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tc_door43_fake::github::{DigestSeed, GithubAssetSeed, GithubReleaseSeed, SizeSeed};
 use tc_door43_fake::{AuthSeen, FakeDoor43, Fault, FaultRule, seeded};
 use tokio::sync::oneshot;
 
@@ -129,6 +131,7 @@ fn control_router(fake: Arc<FakeDoor43>) -> Router {
         .route("/sample-pins", post(sample_pins))
         .route("/tokens/{login}", get(tokens_of))
         .route("/secret/{login}/{name}", get(secret))
+        .route("/github-releases", post(github_releases))
         .with_state(fake)
 }
 
@@ -360,4 +363,106 @@ async fn tokens_of(State(fake): Fake, Path(login): Path<String>) -> Response {
 
 async fn secret(State(fake): Fake, Path((login, name)): Path<(String, String)>) -> Response {
     axum::Json(json!({ "secret": fake.token_secret(&login, &name) })).into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GithubReleasesBody {
+    owner: String,
+    repo: String,
+    releases: Vec<GithubReleaseBody>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GithubReleaseBody {
+    tag: String,
+    draft: bool,
+    prerelease: bool,
+    assets: Vec<GithubAssetBody>,
+}
+
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+enum DigestBody {
+    #[default]
+    Listed,
+    None,
+    Wrong,
+}
+
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+enum SizeBody {
+    #[default]
+    Listed,
+    Wrong,
+}
+
+fn uploaded_by_default() -> bool {
+    true
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GithubAssetBody {
+    name: String,
+    bytes: usize,
+    #[serde(default)]
+    digest: DigestBody,
+    #[serde(default)]
+    size: SizeBody,
+    #[serde(default)]
+    pace_ms: u64,
+    #[serde(default = "uploaded_by_default")]
+    uploaded: bool,
+}
+
+/// GitHub's releases of a repository, for the app update's journey (J31).
+async fn github_releases(State(fake): Fake, body: axum::body::Bytes) -> Response {
+    let body: GithubReleasesBody = match serde_json::from_slice(&body) {
+        Ok(body) => body,
+        Err(error) => return bad(error.to_string()),
+    };
+    let releases = body
+        .releases
+        .into_iter()
+        .map(|release| GithubReleaseSeed {
+            tag: release.tag,
+            draft: release.draft,
+            prerelease: release.prerelease,
+            assets: release
+                .assets
+                .into_iter()
+                .map(|asset| GithubAssetSeed {
+                    name: asset.name,
+                    bytes: asset.bytes,
+                    digest: match asset.digest {
+                        DigestBody::Listed => DigestSeed::Listed,
+                        DigestBody::None => DigestSeed::None,
+                        DigestBody::Wrong => DigestSeed::Wrong,
+                    },
+                    size: match asset.size {
+                        SizeBody::Listed => SizeSeed::Listed,
+                        SizeBody::Wrong => SizeSeed::Wrong,
+                    },
+                    uploaded: asset.uploaded,
+                    pace: (asset.pace_ms > 0).then(|| Duration::from_millis(asset.pace_ms)),
+                })
+                .collect(),
+        })
+        .collect();
+    let assets: Vec<Value> = fake
+        .set_github_releases(&body.owner, &body.repo, releases)
+        .into_iter()
+        .map(|facts| {
+            json!({
+                "tag": facts.tag,
+                "name": facts.name,
+                "size": facts.size,
+                "sha256": facts.sha256,
+            })
+        })
+        .collect();
+    axum::Json(json!({ "assets": assets })).into_response()
 }

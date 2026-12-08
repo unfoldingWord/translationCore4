@@ -85,6 +85,8 @@ pub struct AppDeps {
     /// Import of a tC3 project and Update a book (F1): tc-import and the store; scripted in
     /// tests.
     pub import: Arc<dyn crate::ports::ImportPort>,
+    /// Where the app's own releases are read (J31): GitHub; a test's fake.
+    pub github: tc_door43::github::GithubBases,
     /// What ends the process at a test crash point.
     #[cfg(feature = "test-hooks")]
     pub ender: Arc<dyn Ender>,
@@ -112,6 +114,7 @@ impl AppDeps {
             sync: Arc::new(crate::ports::door43::Door43Sync),
             exchange: Arc::new(crate::ports::usb::UsbExchange),
             import: Arc::new(crate::import::TcImport),
+            github: tc_door43::github::GithubBases::production(),
             #[cfg(feature = "test-hooks")]
             ender: Arc::new(ExitProcess),
             #[cfg(feature = "test-hooks")]
@@ -229,6 +232,8 @@ pub(crate) struct Inner {
     /// The client resources are read and downloaded with, on the production server whatever
     /// the account's server is (tC4 #120, B9a).
     pub(crate) resources_door43: Result<Door43Client, String>,
+    /// The app's own update: its GitHub client and its one download at a time (J31).
+    pub(crate) updates: crate::app_update::AppUpdates,
     /// The (package, book) pairs this app session downloaded, which Get source texts counts
     /// per package (tC4 `installedSrc`, B9a).
     pub(crate) downloaded: Mutex<std::collections::BTreeSet<(String, tc_core::BookId)>>,
@@ -295,6 +300,7 @@ impl App {
             sync,
             exchange,
             import,
+            github,
             #[cfg(feature = "test-hooks")]
             ender,
             #[cfg(feature = "test-hooks")]
@@ -494,6 +500,12 @@ impl App {
             internet.clone(),
         )
         .map_err(|e| e.to_string());
+        let updates = crate::app_update::AppUpdates::new(
+            github,
+            internet.clone(),
+            &config.app_data,
+            host.os(),
+        );
         let inner = Inner {
             home_folder: crate::config::home_dir(&host).ok(),
             config,
@@ -520,6 +532,7 @@ impl App {
             exchange,
             import,
             resources_door43,
+            updates,
             downloaded: Mutex::new(std::collections::BTreeSet::new()),
             last_sync: Mutex::new(std::collections::BTreeMap::new()),
             plans: crate::upgrades::KeptPlans::default(),

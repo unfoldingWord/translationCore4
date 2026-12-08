@@ -1,9 +1,10 @@
 {
-  "version": 2,
-  "methods": ["bufferChanged", "chooseFile", "chooseFolder", "feedbackSend", "onCloseRequested",
-              "onDownloadDone", "openExternal", "platform", "printPdf", "setCanClose",
-              "setSaveTitle", "takeBuffered"],
+  "version": 3,
+  "methods": ["bufferChanged", "chooseFile", "chooseFolder", "feedbackSend", "installUpdate",
+              "onCheckForUpdates", "onCloseRequested", "onDownloadDone", "openExternal",
+              "platform", "printPdf", "setCanClose", "setSaveTitle", "takeBuffered"],
   "calledByThePage": ["bufferChanged", "chooseFile", "chooseFolder", "feedbackSend",
-                      "onCloseRequested", "onDownloadDone", "openExternal", "printPdf",
-                      "setCanClose", "setSaveTitle", "takeBuffered"]
+                      "installUpdate", "onCheckForUpdates", "onCloseRequested",
+                      "onDownloadDone", "openExternal", "printPdf", "setCanClose",
+                      "setSaveTitle", "takeBuffered"]
 }

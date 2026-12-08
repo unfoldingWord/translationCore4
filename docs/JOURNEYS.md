@@ -68,6 +68,7 @@ Check, Exchange, Deliver.
 | J28 | translator | Exchange | See what a newer version replaced, and restore the older one | V1, V3 | rebuild |
 | J29 | translator | Translate | Take in a book another program changed | V1 | rebuild |
 | J30 | translator | Understand | Read helps from Aquifer | V4 | rebuild |
+| J31 | translator | Start | Update translationCore itself | V2, V1 | rebuild |
 
 Retired: J9b (x-tcore import: no data exists), J10 (right to left is an axis of J2, J4, J5 and
 J7, not a journey), J14 (project isolation is a "must not" of J1 and J2), J15 (a slow open is a
@@ -505,3 +506,26 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - Must not: need the internet once the set is installed.
 - Work: epic #711 (the pilot is #716). No end-to-end test yet; `coverage.json` marks it pending
   on the retired card AQ1, which the coverage check can read offline.
+
+### J31 Update translationCore itself
+
+- Actor: translator. Activity: Start. Serves V2 (the app reaches out only when the person asks
+  and answers Yes) and V1 (closing for the install saves everything first, or refuses).
+- Before: an installed translationCore; the internet switch off.
+- Steps:
+  1. Account menu → "Check for a new version of translationCore" (on a Mac also the app menu's
+     "Check for Updates…").
+  2. The internet question for GitHub; Yes.
+  3. Either "This is the newest version", or the offer with "Read what is new".
+  4. "Download and install": progress, with Cancel. (In a browser, without the app's shell, the
+     offer shows "Open the download page" instead, and nothing is downloaded.)
+  5. Windows, macOS: "Close and install"; the work is saved, the installer starts and the app
+     closes. Linux: "Save to Downloads"; the zip is copied to Downloads, shown in the file
+     manager, with the steps to finish.
+- End state: the new version's installer is running (Windows, macOS) or saved (Linux); every
+  project is as it was; nothing was installed that did not match GitHub's size and digest.
+- Must not: ask GitHub before the person chose the row and answered Yes; install or save
+  without the person's "Close and install" or "Save to Downloads"; run or save a file whose size
+  or SHA-256 differ from the listing; close while work is unsaved; offer a draft, a withdrawn
+  release, or a preview to a stable build; touch a project.
+- Not the source texts' "Check for updates" (J12), which is about resources, not the app.

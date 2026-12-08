@@ -438,7 +438,7 @@ browserTest('h. keyboard with a saved sign-in: Enter opens on the first row, the
     await page.keyboard.press('Enter');
     await panel(page).waitFor();
     const rows = await panel(page).locator('[role^="menuitem"]').evaluateAll((all) => all.map((r) => r.getAttribute('data-testid')));
-    assert.deepEqual(rows, ['account-check', 'account-internet', 'account-help', 'account-language', 'account-report', 'account-about', 'account-sign-out']);
+    assert.deepEqual(rows, ['account-check', 'account-internet', 'account-help', 'account-language', 'account-report', 'account-about', 'account-app-update', 'account-sign-out']);
     await until('the first row has the focus', async () => (await focused(page)) === 'account-check');
     await page.keyboard.press('ArrowUp');
     await until('wraps to the last', async () => (await focused(page)) === 'account-sign-out');

@@ -69,7 +69,8 @@ those four folders on a Mac that does not index.
 - The tC4 4.0 beta (`translationCore4.app`, the same bundle id) is not a translationCore 4 and
   stays beside it (H16 part 3).
 
-On Linux the translator deletes the old folder and unzips the new one.
+On Linux the translator deletes the old folder and unzips the new one. The app's own update
+saves the zip to Downloads and says these steps ("How the app updates itself" below).
 
 The installed bundle's `CFBundleShortVersionString` and the pkg receipt (`pkgutil --pkg-info
 org.unfoldingword.translationcore4`) carry the app's whole version, such as `4.1.0-preview2`;
@@ -361,9 +362,15 @@ Removing the app removes only the app. Projects (`translationCore4/projects`) an
   https://translationcore.com/desktop/, back to the previous version's files. Publish a patch that
   fixes the problem as soon as it is ready.
 - **Translators who installed it already** follow the steps above, or wait for the patch.
+- **A bad preview** cannot be withdrawn this way: it is already a pre-release, and a preview
+  build is offered newer pre-releases ("How the app updates itself" below). Delete the
+  release, or publish a newer preview.
 
-The app does not check for new versions (below). The download page and the release notes are the
-only ways to reach translators, so say there what happened and what to do.
+The app looks for a new version only when the translator asks (J31). It never offers a release
+marked as a pre-release to a stable build, so marking a bad release a pre-release withdraws it
+from the app as well as from the download page. Nothing tells a translator who does not ask: the
+download page and the release notes are the only ways to reach every translator, so say there
+what happened and what to do.
 
 ### What the previous version does with work the newer one saved
 
@@ -385,7 +392,78 @@ nothing it cannot read, and updating again opens the project as it was.
 This holds from 4.1 on. Projects from the 4.0 preview (`4.1.0-preview` and earlier builds) were
 for testing only, and going back across them promises nothing.
 
-## What the app does not do
+## How the app updates itself
 
-The app does not check for new versions (tC4 #259). Translators get a new version from the
-download page.
+The app never looks for a new version on its own (tC4 #259 asked for that; V2 rules it out). A
+translator asks: the account menu's "Check for a new version of translationCore" on every
+system, and on a Mac also the app menu's "Check for Updates…" (journey J31). The download page
+stays the way to get the app the first time, and the way out when the app's update cannot help.
+
+1. **Ask.** The internet question comes first when the switch is off; "Not now" sends nothing.
+   The app then lists the releases of `unfoldingWord/translationCore4` on GitHub (the first 30,
+   through `api.github.com`).
+2. **Choose.** Only a tag that is `v` plus a strict SemVer version counts. Drafts are never
+   offered. A release whose version has no pre-release part but that GitHub marks a pre-release
+   is withdrawn ("Rolling back a bad release") and never offered. A stable build is offered only
+   stable releases; a build whose own version has a pre-release part (`4.1.0-preview2`) is also
+   offered newer pre-releases. The offer is the highest of these above the running version, by
+   SemVer precedence, except that digits inside a text identifier compare as a number, so
+   `-preview10` is newer than `-preview2` (`app_update_offer_follows_the_version_rule`). If that release has no
+   installer for this computer, the app says so and names the download page; it never falls
+   back to an older release.
+3. **Pick the file** by the names under "What a release is", for this computer only:
+   `translationCore4-<version>-windows-x64.exe` on Windows (never `-unsigned`),
+   `translationCore4-<version>-macos-arm64.pkg` or `-macos-arm64-unsigned.pkg` on a Mac with
+   Apple silicon, `translationCore4-<version>-linux-x64.zip` on Linux. The asset must be
+   uploaded and carry GitHub's `digest` (`sha256:<hex>`); one without a digest is not
+   downloaded at all.
+4. **Download**, on "Download and install": a job with progress and Cancel. It lists the
+   releases again, and refuses if the offer changed meanwhile. It streams the file into
+   `<app-data>/updates/` (never a project folder), which each new download empties first, over
+   HTTPS from `github.com`, following redirects only to GitHub's asset hosts
+   (`tc_door43::github::ASSET_HOSTS`), at most 1 GiB. The file's size and SHA-256 must equal
+   what GitHub lists for the asset; otherwise, or when the stream runs past the listed size, the
+   file is removed and nothing is offered to install. A download cut short (a power cut) leaves
+   its part file (`app-update-<n>-<n>.part`) there; tc4's next start removes it and keeps every
+   finished installer, which the macOS Installer may still be reading. Without the shell (the
+   app in a browser) nothing could install the file, so the offer and every retry name the
+   download page instead and nothing is downloaded.
+5. **Install**, only on a second press, after the download was checked:
+   - **Windows:** "Close and install". The shell checks the file again (it must be the one tc4
+     reports ready, directly in the updates folder, not a link, with this platform's name and the
+     same size and SHA-256), then runs the close flow: everything is saved first, or the install
+     is refused while anything is unsaved. It starts Inno Setup's own wizard and quits. The
+     wizard replaces the installed app as above; it does not start the new version afterwards.
+   - **macOS:** the same, but the shell opens the pkg in the system Installer, where the
+     translator clicks through and gives an administrator's password if Installer asks.
+   - **Linux:** "Save to Downloads". The shell checks the file the same way, copies the zip to
+     Downloads under a name no file has, and shows it in the file manager. Nothing closes; the
+     dialog says to quit, delete the old folder and unzip the new one.
+
+The details are `docs/APP-DESIGN.md` §3.9 and §5.6 item 10, and `docs/contracts/SHELL.md`
+items 5 and 12.
+
+**What a release must carry for this to work:** it is published, not a draft; its tag is `v`
+plus the version; its files have the names above (the pipeline's); and GitHub lists a
+`sha256:` digest for each, which it computes at upload. A stable release is not marked a
+pre-release unless it is withdrawn.
+
+**A signed manifest is out of scope.** The app trusts HTTPS to GitHub and the SHA-256 digest
+GitHub lists for each asset, so anyone who can publish a release on
+`unfoldingWord/translationCore4` can publish an update. On every platform the listed digest is
+the only check. The Windows Setup the pipeline publishes is Authenticode-signed, but the shell
+starts the file tc4 downloaded itself directly: it carries no mark of the web and asks for no
+administrator rights, so Windows does not check that signature on this path, and the app keeps
+out an `-unsigned` file only by its name. The macOS pkg is unsigned today. A release manifest
+signed with a key the release pipeline holds would close this gap; it needs a key the owner must
+create, so it is left for later.
+
+**What proves it.** The journey (`parity/app/journeys/app-update.test.mjs`) runs the Linux path
+against a fake GitHub with a stub shell. The Windows and macOS install steps are proven by the
+shell's unit tests (`shell/test/update.test.cjs`, `shell/test/lifecycle.test.cjs`) and, on real
+computers, by the Release issue's check of the update from the previous release on each
+platform. On a Mac the app assumes that Installer opens a pkg tc4 wrote itself without
+Gatekeeper's quarantine question. If Installer cannot be started, the translator is told, sent to
+the download page, and tc4 keeps running. Once Installer has started, tc4 has closed cleanly and
+quit, so if Installer then refuses the pkg, only Installer's own message shows: nothing is lost,
+and the translator opens tc4 again and installs from the release page by hand.
