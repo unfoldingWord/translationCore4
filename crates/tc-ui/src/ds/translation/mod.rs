@@ -40,7 +40,8 @@ pub fn ScripturePassage(
     let mut s = css! { "text-align": "start", "font-family": script.family() };
     s.set_opt(
         "font-size-adjust",
-        (!matches!(script, Script::Latin | Script::Nastaliq))
+        script
+            .is_size_adjusted()
             .then_some("var(--fs-adjust-scripture)"),
     );
     s.set(

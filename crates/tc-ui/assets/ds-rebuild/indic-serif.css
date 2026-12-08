@@ -3,7 +3,8 @@
    and offline. Each is one variable face with its own script's subset only, from the
    @fontsource-variable/noto-serif-<script> 5.3.0 packages, with the package's own weights and
    unicode-range. Noto Serif, behind each, draws the Latin digits and marks the subsets lack.
-   Script::face() names these tokens (crates/tc-ui/src/tokens.rs). */
+   Script::face() names these tokens (crates/tc-ui/src/tokens.rs). Unlike Greek, Hebrew and
+   Arabic, these faces take no --fs-adjust-scripture: they draw at the step's own size. */
 
 @font-face { font-family: "Noto Serif Devanagari"; font-style: normal; font-weight: 100 900; font-display: swap;
   src: url("fonts/noto-serif-devanagari-devanagari-wght-normal.woff2") format("woff2");

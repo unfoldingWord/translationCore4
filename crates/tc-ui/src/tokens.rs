@@ -378,18 +378,25 @@ impl Script {
         }
     }
 
+    /// Whether this script's face is sized to Charis's x-height with `font-size-adjust`. The
+    /// Indic faces are not: their x-height is the top of the letter body, not a Latin `x`
+    /// (0.623 of the em in Noto Serif Devanagari against Charis's 0.482), so the adjust would
+    /// draw Hindi at 77% of its size (Birch, 2026-12-08, #1147). They keep the step's size.
+    pub const fn is_size_adjusted(self) -> bool {
+        matches!(self, Self::Greek | Self::Hebrew | Self::Arabic)
+    }
+
     /// The face a scripture text of this script is set in. Charis covers only Latin and
-    /// Cyrillic: the other faces carry `font-size-adjust` to read at Charis's optical size,
-    /// except Nastaliq, which keeps its own size and leading.
+    /// Cyrillic; Nastaliq keeps its own size and leading.
     pub fn face(self) -> crate::css::Css {
         match self {
-            Self::Latin => crate::css! { "font-family": self.family() },
             Self::Nastaliq => {
                 crate::css! { "font-family": self.family(), "font-size": "var(--fs-verse-nastaliq)", "line-height": "var(--lh-nastaliq)" }
             }
-            _ => {
+            _ if self.is_size_adjusted() => {
                 crate::css! { "font-family": self.family(), "font-size-adjust": "var(--fs-adjust-scripture)" }
             }
+            _ => crate::css! { "font-family": self.family() },
         }
     }
 
@@ -789,8 +796,9 @@ mod tests {
         assert!(Script::of_text("ب").is_rtl());
     }
 
-    /// #1147: a gateway Bible in an Indic script is set in its script's Noto Serif face, sized
-    /// to Charis as Greek, Hebrew and Arabic are, and reads left to right.
+    /// #1147: a gateway Bible in an Indic script is set in its script's Noto Serif face, at the
+    /// step's own size, and reads left to right. Greek, Hebrew and Arabic keep their faces and
+    /// their size adjust.
     #[test]
     fn an_indic_text_is_set_in_the_noto_serif_face_of_its_script() {
         let cases = [
@@ -811,11 +819,7 @@ mod tests {
                 Some(format!("var({token})").as_str()),
                 "{word}"
             );
-            assert_eq!(
-                face.get("font-size-adjust").as_deref(),
-                Some("var(--fs-adjust-scripture)"),
-                "{word}"
-            );
+            assert_eq!(face.get("font-size-adjust"), None, "{word}");
         }
         assert_eq!(
             Script::Latin.face().get("font-family").as_deref(),
@@ -833,6 +837,12 @@ mod tests {
             Script::Arabic.face().get("font-family").as_deref(),
             Some("var(--font-arabic)")
         );
+        for script in [Script::Greek, Script::Hebrew, Script::Arabic] {
+            assert_eq!(
+                script.face().get("font-size-adjust").as_deref(),
+                Some("var(--fs-adjust-scripture)")
+            );
+        }
     }
 
     #[test]

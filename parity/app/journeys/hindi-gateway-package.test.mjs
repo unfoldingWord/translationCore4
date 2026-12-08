@@ -59,8 +59,8 @@ const hindiPackage = (state) => {
 const font = (locator) => locator.evaluate((el) => getComputedStyle(el).fontFamily);
 const DEVANAGARI_LETTER = /[ऀ-ॿ]/u;
 
-/** `locator` reads left to right, in Hindi, in the bundled Devanagari face, loaded, and shows
- * Devanagari letters. */
+/** `locator` reads left to right, in Hindi, in the bundled Devanagari face, loaded, at its own
+ * size, and shows Devanagari letters. */
 async function readsHindi(page, locator, where) {
   await locator.waitFor();
   assert.equal(await locator.getAttribute('dir'), 'ltr', `${where}: dir`);
@@ -68,6 +68,8 @@ async function readsHindi(page, locator, where) {
   assert.equal(await locator.getAttribute('lang'), 'hi', `${where}: lang`);
   assert.match(await font(locator), new RegExp(`^["']?${FACE}["']?,`), `${where}: the Devanagari face`);
   assert.match(await locator.textContent(), DEVANAGARI_LETTER, `${where}: Devanagari text`);
+  // At the step's own size: an Indic face takes no size adjust (Birch, 2026-12-08).
+  assert.equal(await locator.evaluate((el) => getComputedStyle(el).fontSizeAdjust), 'none', `${where}: size adjust`);
   // The face is the bundled one, loaded and in use, not a face of the computer's.
   await until(`${where}: ${FACE} loads`, () => page.evaluate((family) => [...document.fonts]
     .some((face) => face.family.replace(/["']/g, '') === family && face.status === 'loaded'), FACE));
