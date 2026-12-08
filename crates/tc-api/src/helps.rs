@@ -35,6 +35,9 @@ pub struct PassageView {
     /// The abbreviation in the metadata of the simplified text that loaded (`GST`): the tab's
     /// name when present (#1045).
     pub simplified_abbreviation: Option<String>,
+    /// The language tag of the simplified text that loaded (`ar`): its metadata's, else its
+    /// package's (#1139). Its direction is the slot's `dir`.
+    pub simplified_lang: Option<String>,
     /// In a project with other verse numbers, the book and place every verse of the chapter
     /// has in the sources' numbering when it is another book (`NEH 1:1`): the chapter's
     /// helps are there and are not shown (tC4's `helpsCrossBook`).

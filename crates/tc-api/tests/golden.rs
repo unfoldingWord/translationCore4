@@ -2409,6 +2409,7 @@ impl Example for PassageView {
             }),
             simplified_pin: Some("en_ust".into()),
             simplified_abbreviation: Some("UST".into()),
+            simplified_lang: Some("en".into()),
             other_book: None,
         }
     }
@@ -3013,6 +3014,7 @@ impl Example for CheckItemView {
             check_id: "abcd".into(),
             place: verse_place(BookId::Titus, "1", "1"),
             title: "knowledge".into(),
+            title_lang: Some("en".into()),
             note: vec![ArticleBlock::new(
                 BlockKind::P,
                 0,
@@ -3046,17 +3048,21 @@ impl Example for CheckItemView {
                 gateway: GatewayView::Pane {
                     pane: "ult".into(),
                     abbreviation: Some("ULT".into()),
+                    dir: Direction::Ltr,
+                    lang: Some("en".into()),
                     text: GatewayText::Verse {
                         tokens: vec!["Paul".into(), ", ".into(), "a".into()],
                         lit: vec![0],
                     },
                 },
-                simplified: Some(SimplifiedPane {
+                simplified: Some(Box::new(SimplifiedPane {
                     repo: "en_ust".into(),
                     abbreviation: Some("UST".into()),
+                    dir: Direction::Ltr,
+                    lang: Some("en".into()),
                     tokens: vec!["I".into(), ", ".into(), "Paul".into()],
                     lit: vec![2],
-                }),
+                })),
             },
             target: TargetWords {
                 words: vec!["Pablo".into(), "siervo".into()],

@@ -170,8 +170,9 @@ fn simplified_lit(pane: &SimplifiedPane) -> String {
 const BIBLE_PINS: &str = "repos/_local_/_local_/sample_burrito/ingredients/checking/resources.json";
 const INSTALL_RECORDS: &str = "client_settings/uw-tc4.json";
 
-/// A bahtraku fixture under a package's repository name, as a sideloaded burrito holding
-/// Titus. Renaming only the identity lets name-resolution tests reuse real source text.
+/// A package's fixture under a package's repository name (its own, or another's), as a
+/// sideloaded burrito holding Titus. Renaming only the identity lets name-resolution tests
+/// reuse real source text.
 fn package_bible(
     fixture_repo: &str,
     tag: &str,
@@ -182,14 +183,11 @@ fn package_bible(
         .join(format!("{fixture_repo}@{tag}"));
     let mut metadata: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("metadata.json")).unwrap()).unwrap();
-    let sha = metadata["identification"]["primary"]["dcs"][format!("bahtraku/{fixture_repo}")]["revision"]
-        .as_str()
-        .unwrap()
-        .to_owned();
     let dcs = metadata["identification"]["primary"]["dcs"]
         .as_object_mut()
         .unwrap();
     let identity = dcs.values().next().unwrap().clone();
+    let sha = identity["revision"].as_str().unwrap().to_owned();
     dcs.clear();
     dcs.insert(repo.to_owned(), identity);
     metadata["ingredients"]
@@ -291,7 +289,7 @@ async fn first_note_sources(state: &ScenarioState) -> (Vec<String>, Option<Simpl
         panic!("{gateway:?}");
     };
     assert_eq!(pane, "glt");
-    (tokens, simplified)
+    (tokens, simplified.map(|s| *s))
 }
 
 /// #996 (J4): on the Indonesian package, a check shows the package's simplified Bible (GST)
@@ -445,6 +443,135 @@ async fn a_gateway_bible_pane_reads_in_its_own_direction() {
             "Align: {language} in {gateway:?}"
         );
     }
+}
+
+/// `en-pins` with the Bible project's checking language on BSOJ's Arabic package: its literal
+/// Bible (`ar_avd` v6.9) as the only source pane and its simplified Bible (`ar_arst` v4.9) in
+/// the primary set, the real Titus of both. The helps stay the English fallback's. With
+/// `literal` false, the literal Bible is pinned and not on this computer.
+fn arabic(literal: bool) -> ScenarioState {
+    let (avd_pin, avd_files) = package_bible("ar_avd", "v6.9", "BSOJ/ar_avd");
+    let (arst_pin, arst_files) = package_bible("ar_arst", "v4.9", "BSOJ/ar_arst");
+    let mut files = scenario("en-pins").files().clone();
+    let mut pins: serde_json::Value = serde_json::from_slice(&files[BIBLE_PINS]).unwrap();
+    let primary = &mut pins["languageSets"]["primary"];
+    primary["gatewayLanguage"] = serde_json::json!({ "languageId": "ar", "owner": "BSOJ" });
+    primary["simplifiedText"] = arst_pin.clone();
+    let mut pane = avd_pin.clone();
+    pane["id"] = "glt".into();
+    pins["extraScripture"] = serde_json::json!([pane]);
+    files.insert(
+        BIBLE_PINS.to_owned(),
+        serde_json::to_vec_pretty(&pins).unwrap(),
+    );
+    let mut records: serde_json::Value = serde_json::from_slice(&files[INSTALL_RECORDS]).unwrap();
+    if literal {
+        records["installedResources"]["_local_/_sideloaded_/ar_avd"] = avd_pin;
+        files.extend(avd_files);
+    }
+    records["installedResources"]["_local_/_sideloaded_/ar_arst"] = arst_pin;
+    files.insert(
+        INSTALL_RECORDS.to_owned(),
+        serde_json::to_vec_pretty(&records).unwrap(),
+    );
+    files.extend(arst_files);
+    ScenarioState::from_files(files).unwrap()
+}
+
+/// The language of each Translation Notes check's heading in Titus, by the script of its words:
+/// `ar` for Arabic letters, `el` for Greek ones.
+async fn heading_languages(app: &App, at: &Scope) -> Vec<(String, Option<String>, &'static str)> {
+    let arabic_letter = |s: &str| s.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+    let greek_letter = |s: &str| {
+        s.chars().any(|c| {
+            ('\u{0370}'..='\u{03FF}').contains(&c) || ('\u{1F00}'..='\u{1FFF}').contains(&c)
+        })
+    };
+    let session = session(app, at, Tool::TranslationNotes).await;
+    let mut out = Vec::new();
+    for row in rows(&session) {
+        let view = item(app, at, Tool::TranslationNotes, row.index).await;
+        let script = if arabic_letter(&view.title) {
+            "ar"
+        } else if greek_letter(&view.title) {
+            "el"
+        } else {
+            "other"
+        };
+        out.push((view.title, view.title_lang, script));
+    }
+    out
+}
+
+/// #1139 (J4): a check's heading is in the language of its words. On BSOJ's Arabic package,
+/// the literal Bible's words render every Titus note's quote: each heading is Arabic. With
+/// that Bible not on the computer, no words render them: each heading is the original quote,
+/// in Greek.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_checks_heading_is_in_the_language_of_its_words() {
+    for (literal, expected) in [(true, "ar"), (false, "el")] {
+        let (_dir, t) = start_over(&arabic(literal)).await;
+        let at = opened(&t.app).await.session.at;
+        let headings = heading_languages(&t.app, &at).await;
+        assert!(!headings.is_empty());
+        for (title, lang, script) in &headings {
+            assert_eq!(
+                (lang.as_deref(), *script),
+                (Some(expected), expected),
+                "{title} (literal Bible on the computer: {literal})"
+            );
+        }
+    }
+}
+
+/// #1139 (J2, J4): on BSOJ's Arabic package, the helps' simplified Bible and Check's gateway
+/// and simplified cards come with the text's direction and language.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn helps_and_check_texts_carry_the_direction_and_language_of_their_bible() {
+    use tc_api::shown::Direction;
+    let (_dir, t) = start_over(&arabic(true)).await;
+    let at = opened(&t.app).await.session.at;
+    let passage = ok(
+        &t.app,
+        &tc_api::helps::Passage {
+            at: at.clone(),
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    let tc_api::helps::Slot::Ready(simplified) = &passage.simplified else {
+        panic!("{:?}", passage.simplified);
+    };
+    assert_eq!(
+        (simplified.dir, passage.simplified_lang.as_deref()),
+        (Some(Direction::Rtl), Some("ar")),
+        "the helps' simplified Bible"
+    );
+
+    let view = item(&t.app, &at, Tool::TranslationNotes, 0).await;
+    let CheckSources::Verse {
+        gateway,
+        simplified,
+        ..
+    } = &view.sources
+    else {
+        panic!("{:?}", view.sources);
+    };
+    let GatewayView::Pane { dir, lang, .. } = gateway else {
+        panic!("{gateway:?}");
+    };
+    assert_eq!(
+        (*dir, lang.as_deref()),
+        (Direction::Rtl, Some("ar")),
+        "the gateway card"
+    );
+    let simplified = simplified.as_ref().expect("the simplified card");
+    assert_eq!(
+        (simplified.dir, simplified.lang.as_deref()),
+        (Direction::Rtl, Some("ar")),
+        "the simplified card"
+    );
 }
 
 /// #1045 (J2, J4, J5): a source Bible is named by the abbreviation in its metadata wherever the

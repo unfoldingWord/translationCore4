@@ -144,6 +144,12 @@ mod view {
         pub fn inline(self) -> impl IntoView {
             view! { <bdi dir=self.dir.as_str()>{self.first}{self.phrase}{self.last}</bdi> }
         }
+
+        /// [`Self::inline`], with the phrase's language tag and the face of its script: a
+        /// phrase of Scripture, in the language of the text it comes from (#1139).
+        pub fn inline_in(self, lang: Option<String>, face: String) -> impl IntoView {
+            view! { <bdi dir=self.dir.as_str() lang=lang style=face>{self.first}{self.phrase}{self.last}</bdi> }
+        }
     }
 }
 
