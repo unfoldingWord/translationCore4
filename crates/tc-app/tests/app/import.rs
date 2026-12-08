@@ -1143,7 +1143,8 @@ async fn a_tc3_import_whose_notes_are_not_found_stays_on_english() {
     }
 }
 
-/// A tC3 project that names no gateway was checked in English (`tc3.rs` default).
+/// A tC3 project that names no gateway was checked in English (`tc3.rs` default). A new
+/// project starts on English too, so this fails only if the default names another gateway.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_tc3_import_with_no_gateway_named_takes_english() {
     let fake = FakeDoor43::start().await.unwrap();
@@ -1180,6 +1181,7 @@ async fn a_tc3_import_takes_the_gateway_named_for_its_found_words() {
         &titus_in(
             Some(("hi", BCS)),
             "translationWords",
+            // Door43 has no hi_tn here, so only the words are found.
             HI_TN,
             Some("https://git.door43.org/translationCore-Create-BCS/hi_tw/archive/v3.zip"),
         ),
