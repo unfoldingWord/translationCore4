@@ -162,7 +162,8 @@ browserTest('arabic_gateway_package_from_package_to_screen', async () => {
 browserTest('a_heading_of_the_original_quote_reads_in_greek', async () => {
   await withApp(async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await openTitus(page);
+    // Understand has no passage to show without the Bible: the book opens straight to Check.
+    await page.getByTestId(`project-${BIBLE}`).getByRole('button', { name: /Titus/ }).click();
     await openTool(page, 'translationNotes');
     const heading = await headingOf(page, /[\u0370-\u03FF\u1F00-\u1FFF]/u);
     assert.equal(await heading.getAttribute('lang'), 'el');
