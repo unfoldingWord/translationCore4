@@ -14,16 +14,6 @@ pub struct Verse {
     pub text: String,
 }
 
-fn family(script: Script) -> &'static str {
-    match script {
-        Script::Latin => "var(--font-scripture)",
-        Script::Greek => "var(--font-greek)",
-        Script::Hebrew => "var(--font-hebrew)",
-        Script::Arabic => "var(--font-arabic)",
-        Script::Nastaliq => "var(--font-nastaliq)",
-    }
-}
-
 /// ScripturePassage.jsx: continuous scripture prose. Verses run on; a highlight marks each
 /// contiguous run of a phrase's words. Size and leading travel together as a step; `size`
 /// is an escape hatch that breaks the pairing.
@@ -47,7 +37,7 @@ pub fn ScripturePassage(
         Size::Sm => ("var(--fs-verse-sm)", "var(--lh-verse-sm)"),
     };
     let phrases: Vec<String> = highlight.into_iter().filter(|p| !p.is_empty()).collect();
-    let mut s = css! { "text-align": "start", "font-family": family(script) };
+    let mut s = css! { "text-align": "start", "font-family": script.family() };
     s.set_opt(
         "font-size-adjust",
         (!matches!(script, Script::Latin | Script::Nastaliq))

@@ -126,8 +126,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   the interface language, with Western digits (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and
   `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check (#569, DIFFERENCES).
   A gateway Bible in the source column reads in its own direction and language, in its script's
-  face (Amiri for Arabic), where tC4 sets every gateway Bible left to right in Charis (#1137,
-  DIFFERENCES).
+  face (Amiri for Arabic, Noto Serif Devanagari for Hindi), where tC4 sets every gateway Bible
+  left to right in Charis (#1137, #1147, DIFFERENCES).
 
 ### J3 Get pinned resources
 
@@ -170,9 +170,10 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   and a check's header name the book in the interface language (#1043, `docs/DIFFERENCES.md`).
   `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check
   (#569, `docs/DIFFERENCES.md`). The literal and simplified cards and the check's heading read in
-  their Bible's direction and language, in its script's face (Amiri for Arabic), and a heading
-  that shows the original quote in the original's, where tC4 sets them in Charis with no
-  language and the literal card in `dir="auto"` (#1139, `docs/DIFFERENCES.md`).
+  their Bible's direction and language, in its script's face (Amiri for Arabic, Noto Serif
+  Devanagari for Hindi), and a heading that shows the original quote in the original's, where
+  tC4 sets them in Charis with no language and the literal card in `dir="auto"` (#1139, #1147,
+  `docs/DIFFERENCES.md`).
 - Must not: store a check comment anywhere but its decision; count a bookmarked or commented check
   differently from a plain one.
 
@@ -194,8 +195,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   and the Check tab inside Align saves the verse's links and returns to the tools list (#854,
   `docs/DIFFERENCES.md`). A verse's reference names the book in the interface language (#1043,
   `docs/DIFFERENCES.md`). The gateway lens's verse and the gateway words over its cards read in
-  the literal Bible's direction and language, in its script's face, where tC4 sets them left to
-  right in Charis (#1137, `docs/DIFFERENCES.md`).
+  the literal Bible's direction and language, in its script's face (Noto Serif Devanagari for
+  Hindi), where tC4 sets them left to right in Charis (#1137, #1147, `docs/DIFFERENCES.md`).
 
 ### J6 Edit a checked verse
 
@@ -332,9 +333,10 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
   interface language (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch
   between Understand, Translate and Check (#569, DIFFERENCES). The passage reads in its Bible's
-  own direction and language, in its script's face (Amiri for Arabic), where tC4 sets it left to
-  right in Charis (#1137, DIFFERENCES). The helps panel's simplified Bible is in its language and
-  face too, where tC4 sets it in Charis (#1139, DIFFERENCES).
+  own direction and language, in its script's face (Amiri for Arabic, Noto Serif Devanagari for
+  Hindi), where tC4 sets it left to right in Charis (#1137, #1147, DIFFERENCES). The helps
+  panel's simplified Bible is in its language and face too, where tC4 sets it in Charis (#1139,
+  DIFFERENCES).
 
 ### J17 Open a shared project on another computer
 

@@ -344,6 +344,13 @@ keyword! {
         Hebrew = "hebrew",
         Arabic = "arabic",
         Nastaliq = "nastaliq",
+        Devanagari = "devanagari",
+        Bengali = "bengali",
+        Gujarati = "gujarati",
+        Oriya = "oriya",
+        Telugu = "telugu",
+        Kannada = "kannada",
+        Malayalam = "malayalam",
     }
 }
 
@@ -353,23 +360,35 @@ impl Script {
         matches!(self, Self::Hebrew | Self::Arabic | Self::Nastaliq)
     }
 
-    /// The face a scripture text of this script is set in. Charis covers no Greek, Hebrew or
-    /// Arabic: the other faces carry `font-size-adjust` to read at Charis's optical size, except
-    /// Nastaliq, which keeps its own size and leading.
+    /// The font token a scripture text of this script is set in.
+    pub const fn family(self) -> &'static str {
+        match self {
+            Self::Latin => "var(--font-scripture)",
+            Self::Greek => "var(--font-greek)",
+            Self::Hebrew => "var(--font-hebrew)",
+            Self::Arabic => "var(--font-arabic)",
+            Self::Nastaliq => "var(--font-nastaliq)",
+            Self::Devanagari => "var(--font-devanagari)",
+            Self::Bengali => "var(--font-bengali)",
+            Self::Gujarati => "var(--font-gujarati)",
+            Self::Oriya => "var(--font-oriya)",
+            Self::Telugu => "var(--font-telugu)",
+            Self::Kannada => "var(--font-kannada)",
+            Self::Malayalam => "var(--font-malayalam)",
+        }
+    }
+
+    /// The face a scripture text of this script is set in. Charis covers only Latin and
+    /// Cyrillic: the other faces carry `font-size-adjust` to read at Charis's optical size,
+    /// except Nastaliq, which keeps its own size and leading.
     pub fn face(self) -> crate::css::Css {
         match self {
-            Self::Latin => crate::css! { "font-family": "var(--font-scripture)" },
-            Self::Greek => {
-                crate::css! { "font-family": "var(--font-greek)", "font-size-adjust": "var(--fs-adjust-scripture)" }
-            }
-            Self::Hebrew => {
-                crate::css! { "font-family": "var(--font-hebrew)", "font-size-adjust": "var(--fs-adjust-scripture)" }
-            }
-            Self::Arabic => {
-                crate::css! { "font-family": "var(--font-arabic)", "font-size-adjust": "var(--fs-adjust-scripture)" }
-            }
+            Self::Latin => crate::css! { "font-family": self.family() },
             Self::Nastaliq => {
-                crate::css! { "font-family": "var(--font-nastaliq)", "font-size": "var(--fs-verse-nastaliq)", "line-height": "var(--lh-nastaliq)" }
+                crate::css! { "font-family": self.family(), "font-size": "var(--fs-verse-nastaliq)", "line-height": "var(--lh-nastaliq)" }
+            }
+            _ => {
+                crate::css! { "font-family": self.family(), "font-size-adjust": "var(--fs-adjust-scripture)" }
             }
         }
     }
@@ -388,6 +407,13 @@ impl Script {
                 | 0x0870..=0x08FF
                 | 0xFB50..=0xFDFF
                 | 0xFE70..=0xFEFF => Self::Arabic,
+                0x0900..=0x097F => Self::Devanagari,
+                0x0980..=0x09FF => Self::Bengali,
+                0x0A80..=0x0AFF => Self::Gujarati,
+                0x0B00..=0x0B7F => Self::Oriya,
+                0x0C00..=0x0C7F => Self::Telugu,
+                0x0C80..=0x0CFF => Self::Kannada,
+                0x0D00..=0x0D7F => Self::Malayalam,
                 _ => Self::Latin,
             })
     }
@@ -761,6 +787,52 @@ mod tests {
         assert_eq!(Script::of_text("Павел"), Script::Latin);
         assert_eq!(Script::of_text("12 \u{2014} "), Script::Latin);
         assert!(Script::of_text("ب").is_rtl());
+    }
+
+    /// #1147: a gateway Bible in an Indic script is set in its script's Noto Serif face, sized
+    /// to Charis as Greek, Hebrew and Arabic are, and reads left to right.
+    #[test]
+    fn an_indic_text_is_set_in_the_noto_serif_face_of_its_script() {
+        let cases = [
+            ("1 पौलुस", Script::Devanagari, "--font-devanagari"),
+            ("\u{201c}পৌল", Script::Bengali, "--font-bengali"),
+            ("પાઉલ", Script::Gujarati, "--font-gujarati"),
+            ("ପାଉଲ", Script::Oriya, "--font-oriya"),
+            ("పౌలు", Script::Telugu, "--font-telugu"),
+            ("ಪೌಲನು", Script::Kannada, "--font-kannada"),
+            ("പൗലൊസ്", Script::Malayalam, "--font-malayalam"),
+        ];
+        for (word, script, token) in cases {
+            assert_eq!(Script::of_text(word), script, "{word}");
+            assert!(!script.is_rtl(), "{word}");
+            let face = script.face();
+            assert_eq!(
+                face.get("font-family").as_deref(),
+                Some(format!("var({token})").as_str()),
+                "{word}"
+            );
+            assert_eq!(
+                face.get("font-size-adjust").as_deref(),
+                Some("var(--fs-adjust-scripture)"),
+                "{word}"
+            );
+        }
+        assert_eq!(
+            Script::Latin.face().get("font-family").as_deref(),
+            Some("var(--font-scripture)")
+        );
+        assert_eq!(
+            Script::Greek.face().get("font-family").as_deref(),
+            Some("var(--font-greek)")
+        );
+        assert_eq!(
+            Script::Hebrew.face().get("font-family").as_deref(),
+            Some("var(--font-hebrew)")
+        );
+        assert_eq!(
+            Script::Arabic.face().get("font-family").as_deref(),
+            Some("var(--font-arabic)")
+        );
     }
 
     #[test]
