@@ -14,6 +14,7 @@
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app node --test parity/app/journeys/quotation-marks.test.mjs
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { applyLanguage, browserTest, catalog, settled, until, withApp } from './kit.mjs';
 
 const BIBLE = 'sample_burrito';
@@ -22,6 +23,65 @@ const SCENARIO = { scenario: 'en-pins' };
 const [OPEN_CURLY, CLOSE_CURLY, OPEN_ANGLE, CLOSE_ANGLE, NO_BREAK_SPACE] = ['\u{201C}', '\u{201D}', '\u{AB}', '\u{BB}', '\u{A0}'];
 // The text of a place that holds a quoted phrase starts with a quotation mark of some pair.
 const QUOTED = /^[\u{201C}\u{201D}\u{AB}]/u;
+
+browserTest('j4_the_picker_next_phrase_has_the_interfaces_marks_at_its_own_ends', async () => {
+  await withApp(async ({ page }) => {
+    await openBook(page);
+    await page.getByRole('tab', { name: catalog('ar')['nav.check'], exact: true }).click();
+    for (const locale of ['ar', 'en', 'fr']) {
+      if (locale !== 'ar') await applyLanguage(page, locale);
+      const cards = page.locator('[data-testid^="preflight-"][data-state="ready"]');
+      await until('both checking tools have a next phrase', async () =>
+        await cards.locator('[data-testid="picker-progress-check"] p:last-of-type').count() === 2);
+      await ready(page);
+      if (process.env.TC4_QUOTE_PICTURES) await page.screenshot({
+        path: path.join(process.env.TC4_QUOTE_PICTURES, `picker-${locale}.png`),
+      });
+      for (const card of await cards.all()) {
+        const next = card.locator('[data-testid="picker-progress-check"] p:last-of-type');
+        const found = await next.evaluate((el) => {
+          const chars = [];
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (let i = 0; i < node.length; i += 1) {
+              const range = document.createRange();
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const rect = range.getBoundingClientRect();
+              chars.push({ ch: node.data[i], left: rect.left, right: rect.right });
+            }
+          }
+          const start = chars.findIndex((c) => /[«“]/u.test(c.ch));
+          const end = chars.findLastIndex((c) => /[»”]/u.test(c.ch));
+          const phrase = chars.slice(start + 1, end);
+          const letters = phrase.filter((c) => /\p{L}/u.test(c.ch));
+          return { text: el.textContent, first: chars[start], last: chars[end],
+            firstLetter: letters[0], lastLetter: letters.at(-1),
+            quote: phrase.map((c) => c.ch).join('').trim() };
+        });
+        assert.ok(found.first && found.last && found.firstLetter && found.lastLetter, JSON.stringify(found));
+        assert.ok(found.first.right <= found.firstLetter.left + 0.5,
+          `INV-QUOTE-MARKS-AT-PHRASE-ENDS: ${locale}: opening mark before the English phrase: ${JSON.stringify(found)}`);
+        assert.ok(found.last.left >= found.lastLetter.right - 0.5,
+          `INV-QUOTE-MARKS-AT-PHRASE-ENDS: ${locale}: closing mark after the English phrase: ${JSON.stringify(found)}`);
+        const reference = /·\s*(\d+):(\d+)/u.exec(found.text);
+        assert.ok(reference, 'the next line keeps its chapter and verse');
+        assert.equal(found.text.replaceAll(NO_BREAK_SPACE, ' '), catalog(locale)['check.next']
+          .replace('{quote}', found.quote).replace('{c}', reference[1]).replace('{v}', reference[2]),
+        'the catalog keeps the surrounding sentence and reference');
+        const key = await card.getAttribute('data-testid');
+        await card.locator('button[data-testid^="open-"]').click();
+        await heading(page).waitFor();
+        const quoted = await heading(page).textContent();
+        assert.equal(quoted.replaceAll(NO_BREAK_SPACE, ' '),
+          `${found.first.ch}${locale === 'fr' ? ' ' : ''}${found.quote}${locale === 'fr' ? ' ' : ''}${found.last.ch}`,
+          'the picker and the check heading use the same phrase and marks');
+        await page.getByRole('tab', { name: catalog(locale)['nav.check'], exact: true }).click();
+        await page.getByTestId(key).waitFor();
+      }
+    }
+  }, { ...SCENARIO, locale: 'ar' });
+});
 
 /**
  * Where the first and the last character of `el`'s text are drawn: the line (1 is the top one)
