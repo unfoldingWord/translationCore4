@@ -450,8 +450,37 @@ async fn a_gateway_bible_pane_reads_in_its_own_direction() {
 /// the primary set, the real Titus of both. The helps stay the English fallback's. With
 /// `literal` false, the literal Bible is pinned and not on this computer.
 fn arabic(literal: bool) -> ScenarioState {
-    let (avd_pin, avd_files) = package_bible("ar_avd", "v6.9", "BSOJ/ar_avd");
-    let (arst_pin, arst_files) = package_bible("ar_arst", "v4.9", "BSOJ/ar_arst");
+    arabic_holding(literal, "TIT")
+}
+
+/// The package's Titus slice relabelled as `book`: the metadata's ingredient and scope and the
+/// file's name, so the package holds `book` and not Titus.
+fn holding(
+    book: &str,
+    (pin, files): (serde_json::Value, Vec<(String, Vec<u8>)>),
+) -> (serde_json::Value, Vec<(String, Vec<u8>)>) {
+    let files = files
+        .into_iter()
+        .map(|(path, bytes)| {
+            if let Some(folder) = path.strip_suffix("ingredients/TIT.usfm") {
+                (format!("{folder}ingredients/{book}.usfm"), bytes)
+            } else {
+                let mut metadata: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                let ingredients = metadata["ingredients"].as_object_mut().unwrap();
+                let mut ingredient = ingredients.remove("ingredients/TIT.usfm").unwrap();
+                ingredient["scope"] = serde_json::json!({ book: [] });
+                ingredients.insert(format!("ingredients/{book}.usfm"), ingredient);
+                (path, serde_json::to_vec_pretty(&metadata).unwrap())
+            }
+        })
+        .collect();
+    (pin, files)
+}
+
+/// BSOJ's package as the primary gateway, its two Bibles holding `book` alone.
+fn arabic_holding(literal: bool, book: &str) -> ScenarioState {
+    let (avd_pin, avd_files) = holding(book, package_bible("ar_avd", "v6.9", "BSOJ/ar_avd"));
+    let (arst_pin, arst_files) = holding(book, package_bible("ar_arst", "v4.9", "BSOJ/ar_arst"));
     let mut files = scenario("en-pins").files().clone();
     let mut pins: serde_json::Value = serde_json::from_slice(&files[BIBLE_PINS]).unwrap();
     let primary = &mut pins["languageSets"]["primary"];
@@ -1889,5 +1918,135 @@ proptest! {
         prop_assert_eq!(selections.len(), picked.len());
         let read: BTreeSet<u32> = indices(VERSE, &selections).into_iter().map(|i| i as u32).collect();
         prop_assert_eq!(read, picked);
+    }
+}
+
+/// en-pins with Translation Notes for Jonah: v86's `JON.tsv` stands in for v91's, its checksum
+/// and size recorded in the installed metadata. No English literal Bible holds Jonah here, so no
+/// gateway words render a note's quote.
+fn with_jonah_notes() -> ScenarioState {
+    const NOTES: &str = "repos/_local_/_sideloaded_/en_tn/";
+    let bytes = std::fs::read(
+        super::common::repo_root().join("fixtures/tc4/test-fixtures/resources/en_tn@v86/JON.tsv"),
+    )
+    .unwrap();
+    let mut files = scenario("en-pins").files().clone();
+    let metadata_path = format!("{NOTES}metadata.json");
+    let mut metadata: serde_json::Value = serde_json::from_slice(&files[&metadata_path]).unwrap();
+    let ingredient = &mut metadata["ingredients"]["ingredients/JON.tsv"];
+    ingredient["checksum"]["md5"] = tc_core::Md5::of(&bytes).to_hex().into();
+    ingredient["size"] = bytes.len().into();
+    files.insert(metadata_path, serde_json::to_vec_pretty(&metadata).unwrap());
+    files.insert(format!("{NOTES}ingredients/JON.tsv"), bytes);
+    ScenarioState::from_files(files).unwrap()
+}
+
+/// #1139 (J4): with no gateway words to render a quote, an Old Testament check's heading is the
+/// original quote, in Hebrew, and comes as `hbo`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_heading_of_the_original_quote_is_hebrew_in_an_old_testament_book() {
+    let hebrew_letter = |s: &str| s.chars().any(|c| ('\u{0590}'..='\u{05FF}').contains(&c));
+    let (_dir, t) = start_over(&with_jonah_notes()).await;
+    let at = opened(&t.app).await.session.at;
+    let list = CheckListRef {
+        tool: Tool::TranslationNotes,
+        unit: CheckUnit::Book(BookId::Jonah),
+    };
+    let session: CheckSessionView = ok(
+        &t.app,
+        &Open {
+            at: at.clone(),
+            list,
+            since: None,
+        },
+    )
+    .await;
+    assert!(!rows(&session).is_empty());
+    for row in rows(&session) {
+        let view: CheckItemView = ok(
+            &t.app,
+            &Item {
+                at: at.clone(),
+                list,
+                index: row.index,
+            },
+        )
+        .await;
+        assert!(hebrew_letter(&view.title), "{}", view.title);
+        assert_eq!(view.title_lang.as_deref(), Some("hbo"), "{}", view.title);
+    }
+}
+
+/// #1139 (J2, J4) with #1048: on a book BSOJ's package lacks, the helps' simplified Bible,
+/// Check's gateway card and its heading show the English Bible, and read as English.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_book_the_package_lacks_reads_its_english_fallback_as_english() {
+    use tc_api::shown::Direction;
+    let (dir, t) = start_over(&arabic_holding(true, "JON")).await;
+    // The English literal Bible a gateway pane falls back to is the installer's (#1048).
+    let store = tc_resources::ResourceStore::open(
+        dir.path().join("app-data").join(tc_app::RESOURCES_FOLDER),
+    )
+    .unwrap();
+    let (english_literal, _) = tc_resources::suite::english_bibles();
+    // The bundle holds one export of each release, its version in the file's name.
+    let export = std::fs::read_dir(super::common::repo_root().join("bundle/en"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("en_ult_") && name.ends_with(".sb.zip"))
+        })
+        .unwrap();
+    let zip = std::fs::read(export).unwrap();
+    tc_resources::install_dcs_zip(&store, english_literal, &zip, 1 << 30).unwrap();
+    let at = opened(&t.app).await.session.at;
+    let passage = ok(
+        &t.app,
+        &tc_api::helps::Passage {
+            at: at.clone(),
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    let tc_api::helps::Slot::Ready(simplified) = &passage.simplified else {
+        panic!("{:?}", passage.simplified);
+    };
+    assert_eq!(
+        (
+            simplified.dir,
+            passage.simplified_lang.as_deref(),
+            passage.simplified_pin.as_deref()
+        ),
+        (Some(Direction::Ltr), Some("en"), Some("en_ust")),
+        "the helps' simplified Bible"
+    );
+
+    let session = session(&t.app, &at, Tool::TranslationNotes).await;
+    assert!(!rows(&session).is_empty());
+    for row in rows(&session) {
+        let view = item(&t.app, &at, Tool::TranslationNotes, row.index).await;
+        let CheckSources::Verse {
+            gateway,
+            simplified,
+            ..
+        } = &view.sources
+        else {
+            panic!("{:?}", view.sources);
+        };
+        let GatewayView::Pane { dir, lang, .. } = gateway else {
+            panic!("{gateway:?}");
+        };
+        assert_eq!(
+            (*dir, lang.as_deref()),
+            (Direction::Ltr, Some("en")),
+            "the gateway card"
+        );
+        // Check's simplified card shows only the package's own simplified Bible: on this book
+        // there is none to show.
+        assert!(simplified.is_none(), "the simplified card: {simplified:?}");
+        assert_eq!(view.title_lang.as_deref(), Some("en"), "{}", view.title);
     }
 }
