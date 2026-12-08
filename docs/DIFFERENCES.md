@@ -259,6 +259,15 @@ Under the same rule, tC4 4.0 bugs the rebuild fixes on purpose (FIX-R, 2026-10-2
   placed words read backwards (#830).
 - Each note, word and question text reads in its own direction under its pane's layout, so
   an English question in an Arabic set is not laid out right to left (#836).
+- A gateway Bible reads in its own direction and language wherever its verses are shown as a
+  passage: Understand's passage, Translate's source column, and Align's gateway lens and the
+  gateway words over its cards. The direction is the one its metadata states, else its
+  package's (the helps' rule); a book that falls back to the English Bible reads as English.
+  Its text is set in the design system's face for the script it is written in (Amiri for
+  Arabic, `--font-arabic`). tC4 sets every gateway Bible left to right in Charis SIL, which
+  has no Arabic (`d25b7871:src/views/Draft.jsx`, `src/views/Understand.jsx`,
+  `src/views/Align.jsx`), so an Arabic Bible starts each line at the left and ends a verse's
+  full stop at the right (#1137).
 - The quotation marks around a check's phrase (in its heading and on its row of the Check
   list), around the phrase of a note card and around the reference on Align are the interface
   language's, as its catalog has them in `check.next`: «…» in Arabic, « … » in French, “…” in

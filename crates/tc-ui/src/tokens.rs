@@ -352,6 +352,45 @@ impl Script {
     pub const fn is_rtl(self) -> bool {
         matches!(self, Self::Hebrew | Self::Arabic | Self::Nastaliq)
     }
+
+    /// The face a scripture text of this script is set in. Charis covers no Greek, Hebrew or
+    /// Arabic: the other faces carry `font-size-adjust` to read at Charis's optical size, except
+    /// Nastaliq, which keeps its own size and leading.
+    pub fn face(self) -> crate::css::Css {
+        match self {
+            Self::Latin => crate::css! { "font-family": "var(--font-scripture)" },
+            Self::Greek => {
+                crate::css! { "font-family": "var(--font-greek)", "font-size-adjust": "var(--fs-adjust-scripture)" }
+            }
+            Self::Hebrew => {
+                crate::css! { "font-family": "var(--font-hebrew)", "font-size-adjust": "var(--fs-adjust-scripture)" }
+            }
+            Self::Arabic => {
+                crate::css! { "font-family": "var(--font-arabic)", "font-size-adjust": "var(--fs-adjust-scripture)" }
+            }
+            Self::Nastaliq => {
+                crate::css! { "font-family": "var(--font-nastaliq)", "font-size": "var(--fs-verse-nastaliq)", "line-height": "var(--lh-nastaliq)" }
+            }
+        }
+    }
+
+    /// The script of a text, by its first letter: the face a gateway Bible is set in, since its
+    /// metadata names no script (#1137). Arabic letters give the Naskh face: Nastaliq is a style
+    /// a language chooses, which its letters do not show.
+    pub fn of_text(text: &str) -> Self {
+        text.chars()
+            .find(|c| c.is_alphabetic())
+            .map_or(Self::Latin, |c| match u32::from(c) {
+                0x0370..=0x03FF | 0x1F00..=0x1FFF => Self::Greek,
+                0x0590..=0x05FF | 0xFB1D..=0xFB4F => Self::Hebrew,
+                0x0600..=0x06FF
+                | 0x0750..=0x077F
+                | 0x0870..=0x08FF
+                | 0xFB50..=0xFDFF
+                | 0xFE70..=0xFEFF => Self::Arabic,
+                _ => Self::Latin,
+            })
+    }
 }
 
 keyword! {
@@ -709,6 +748,20 @@ keyword! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #1137: a gateway Bible is set in the face of the script its first letter is written in;
+    /// a verse number or a quotation mark before it does not decide.
+    #[test]
+    fn a_text_is_set_in_the_face_of_its_first_letter() {
+        assert_eq!(Script::of_text("1 بولس"), Script::Arabic);
+        assert_eq!(Script::of_text("\u{201c}کتاب"), Script::Arabic);
+        assert_eq!(Script::of_text("בְּרֵאשִׁית"), Script::Hebrew);
+        assert_eq!(Script::of_text("Παῦλος"), Script::Greek);
+        assert_eq!(Script::of_text("Paul, ب"), Script::Latin);
+        assert_eq!(Script::of_text("Павел"), Script::Latin);
+        assert_eq!(Script::of_text("12 \u{2014} "), Script::Latin);
+        assert!(Script::of_text("ب").is_rtl());
+    }
 
     #[test]
     fn keywords_round_trip_through_their_strings() {
