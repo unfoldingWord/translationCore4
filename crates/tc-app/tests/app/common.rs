@@ -508,6 +508,9 @@ pub async fn try_start(
         sync: Arc::new(tc_app::ports::scripted::ScriptedSyncPort::default()),
         exchange: Arc::new(tc_app::ports::scripted::ScriptedExchangePort::default()),
         import: Arc::new(tc_app::ports::UnavailableImport),
+        // Tests never touch the network: as Door43's, GitHub's default is a dead loopback port
+        // (nothing listens on port 9); a test of the app update names its fake's.
+        github: tc_door43::github::GithubBases::parse_single("http://127.0.0.1:9/github").unwrap(),
         ender: parts.ender.clone(),
         test_keychain: Some(parts.keychain.clone()),
     };

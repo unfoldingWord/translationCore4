@@ -13,6 +13,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::app_update::ReleaseVersion;
+
 /// The words of a refusal.
 pub trait Message {
     /// tC4's refusal code (`sync.offline`), where tC4 has one. "Ask for help" puts it in
@@ -40,7 +42,9 @@ pub trait Message {
 )]
 pub enum Refusal {
     Open(OpenRefusal),
-    Create(CreateRefusal),
+    Create(
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::boxed()"))] CreateRefusal,
+    ),
     Settings(SettingsRefusal),
     Import(ImportRefusal),
     Export(ExportRefusal),
@@ -53,6 +57,7 @@ pub enum Refusal {
     Feedback(FeedbackRefusal),
     Prefs(PrefsRefusal),
     Upload(UploadRefusal),
+    AppUpdate(AppUpdateRefusal),
 }
 
 impl Refusal {
@@ -72,6 +77,7 @@ impl Refusal {
             Self::Feedback(r) => r,
             Self::Prefs(r) => r,
             Self::Upload(r) => r,
+            Self::AppUpdate(r) => r,
         }
     }
 }
@@ -1218,6 +1224,76 @@ impl Message for UploadRefusal {
     fn vars(&self) -> Vec<(&'static str, String)> {
         match self {
             Self::NotWritten { reason } => vec![("reason", reason.clone())],
+        }
+    }
+}
+
+/// Why the app update (J31) did not check, download or keep an installer. One fixed sentence
+/// per cause; none is a tC4 code.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AppUpdateRefusal {
+    /// No answer from GitHub: the connection failed, timed out or broke before the answer's
+    /// headers.
+    Unreachable,
+    /// GitHub's rate limit: 429, or 403 with no requests left.
+    RateLimited,
+    /// Any other answer this app cannot use: a status that is not a success, JSON that does
+    /// not parse, a listing too large, a redirect off GitHub's hosts.
+    Server,
+    /// The offered release has no installer for this computer.
+    NoInstaller { version: ReleaseVersion },
+    /// The installer GitHub lists has no SHA-256 digest, so a download could not be checked.
+    NoDigest { version: ReleaseVersion },
+    /// The version the dialog offered is no longer the offer.
+    NotOffered { version: ReleaseVersion },
+    /// The download's size or SHA-256 differs from GitHub's listing; the file was removed.
+    Mismatch,
+    /// The download broke off after it started; the file was removed.
+    Interrupted,
+    /// The file could not be written or kept. `reason` is for the operation report only: it can
+    /// name a file on this computer, so the sentence never shows it.
+    Disk { reason: String },
+    /// The running build's version is not a release version, so nothing can be compared.
+    VersionUnknown,
+}
+
+impl Message for AppUpdateRefusal {
+    fn code(&self) -> Option<&'static str> {
+        None
+    }
+    fn key(&self) -> &'static str {
+        match self {
+            Self::Unreachable => "appUpdate.error.unreachable",
+            Self::RateLimited => "appUpdate.error.rateLimited",
+            Self::Server => "appUpdate.error.server",
+            Self::NoInstaller { .. } => "appUpdate.error.noInstaller",
+            Self::NoDigest { .. } => "appUpdate.error.noDigest",
+            Self::NotOffered { .. } => "appUpdate.error.notOffered",
+            Self::Mismatch => "appUpdate.error.mismatch",
+            Self::Interrupted => "appUpdate.error.interrupted",
+            Self::Disk { .. } => "appUpdate.error.disk",
+            Self::VersionUnknown => "appUpdate.error.versionUnknown",
+        }
+    }
+    fn vars(&self) -> Vec<(&'static str, String)> {
+        match self {
+            Self::NoInstaller { version }
+            | Self::NoDigest { version }
+            | Self::NotOffered { version } => vec![("version", version.as_str().to_owned())],
+            Self::Unreachable
+            | Self::RateLimited
+            | Self::Server
+            | Self::Mismatch
+            | Self::Interrupted
+            | Self::Disk { .. }
+            | Self::VersionUnknown => Vec::new(),
         }
     }
 }

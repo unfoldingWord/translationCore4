@@ -83,8 +83,16 @@ thread_local! {
     static ESCAPE: RefCell<Vec<(u64, usize)>> = const { RefCell::new(Vec::new()) };
     /// Open layers that close on an outside press.
     static OUTSIDE: RefCell<Vec<(u64, usize)>> = const { RefCell::new(Vec::new()) };
+    /// Number of currently open `dialog` or `alertdialog` layers.
+    static MODALS: Cell<usize> = const { Cell::new(0) };
     static TOKENS: Cell<u64> = const { Cell::new(0) };
     static PANEL_MS: Cell<Option<i32>> = const { Cell::new(None) };
+}
+
+/// Whether any `dialog` or `alertdialog` layer is currently open (#569).
+#[must_use]
+pub fn modal_open() -> bool {
+    MODALS.with(|count| count.get() > 0)
 }
 
 fn token() -> u64 {
@@ -297,9 +305,14 @@ pub fn Layer(
     });
 
     // Focus, Escape, outside presses, scroll lock and the focus trap, while open.
+    let modal = matches!(role.as_deref(), Some("dialog" | "alertdialog"));
     Effect::new(move |_| {
         if !open.get() {
             return;
+        }
+        if modal {
+            MODALS.with(|count| count.set(count.get() + 1));
+            on_cleanup(|| MODALS.with(|count| count.set(count.get().saturating_sub(1))));
         }
         let returns = (restore_focus || trap_focus)
             .then(|| document().active_element())
@@ -568,7 +581,6 @@ pub fn Layer(
             .unwrap_or(0.0);
         Some(place(r, size, side, align, offset, rtl.get(), (vw, vh)))
     };
-    let modal = matches!(role.as_deref(), Some("dialog" | "alertdialog"));
     let style = StoredValue::new(style);
     let panel_z = z.clone();
     let panel_style = move || {

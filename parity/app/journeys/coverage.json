@@ -912,6 +912,18 @@
     },
     "J30": {
       "pending": "AQ1"
+    },
+    "J31": {
+      "file": "parity/app/journeys/app-update.test.mjs",
+      "tests": [
+        "the check asks first, and Not now sends nothing to GitHub",
+        "a check closed while GitHub is slow asks nothing again when the internet goes off under it",
+        "a newer release is offered, downloaded with progress, checked, and handed to the shell",
+        "without the shell the offer points to the download page and downloads nothing",
+        "a download whose digest does not match is refused and leaves no file",
+        "the newest version says so",
+        "cancel stops the download and leaves no file"
+      ]
     }
   }
 }

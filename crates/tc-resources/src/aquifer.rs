@@ -19,6 +19,10 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use tc_core::BookId;
+use tc_door43::github::{
+    API_VERSION, API_VERSION_HEADER, ASSET_HOSTS, GITHUB_API, GITHUB_WEB, MAX_REDIRECTS,
+    rate_limited,
+};
 use tc_door43::{
     FileMode, GitOid, Http, HttpError, HttpResponse, HttpSpec, InternetSwitch, ProxyFinder,
     RedirectRule, TagName, UnreachableCause, VerificationError, is_loopback_host,
@@ -36,17 +40,7 @@ use crate::pin::{AquiferLanguage, AquiferPin, AquiferRepo, AssetName, BookCovera
 use crate::store::{Installed, Origin, ResourceStore, Staged};
 
 const USER_AGENT: &str = concat!("tc-resources/", env!("CARGO_PKG_VERSION"));
-const GITHUB: &str = "https://github.com";
-const GITHUB_API: &str = "https://api.github.com";
-/// Hosts a release download may be redirected to.
-const ASSET_HOSTS: [&str; 4] = [
-    "github.com",
-    "objects.githubusercontent.com",
-    "release-assets.githubusercontent.com",
-    "github-releases.githubusercontent.com",
-];
 const MAX_JSON_BYTES: u64 = 16 << 20;
-const MAX_REDIRECTS: usize = 5;
 
 /// Timeouts and size caps. The English notes asset is 16.2 MB zipped and about 150 MB
 /// unzipped (`aquifer.md`, R6).
@@ -126,7 +120,8 @@ struct RawCommit {
     sha: String,
 }
 
-/// The one HTTP client for GitHub. See the module documentation.
+/// The client for BibleAquifer releases on GitHub; it shares `tc_door43::github`'s hosts,
+/// limits and digest parsing. See the module documentation.
 #[derive(Clone)]
 pub struct AquiferClient {
     http: Http,
@@ -157,7 +152,7 @@ impl AquiferClient {
             })
         };
         Self::with_servers(
-            parse(GITHUB)?,
+            parse(GITHUB_WEB)?,
             parse(GITHUB_API)?,
             internet,
             AquiferLimits::default(),
@@ -259,7 +254,7 @@ impl AquiferClient {
         let route = format!("GET {}", url.path());
         let response = self
             .http
-            .get(url, accept, &[("X-GitHub-Api-Version", "2022-11-28")])
+            .get(url, accept, &[(API_VERSION_HEADER, API_VERSION)])
             .await
             .map_err(|e| transport_error(&route, e))?;
         if (200..300).contains(&response.status()) {
@@ -397,11 +392,11 @@ fn transport_error(route: &str, error: HttpError) -> AquiferError {
 }
 
 fn classify(route: String, response: &HttpResponse) -> AquiferError {
-    let exhausted = response.header("x-ratelimit-remaining") == Some("0");
     match response.status() {
         404 => AquiferError::NotFound { route },
-        429 => AquiferError::RateLimited { route, status: 429 },
-        403 if exhausted => AquiferError::RateLimited { route, status: 403 },
+        status if rate_limited(status, response.header("x-ratelimit-remaining")) => {
+            AquiferError::RateLimited { route, status }
+        }
         code => AquiferError::Http {
             route,
             status: code,

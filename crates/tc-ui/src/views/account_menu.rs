@@ -1,7 +1,8 @@
 //! tC4's `src/views/AccountMenu.jsx` (D88, D95, #519 to #522), read top to bottom: the Door43
 //! account menu at the right of the top bar (X6), the internet switch in it, and the dialogs it
-//! opens: Help and guides (S13, `help_panel`), App language (M16), About and License (M17); and
-//! the "Turn on the internet?" question (M15), which the app mounts over every other dialog.
+//! opens: Help and guides (S13, `help_panel`), App language (M16), About and License (M17), and
+//! the app update (J31, `modals::app_update`); and the "Turn on the internet?" question (M15),
+//! which the app mounts over every other dialog.
 //!
 //! Opening the menu sends nothing: its account row shows only what this computer knows. Every
 //! text reads the shown language, so the App language preview rewrites it in place.
@@ -710,6 +711,7 @@ fn menu_rows_view(
         }
     };
     let report = actions.clone();
+    let app_update = actions.clone();
     view! {
         {account_rows}
         {notice}
@@ -721,6 +723,7 @@ fn menu_rows_view(
             .view()}
         {Row::new("account-report", || t(keys::account::REPORT, &[]), choose(Box::new(move || report.report_problem()))).view()}
         {Row::new("account-about", || t(keys::account::ABOUT, &[]), choose(Box::new(move || about.set(Some(AboutStep::About))))).view()}
+        {Row::new("account-app-update", || t(keys::account::APP_UPDATE, &[]), choose(Box::new(move || app_update.open_app_update()))).view()}
         {update_book}
         {sign_out}
     }

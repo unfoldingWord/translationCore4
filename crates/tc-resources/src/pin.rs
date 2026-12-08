@@ -397,17 +397,9 @@ impl FromStr for Sha256 {
 
     /// 64 hex digits, optionally after `sha256:`.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let hex = s.strip_prefix("sha256:").unwrap_or(s);
-        let bad = || ParseError::Sha256(s.to_owned());
-        // `from_str_radix` alone would take a sign: "+a" reads as 0x0a.
-        if hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(bad());
-        }
-        let mut out = [0u8; 32];
-        for (i, byte) in out.iter_mut().enumerate() {
-            *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).map_err(|_| bad())?;
-        }
-        Ok(Self(out))
+        tc_door43::github::sha256_of(s)
+            .map(Self)
+            .ok_or_else(|| ParseError::Sha256(s.to_owned()))
     }
 }
 
