@@ -26,7 +26,7 @@ use super::rail::category_name;
 use crate::app::check::place_parts;
 use crate::app::check_item::{self, MarkFailure, WordKey, WordNav, WordStep};
 use crate::app::save::Source;
-use crate::app::understand::{bible_name, simplified_label};
+use crate::app::understand::{TextLook, bible_name, simplified_label};
 use crate::app::web::check::{Academy, Detail, Marking};
 use crate::app::web::{Actions, AppState, WriteCap};
 use crate::attrs::Attrs;
@@ -35,6 +35,7 @@ use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, Drawer, Overline, OverlineTone, Size,
 };
 use crate::i18n::{TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t};
+use crate::tokens::Script;
 use crate::views::helps_panel::{
     block_text, expandable_note, list_indent, number_mark, quoted, with_tables,
 };
@@ -194,16 +195,24 @@ fn original_pane(original: &OriginalView) -> AnyView {
     .into_any()
 }
 
-/// A gateway text's verse with the quote's words lit.
+/// A gateway text's verse with the quote's words lit, in the text's own direction, language and
+/// face (#1139).
 fn gateway_verse(
     tokens: &[String],
     lit: &[u32],
+    dir: TextDir,
+    lang: Option<&str>,
     testid: &'static str,
     lit_testid: &'static str,
 ) -> AnyView {
+    let sample = tokens
+        .iter()
+        .find(|t| t.chars().any(char::is_alphabetic))
+        .map_or("", String::as_str);
+    let look = TextLook::of(dir, lang, sample);
     let mut style = verse_text_style();
-    style.set("font-family", "var(--font-scripture)");
-    view! { <p data-testid=testid dir="auto" style=style.to_style()>{marked(tokens, lit, lit_testid)}</p> }
+    style.extend(&look.face());
+    view! { <p data-testid=testid dir=look.dir_attr() lang=look.lang.clone() style=style.to_style()>{marked(tokens, lit, lit_testid)}</p> }
         .into_any()
 }
 
@@ -222,10 +231,17 @@ fn gateway_pane(gateway: &GatewayView) -> AnyView {
     let body = match gateway {
         GatewayView::NoPane => pane_absent(t(keys::check::NO_GATEWAY, &[])),
         GatewayView::CrossFrame { .. } => pane_absent(t(keys::check::CROSS_FRAME, &[])),
-        GatewayView::Pane { text, .. } => match text {
-            GatewayText::Verse { tokens, lit } => {
-                gateway_verse(tokens, lit, "ult-pane-text", "ult-hl")
-            }
+        GatewayView::Pane {
+            text, dir, lang, ..
+        } => match text {
+            GatewayText::Verse { tokens, lit } => gateway_verse(
+                tokens,
+                lit,
+                *dir,
+                lang.as_deref(),
+                "ult-pane-text",
+                "ult-hl",
+            ),
             GatewayText::Absent => pane_absent(t(keys::check::PANE_ABSENT, &[])),
             GatewayText::NotInstalled => pane_absent(t(keys::source::NOT_INSTALLED, &[])),
             GatewayText::Missing => pane_absent(t(keys::source::UNAVAILABLE, &[])),
@@ -251,7 +267,14 @@ fn simplified_pane(simplified: &SimplifiedPane) -> AnyView {
     view! {
         <div data-testid="simplified-pane" style=source_card().to_style()>
             <Overline tone=OverlineTone::Muted>{name}</Overline>
-            {gateway_verse(&simplified.tokens, &simplified.lit, "simplified-pane-text", "simplified-hl")}
+            {gateway_verse(
+                &simplified.tokens,
+                &simplified.lit,
+                simplified.dir,
+                simplified.lang.as_deref(),
+                "simplified-pane-text",
+                "simplified-hl",
+            )}
         </div>
     }
     .into_any()
@@ -686,6 +709,17 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             })
         }
     });
+    // The heading's words are the gateway Bible's, else the original's: their language is the
+    // server's, their face that of their script (#1139).
+    let quote_lang = Memo::new({
+        let detail = detail.clone();
+        move |_| {
+            detail.with(|d| match d {
+                Some(Detail::Ready(view)) => view.title_lang.clone(),
+                _ => None,
+            })
+        }
+    });
     let history_reference = Memo::new(move |_| format!("{} · {}", reference.get(), quote.get()));
     let history = check_history(s, actions, history_reference.into());
 
@@ -756,7 +790,12 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             "color": "var(--text-heading)",
             "margin": "0 0 14px",
         };
-        view! { <h1 data-testid="check-quote" data-check-index=move || index.get() style=style.to_style()>{move || crate::quotation::quoted(&quote.get()).inline()}</h1> }
+        let heading = move || {
+            let phrase = quote.get();
+            let face = Script::of_text(&phrase).face().to_style();
+            crate::quotation::quoted(&phrase).inline_in(quote_lang.get(), face)
+        };
+        view! { <h1 data-testid="check-quote" data-check-index=move || index.get() style=style.to_style()>{heading}</h1> }
     };
     let note = Memo::new({
         let detail = detail.clone();
@@ -888,7 +927,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                     } => view! {
                         {original_pane(original)}
                         {gateway_pane(gateway)}
-                        {simplified.as_ref().map(simplified_pane)}
+                        {simplified.as_deref().map(simplified_pane)}
                     }
                     .into_any(),
                     CheckSources::Story { pane } => super::story::story_pane(pane),

@@ -588,6 +588,7 @@ impl LoadedObs {
             simplified: Slot::None,
             simplified_pin: None,
             simplified_abbreviation: None,
+            simplified_lang: None,
             other_book: None,
         }
     }

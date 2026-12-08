@@ -24,6 +24,7 @@
       "checkId": "abcd",
       "place": "TIT 1:1",
       "title": "knowledge",
+      "titleLang": "en",
       "note": [
         {
           "kind": "p",
@@ -79,6 +80,8 @@
             "value": {
               "pane": "ult",
               "abbreviation": "ULT",
+              "dir": "ltr",
+              "lang": "en",
               "text": {
                 "type": "verse",
                 "value": {
@@ -97,6 +100,8 @@
           "simplified": {
             "repo": "en_ust",
             "abbreviation": "UST",
+            "dir": "ltr",
+            "lang": "en",
             "tokens": [
               "I",
               ", ",
