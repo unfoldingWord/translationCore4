@@ -218,10 +218,12 @@ for (const locale of ['en', 'ar']) {
         const rtl = locale === 'ar';
         // The tW rail groups by word, so the DOM order is not the list's order.
         await page.locator('[data-testid="check-list"] [data-rail-index="0"]').click();
+        await waitForCheck(page, 0);
         await until('Previous is off on the first check', () => page.getByTestId('check-prev').isDisabled());
         await page.getByTestId('check-next').click();
         await until('Next moves to the second check', async () => (await shownIndex(page)) === '1');
-        await until('the second check is drawn', () => page.getByTestId('check-prev').isEnabled());
+        await waitForCheck(page, 1);
+        await until('Previous is on on the second check', () => page.getByTestId('check-prev').isEnabled());
         const ids = ['mark-valid', 'mark-invalid', 'mark-todo', 'history-toggle', 'check-prev', 'check-next'];
         const row = page.getByTestId('check-action-bar');
         assert.equal(await row.locator('button').count(), ids.length);
@@ -282,9 +284,12 @@ for (const locale of ['en', 'ar']) {
         else assert.ok(headerPlacement.m.x >= headerPlacement.o.right - 1, 'LTR places marks at inline-end (right)');
         await page.getByTestId('check-prev').click();
         await until('Previous returns to the first check', async () => (await shownIndex(page)) === '0');
-        await until('the first check is drawn', () => page.getByTestId('check-prev').isDisabled());
+        await waitForCheck(page, 0);
+        await until('Previous is off on the first check again', () => page.getByTestId('check-prev').isDisabled());
         const indices = await page.locator('[data-testid="check-list"] button[data-rail-index]').evaluateAll((b) => b.map((x) => Number(x.getAttribute('data-rail-index'))));
-        await page.locator(`[data-testid="check-list"] [data-rail-index="${Math.max(...indices)}"]`).click();
+        const last = Math.max(...indices);
+        await page.locator(`[data-testid="check-list"] [data-rail-index="${last}"]`).click();
+        await waitForCheck(page, last);
         await until('Next is off on the last check', () => page.getByTestId('check-next').isDisabled());
         // In a narrow window the row wraps and nothing overlaps.
         await page.setViewportSize({ width: 620, height: 1100 });
@@ -619,9 +624,12 @@ const marksOff = (page) => Promise.all(['mark-valid', 'mark-invalid', 'mark-todo
 browserTest('the_words_and_marks_are_off_while_a_mark_is_being_saved', async () => {
   await withApp(async ({ page, env }) => {
     await openTool(page, 'translationNotes');
+    const first = Number(await shownIndex(page));
     await page.getByTestId('check-next').click();
-    await page.getByTestId('tw-4').waitFor();
+    await until('the next check is selected', async () => Number(await shownIndex(page)) !== first);
     const index = Number(await shownIndex(page));
+    await waitForCheck(page, index);
+    await page.getByTestId('tw-4').waitFor();
     const sent = decides(page);
     await page.getByTestId('tw-1').click();
     await storedAs(env, index, null, []);
@@ -736,9 +744,12 @@ browserTest('previous_and_next_are_off_while_selected_words_are_not_saved', asyn
   await withApp(async ({ page, env }) => {
     await openTool(page, 'translationNotes');
     // The second check, so that Previous and Next both lead somewhere.
+    const first = Number(await shownIndex(page));
     await page.getByTestId('check-next').click();
-    await page.getByTestId('tw-4').waitFor();
+    await until('the next check is selected', async () => Number(await shownIndex(page)) !== first);
     const index = Number(await shownIndex(page));
+    await waitForCheck(page, index);
+    await page.getByTestId('tw-4').waitFor();
     assert.deepEqual(await navOff(page), [false, false]);
     await page.getByTestId('tw-1').click();
     await until('both are off', async () => String(await navOff(page)) === 'true,true');
@@ -1002,6 +1013,7 @@ browserTest('check_comment_saved_on_leaving_the_item', async () => {
     assert.equal(await page.getByTestId('comment-editor').count(), 0);
     await page.getByTestId('check-prev').click();
     await until('the first check shows again', async () => Number(await shownIndex(page)) === first);
+    await waitForCheck(page, first);
     await until('its comment button says written', async () => (await page.getByTestId('comment-toggle').getAttribute('data-written')) === '1');
     // A comment typed and saved with Done, then deleted, leaves none.
     await page.getByTestId('comment-toggle').click();
