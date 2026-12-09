@@ -123,7 +123,9 @@ browserTest('hindi_gateway_package_from_package_to_screen', async () => {
     await evidence(page, 'check');
 
     // J5: Align's gateway lens.
-    await page.getByRole('tab', { name: 'Check', exact: true }).click();
+    // On release/4.1 the Check tab inside a tool stays in the tool (#854 is 4.2 work), so the way
+    // back to the tools list is its button.
+    await page.getByTestId('check-back').click();
     await page.getByTestId('open-align').click();
     await page.getByTestId('align-bank').waitFor();
     const lens = page.getByTestId('align-ref-text').locator('p');

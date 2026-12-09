@@ -78,7 +78,8 @@ browserTest('j4_the_picker_next_phrase_has_the_interfaces_marks_at_its_own_ends'
         assert.equal(quoted.replaceAll(NO_BREAK_SPACE, ' '),
           `${found.first.ch}${locale === 'fr' ? ' ' : ''}${found.quote}${locale === 'fr' ? ' ' : ''}${found.last.ch}`,
           'the picker and the check heading use the same phrase and marks');
-        await page.getByRole('tab', { name: catalog(locale)['nav.check'], exact: true }).click();
+        // On release/4.1 the Check tab inside a tool stays in the tool (#854 is 4.2 work).
+        await page.getByTestId('check-back').click();
         await page.getByTestId(key).waitFor();
       }
     }
