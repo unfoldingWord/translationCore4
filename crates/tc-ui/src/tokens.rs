@@ -344,6 +344,13 @@ keyword! {
         Hebrew = "hebrew",
         Arabic = "arabic",
         Nastaliq = "nastaliq",
+        Devanagari = "devanagari",
+        Bengali = "bengali",
+        Gujarati = "gujarati",
+        Oriya = "oriya",
+        Telugu = "telugu",
+        Kannada = "kannada",
+        Malayalam = "malayalam",
     }
 }
 
@@ -351,6 +358,71 @@ impl Script {
     /// Scripts written right to left.
     pub const fn is_rtl(self) -> bool {
         matches!(self, Self::Hebrew | Self::Arabic | Self::Nastaliq)
+    }
+
+    /// The font token a scripture text of this script is set in.
+    pub const fn family(self) -> &'static str {
+        match self {
+            Self::Latin => "var(--font-scripture)",
+            Self::Greek => "var(--font-greek)",
+            Self::Hebrew => "var(--font-hebrew)",
+            Self::Arabic => "var(--font-arabic)",
+            Self::Nastaliq => "var(--font-nastaliq)",
+            Self::Devanagari => "var(--font-devanagari)",
+            Self::Bengali => "var(--font-bengali)",
+            Self::Gujarati => "var(--font-gujarati)",
+            Self::Oriya => "var(--font-oriya)",
+            Self::Telugu => "var(--font-telugu)",
+            Self::Kannada => "var(--font-kannada)",
+            Self::Malayalam => "var(--font-malayalam)",
+        }
+    }
+
+    /// Whether this script's face is sized to Charis's x-height with `font-size-adjust`. The
+    /// Indic faces are not: their x-height is the top of the letter body, not a Latin `x`
+    /// (0.623 of the em in Noto Serif Devanagari against Charis's 0.482), so the adjust would
+    /// draw Hindi at 77% of its size (Birch, 2026-12-08, #1147). They keep the step's size.
+    pub const fn is_size_adjusted(self) -> bool {
+        matches!(self, Self::Greek | Self::Hebrew | Self::Arabic)
+    }
+
+    /// The face a scripture text of this script is set in. Charis covers only Latin and
+    /// Cyrillic; Nastaliq keeps its own size and leading.
+    pub fn face(self) -> crate::css::Css {
+        match self {
+            Self::Nastaliq => {
+                crate::css! { "font-family": self.family(), "font-size": "var(--fs-verse-nastaliq)", "line-height": "var(--lh-nastaliq)" }
+            }
+            _ if self.is_size_adjusted() => {
+                crate::css! { "font-family": self.family(), "font-size-adjust": "var(--fs-adjust-scripture)" }
+            }
+            _ => crate::css! { "font-family": self.family() },
+        }
+    }
+
+    /// The script of a text, by its first letter: the face a gateway Bible is set in, since its
+    /// metadata names no script (#1137). Arabic letters give the Naskh face: Nastaliq is a style
+    /// a language chooses, which its letters do not show.
+    pub fn of_text(text: &str) -> Self {
+        text.chars()
+            .find(|c| c.is_alphabetic())
+            .map_or(Self::Latin, |c| match u32::from(c) {
+                0x0370..=0x03FF | 0x1F00..=0x1FFF => Self::Greek,
+                0x0590..=0x05FF | 0xFB1D..=0xFB4F => Self::Hebrew,
+                0x0600..=0x06FF
+                | 0x0750..=0x077F
+                | 0x0870..=0x08FF
+                | 0xFB50..=0xFDFF
+                | 0xFE70..=0xFEFF => Self::Arabic,
+                0x0900..=0x097F => Self::Devanagari,
+                0x0980..=0x09FF => Self::Bengali,
+                0x0A80..=0x0AFF => Self::Gujarati,
+                0x0B00..=0x0B7F => Self::Oriya,
+                0x0C00..=0x0C7F => Self::Telugu,
+                0x0C80..=0x0CFF => Self::Kannada,
+                0x0D00..=0x0D7F => Self::Malayalam,
+                _ => Self::Latin,
+            })
     }
 }
 
@@ -709,6 +781,69 @@ keyword! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #1137: a gateway Bible is set in the face of the script its first letter is written in;
+    /// a verse number or a quotation mark before it does not decide.
+    #[test]
+    fn a_text_is_set_in_the_face_of_its_first_letter() {
+        assert_eq!(Script::of_text("1 بولس"), Script::Arabic);
+        assert_eq!(Script::of_text("\u{201c}کتاب"), Script::Arabic);
+        assert_eq!(Script::of_text("בְּרֵאשִׁית"), Script::Hebrew);
+        assert_eq!(Script::of_text("Παῦλος"), Script::Greek);
+        assert_eq!(Script::of_text("Paul, ب"), Script::Latin);
+        assert_eq!(Script::of_text("Павел"), Script::Latin);
+        assert_eq!(Script::of_text("12 \u{2014} "), Script::Latin);
+        assert!(Script::of_text("ب").is_rtl());
+    }
+
+    /// #1147: a gateway Bible in an Indic script is set in its script's Noto Serif face, at the
+    /// step's own size, and reads left to right. Greek, Hebrew and Arabic keep their faces and
+    /// their size adjust.
+    #[test]
+    fn an_indic_text_is_set_in_the_noto_serif_face_of_its_script() {
+        let cases = [
+            ("1 पौलुस", Script::Devanagari, "--font-devanagari"),
+            ("\u{201c}পৌল", Script::Bengali, "--font-bengali"),
+            ("પાઉલ", Script::Gujarati, "--font-gujarati"),
+            ("ପାଉଲ", Script::Oriya, "--font-oriya"),
+            ("పౌలు", Script::Telugu, "--font-telugu"),
+            ("ಪೌಲನು", Script::Kannada, "--font-kannada"),
+            ("പൗലൊസ്", Script::Malayalam, "--font-malayalam"),
+        ];
+        for (word, script, token) in cases {
+            assert_eq!(Script::of_text(word), script, "{word}");
+            assert!(!script.is_rtl(), "{word}");
+            let face = script.face();
+            assert_eq!(
+                face.get("font-family").as_deref(),
+                Some(format!("var({token})").as_str()),
+                "{word}"
+            );
+            assert_eq!(face.get("font-size-adjust"), None, "{word}");
+        }
+        assert_eq!(
+            Script::Latin.face().get("font-family").as_deref(),
+            Some("var(--font-scripture)")
+        );
+        assert_eq!(
+            Script::Greek.face().get("font-family").as_deref(),
+            Some("var(--font-greek)")
+        );
+        assert_eq!(
+            Script::Hebrew.face().get("font-family").as_deref(),
+            Some("var(--font-hebrew)")
+        );
+        assert_eq!(
+            Script::Arabic.face().get("font-family").as_deref(),
+            Some("var(--font-arabic)")
+        );
+        for script in [Script::Greek, Script::Hebrew, Script::Arabic] {
+            assert_eq!(
+                script.face().get("font-size-adjust").as_deref(),
+                Some("var(--fs-adjust-scripture)")
+            );
+        }
+    }
 
     #[test]
     fn keywords_round_trip_through_their_strings() {

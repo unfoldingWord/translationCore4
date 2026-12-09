@@ -62,6 +62,8 @@ detail, it is named. **Wins over:** nothing.
 | Graphite | A font technology some scripts need; Electronite renders it |
 | Save machine | The UI's single state machine for saving typed text (`Saves`) |
 | Draft buffer | The browser-side copy of typed text that survives a crash |
+| App update | A new version of translationCore itself, looked for, downloaded, checked and installed only when the translator asks (J31, `docs/RELEASE.md` "How the app updates itself"). Not the source texts' "Check for updates" (J12), which is about resources |
+| Updates folder | `<app-data>/updates/`: where an app update's installer is downloaded. Each new download empties it first; tc4's start removes only the part files of a download cut short, never a finished installer; the shell runs or copies an installer only from there (`docs/contracts/SHELL.md` item 12) |
 | Port | A trait with a fake and a real implementation (`SyncPort`, `ImportPort`…), so tests and release run the same code |
 | Parity | Comparing the app's screens and components with tC4's. Done for 4.1.0 (`docs/rulings/2026-10-27-p7-review.md`), then retired (`docs/rulings/2026-10-29-tc4-is-history.md`). Its records stay in `parity/tc4-baseline`, `parity/ds-gallery` and `parity/view-gallery` |
 | Gallery | Captured view states of tC4's screens (`parity/view-gallery`) |

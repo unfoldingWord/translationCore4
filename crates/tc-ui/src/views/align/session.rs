@@ -13,13 +13,14 @@ use crate::app::align::{
     Drag, Lens, armed, bank_click, bank_key, card_key_places, drop_on_bank, drop_on_card,
     effective_lens, nav, occurrence, occurrence_name,
 };
-use crate::app::understand::bible_name;
+use crate::app::understand::{TextLook, bible_name};
 use crate::app::web::align::{Rail, Screen};
 use crate::app::web::{Actions, AppState, WriteCap};
 use crate::attrs::Attrs;
 use crate::css::Css;
 use crate::ds::{
-    Button, ButtonVariant, Callout, CalloutTone, ChipState, Overline, OverlineTone, Size, WordChip,
+    Button, ButtonVariant, Callout, CalloutTone, ChipState, Overline, OverlineTone, Script, Size,
+    WordChip,
 };
 use crate::i18n::{book_name, keys, t, t_dyn};
 use crate::views::item_nav::{Which, item_nav_button};
@@ -315,6 +316,7 @@ fn card_header(
     card: &Card,
     lens: Lens,
     rtl_orig: bool,
+    gateway_look: Option<&TextLook>,
 ) -> impl IntoView + use<> {
     // The original is right to left only in the Old Testament, which is Hebrew.
     let (orig_lang, orig_font) = if rtl_orig {
@@ -349,14 +351,23 @@ fn card_header(
         "align-items": "center",
         "gap": 2,
     };
-    let label = crate::css! {
-        "font-family": if using_gateway { "var(--font-scripture)" } else { orig_font },
+    // A gateway word reads in its Bible's direction, language and face (#1137).
+    let look = gateway_look.cloned().unwrap_or_default();
+    let mut label = crate::css! {
+        "font-family": orig_font,
         "font-size": "var(--fs-title)",
         "letter-spacing": "var(--track-17)",
         "font-weight": "var(--fw-bold)",
         "color": "var(--text-heading)",
         "white-space": "nowrap",
     };
+    if using_gateway {
+        label.extend(&look.face());
+        if look.script == Script::Arabic {
+            // Tracking pulls an Arabic word's joined letters apart.
+            label.set("letter-spacing", "normal");
+        }
+    }
     let sub = crate::css! {
         "font-family": orig_font,
         "font-size": "var(--fs-meta)",
@@ -386,7 +397,7 @@ fn card_header(
         }
     });
     let first_line = if let Some(text) = gateway.clone() {
-        view! { <span style=label.to_style()>{text}</span> }.into_any()
+        view! { <span dir=look.dir_attr() lang=look.lang.clone() style=label.to_style()>{text}</span> }.into_any()
     } else {
         view! { <span lang=orig_lang style=label.to_style()>{orig_label()}</span> }.into_any()
     };
@@ -413,6 +424,10 @@ fn card_header(
 
 /// tC4's `WordCard`: the three states of the design: a drop hovering over it, a word armed for
 /// placement (any card may take it), and at rest.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a view's inputs: the state, handles and signals it reads"
+)]
 fn word_card(
     actions: &Actions,
     cap: Option<WriteCap>,
@@ -421,6 +436,7 @@ fn word_card(
     lens: Lens,
     rtl_orig: bool,
     target_dir: Direction,
+    gateway_look: Option<&TextLook>,
 ) -> impl IntoView + use<> {
     let index = card.index;
     let armed_now = armed_now && cap.is_some();
@@ -556,7 +572,7 @@ fn word_card(
         };
         view! { <span style=s.to_style()></span> }
     });
-    let header = card_header(actions, cap, card, lens, rtl_orig);
+    let header = card_header(actions, cap, card, lens, rtl_orig, gateway_look);
     let (click, key, drop_actions) = (actions.clone(), actions.clone(), actions.clone());
     view! {
         <div
@@ -721,10 +737,11 @@ fn mode_bar(
 
 /// The anchor language's full verse (mockup's reference band).
 fn ref_band(view: &AlignerView, shown: Lens) -> Option<AnyView> {
-    let text = match (shown, &view.gateway) {
-        (Lens::Gateway, Some(gateway)) => gateway.text.clone(),
-        _ => view.original.clone(),
+    let gateway = match (shown, &view.gateway) {
+        (Lens::Gateway, Some(gateway)) => Some(gateway),
+        _ => None,
     };
+    let text = gateway.map_or_else(|| view.original.clone(), |g| g.text.clone());
     if text.is_empty() {
         return None;
     }
@@ -737,24 +754,28 @@ fn ref_band(view: &AlignerView, shown: Lens) -> Option<AnyView> {
         Testament::Ot => ("hbo", "var(--font-hebrew)"),
         Testament::Nt => ("el", "var(--font-greek)"),
     };
-    let lang = (shown == Lens::Original).then_some(orig_lang);
-    let p = crate::css! {
+    // The gateway verse reads in its own direction and face (#1137).
+    let look = gateway.map(|g| TextLook::of(g.dir, g.lang.as_deref(), &g.text));
+    let (dir, lang, face) = match &look {
+        Some(look) => (look.dir_attr(), look.lang.clone(), look.face()),
+        None => (
+            dir_name(view.orig_dir),
+            Some(orig_lang.to_owned()),
+            crate::css! { "font-family": orig_font },
+        ),
+    };
+    let mut p = crate::css! {
         "text-align": "start",
-        "font-family": if shown == Lens::Original { orig_font } else { "var(--font-scripture)" },
         "font-size": "var(--fs-verse)",
         "line-height": "var(--lh-verse)",
         "color": "var(--text-secondary)",
         "margin": "6px 0 0",
     };
+    p.extend(&face);
     let label = match (shown, view.testament) {
         (Lens::Gateway, _) => gateway_name(view),
         (Lens::Original, Testament::Nt) => t(keys::check::orig_label::NT, &[]),
         (Lens::Original, Testament::Ot) => t(keys::check::orig_label::OT, &[]),
-    };
-    let dir = if shown == Lens::Original {
-        dir_name(view.orig_dir)
-    } else {
-        "ltr"
     };
     Some(
         view! {
@@ -1271,6 +1292,11 @@ fn ready(
         "padding": "16px 20px 20px",
     };
     let armed_now = armed(&view);
+    // How the gateway lens's words read, when the lens is available (#1137).
+    let gateway_look = view
+        .gateway
+        .as_ref()
+        .map(|g| TextLook::of(g.dir, g.lang.as_deref(), &g.text));
     let cards: Vec<AnyView> = view
         .cards
         .iter()
@@ -1283,6 +1309,7 @@ fn ready(
                 lens,
                 view.orig_dir == Direction::Rtl,
                 view.target_dir,
+                gateway_look.as_ref(),
             )
             .into_any()
         })

@@ -109,6 +109,13 @@ test('the fake Door43 signs in the parity account and is steered from its contro
     assert.deepEqual((await door43.tokens('facilitator-zq')).map((t) => t.name), ['translationCore']);
     await door43.fault({ path: '/api/v1/user', times: 1, fault: { type: 'status', status: 503, message: 'down' } });
     assert.deepEqual(await door43.requests(), []);
+    // J31: GitHub's releases, which the app update reads at `<url>/github`.
+    const { assets } = await door43.githubReleases({
+      owner: 'unfoldingWord', repo: 'translationCore4',
+      releases: [{ tag: 'v9.0.0', draft: false, prerelease: false, assets: [{ name: 'translationCore4-9.0.0-linux-x64.zip', bytes: 10 }] }],
+    });
+    assert.deepEqual(assets.map((a) => [a.tag, a.name, a.size]), [['v9.0.0', 'translationCore4-9.0.0-linux-x64.zip', 10]]);
+    assert.match(assets[0].sha256, /^[0-9a-f]{64}$/);
   } finally {
     await door43.close();
   }

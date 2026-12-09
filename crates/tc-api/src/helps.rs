@@ -35,6 +35,9 @@ pub struct PassageView {
     /// The abbreviation in the metadata of the simplified text that loaded (`GST`): the tab's
     /// name when present (#1045).
     pub simplified_abbreviation: Option<String>,
+    /// The language tag of the simplified text that loaded (`ar`): its metadata's, else its
+    /// package's (#1139). Its direction is the slot's `dir`.
+    pub simplified_lang: Option<String>,
     /// In a project with other verse numbers, the book and place every verse of the chapter
     /// has in the sources' numbering when it is another book (`NEH 1:1`): the chapter's
     /// helps are there and are not shown (tC4's `helpsCrossBook`).
@@ -71,9 +74,13 @@ pub enum Slot<T> {
 pub struct ReadySlot<T> {
     /// The chapter's items, in the resource's order.
     pub items: Vec<T>,
-    /// The direction of the gateway language that answered (#650); none when the app knows
-    /// no gateway by the set's language, and the cards then take the page's.
+    /// The direction the package that answered reads in: its metadata's, else its gateway's
+    /// (#650, #1145); none when neither is known, and the cards then take the page's.
     pub dir: Option<Direction>,
+    /// The language tag of the package that answered (`ar`), by the same rule (#1145); none
+    /// when neither is known.
+    #[serde(default)]
+    pub lang: Option<String>,
     /// English answered because the primary language's resource is not on this computer.
     pub fallback: bool,
 }
@@ -223,6 +230,10 @@ pub enum ArticleView {
         #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
         blocks: Vec<ArticleBlock>,
         dir: Direction,
+        /// The language tag of the package the article came from (#1145). A reply without one
+        /// (an older server's) sets none.
+        #[serde(default)]
+        lang: Option<String>,
     },
     Missing,
 }

@@ -1,0 +1,1666 @@
+{
+  "format": "scripture burrito",
+  "meta": {
+    "version": "1.0.0",
+    "category": "source",
+    "generator": {
+      "softwareName": "go-rc2sb",
+      "softwareVersion": "v0.9.1",
+      "userName": ""
+    },
+    "defaultLocale": "en",
+    "dateCreated": "2025-04-23T22:07:50.000Z",
+    "normalization": "NFC"
+  },
+  "idAuthorities": {
+    "dcs": {
+      "id": "https://git.door43.org",
+      "name": {
+        "en": "Door43 Content Service"
+      }
+    }
+  },
+  "identification": {
+    "primary": {
+      "dcs": {
+        "BSOJ/ar_tn": {
+          "revision": "14400d4155ddd066d4335fbea602f00d9243b666",
+          "timestamp": "2025-04-23T22:07:50.000Z"
+        }
+      }
+    },
+    "name": {
+      "en": "ملاحظات الترجمة العربيَّة"
+    },
+    "description": {
+      "en": "ملاحظات الترجمة العربيَّة"
+    },
+    "abbreviation": {
+      "en": "TN"
+    }
+  },
+  "languages": [
+    {
+      "tag": "ar",
+      "name": {
+        "en": "العربية"
+      },
+      "scriptDirection": "rtl"
+    }
+  ],
+  "type": {
+    "flavorType": {
+      "name": "parascriptural",
+      "flavor": {
+        "name": "x-bcvnotes"
+      },
+      "currentScope": {
+        "1CH": [],
+        "1CO": [],
+        "1JN": [],
+        "1KI": [],
+        "1PE": [],
+        "1SA": [],
+        "1TH": [],
+        "1TI": [],
+        "2CH": [],
+        "2CO": [],
+        "2JN": [],
+        "2KI": [],
+        "2PE": [],
+        "2SA": [],
+        "2TH": [],
+        "2TI": [],
+        "3JN": [],
+        "ACT": [],
+        "AMO": [],
+        "COL": [],
+        "DAN": [],
+        "DEU": [],
+        "ECC": [],
+        "EPH": [],
+        "EST": [],
+        "EXO": [],
+        "EZK": [],
+        "EZR": [],
+        "GAL": [],
+        "GEN": [],
+        "HAB": [],
+        "HAG": [],
+        "HEB": [],
+        "HOS": [],
+        "ISA": [],
+        "JAS": [],
+        "JDG": [],
+        "JER": [],
+        "JHN": [],
+        "JOB": [],
+        "JOL": [],
+        "JON": [],
+        "JOS": [],
+        "JUD": [],
+        "LAM": [],
+        "LEV": [],
+        "LUK": [],
+        "MAL": [],
+        "MAT": [],
+        "MIC": [],
+        "MRK": [],
+        "NAM": [],
+        "NEH": [],
+        "NUM": [],
+        "OBA": [],
+        "PHM": [],
+        "PHP": [],
+        "PRO": [],
+        "PSA": [],
+        "REV": [],
+        "ROM": [],
+        "RUT": [],
+        "SNG": [],
+        "TIT": [],
+        "ZEC": [],
+        "ZEP": []
+      }
+    }
+  },
+  "confidential": false,
+  "localizedNames": {
+    "book-1ch": {
+      "abbr": {
+        "en": "1Ch"
+      },
+      "short": {
+        "ar": "أخبار الأيام الأول",
+        "en": "First Chronicles"
+      },
+      "long": {
+        "ar": "أخبار الأيام الأول",
+        "en": "The First Book of the Chronicles"
+      }
+    },
+    "book-1co": {
+      "abbr": {
+        "en": "1Co"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الأولى إلى أهل كورنثوس",
+        "en": "First Corinthians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الأولى إلى أهل كورنثوس",
+        "en": "The First Letter of Paul to the Corinthians"
+      }
+    },
+    "book-1jn": {
+      "abbr": {
+        "en": "1Jn"
+      },
+      "short": {
+        "ar": "رسالة يوحنا الرسول الأولى",
+        "en": "First John"
+      },
+      "long": {
+        "ar": "رسالة يوحنا الرسول الأولى",
+        "en": "The First Letter of John"
+      }
+    },
+    "book-1ki": {
+      "abbr": {
+        "en": "1Ki"
+      },
+      "short": {
+        "ar": "الملوك الأول",
+        "en": "First Kings"
+      },
+      "long": {
+        "ar": "الملوك الأول",
+        "en": "The First Book of Kings"
+      }
+    },
+    "book-1pe": {
+      "abbr": {
+        "en": "1Pe"
+      },
+      "short": {
+        "ar": "رسالة بطرس الرسول الأولى",
+        "en": "First Peter"
+      },
+      "long": {
+        "ar": "رسالة بطرس الرسول الأولى",
+        "en": "The First Letter of Peter"
+      }
+    },
+    "book-1sa": {
+      "abbr": {
+        "en": "1Sa"
+      },
+      "short": {
+        "ar": "صموئيل الأول",
+        "en": "First Samuel"
+      },
+      "long": {
+        "ar": "صموئيل الأول",
+        "en": "The First Book of Samuel"
+      }
+    },
+    "book-1th": {
+      "abbr": {
+        "en": "1Th"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الأولى إلى أهل تسالونيكي",
+        "en": "First Thessalonians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الأولى إلى أهل تسالونيكي",
+        "en": "The First Letter of Paul to the Thessalonians"
+      }
+    },
+    "book-1ti": {
+      "abbr": {
+        "en": "1Ti"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الأولى إلى تيموثاوس",
+        "en": "First Timothy"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الأولى إلى تيموثاوس",
+        "en": "The First Letter of Paul to Timothy"
+      }
+    },
+    "book-2ch": {
+      "abbr": {
+        "en": "2Ch"
+      },
+      "short": {
+        "ar": "أخبار الأيام الثاني",
+        "en": "Second Chronicles"
+      },
+      "long": {
+        "ar": "أخبار الأيام الثاني",
+        "en": "The Second Book of the Chronicles"
+      }
+    },
+    "book-2co": {
+      "abbr": {
+        "en": "2Co"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الثانية إلى أهل كورنثوس",
+        "en": "Second Corinthians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الثانية إلى أهل كورنثوس",
+        "en": "The Second Letter of Paul to the Corinthians"
+      }
+    },
+    "book-2jn": {
+      "abbr": {
+        "en": "2Jn"
+      },
+      "short": {
+        "ar": "رسالة يوحنا الرسول الثانية",
+        "en": "Second John"
+      },
+      "long": {
+        "ar": "رسالة يوحنا الرسول الثانية",
+        "en": "The Second Letter of John"
+      }
+    },
+    "book-2ki": {
+      "abbr": {
+        "en": "2Ki"
+      },
+      "short": {
+        "ar": "الملوك الثاني",
+        "en": "Second Kings"
+      },
+      "long": {
+        "ar": "الملوك الثاني",
+        "en": "The Second Book of Kings"
+      }
+    },
+    "book-2pe": {
+      "abbr": {
+        "en": "2Pe"
+      },
+      "short": {
+        "ar": "رسالة بطرس الرسول الثانية",
+        "en": "Second Peter"
+      },
+      "long": {
+        "ar": "رسالة بطرس الرسول الثانية",
+        "en": "The Second Letter of Peter"
+      }
+    },
+    "book-2sa": {
+      "abbr": {
+        "en": "2Sa"
+      },
+      "short": {
+        "ar": "صموئيل الثاني",
+        "en": "Second Samuel"
+      },
+      "long": {
+        "ar": "صموئيل الثاني",
+        "en": "The Second Book of Samuel"
+      }
+    },
+    "book-2th": {
+      "abbr": {
+        "en": "2Th"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الثانية إلى أهل تسالونيكي",
+        "en": "Second Thessalonians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الثانية إلى أهل تسالونيكي",
+        "en": "The Second Letter of Paul to the Thessalonians"
+      }
+    },
+    "book-2ti": {
+      "abbr": {
+        "en": "2Ti"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الثانية إلى تيموثاوس",
+        "en": "Second Timothy"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الثانية إلى تيموثاوس",
+        "en": "The Second Letter of Paul to Timothy"
+      }
+    },
+    "book-3jn": {
+      "abbr": {
+        "en": "3Jn"
+      },
+      "short": {
+        "ar": "رسالة يوحنا الرسول الثالثة",
+        "en": "Third John"
+      },
+      "long": {
+        "ar": "رسالة يوحنا الرسول الثالثة",
+        "en": "The Third Letter of John"
+      }
+    },
+    "book-act": {
+      "abbr": {
+        "en": "Act"
+      },
+      "short": {
+        "ar": "أعمال الرسل",
+        "en": "Acts"
+      },
+      "long": {
+        "ar": "أعمال الرسل",
+        "en": "The Acts of the Apostles"
+      }
+    },
+    "book-amo": {
+      "abbr": {
+        "en": "Amo"
+      },
+      "short": {
+        "ar": "عاموس",
+        "en": "Amos"
+      },
+      "long": {
+        "ar": "عاموس",
+        "en": "The Book of Amos"
+      }
+    },
+    "book-col": {
+      "abbr": {
+        "en": "Col"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل كولوسي",
+        "en": "Colossians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل كولوسي",
+        "en": "The Letter of Paul to the Colossians"
+      }
+    },
+    "book-dan": {
+      "abbr": {
+        "en": "Dan"
+      },
+      "short": {
+        "ar": "دانيال",
+        "en": "Daniel"
+      },
+      "long": {
+        "ar": "دانيال",
+        "en": "The Book of Daniel"
+      }
+    },
+    "book-deu": {
+      "abbr": {
+        "en": "Deu"
+      },
+      "short": {
+        "ar": "التثنية",
+        "en": "Deuteronomy"
+      },
+      "long": {
+        "ar": "التثنية",
+        "en": "The Book of Deuteronomy"
+      }
+    },
+    "book-ecc": {
+      "abbr": {
+        "en": "Ecc"
+      },
+      "short": {
+        "ar": "الجامعة",
+        "en": "Ecclesiastes"
+      },
+      "long": {
+        "ar": "الجامعة",
+        "en": "The Book of Ecclesiastes"
+      }
+    },
+    "book-eph": {
+      "abbr": {
+        "en": "Eph"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل أفسس",
+        "en": "Ephesians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل أفسس",
+        "en": "The Letter of Paul to the Ephesians"
+      }
+    },
+    "book-est": {
+      "abbr": {
+        "en": "Est"
+      },
+      "short": {
+        "ar": "أستير",
+        "en": "Esther"
+      },
+      "long": {
+        "ar": "أستير",
+        "en": "The Book of Esther"
+      }
+    },
+    "book-exo": {
+      "abbr": {
+        "en": "Exo"
+      },
+      "short": {
+        "ar": "الخروج",
+        "en": "Exodus"
+      },
+      "long": {
+        "ar": "الخروج",
+        "en": "The Book of Exodus"
+      }
+    },
+    "book-ezk": {
+      "abbr": {
+        "en": "Ezk"
+      },
+      "short": {
+        "ar": "حزقيال",
+        "en": "Ezekiel"
+      },
+      "long": {
+        "ar": "حزقيال",
+        "en": "The Book of Ezekiel"
+      }
+    },
+    "book-ezr": {
+      "abbr": {
+        "en": "Ezr"
+      },
+      "short": {
+        "ar": "عزرا",
+        "en": "Ezra"
+      },
+      "long": {
+        "ar": "عزرا",
+        "en": "The Book of Ezra"
+      }
+    },
+    "book-gal": {
+      "abbr": {
+        "en": "Gal"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل غلاطية",
+        "en": "Galatians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل غلاطية",
+        "en": "The Letter of Paul to the Galatians"
+      }
+    },
+    "book-gen": {
+      "abbr": {
+        "en": "Gen"
+      },
+      "short": {
+        "ar": "التكوين",
+        "en": "Genesis"
+      },
+      "long": {
+        "ar": "التكوين",
+        "en": "The Book of Genesis"
+      }
+    },
+    "book-hab": {
+      "abbr": {
+        "en": "Hab"
+      },
+      "short": {
+        "ar": "حبقوق",
+        "en": "Habakkuk"
+      },
+      "long": {
+        "ar": "حبقوق",
+        "en": "The Book of Habakkuk"
+      }
+    },
+    "book-hag": {
+      "abbr": {
+        "en": "Hag"
+      },
+      "short": {
+        "ar": "حجي",
+        "en": "Haggai"
+      },
+      "long": {
+        "ar": "حجي",
+        "en": "The Book of Haggai"
+      }
+    },
+    "book-heb": {
+      "abbr": {
+        "en": "Heb"
+      },
+      "short": {
+        "ar": "العبرانيين",
+        "en": "Hebrews"
+      },
+      "long": {
+        "ar": "العبرانيين",
+        "en": "The Letter to the Hebrews"
+      }
+    },
+    "book-hos": {
+      "abbr": {
+        "en": "Hos"
+      },
+      "short": {
+        "ar": "هوشع",
+        "en": "Hosea"
+      },
+      "long": {
+        "ar": "هوشع",
+        "en": "The Book of Hosea"
+      }
+    },
+    "book-isa": {
+      "abbr": {
+        "en": "Isa"
+      },
+      "short": {
+        "ar": "إشعياء",
+        "en": "Isaiah"
+      },
+      "long": {
+        "ar": "إشعياء",
+        "en": "The Book of Isaiah"
+      }
+    },
+    "book-jas": {
+      "abbr": {
+        "en": "Jas"
+      },
+      "short": {
+        "ar": "رسالة يعقوب",
+        "en": "James"
+      },
+      "long": {
+        "ar": "رسالة يعقوب",
+        "en": "The Letter of James"
+      }
+    },
+    "book-jdg": {
+      "abbr": {
+        "en": "Jdg"
+      },
+      "short": {
+        "ar": "القضاة",
+        "en": "Judges"
+      },
+      "long": {
+        "ar": "القضاة",
+        "en": "The Book of Judges"
+      }
+    },
+    "book-jer": {
+      "abbr": {
+        "en": "Jer"
+      },
+      "short": {
+        "ar": "إرميا",
+        "en": "Jeremiah"
+      },
+      "long": {
+        "ar": "إرميا",
+        "en": "The Book of Jeremiah"
+      }
+    },
+    "book-jhn": {
+      "abbr": {
+        "en": "Jhn"
+      },
+      "short": {
+        "ar": "يوحنا",
+        "en": "John"
+      },
+      "long": {
+        "ar": "يوحنا",
+        "en": "The Gospel of John"
+      }
+    },
+    "book-job": {
+      "abbr": {
+        "en": "Job"
+      },
+      "short": {
+        "ar": "أيوب",
+        "en": "Job"
+      },
+      "long": {
+        "ar": "أيوب",
+        "en": "The Book of Job"
+      }
+    },
+    "book-jol": {
+      "abbr": {
+        "en": "Jol"
+      },
+      "short": {
+        "ar": "يوئيل",
+        "en": "Joel"
+      },
+      "long": {
+        "ar": "يوئيل",
+        "en": "The Book of Joel"
+      }
+    },
+    "book-jon": {
+      "abbr": {
+        "en": "Jon"
+      },
+      "short": {
+        "ar": "يونان",
+        "en": "Jonah"
+      },
+      "long": {
+        "ar": "يونان",
+        "en": "The Book of Jonah"
+      }
+    },
+    "book-jos": {
+      "abbr": {
+        "en": "Jos"
+      },
+      "short": {
+        "ar": "يشوع",
+        "en": "Joshua"
+      },
+      "long": {
+        "ar": "يشوع",
+        "en": "The Book of Joshua"
+      }
+    },
+    "book-jud": {
+      "abbr": {
+        "en": "Jud"
+      },
+      "short": {
+        "ar": "رسالة يهوذا",
+        "en": "Jude"
+      },
+      "long": {
+        "ar": "رسالة يهوذا",
+        "en": "The Letter of Jude"
+      }
+    },
+    "book-lam": {
+      "abbr": {
+        "en": "Lam"
+      },
+      "short": {
+        "ar": "مراثي إرميا",
+        "en": "Lamentations"
+      },
+      "long": {
+        "ar": "مراثي إرميا",
+        "en": "The Book of Lamentations"
+      }
+    },
+    "book-lev": {
+      "abbr": {
+        "en": "Lev"
+      },
+      "short": {
+        "ar": "اللاويين",
+        "en": "Leviticus"
+      },
+      "long": {
+        "ar": "اللاويين",
+        "en": "The Book of Leviticus"
+      }
+    },
+    "book-luk": {
+      "abbr": {
+        "en": "Luk"
+      },
+      "short": {
+        "ar": "لوقا",
+        "en": "Luke"
+      },
+      "long": {
+        "ar": "لوقا",
+        "en": "The Gospel of Luke"
+      }
+    },
+    "book-mal": {
+      "abbr": {
+        "en": "Mal"
+      },
+      "short": {
+        "ar": "ملاخي",
+        "en": "Malachi"
+      },
+      "long": {
+        "ar": "ملاخي",
+        "en": "The Book of Malachi"
+      }
+    },
+    "book-mat": {
+      "abbr": {
+        "en": "Mat"
+      },
+      "short": {
+        "ar": "متى",
+        "en": "Matthew"
+      },
+      "long": {
+        "ar": "متى",
+        "en": "The Gospel of Matthew"
+      }
+    },
+    "book-mic": {
+      "abbr": {
+        "en": "Mic"
+      },
+      "short": {
+        "ar": "ميخا",
+        "en": "Micah"
+      },
+      "long": {
+        "ar": "ميخا",
+        "en": "The Book of Micah"
+      }
+    },
+    "book-mrk": {
+      "abbr": {
+        "en": "Mrk"
+      },
+      "short": {
+        "ar": "مرقس",
+        "en": "Mark"
+      },
+      "long": {
+        "ar": "مرقس",
+        "en": "The Gospel of Mark"
+      }
+    },
+    "book-nam": {
+      "abbr": {
+        "en": "Nam"
+      },
+      "short": {
+        "ar": "ناحوم",
+        "en": "Nahum"
+      },
+      "long": {
+        "ar": "ناحوم",
+        "en": "The Book of Nahum"
+      }
+    },
+    "book-neh": {
+      "abbr": {
+        "en": "Neh"
+      },
+      "short": {
+        "ar": "نحميا",
+        "en": "Nehemiah"
+      },
+      "long": {
+        "ar": "نحميا",
+        "en": "The Book of Nehemiah"
+      }
+    },
+    "book-num": {
+      "abbr": {
+        "en": "Num"
+      },
+      "short": {
+        "ar": "العدد",
+        "en": "Numbers"
+      },
+      "long": {
+        "ar": "العدد",
+        "en": "The Book of Numbers"
+      }
+    },
+    "book-oba": {
+      "abbr": {
+        "en": "Oba"
+      },
+      "short": {
+        "ar": "عوبديا",
+        "en": "Obadiah"
+      },
+      "long": {
+        "ar": "عوبديا",
+        "en": "The Book of Obadiah"
+      }
+    },
+    "book-phm": {
+      "abbr": {
+        "en": "Phm"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى فليمون",
+        "en": "Philemon"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى فليمون",
+        "en": "The Letter of Paul to Philemon"
+      }
+    },
+    "book-php": {
+      "abbr": {
+        "en": "Php"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل فيلبي",
+        "en": "Philippians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل فيلبي",
+        "en": "The Letter of Paul to the Philippians"
+      }
+    },
+    "book-pro": {
+      "abbr": {
+        "en": "Pro"
+      },
+      "short": {
+        "ar": "الأمثال",
+        "en": "Proverbs"
+      },
+      "long": {
+        "ar": "الأمثال",
+        "en": "The Book of Proverbs"
+      }
+    },
+    "book-psa": {
+      "abbr": {
+        "en": "Psa"
+      },
+      "short": {
+        "ar": "المزامير",
+        "en": "Psalms"
+      },
+      "long": {
+        "ar": "المزامير",
+        "en": "The Book of Psalms"
+      }
+    },
+    "book-rev": {
+      "abbr": {
+        "en": "Rev"
+      },
+      "short": {
+        "ar": "رؤيا يوحنا اللاهوتي",
+        "en": "Revelation"
+      },
+      "long": {
+        "ar": "رؤيا يوحنا اللاهوتي",
+        "en": "The Book of Revelation"
+      }
+    },
+    "book-rom": {
+      "abbr": {
+        "en": "Rom"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل رومية",
+        "en": "Romans"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل رومية",
+        "en": "The Letter of Paul to the Romans"
+      }
+    },
+    "book-rut": {
+      "abbr": {
+        "en": "Rut"
+      },
+      "short": {
+        "ar": "راعوث",
+        "en": "Ruth"
+      },
+      "long": {
+        "ar": "راعوث",
+        "en": "The Book of Ruth"
+      }
+    },
+    "book-sng": {
+      "abbr": {
+        "en": "Sng"
+      },
+      "short": {
+        "ar": "نشيد الأنشاد",
+        "en": "Song of Songs"
+      },
+      "long": {
+        "ar": "نشيد الأنشاد",
+        "en": "The Song of Songs"
+      }
+    },
+    "book-tit": {
+      "abbr": {
+        "en": "Tit"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى تيطس",
+        "en": "Titus"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى تيطس",
+        "en": "The Letter of Paul to Titus"
+      }
+    },
+    "book-zec": {
+      "abbr": {
+        "en": "Zec"
+      },
+      "short": {
+        "ar": "زكريا",
+        "en": "Zechariah"
+      },
+      "long": {
+        "ar": "زكريا",
+        "en": "The Book of Zechariah"
+      }
+    },
+    "book-zep": {
+      "abbr": {
+        "en": "Zep"
+      },
+      "short": {
+        "ar": "صفنيا",
+        "en": "Zephaniah"
+      },
+      "long": {
+        "ar": "صفنيا",
+        "en": "The Book of Zephaniah"
+      }
+    }
+  },
+  "ingredients": {
+    "ingredients/1CH.tsv": {
+      "checksum": {
+        "md5": "b61b204fb71095a7925fd9e7dabdc954"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 315930,
+      "scope": {
+        "1CH": []
+      }
+    },
+    "ingredients/1CO.tsv": {
+      "checksum": {
+        "md5": "87d715fc7dee2d11fe9d4e4d2973b74b"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1341786,
+      "scope": {
+        "1CO": []
+      }
+    },
+    "ingredients/1JN.tsv": {
+      "checksum": {
+        "md5": "eec002ef16c585a5b3c63f4893a14ce3"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 253248,
+      "scope": {
+        "1JN": []
+      }
+    },
+    "ingredients/1KI.tsv": {
+      "checksum": {
+        "md5": "5af3e87e6f0bc7fcc67bc2ab85949ad5"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 434090,
+      "scope": {
+        "1KI": []
+      }
+    },
+    "ingredients/1PE.tsv": {
+      "checksum": {
+        "md5": "6e421b52bb4994636f8fb74037abc882"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 244182,
+      "scope": {
+        "1PE": []
+      }
+    },
+    "ingredients/1SA.tsv": {
+      "checksum": {
+        "md5": "32d8b3cfd4f84a55393099240a3a3972"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 308510,
+      "scope": {
+        "1SA": []
+      }
+    },
+    "ingredients/1TH.tsv": {
+      "checksum": {
+        "md5": "1679d5bfdba8aae1edafc629b8900141"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 324808,
+      "scope": {
+        "1TH": []
+      }
+    },
+    "ingredients/1TI.tsv": {
+      "checksum": {
+        "md5": "25becdfd8d4d34845b83ed132bba894d"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 388416,
+      "scope": {
+        "1TI": []
+      }
+    },
+    "ingredients/2CH.tsv": {
+      "checksum": {
+        "md5": "54c01ff7bb993658213fd099c6b37cd8"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 408521,
+      "scope": {
+        "2CH": []
+      }
+    },
+    "ingredients/2CO.tsv": {
+      "checksum": {
+        "md5": "1559acb83e1e3032cf674d6f7460defe"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 724468,
+      "scope": {
+        "2CO": []
+      }
+    },
+    "ingredients/2JN.tsv": {
+      "checksum": {
+        "md5": "d36fe9bdda687c600c6d64804e90bd40"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 39815,
+      "scope": {
+        "2JN": []
+      }
+    },
+    "ingredients/2KI.tsv": {
+      "checksum": {
+        "md5": "a3dabc0fc854216f638012255a87f22a"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 314364,
+      "scope": {
+        "2KI": []
+      }
+    },
+    "ingredients/2PE.tsv": {
+      "checksum": {
+        "md5": "38349c2eaa84c61bda011561c6ea367d"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 215255,
+      "scope": {
+        "2PE": []
+      }
+    },
+    "ingredients/2SA.tsv": {
+      "checksum": {
+        "md5": "5341028b673ab5e82abb449b25408dd1"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 249856,
+      "scope": {
+        "2SA": []
+      }
+    },
+    "ingredients/2TH.tsv": {
+      "checksum": {
+        "md5": "edcbc6ea1fe8f277a8459f76f8118c11"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 101813,
+      "scope": {
+        "2TH": []
+      }
+    },
+    "ingredients/2TI.tsv": {
+      "checksum": {
+        "md5": "347be77332b0ad62f10df50d1e5a4b48"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 195238,
+      "scope": {
+        "2TI": []
+      }
+    },
+    "ingredients/3JN.tsv": {
+      "checksum": {
+        "md5": "a18800e4e4e9afc9434a907fa75d1cc0"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 23873,
+      "scope": {
+        "3JN": []
+      }
+    },
+    "ingredients/ACT.tsv": {
+      "checksum": {
+        "md5": "a313a6ae201759a2d4bf952797e16a55"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1260360,
+      "scope": {
+        "ACT": []
+      }
+    },
+    "ingredients/AMO.tsv": {
+      "checksum": {
+        "md5": "5059853b5a558cd1e3dba0c281f7ae79"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 96932,
+      "scope": {
+        "AMO": []
+      }
+    },
+    "ingredients/COL.tsv": {
+      "checksum": {
+        "md5": "883b1843396e3a794a9c750f79e57362"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 275465,
+      "scope": {
+        "COL": []
+      }
+    },
+    "ingredients/DAN.tsv": {
+      "checksum": {
+        "md5": "50a553f0f4d0f86a6b7a122a53626d7b"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 202862,
+      "scope": {
+        "DAN": []
+      }
+    },
+    "ingredients/DEU.tsv": {
+      "checksum": {
+        "md5": "19b1538b7b3520ec1449d89f630e5d6b"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1012270,
+      "scope": {
+        "DEU": []
+      }
+    },
+    "ingredients/ECC.tsv": {
+      "checksum": {
+        "md5": "612205779e6a7f5566ec85eaa8d0eda3"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 134762,
+      "scope": {
+        "ECC": []
+      }
+    },
+    "ingredients/EPH.tsv": {
+      "checksum": {
+        "md5": "1040c7f5c091de2bf576055cbac18694"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 136060,
+      "scope": {
+        "EPH": []
+      }
+    },
+    "ingredients/EST.tsv": {
+      "checksum": {
+        "md5": "7478b85b19c00bd96a34b166c2391be8"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 334418,
+      "scope": {
+        "EST": []
+      }
+    },
+    "ingredients/EXO.tsv": {
+      "checksum": {
+        "md5": "36be9fb93f3339efcab320d5b8ebff04"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 805498,
+      "scope": {
+        "EXO": []
+      }
+    },
+    "ingredients/EZK.tsv": {
+      "checksum": {
+        "md5": "b62a60427f65c0366a78e4e91d32124c"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 663436,
+      "scope": {
+        "EZK": []
+      }
+    },
+    "ingredients/EZR.tsv": {
+      "checksum": {
+        "md5": "b4adcb9953955d9b236440daa8a99496"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 517316,
+      "scope": {
+        "EZR": []
+      }
+    },
+    "ingredients/GAL.tsv": {
+      "checksum": {
+        "md5": "f03282d643833338b03b192b3bc6d3f3"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 330098,
+      "scope": {
+        "GAL": []
+      }
+    },
+    "ingredients/GEN.tsv": {
+      "checksum": {
+        "md5": "c1582104d2354577508d4679d62c2d42"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1619830,
+      "scope": {
+        "GEN": []
+      }
+    },
+    "ingredients/HAB.tsv": {
+      "checksum": {
+        "md5": "3147a08850a7df9588aed04c956f1b33"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 44344,
+      "scope": {
+        "HAB": []
+      }
+    },
+    "ingredients/HAG.tsv": {
+      "checksum": {
+        "md5": "630aeefcb0b07679aa3f449a0cefd89c"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 79584,
+      "scope": {
+        "HAG": []
+      }
+    },
+    "ingredients/HEB.tsv": {
+      "checksum": {
+        "md5": "a35ed36677537d070247a2d7843f0ae9"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 924319,
+      "scope": {
+        "HEB": []
+      }
+    },
+    "ingredients/HOS.tsv": {
+      "checksum": {
+        "md5": "e8a856d5d72af651178a923ace8e84c8"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 104016,
+      "scope": {
+        "HOS": []
+      }
+    },
+    "ingredients/ISA.tsv": {
+      "checksum": {
+        "md5": "2b02841e613395e96e3967b711fafb26"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 835288,
+      "scope": {
+        "ISA": []
+      }
+    },
+    "ingredients/JAS.tsv": {
+      "checksum": {
+        "md5": "db7695bfddef1cf3f7130f2ebafc96da"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 290634,
+      "scope": {
+        "JAS": []
+      }
+    },
+    "ingredients/JDG.tsv": {
+      "checksum": {
+        "md5": "6802c3f535267d5bf5b14a781c4cc3bd"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 251956,
+      "scope": {
+        "JDG": []
+      }
+    },
+    "ingredients/JER.tsv": {
+      "checksum": {
+        "md5": "974836a7e6083a5e31ba8fd0426202be"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 751838,
+      "scope": {
+        "JER": []
+      }
+    },
+    "ingredients/JHN.tsv": {
+      "checksum": {
+        "md5": "ddce2307feabee06563d922c032a1430"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 916900,
+      "scope": {
+        "JHN": []
+      }
+    },
+    "ingredients/JOB.tsv": {
+      "checksum": {
+        "md5": "27f6a4a67d72170d0ba421328f6b3839"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1460547,
+      "scope": {
+        "JOB": []
+      }
+    },
+    "ingredients/JOL.tsv": {
+      "checksum": {
+        "md5": "ec314528850985d2bd5ab398be3df645"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 41089,
+      "scope": {
+        "JOL": []
+      }
+    },
+    "ingredients/JON.tsv": {
+      "checksum": {
+        "md5": "8107ef9e46402688b9ec59bd7573527c"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 96308,
+      "scope": {
+        "JON": []
+      }
+    },
+    "ingredients/JOS.tsv": {
+      "checksum": {
+        "md5": "aefc8e2a386117fc7c6ceaa862a80077"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 190753,
+      "scope": {
+        "JOS": []
+      }
+    },
+    "ingredients/JUD.tsv": {
+      "checksum": {
+        "md5": "5cb5b62842f9d1f3a0a54c47a8b5335d"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 76762,
+      "scope": {
+        "JUD": []
+      }
+    },
+    "ingredients/LAM.tsv": {
+      "checksum": {
+        "md5": "d9ecc797d4c6b31150b3de4248c922ea"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 111528,
+      "scope": {
+        "LAM": []
+      }
+    },
+    "ingredients/LEV.tsv": {
+      "checksum": {
+        "md5": "377e75cd87c4242b5313c9f5945bbc45"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 865909,
+      "scope": {
+        "LEV": []
+      }
+    },
+    "ingredients/LICENSE.md": {
+      "checksum": {
+        "md5": "3c2f848e6aaf41409b90e2b9198550da"
+      },
+      "mimeType": "text/markdown",
+      "size": 1309
+    },
+    "ingredients/LUK.tsv": {
+      "checksum": {
+        "md5": "a180a30a3dcd0b51ea0d187fd6f4265f"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1441249,
+      "scope": {
+        "LUK": []
+      }
+    },
+    "ingredients/MAL.tsv": {
+      "checksum": {
+        "md5": "a0fe79d134b8e144029cc33210eda7f7"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 51277,
+      "scope": {
+        "MAL": []
+      }
+    },
+    "ingredients/MAT.tsv": {
+      "checksum": {
+        "md5": "0bfd9f8321a8aa6fdd60b7c02c557def"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 2201350,
+      "scope": {
+        "MAT": []
+      }
+    },
+    "ingredients/MIC.tsv": {
+      "checksum": {
+        "md5": "dbcd3f897074a9b60e3b707b920555f5"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 70489,
+      "scope": {
+        "MIC": []
+      }
+    },
+    "ingredients/MRK.tsv": {
+      "checksum": {
+        "md5": "e6c1fcafb43a1a128219a18c34111524"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1279061,
+      "scope": {
+        "MRK": []
+      }
+    },
+    "ingredients/NAM.tsv": {
+      "checksum": {
+        "md5": "13e869db9932e63d0c8994fb3820c3b7"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 40513,
+      "scope": {
+        "NAM": []
+      }
+    },
+    "ingredients/NEH.tsv": {
+      "checksum": {
+        "md5": "e48ed046bb49eede1032588d5cb08ad4"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 641816,
+      "scope": {
+        "NEH": []
+      }
+    },
+    "ingredients/NUM.tsv": {
+      "checksum": {
+        "md5": "a3a5e9a56e497638776289ae52235a78"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 535226,
+      "scope": {
+        "NUM": []
+      }
+    },
+    "ingredients/OBA.tsv": {
+      "checksum": {
+        "md5": "8241b00c48a5325eecd8d5589ad570ce"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 55342,
+      "scope": {
+        "OBA": []
+      }
+    },
+    "ingredients/PHM.tsv": {
+      "checksum": {
+        "md5": "e0e7d9930d2b0ee60c41850b75d5d53b"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 36571,
+      "scope": {
+        "PHM": []
+      }
+    },
+    "ingredients/PHP.tsv": {
+      "checksum": {
+        "md5": "ee3491368fd9029e870b1c1b6860c65f"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 176559,
+      "scope": {
+        "PHP": []
+      }
+    },
+    "ingredients/PRO.tsv": {
+      "checksum": {
+        "md5": "1133cd5a3ff054f9668d8b93ba294cf2"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1372856,
+      "scope": {
+        "PRO": []
+      }
+    },
+    "ingredients/PSA.tsv": {
+      "checksum": {
+        "md5": "36952503a2624a45a1b03f266fe71047"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 1327385,
+      "scope": {
+        "PSA": []
+      }
+    },
+    "ingredients/REV.tsv": {
+      "checksum": {
+        "md5": "bd9dc652fd65c0d005fcfe0df5730211"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 687583,
+      "scope": {
+        "REV": []
+      }
+    },
+    "ingredients/ROM.tsv": {
+      "checksum": {
+        "md5": "f2291164f5be60416edfca7509a93a3b"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 994054,
+      "scope": {
+        "ROM": []
+      }
+    },
+    "ingredients/RUT.tsv": {
+      "checksum": {
+        "md5": "c8ec8c1b70daa424103e91a93eda935b"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 116093,
+      "scope": {
+        "RUT": []
+      }
+    },
+    "ingredients/SNG.tsv": {
+      "checksum": {
+        "md5": "63579a2f2be8383325c193b33f889bbd"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 274241,
+      "scope": {
+        "SNG": []
+      }
+    },
+    "ingredients/TIT.tsv": {
+      "checksum": {
+        "md5": "6dcb39d102c4b71db60e194f87803816"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 72004,
+      "scope": {
+        "TIT": []
+      }
+    },
+    "ingredients/ZEC.tsv": {
+      "checksum": {
+        "md5": "56634378ea2a3e7693901b8790f0ad28"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 119909,
+      "scope": {
+        "ZEC": []
+      }
+    },
+    "ingredients/ZEP.tsv": {
+      "checksum": {
+        "md5": "2c630616bca6d2c1ab6a2803658e3e02"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 145423,
+      "scope": {
+        "ZEP": []
+      }
+    }
+  },
+  "copyright": {
+    "shortStatements": [
+      {
+        "statement": "© BSOJ 2024, CC BY-SA 4.0",
+        "mimetype": "text/plain",
+        "lang": "en"
+      }
+    ]
+  }
+}

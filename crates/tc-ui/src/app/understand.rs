@@ -4,15 +4,19 @@
 
 use std::collections::BTreeMap;
 
-use tc_api::editor::{CommentView, FrameRow, PaneChapter, PaneVerse, RowSource};
+use tc_api::editor::{
+    CommentView, FrameRow, PaneChapter, PaneText, PaneVerse, RowSource, SourcePane,
+};
 use tc_api::helps::{LitVerse, PaneFocus, Slot, WordCard};
 use tc_api::jobs::{OpenPhase, Phase, Progress};
 use tc_api::model::{ArticleBlock, ArticleSpan, js_len, take_spans};
+use tc_api::shown::Direction;
 use tc_api::token::ShownToken;
 use tc_core::BookId;
 use tc_core::js::is_space as js_space;
 
 use crate::i18n::{Key, book_name, keys, t, t_dyn};
+use crate::tokens::Script;
 
 // ---------------------------------------------------------------------------------------
 // The open overlay (S14)
@@ -343,9 +347,17 @@ fn verse_keys(pane: &PaneChapter) -> Vec<String> {
 }
 
 /// tC4's `understandUnits` for a project in the source's numbering: one unit per section in
-/// Section view (the whole chapter when the source marks no section), one per verse in Verse
+/// Section view (falling back to the translation's own sections, then the pinned English ULT's,
+/// else the whole chapter when none marks more than one start; #1050), one per verse in Verse
 /// view. No pane, or a pane with no chapter: no unit.
-pub fn units(mode: UnitMode, book: BookId, chapter: u16, pane: Option<&PaneChapter>) -> Vec<Unit> {
+pub fn units(
+    mode: UnitMode,
+    book: BookId,
+    chapter: u16,
+    pane: Option<&PaneChapter>,
+    translation_sections: &[u16],
+    fallback_sections: &[u16],
+) -> Vec<Unit> {
     let Some(pane) = pane else {
         return Vec::new();
     };
@@ -362,32 +374,37 @@ pub fn units(mode: UnitMode, book: BookId, chapter: u16, pane: Option<&PaneChapt
                 notice: None,
             })
             .collect(),
-        UnitMode::Section if pane.sections.is_empty() => keys
-            .first()
-            .map(|head| Unit {
-                key: "whole".to_owned(),
-                head: head.clone(),
-                label: format!("{} {chapter}", book_name(book)),
-                verses: keys.clone(),
-                number: None,
-                notice: None,
-            })
-            .into_iter()
-            .collect(),
         UnitMode::Section => {
-            let starts = &pane.sections;
-            starts
-                .iter()
-                .enumerate()
-                .filter_map(|(i, from)| {
-                    let from = u32::from(*from);
-                    let to = starts.get(i + 1).map_or(u32::MAX, |n| u32::from(*n) - 1);
-                    let within: Vec<String> = keys
-                        .iter()
-                        .filter(|k| leading_num(k).is_some_and(|n| n >= from && n <= to))
-                        .cloned()
-                        .collect();
+            let starts = crate::app::translate::section_starts(
+                Some(pane),
+                translation_sections,
+                fallback_sections,
+            );
+            if starts.is_empty() {
+                return keys
+                    .first()
+                    .map(|head| {
+                        let (key, label) = match pane.sections.first() {
+                            Some(first) => (format!("s{first}"), ref_label(book, chapter, &keys)),
+                            None => ("whole".to_owned(), format!("{} {chapter}", book_name(book))),
+                        };
+                        Unit {
+                            key,
+                            head: head.clone(),
+                            label,
+                            verses: keys.clone(),
+                            number: None,
+                            notice: None,
+                        }
+                    })
+                    .into_iter()
+                    .collect();
+            }
+            crate::app::translate::section_ranges(starts, &keys)
+                .into_iter()
+                .filter_map(|within| {
                     let head = within.first()?.clone();
+                    let from = leading_num(&head).unwrap_or(0);
                     Some(Unit {
                         key: format!("s{from}"),
                         head,
@@ -604,6 +621,60 @@ pub fn blocks_len(blocks: &[ArticleBlock]) -> usize {
     blocks.iter().map(|b| js_len(&b.text())).sum()
 }
 
+/// How a gateway Bible's text reads (#1137): the direction and language tag the server gives
+/// for the text that loaded, and the design system's face for the script it is written in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextLook {
+    pub dir: Direction,
+    pub lang: Option<String>,
+    pub script: Script,
+}
+
+impl Default for TextLook {
+    fn default() -> Self {
+        Self {
+            dir: Direction::Ltr,
+            lang: None,
+            script: Script::Latin,
+        }
+    }
+}
+
+impl TextLook {
+    /// The look of a text of `dir` and `lang` whose words include `sample`.
+    pub fn of(dir: Direction, lang: Option<&str>, sample: &str) -> Self {
+        Self {
+            dir,
+            lang: lang.map(str::to_owned),
+            script: Script::of_text(sample),
+        }
+    }
+
+    /// The look of a pane's text, judged by its chapter's first verse that has words.
+    pub fn of_pane(pane: &SourcePane) -> Self {
+        let sample = match &pane.text {
+            PaneText::Ready(chapter) => chapter
+                .verses
+                .iter()
+                .map(|v| v.text.as_str())
+                .find(|t| t.chars().any(char::is_alphabetic))
+                .unwrap_or_default(),
+            _ => "",
+        };
+        Self::of(pane.dir, pane.lang.as_deref(), sample)
+    }
+
+    /// The `dir` attribute and `direction` value.
+    pub fn dir_attr(&self) -> &'static str {
+        crate::app::print::dir_attr(self.dir)
+    }
+
+    /// The face, and for a face not drawn for Latin its size adjustment.
+    pub fn face(&self) -> crate::css::Css {
+        self.script.face()
+    }
+}
+
 /// A source Bible's name on a tab, a chip or a card: the abbreviation in its metadata (`TPL`),
 /// else what the app showed before, the pane's catalog name (`ULT`) or its id uppercased
 /// (`GLT`), #1045.
@@ -753,5 +824,64 @@ mod shown_tab_tests {
         );
         assert_eq!(shown_source_tab(&fallback, "glt").as_deref(), Some("ult"));
         assert_eq!(shown_source_tab(&russian, "ult").as_deref(), Some("glt"));
+    }
+}
+
+#[cfg(test)]
+mod text_look_tests {
+    use tc_api::editor::{PaneChapter, PaneText, PaneVerse, SourcePane};
+    use tc_api::ids::RefPart;
+    use tc_api::shown::Direction;
+
+    use super::TextLook;
+    use crate::tokens::Script;
+
+    fn pane(dir: Direction, lang: Option<&str>, verses: &[&str]) -> SourcePane {
+        SourcePane {
+            id: "glt".into(),
+            abbreviation: None,
+            title: None,
+            version: None,
+            dir,
+            lang: lang.map(str::to_owned),
+            text: PaneText::Ready(PaneChapter {
+                sections: vec![1],
+                verses: verses
+                    .iter()
+                    .enumerate()
+                    .map(|(i, text)| PaneVerse {
+                        key: RefPart::parse(&(i + 1).to_string()).unwrap(),
+                        text: (*text).to_owned(),
+                        tokens: vec![(*text).to_owned()],
+                        lead: None,
+                        before: None,
+                    })
+                    .collect(),
+            }),
+        }
+    }
+
+    /// #1137: an Arabic Bible pane reads right to left, under its own `lang`, in the design
+    /// system's Arabic face, judged by its first verse with words (an empty verse does not
+    /// decide); an English one keeps Charis.
+    #[test]
+    fn a_pane_reads_in_its_direction_language_and_face() {
+        let arabic = TextLook::of_pane(&pane(Direction::Rtl, Some("ar"), &["", "بولس، عبد الله"]));
+        assert_eq!(arabic.dir_attr(), "rtl");
+        assert_eq!(arabic.lang.as_deref(), Some("ar"));
+        assert_eq!(arabic.script, Script::Arabic);
+        let face = arabic.face().to_style();
+        assert!(face.contains("var(--font-arabic)"), "{face}");
+        assert!(face.contains("font-size-adjust"), "{face}");
+
+        let english = TextLook::of_pane(&pane(Direction::Ltr, Some("en"), &["Paul, a servant"]));
+        assert_eq!(english.dir_attr(), "ltr");
+        assert!(english.face().to_style().contains("var(--font-scripture)"));
+
+        let not_ready = SourcePane {
+            text: PaneText::Missing,
+            ..pane(Direction::Rtl, None, &[])
+        };
+        assert_eq!(TextLook::of_pane(&not_ready).script, Script::Latin);
     }
 }

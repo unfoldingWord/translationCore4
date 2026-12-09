@@ -94,7 +94,7 @@ pub struct RedirectRule {
 }
 
 impl RedirectRule {
-    fn allows(&self, url: &Url) -> bool {
+    pub(crate) fn allows(&self, url: &Url) -> bool {
         let named = self.origins.iter().any(|o| o.origin() == url.origin())
             || (url.scheme() == "https"
                 && url
@@ -185,6 +185,19 @@ impl HttpResponse {
     /// The whole body, refused as soon as it is known to exceed `limit` bytes.
     pub async fn body(self, limit: u64) -> Result<Vec<u8>, HttpError> {
         capped_body(self.response, &self.internet, limit).await
+    }
+
+    /// The size the answer announced (`Content-Length`), when it announced one.
+    pub(crate) fn content_length(&self) -> Option<u64> {
+        self.response.content_length()
+    }
+
+    /// The body's next chunk, `None` at its end, refused once the internet switch is off. A
+    /// streamed download reads its body this way, a chunk at a time, never whole.
+    pub(crate) async fn chunk(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+        let chunk = self.response.chunk().await?;
+        self.internet.check()?;
+        Ok(chunk.map(|bytes| bytes.to_vec()))
     }
 }
 

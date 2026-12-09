@@ -1,12 +1,13 @@
 //! One value of every refusal variant. `assert_every_variant` checks each list against the
 //! variants serde knows, so a new variant fails the tests until it has a sample here.
 
+use tc_api::app_update::ReleaseVersion;
 use tc_api::refusal::PinFailure;
 use tc_api::refusal::{
-    CreateRefusal, ExchangeRefusal, ExportRefusal, FeedbackRefusal, ImportRefusal, LockHolder,
-    NewerFormat, OpenDoor43Refusal, OpenRefusal, PrefsRefusal, Refusal, ResourceRefusal,
-    SettingsRefusal, ShareRefusal, SignInRefusal, SyncBlock, SyncFailure, SyncRefusal,
-    UploadRefusal,
+    AppUpdateRefusal, CreateRefusal, ExchangeRefusal, ExportRefusal, FeedbackRefusal,
+    ImportRefusal, LockHolder, NewerFormat, OpenDoor43Refusal, OpenRefusal, PrefsRefusal, Refusal,
+    ResourceRefusal, SettingsRefusal, ShareRefusal, SignInRefusal, SyncBlock, SyncFailure,
+    SyncRefusal, UploadRefusal,
 };
 
 fn s(text: &str) -> String {
@@ -296,6 +297,26 @@ pub fn upload() -> Vec<UploadRefusal> {
     }]
 }
 
+pub fn app_update() -> Vec<AppUpdateRefusal> {
+    let version = || ReleaseVersion::parse("4.2.0").expect("a version");
+    vec![
+        AppUpdateRefusal::Unreachable,
+        AppUpdateRefusal::RateLimited,
+        AppUpdateRefusal::Server,
+        AppUpdateRefusal::NoInstaller { version: version() },
+        AppUpdateRefusal::NoDigest { version: version() },
+        AppUpdateRefusal::NotOffered { version: version() },
+        AppUpdateRefusal::Mismatch,
+        AppUpdateRefusal::Interrupted,
+        AppUpdateRefusal::Disk {
+            reason: s(
+                "/home/ana/.local/share/translationCore4/updates: No space left on device (os error 28)",
+            ),
+        },
+        AppUpdateRefusal::VersionUnknown,
+    ]
+}
+
 /// Every refusal of every family.
 pub fn refusals() -> Vec<Refusal> {
     let mut all = Vec::new();
@@ -313,6 +334,7 @@ pub fn refusals() -> Vec<Refusal> {
     all.extend(feedback().into_iter().map(Refusal::Feedback));
     all.extend(prefs().into_iter().map(Refusal::Prefs));
     all.extend(upload().into_iter().map(Refusal::Upload));
+    all.extend(app_update().into_iter().map(Refusal::AppUpdate));
     all
 }
 

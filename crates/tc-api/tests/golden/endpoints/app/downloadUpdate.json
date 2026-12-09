@@ -1,0 +1,20 @@
+{
+  "path": "app/downloadUpdate",
+  "kind": "startJob",
+  "net": "appUpdate",
+  "request": {
+    "request": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+    "version": "4.2.0"
+  },
+  "reply": {
+    "type": "ok",
+    "value": 21
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "needsInternet",
+      "value": "appUpdate"
+    }
+  }
+}

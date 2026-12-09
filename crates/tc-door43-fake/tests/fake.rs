@@ -725,3 +725,122 @@ async fn a_hold_fault_waits_for_its_release() {
     fake.release_held();
     assert_eq!(held.await.unwrap(), 200);
 }
+
+mod github {
+    use super::*;
+    use std::time::Duration;
+    use tc_door43_fake::github::{
+        DigestSeed, GithubAssetSeed, GithubReleaseSeed, SizeSeed, asset_bytes,
+    };
+    use tc_door43_fake::{Fault, FaultRule};
+
+    fn no_redirects() -> reqwest::Client {
+        reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap()
+    }
+
+    fn release(tag: &str, assets: Vec<GithubAssetSeed>) -> GithubReleaseSeed {
+        GithubReleaseSeed {
+            tag: tag.to_owned(),
+            draft: false,
+            prerelease: false,
+            assets,
+        }
+    }
+
+    /// J31: GitHub's listing in its shapes, newest first, `per_page` honoured, and the digest
+    /// and size knobs.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_fake_lists_github_releases_in_githubs_shapes() {
+        let fake = FakeDoor43::start().await.unwrap();
+        assert_eq!(
+            get_json(&fake, "/github/repos/o/r/releases", None).await,
+            serde_json::json!([])
+        );
+        let mut none = GithubAssetSeed::new("b.zip", 10);
+        none.digest = DigestSeed::None;
+        let mut wrong = GithubAssetSeed::new("c.zip", 10);
+        wrong.digest = DigestSeed::Wrong;
+        wrong.size = SizeSeed::Wrong;
+        wrong.uploaded = false;
+        let facts = fake.set_github_releases(
+            "o",
+            "r",
+            vec![
+                release(
+                    "v2.0.0",
+                    vec![GithubAssetSeed::new("a.zip", 10), none, wrong],
+                ),
+                release("v1.0.0", Vec::new()),
+            ],
+        );
+        assert_eq!(facts.len(), 3);
+        assert_eq!(facts[0].size, 10);
+        let listing = get_json(&fake, "/github/repos/o/r/releases", None).await;
+        assert_eq!(listing[0]["tag_name"], "v2.0.0");
+        assert_eq!(listing[1]["tag_name"], "v1.0.0");
+        let assets = &listing[0]["assets"];
+        assert_eq!(assets[0]["digest"], format!("sha256:{}", facts[0].sha256));
+        assert_eq!(assets[0]["state"], "uploaded");
+        assert!(assets[1].get("digest").is_none());
+        assert_ne!(assets[2]["digest"], format!("sha256:{}", facts[2].sha256));
+        assert_eq!(assets[2]["size"], 11);
+        assert_eq!(assets[2]["state"], "starter");
+        let one = get_json(&fake, "/github/repos/o/r/releases?per_page=1", None).await;
+        assert_eq!(one.as_array().unwrap().len(), 1);
+    }
+
+    /// J31: a download redirects to the asset host on the same origin, which serves the
+    /// asset's bytes, paced or broken off as asked.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_fake_redirects_and_serves_github_assets() {
+        let fake = FakeDoor43::start().await.unwrap();
+        let mut paced = GithubAssetSeed::new("p.zip", 200_000);
+        paced.pace = Some(Duration::from_millis(1));
+        fake.set_github_releases(
+            "o",
+            "r",
+            vec![release(
+                "v1.0.0",
+                vec![GithubAssetSeed::new("a.zip", 1000), paced],
+            )],
+        );
+        let response = no_redirects()
+            .get(format!(
+                "{}/github/o/r/releases/download/v1.0.0/a.zip",
+                fake.url()
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status().as_u16(), 302);
+        assert_eq!(
+            response.headers()["location"],
+            "/github/_assets/o/r/v1.0.0/a.zip"
+        );
+        let (status, headers, body) =
+            get(&fake, "/github/o/r/releases/download/v1.0.0/a.zip", None).await;
+        assert_eq!(status, 200);
+        assert_eq!(headers["content-length"], "1000");
+        assert_eq!(body, asset_bytes("a.zip", 1000));
+        let (_, _, body) = get(&fake, "/github/_assets/o/r/v1.0.0/p.zip", None).await;
+        assert_eq!(body, asset_bytes("p.zip", 200_000));
+        let (status, _, _) = get(&fake, "/github/_assets/o/r/v1.0.0/missing.zip", None).await;
+        assert_eq!(status, 404);
+
+        fake.inject(FaultRule::once(
+            "GET",
+            "/github/_assets/",
+            Fault::BreakOff { after: 100 },
+        ));
+        let response = http()
+            .get(format!("{}/github/_assets/o/r/v1.0.0/a.zip", fake.url()))
+            .send()
+            .await
+            .unwrap();
+        assert!(response.bytes().await.is_err(), "the body breaks off");
+    }
+}

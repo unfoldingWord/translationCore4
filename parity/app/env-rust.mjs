@@ -69,6 +69,9 @@ export function scenarioArgs(scenario, dir, backend = 'store', editState) {
 /** A port nothing listens on: Door43 stays on this machine even if the internet switch were
  * turned on. A run that signs in passes a started tc-door43-fake instead (A8). */
 const DEAD_DOOR43 = 'http://127.0.0.1:9/';
+/** Where the app update (J31) asks GitHub: the fake's `/github` when there is a fake, else a port
+ * nothing listens on, so a journey can never reach github.com. */
+const githubOf = (door43) => (door43 ? new URL('github', door43.url).href : 'http://127.0.0.1:9/github');
 /** The fake Door43's seeded user, whom the journeys sign in as. */
 const DOOR43_USER = 'facilitator-zq';
 /** Who owns the repositories a real sync shares (E1a): the seeded user, as in tC4's captures;
@@ -138,6 +141,10 @@ export async function startDoor43Fake(bin) {
     /** Door43 gives the versions the sample pins from now on: an open from Door43 downloads the
      *  ones a computer lacks, and adds no project when one cannot be had (#1013). */
     giveSamplePins: () => control('POST', '/sample-pins', {}),
+    /** GitHub's releases of `owner/repo` for the app update (J31): `{ owner, repo, releases: [{
+     *  tag, draft, prerelease, assets: [{ name, bytes, digest?, size?, paceMs?, uploaded? }] }] }`.
+     *  Answers `{ assets: [{ tag, name, size, sha256 }] }`, the served bytes' real size and hash. */
+    githubReleases: (body) => control('POST', '/github-releases', body),
     /** `branch`'s commit, moved to `sha` first when it is given. */
     branch: async (owner, name, branch, sha = null) => (await control('POST', '/branch', { owner, name, branch, sha })).sha,
     async close() {
@@ -214,7 +221,7 @@ export async function startRustEnv({ scenario, tc4, ui, seed, editState, door43,
   // stdin stays open: a closed stdin makes tc4 quit.
   const child = spawn(path.resolve(tc4), [
     'serve', '--app-data', path.join(dir, 'appdata'), '--projects', path.join(dir, 'projects'), '--ui', path.resolve(ui),
-    '--door43', door43?.url ?? DEAD_DOOR43, '--test-hooks', ...(realSync ? ['--real-sync'] : []), ...(notices ? ['--notices', notices] : []), ...(scenario === 'store' ? [] : scenarioArgs(scenario, dir, backend, editState)),
+    '--door43', door43?.url ?? DEAD_DOOR43, '--test-hooks', '--test-github', githubOf(door43), ...(realSync ? ['--real-sync'] : []), ...(notices ? ['--notices', notices] : []), ...(scenario === 'store' ? [] : scenarioArgs(scenario, dir, backend, editState)),
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));

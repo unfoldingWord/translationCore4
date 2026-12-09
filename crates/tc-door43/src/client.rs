@@ -1,7 +1,5 @@
 use crate::catalog::{CatalogEntry, CatalogQuery, RawCatalogEntry, RawSearchResults};
-use crate::download::{
-    DownloadTo, DownloadWatch, DownloadedZip, STOP_CHECK_INTERVAL, Writing, disk,
-};
+use crate::download::{DownloadTo, DownloadWatch, DownloadedZip, Stop, Writing, disk};
 use crate::error::{AuthStatus, Door43Error, UnreachableCause, VerificationError};
 use crate::http::{
     Http, HttpError, HttpSpec, ProxyFinder, RedirectRule, capped_body, system_proxy_finder,
@@ -77,7 +75,7 @@ impl Default for Limits {
 /// The one HTTP client for Door43. Every call reads the internet switch before it sends
 /// anything and refuses with [`Door43Error::Offline`] while the switch is off; a download
 /// in progress stops at its next chunk when the switch goes off, or within
-/// [`STOP_CHECK_INTERVAL`] while it waits for one ([`crate::download`]).
+/// [`crate::download::STOP_CHECK_INTERVAL`] while it waits for one ([`crate::download`]).
 ///
 /// Secrets go only in the `Authorization` (and `X-GITEA-OTP`) header, marked sensitive.
 /// No URL carries one, and the log lines name only the method, path and status.
@@ -633,36 +631,20 @@ impl Door43Client {
     /// `Err` when the internet switch is off ([`Door43Error::Offline`]) or the watch has
     /// cancelled ([`Door43Error::Cancelled`]).
     fn check_stop(&self, route: &str, watch: &dyn DownloadWatch) -> Result<(), Door43Error> {
-        if self.internet.check().is_err() {
-            tracing::debug!(%route, "door43 download stopped: the internet is off");
-            return Err(Door43Error::Offline {
-                route: route.to_owned(),
-            });
-        }
-        if watch.cancelled() {
-            tracing::debug!(%route, "door43 download cancelled");
-            return Err(Door43Error::Cancelled {
-                route: route.to_owned(),
-            });
-        }
-        Ok(())
+        crate::download::check_stop(&self.internet, watch).map_err(|stop| stopped(route, stop))
     }
 
-    /// Waits for `future`, and every [`STOP_CHECK_INTERVAL`] meanwhile asks
-    /// [`Door43Client::check_stop`]; a stop drops the future, which ends its request.
+    /// Waits for `future`, and every [`crate::download::STOP_CHECK_INTERVAL`] meanwhile
+    /// asks [`Door43Client::check_stop`]; a stop drops the future, which ends its request.
     async fn unless_stopped<F: Future>(
         &self,
         route: &str,
         watch: &dyn DownloadWatch,
         future: F,
     ) -> Result<F::Output, Door43Error> {
-        let mut future = std::pin::pin!(future);
-        loop {
-            match tokio::time::timeout(STOP_CHECK_INTERVAL, future.as_mut()).await {
-                Ok(output) => return Ok(output),
-                Err(_) => self.check_stop(route, watch)?,
-            }
-        }
+        crate::download::unless_stopped(&self.internet, watch, future)
+            .await
+            .map_err(|stop| stopped(route, stop))
     }
 
     fn api(&self, segments: &[&str]) -> Url {
@@ -821,6 +803,21 @@ fn unexpected(route: &str, reason: impl Into<String>) -> Door43Error {
     Door43Error::UnexpectedResponse {
         route: route.to_owned(),
         reason: reason.into(),
+    }
+}
+
+/// The error of a download that stopped.
+fn stopped(route: &str, stop: Stop) -> Door43Error {
+    let route = route.to_owned();
+    match stop {
+        Stop::Offline => {
+            tracing::debug!(%route, "door43 download stopped: the internet is off");
+            Door43Error::Offline { route }
+        }
+        Stop::Cancelled => {
+            tracing::debug!(%route, "door43 download cancelled");
+            Door43Error::Cancelled { route }
+        }
     }
 }
 

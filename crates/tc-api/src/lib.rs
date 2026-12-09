@@ -26,6 +26,7 @@ mod arb;
 pub mod account;
 pub mod align;
 pub mod app;
+pub mod app_update;
 pub mod buffer;
 pub mod check;
 pub mod conflicts;
@@ -88,6 +89,12 @@ macro_rules! endpoint_table {
             query "app/hello": $crate::app::Hello => $crate::app::HelloView;
             command "app/quit": $crate::app::Quit => ();
             command "app/clientError": $crate::app::ClientError => ();
+            query "app/updateStatus": $crate::app_update::UpdateStatusQuery
+                => $crate::app_update::AppUpdateStatus;
+            query [AppUpdate] "app/checkUpdate": $crate::app_update::CheckUpdate
+                => $crate::app_update::AppUpdateView;
+            job [AppUpdate] "app/downloadUpdate": $crate::app_update::DownloadUpdate
+                => $crate::ids::JobId;
 
             command "prefs/setLocale": $crate::prefs::SetLocale => ();
             command "prefs/setDraftUnit": $crate::prefs::SetDraftUnit => ();

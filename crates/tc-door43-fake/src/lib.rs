@@ -55,6 +55,7 @@
 
 mod api;
 mod git;
+pub mod github;
 mod json;
 pub mod proxy;
 pub mod seeded;
@@ -363,6 +364,8 @@ pub(crate) struct State {
     pub collaborators: Vec<(String, String)>,
     pub pinned_exports: Vec<PinnedExport>,
     pub pinned_commits: Vec<PinnedCommit>,
+    /// GitHub's releases, by repository ([`github`]).
+    pub github: Vec<github::GithubRepo>,
 }
 
 /// Door43's burrito export of `owner/name` at `tag`, as a project pinned it: the export
@@ -415,6 +418,7 @@ impl State {
             collaborators: Vec::new(),
             pinned_exports: Vec::new(),
             pinned_commits: Vec::new(),
+            github: Vec::new(),
         }
     }
 

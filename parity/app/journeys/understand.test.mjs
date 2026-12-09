@@ -4,6 +4,7 @@
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app node --test parity/app/journeys/understand.test.mjs
 import assert from 'node:assert/strict';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { newRequestId } from '../env-rust.mjs';
 import { browserTest, recordRequests, sleep, until, withApp } from './kit.mjs';
 
@@ -322,27 +323,47 @@ browserTest('simplified_tab_verse_numbers_are_superscript', async () => {
   }, { scenario: 'en-pins' });
 });
 
-// tC4 #650: helps in a right-to-left gateway read right to left in an English interface. The
-// sample's helps are English, so the reply is the server's for a project whose helps rung is
-// an Arabic gateway (`rung_dir`).
-browserTest('arabic_helps_panes_are_rtl_in_an_english_interface', async () => {
+// tC4 #650's right-to-left helps under an English interface are proved on BSOJ's real package
+// (#1145): `arabic-gateway-package.test.mjs`, `arabic_helps_from_package_to_screen`.
+
+// #1137: a gateway Bible that reads right to left reads so in Understand's passage and in
+// Translate's source column, under its own language and in the Arabic face, in an English
+// interface. The sample's Bible is English, so the reply is the server's for a pane whose text
+// is Arabic: its direction and language, and its first verse's words.
+browserTest('an_arabic_bible_pane_reads_right_to_left_in_understand_and_translate', async () => {
   await withApp(async ({ page }) => {
-    await page.route('**/api/v1/helps/passage', async (route) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
       const reply = await (await route.fetch()).json();
-      for (const slot of ['notes', 'words', 'questions']) {
-        if (reply.value[slot].type === 'ready') reply.value[slot].value.dir = 'rtl';
+      for (const pane of reply.value.panes) {
+        Object.assign(pane, { dir: 'rtl', lang: 'ar' });
+        const first = pane.text?.value?.verses?.[0];
+        if (first) Object.assign(first, { text: 'بولس عبد الله', tokens: ['بولس', ' ', 'عبد', ' ', 'الله'] });
       }
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
     });
     await openTitus(page);
-    await page.getByTestId('helps-note').first().waitFor();
-    assert.equal(await page.getByTestId('helps-note').first().getAttribute('dir'), 'rtl');
+    const direction = (locator) => locator.evaluate((el) => getComputedStyle(el).direction);
+    const font = (locator) => locator.evaluate((el) => getComputedStyle(el).fontFamily);
+    const passage = page.getByTestId('understand-unit-s1').locator('p').first();
+    assert.equal(await direction(passage), 'rtl', 'Understand');
+    assert.equal(await passage.getAttribute('lang'), 'ar', 'Understand: the language of its Bible');
+    assert.match(await font(passage), /Amiri/, 'Understand: the Arabic face');
+    await page.getByTestId('mode-switch').getByRole('tab', { name: 'Translate' }).click();
+    const source = page.getByTestId('draft-source-text').first();
+    await source.waitFor();
+    assert.equal(await direction(source), 'rtl', 'Translate');
+    assert.equal(await source.getAttribute('lang'), 'ar', 'Translate: the language of its Bible');
+    assert.match(await font(source), /Amiri/, 'Translate: the Arabic face');
+    assert.doesNotMatch(await font(page.getByTestId('draft-target-text').first()), /Amiri/, 'the translation keeps its face');
+    assert.equal(await direction(page.getByTestId('draft-target-text').first()), 'ltr', 'the translation keeps its own');
     assert.equal(await page.evaluate(() => document.documentElement.dir || 'ltr'), 'ltr', 'the interface stays English');
   }, { scenario: 'en-pins' });
 });
 
 // tC4 #836: an English question under an Arabic set keeps its own direction; the pane's
-// direction lays the cards out, each text reads as it is written.
+// direction lays the cards out, each text reads as it is written. The reply stays faked
+// (#1145): the fixtures hold no package with English questions under an Arabic set (BSOJ's
+// own English Titus questions were left out by owner decision, 2026-12-08).
 browserTest('an_english_question_under_an_arabic_set_reads_left_to_right', async () => {
   await withApp(async ({ page }) => {
     await page.route('**/api/v1/helps/passage', async (route) => {
@@ -366,6 +387,8 @@ browserTest('an_english_question_under_an_arabic_set_reads_left_to_right', async
 
 // tC4 #836: a note or word title reads by its own first strong character under a
 // right-to-left set, while the card keeps the set's direction.
+// The reply stays faked (#1145): BSOJ's real package titles its cards with Arabic gateway words,
+// so no real package here puts an English title and an Arabic one under a right-to-left set.
 browserTest('note_and_word_titles_under_an_arabic_set_read_in_their_own_direction', async () => {
   await withApp(async ({ page }) => {
     await page.route('**/api/v1/helps/passage', async (route) => {
@@ -387,7 +410,38 @@ browserTest('note_and_word_titles_under_an_arabic_set_read_in_their_own_directio
     assert.equal(await directionOf(title(arabic)), 'rtl', 'the Arabic note title reads right to left');
     await page.getByRole('tab', { name: 'Words', exact: true }).click();
     const word = page.getByTestId('helps-word').first();
-    assert.equal(await word.getAttribute('dir'), 'rtl', 'the word card is laid out in the set\'s direction');
     assert.equal(await directionOf(title(word)), 'ltr', 'the English word title reads left to right');
+    assert.equal(await word.getAttribute('dir'), 'rtl', 'the word card is laid out in the set\'s direction');
   }, { scenario: 'en-pins' });
+});
+
+// #1050: when the gateway Bible marks no \ts\* in the open chapter and the translation marks
+// none either, Understand's Section view falls back to the pinned English ULT's section starts,
+// and clicking a fallback unit focuses it and filters/lights Helps for that range.
+// The fallback is the pinned (bundled) English ULT, which an installed app holds; the
+// scenario's en_ult v91 pane is another commit and is not used (INV-FALLBACK-SECTIONS-LADDER).
+browserTest('understand_falls_back_to_english_sections_when_gateway_marks_none', async () => {
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      for (const pane of [...reply.value.panes, reply.value.original].filter(Boolean)) {
+        if (pane.text.type === 'ready') pane.text.value.sections = [1];
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await openTitus(page);
+    const ids = await page.locator('[data-testid^="understand-unit-"]').evaluateAll((els) => els.map((el) => el.dataset.testid));
+    assert.deepEqual(ids, [
+      'understand-unit-s1',
+      'understand-unit-s4',
+      'understand-unit-s6',
+      'understand-unit-s8',
+      'understand-unit-s10',
+      'understand-unit-s12',
+      'understand-unit-s15',
+    ]);
+    await page.getByTestId('understand-unit-s4').click();
+    await until('words lit in fallback Titus 1:4-5', async () => (await page.getByTestId('understand-unit-s4').getByTestId('source-hl').count()) > 0);
+    assert.equal(await page.getByTestId('understand-unit-s4').getAttribute('data-focused'), 'true');
+  }, { scenario: 'en-pins', editState: sideloadBundledHelps });
 });

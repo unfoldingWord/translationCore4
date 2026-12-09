@@ -18,7 +18,8 @@ use crate::app::web::{Actions, AppState, use_runtime};
 use crate::attrs::Attrs;
 use crate::css::Css;
 use crate::ds::{Button, ButtonVariant, Callout, CalloutTone, ProgressBar, Size, Tone};
-use crate::i18n::{Key, book_name, keys, t, t_dyn};
+use crate::i18n::{Key, book_name, keys, locale_of, shown_locale, t, t_dyn};
+use crate::quotation::quoted;
 
 const MONO: &str = "var(--font-mono)";
 
@@ -200,16 +201,29 @@ fn card_progress(
     };
     let next = match next {
         NextLine::None => None,
-        NextLine::AllResolved => Some(t(keys::check::ALL_RESOLVED, &[])),
+        NextLine::AllResolved => Some(t(keys::check::ALL_RESOLVED, &[]).into_any()),
         NextLine::Check {
             title,
             chapter,
             verse,
-        } => Some(t(
-            keys::check::NEXT,
-            &[("quote", &title), ("c", &chapter), ("v", &verse)],
-        )),
-        NextLine::Verse(at) => Some(t(keys::align::NEXT_VERSE, &[("ref", &at)])),
+        } => {
+            let message = t(keys::check::NEXT, &[("c", &chapter), ("v", &verse)]);
+            let parts = locale_of(shown_locale())
+                .marks
+                .split_message(&message, "{quote}");
+            Some(match parts {
+                Some((before, after)) => view! {
+                    {before.to_owned()}{quoted(&title).inline()}{after.to_owned()}
+                }
+                .into_any(),
+                None => t(
+                    keys::check::NEXT,
+                    &[("quote", &title), ("c", &chapter), ("v", &verse)],
+                )
+                .into_any(),
+            })
+        }
+        NextLine::Verse(at) => Some(t(keys::align::NEXT_VERSE, &[("ref", &at)]).into_any()),
     };
     let count_style = card_caption().merge(&crate::css! {
         "font-weight": "var(--fw-bold)",

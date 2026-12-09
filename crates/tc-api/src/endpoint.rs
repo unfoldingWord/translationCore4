@@ -63,10 +63,13 @@ pub enum NetKind {
     Feedback,
     Sync,
     Open,
+    /// The app update (J31): GitHub's list of translationCore's releases, and the download of
+    /// the installer the translator chose.
+    AppUpdate,
 }
 
 impl NetKind {
-    pub const ALL: [NetKind; 13] = [
+    pub const ALL: [NetKind; 14] = [
         Self::Share,
         Self::Upload,
         Self::SignIn,
@@ -80,6 +83,7 @@ impl NetKind {
         Self::Feedback,
         Self::Sync,
         Self::Open,
+        Self::AppUpdate,
     ];
 
     /// The catalog key of what the question says the step does.
@@ -98,6 +102,7 @@ impl NetKind {
             Self::Feedback => "net.ask.feedback",
             Self::Sync => "net.ask.sync",
             Self::Open => "net.ask.open",
+            Self::AppUpdate => "net.ask.appUpdate",
         }
     }
 }
@@ -238,6 +243,7 @@ unscoped!(
     crate::upload::DropUpload,
     crate::import::Versions,
     crate::import::Run,
+    crate::app_update::DownloadUpdate,
 );
 #[cfg(feature = "test-hooks")]
 unscoped!(

@@ -59,6 +59,18 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
             "/api/v1/repos/{owner}/{repo}/archive/{archive}",
             get(archive),
         )
+        .route(
+            "/github/repos/{owner}/{repo}/releases",
+            get(crate::github::list_releases),
+        )
+        .route(
+            "/github/{owner}/{repo}/releases/download/{tag}/{name}",
+            get(crate::github::download_redirect),
+        )
+        .route(
+            "/github/_assets/{owner}/{repo}/{tag}/{name}",
+            get(crate::github::asset),
+        )
         .route("/{owner}/{repo}/archive/{archive}", get(archive))
         .route("/{owner}/{repo}/sb/{*file}", get(sb_export))
         .route("/{owner}/{repo}/info/refs", get(smart_http_route))
@@ -1171,7 +1183,7 @@ async fn archive(
 }
 
 /// A download answer, its body sent as the faults among `faults` shape it.
-fn download(
+pub(crate) fn download(
     shared: &Arc<Shared>,
     bytes: Vec<u8>,
     content_type: &str,

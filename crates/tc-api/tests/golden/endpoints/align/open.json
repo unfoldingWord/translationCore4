@@ -31,7 +31,9 @@
         "origDir": "ltr",
         "original": "Παῦλος δοῦλος Θεοῦ",
         "gateway": {
-          "text": "Paul, a servant of God"
+          "text": "Paul, a servant of God",
+          "dir": "ltr",
+          "lang": "en"
         },
         "gatewayPane": "ult",
         "gatewayAbbreviation": "ULT",

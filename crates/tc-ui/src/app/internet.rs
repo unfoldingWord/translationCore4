@@ -58,6 +58,11 @@ pub enum Pending {
     Fix(u64),
     /// Import's "Look up on Door43" (F1, tC4 `importGoOnline`).
     ImportVersions,
+    /// "Check for a new version of translationCore" (J31): GitHub's list of releases, for the
+    /// check of this number, so its answer counts only while the dialog shows that check.
+    AppUpdateCheck(crate::app::app_update::CheckId),
+    /// The app update's "Download and install" (J31), of the version the dialog offered.
+    AppUpdateDownload(tc_api::app_update::ReleaseVersion),
 }
 
 impl Pending {
@@ -75,6 +80,7 @@ impl Pending {
             Self::OpenDoor43 => NetKind::Open,
             Self::Fix(_) => NetKind::Fix,
             Self::ImportVersions => NetKind::ImportVersions,
+            Self::AppUpdateCheck(_) | Self::AppUpdateDownload(_) => NetKind::AppUpdate,
             Self::Catalog
             | Self::Download
             | Self::Updates

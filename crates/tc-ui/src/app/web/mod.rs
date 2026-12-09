@@ -10,6 +10,7 @@
 pub mod align;
 mod api;
 pub mod app_ctx;
+mod app_update;
 pub(crate) mod bridge;
 pub mod check;
 mod create;
@@ -598,6 +599,8 @@ async fn boot(base: &str, busy: &Rc<api::Busy>, after: Option<CrashMarker>) -> R
         s,
     };
     ctx.actions.resume_receive_job();
+    // J31: the macOS app menu's "Check for Updates…" opens the dialog the account menu opens.
+    ctx.actions.listen_for_app_menu_updates();
 
     let root = root_element().ok_or("the page has no #root")?;
     let provided = SendWrapper::new(runtime);

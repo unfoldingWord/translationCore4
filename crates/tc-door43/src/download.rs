@@ -9,9 +9,12 @@
 //! The file is removed on every way out except success: an error, a cancel, the switch
 //! going off, a failed verification, and the dropping of the download's future (an aborted
 //! task). Only a crash leaves it behind, so the caller names a folder it clears at start
-//! (tc-resources uses its store's `.partial/`, which opening the store empties).
+//! (tc-resources uses its store's `.partial/`, which opening the store empties). A download
+//! checked against what it should be can be kept under a name of its own in that folder
+//! ([`KeptFile`]): the app update keeps an installer there until its next download empties it.
 
 use crate::error::Door43Error;
+use crate::internet::InternetSwitch;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -76,12 +79,50 @@ impl<'a> DownloadTo<'a> {
     }
 }
 
+/// Why a download stopped before it ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stop {
+    /// The internet switch is off.
+    Offline,
+    /// The watch asked to stop.
+    Cancelled,
+}
+
+/// `Err` when the internet switch is off or the watch has cancelled.
+pub(crate) fn check_stop(internet: &InternetSwitch, watch: &dyn DownloadWatch) -> Result<(), Stop> {
+    if internet.check().is_err() {
+        return Err(Stop::Offline);
+    }
+    if watch.cancelled() {
+        return Err(Stop::Cancelled);
+    }
+    Ok(())
+}
+
+/// Waits for `future`, and every [`STOP_CHECK_INTERVAL`] meanwhile asks [`check_stop`]; a
+/// stop drops the future, which ends its request.
+pub(crate) async fn unless_stopped<F: Future>(
+    internet: &InternetSwitch,
+    watch: &dyn DownloadWatch,
+    future: F,
+) -> Result<F::Output, Stop> {
+    let mut future = std::pin::pin!(future);
+    loop {
+        match tokio::time::timeout(STOP_CHECK_INTERVAL, future.as_mut()).await {
+            Ok(output) => return Ok(output),
+            Err(_) => check_stop(internet, watch)?,
+        }
+    }
+}
+
 /// A downloaded zip on disk, verified before the caller sees it. Dropping it removes the
 /// file.
 #[derive(Debug)]
 pub struct DownloadedZip {
     path: PathBuf,
     size: u64,
+    /// Cleared only once the file has been renamed to the name it is kept under.
+    remove_on_drop: bool,
 }
 
 impl DownloadedZip {
@@ -93,13 +134,74 @@ impl DownloadedZip {
     pub fn size(&self) -> u64 {
         self.size
     }
+
+    /// Renames the file to `file_name` in its own folder, replacing an older file of that
+    /// name, and stops removing it on drop. The file is not synced: the folder it is in is
+    /// emptied before the next download, so a crash loses nothing that is needed.
+    ///
+    /// `pub(crate)`: outside this crate the only way to keep a download is
+    /// [`crate::github::VerifiedAsset::keep_as`], so a download that was not checked against
+    /// its listing cannot be kept. `file_name` must be one path component; otherwise, or when
+    /// the rename fails, the download is removed and the error says why.
+    pub(crate) fn keep_as(mut self, route: &str, file_name: &str) -> Result<KeptFile, Door43Error> {
+        if !is_one_component(file_name) {
+            let refused = std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "the name to keep a download under is not one file name",
+            );
+            return Err(disk(route, &self.path, refused));
+        }
+        let Some(folder) = self.path.parent() else {
+            let refused = std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "the download is in no folder",
+            );
+            return Err(disk(route, &self.path, refused));
+        };
+        let target = folder.join(file_name);
+        // On Windows a scanner holding the fresh file refuses the rename; the download is then
+        // removed (as `self` drops) and the person can try again.
+        fs::rename(&self.path, &target).map_err(|e| disk(route, &target, e))?;
+        self.remove_on_drop = false;
+        Ok(KeptFile {
+            path: target,
+            size: self.size,
+        })
+    }
 }
 
 impl Drop for DownloadedZip {
     fn drop(&mut self) {
-        // A file that cannot be removed now (Windows refuses while a scanner holds it)
-        // stays in the caller's folder until the app clears it at start.
-        let _ = fs::remove_file(&self.path);
+        if self.remove_on_drop {
+            // A file that cannot be removed now (Windows refuses while a scanner holds it)
+            // stays in the caller's folder until the app clears it at start.
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// Whether `name` is one file name: not empty, no separator, no `..`, no drive or stream
+/// colon, no NUL.
+fn is_one_component(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', ':', '\0'])
+}
+
+/// A downloaded file kept under its own name, in the folder it was downloaded to. It is not
+/// removed on drop; the caller empties that folder (the app update, before its next download).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptFile {
+    path: PathBuf,
+    size: u64,
+}
+
+impl KeptFile {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Its size in bytes.
+    pub fn size(&self) -> u64 {
+        self.size
     }
 }
 
@@ -115,10 +217,20 @@ pub(crate) struct Writing {
 impl Writing {
     /// A new, empty file in `folder`, never one that exists already.
     pub(crate) fn create(folder: &Path, route: &str) -> Result<Self, Door43Error> {
+        Self::create_named(folder, route, "door43", ".zip.part")
+    }
+
+    /// [`Writing::create`] with a file name of `prefix`, a number and `suffix`.
+    pub(crate) fn create_named(
+        folder: &Path,
+        route: &str,
+        prefix: &str,
+        suffix: &str,
+    ) -> Result<Self, Door43Error> {
         fs::create_dir_all(folder).map_err(|e| disk(route, folder, e))?;
         loop {
             let name = format!(
-                "door43-{}-{}.zip.part",
+                "{prefix}-{}-{}{suffix}",
                 std::process::id(),
                 NEXT_FILE.fetch_add(1, Ordering::Relaxed)
             );
@@ -127,7 +239,11 @@ impl Writing {
                 Ok(file) => {
                     return Ok(Self {
                         file: BufWriter::with_capacity(WRITE_BUFFER, file),
-                        zip: DownloadedZip { path, size: 0 },
+                        zip: DownloadedZip {
+                            path,
+                            size: 0,
+                            remove_on_drop: true,
+                        },
                     });
                 }
                 // Left by an earlier run of this process id that crashed.
