@@ -563,6 +563,7 @@ fn notes_tab(
         .filter(|n| in_focus(n.verse.as_str(), focus))
         .collect();
     let dir = dir_str(ready.dir);
+    let lang = ready.lang.clone();
     let active = s.u.helps_active.clone();
     let cards = if notes.is_empty() {
         empty_tab(focus)
@@ -581,6 +582,9 @@ fn notes_tab(
                 let mut attrs = Attrs::from([("data-testid", "helps-note")]);
                 if let Some(dir) = dir {
                     attrs.set("dir", dir);
+                }
+                if let Some(lang) = &lang {
+                    attrs.set("lang", lang.as_str());
                 }
                 attrs.set("data-frame", verse.as_str());
                 let note = n.note.clone();
@@ -698,6 +702,7 @@ fn words_tab(
         .filter(|(w, _)| in_focus(w.verse.as_str(), focus))
         .collect();
     let dir = dir_str(ready.dir);
+    let lang = ready.lang.clone();
     let active = s.u.helps_active.clone();
     let cards = if words.is_empty() {
         empty_tab(focus)
@@ -714,6 +719,9 @@ fn words_tab(
                 let mut attrs = Attrs::from([("data-testid", "helps-word")]);
                 if let Some(dir) = dir {
                     attrs.set("dir", dir);
+                }
+                if let Some(lang) = &lang {
+                    attrs.set("lang", lang.as_str());
                 }
                 attrs.set("data-frame", verse.as_str());
                 let (slug, intro) = (w.slug.clone(), w.intro.clone());
@@ -776,6 +784,7 @@ fn questions_tab(
         return view! { {banners(ready)} {empty_tab(focus)} }.into_any();
     }
     let dir = dir_str(ready.dir);
+    let lang = ready.lang.clone();
     let active = s.u.helps_active.clone();
     let q_style = crate::css! {
         "font-size": "var(--fs-ui-md)",
@@ -809,7 +818,7 @@ fn questions_tab(
                 .to_style()
             };
             view! {
-                <div data-testid="understand-question" dir=dir data-frame=q.verse.as_str().to_owned()
+                <div data-testid="understand-question" dir=dir lang=lang.clone() data-frame=q.verse.as_str().to_owned()
                     data-focused=move || is_active.get().then_some("true") style=style>
                     // The pane's `dir` lays the cards out; each text reads in its own
                     // direction, so an English question under an Arabic set is not
@@ -1149,13 +1158,16 @@ fn article_view(actions: &Actions, state: ArticleState) -> AnyView {
         "overflow": "auto",
         "padding": 16,
     };
-    let (title, title_dir) = match &state {
-        ArticleState::Loading(_) => (t(keys::check::ARTICLE_LOADING, &[]), None),
-        ArticleState::Read(_, ArticleView::Found { title, dir, .. }) => {
-            (title.clone(), dir_str(Some(*dir)))
-        }
+    let (title, title_dir, title_lang) = match &state {
+        ArticleState::Loading(_) => (t(keys::check::ARTICLE_LOADING, &[]), None, None),
+        ArticleState::Read(
+            _,
+            ArticleView::Found {
+                title, dir, lang, ..
+            },
+        ) => (title.clone(), dir_str(Some(*dir)), lang.clone()),
         ArticleState::Read(_, ArticleView::Missing) | ArticleState::Failed(..) => {
-            (String::new(), None)
+            (String::new(), None, None)
         }
     };
     let content = match state {
@@ -1180,7 +1192,7 @@ fn article_view(actions: &Actions, state: ArticleState) -> AnyView {
             </Callout>
         }
         .into_any(),
-        ArticleState::Read(_, ArticleView::Found { blocks, dir, .. }) => {
+        ArticleState::Read(_, ArticleView::Found { blocks, dir, lang, .. }) => {
             let paras = with_tables(&blocks, |b| {
                     let heading = b.kind == BlockKind::H;
                     let mut style = crate::css! {};
@@ -1193,7 +1205,7 @@ fn article_view(actions: &Actions, state: ArticleState) -> AnyView {
                     let number = number_mark(b);
                     quoted(b.quote, view! { <p style=style.to_style()>{number}{block_text(b)}</p> }.into_any())
                 });
-            view! { <div data-testid="understand-article" dir=dir_str(Some(dir))>{paras}</div> }.into_any()
+            view! { <div data-testid="understand-article" dir=dir_str(Some(dir)) lang=lang>{paras}</div> }.into_any()
         }
     };
     let close = {
@@ -1203,7 +1215,7 @@ fn article_view(actions: &Actions, state: ArticleState) -> AnyView {
     view! {
         <div data-testid="helps-article-pane" style=pane.to_style()>
             <div style=head.to_style()>
-                <span data-testid="helps-article-title" dir=title_dir style=title_style.to_style()>{title}</span>
+                <span data-testid="helps-article-title" dir=title_dir lang=title_lang style=title_style.to_style()>{title}</span>
                 <IconButton size=26.0 title=t(keys::common::CLOSE, &[]) attrs=Attrs::from([("data-testid", "helps-article-close")]) on_click=close>
                     "✕"
                 </IconButton>

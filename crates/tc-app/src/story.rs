@@ -511,76 +511,93 @@ impl LoadedObs {
     fn passage(&self, story: StoryNo) -> PassageView {
         let helps = &self.resources.helps;
         let status = |part| self.resources.parts.get(&part);
-        let pins = self.pins.as_ref();
+        let resources = self.resources_ref();
+        let language = |part| crate::understand::shown_language(&resources, part);
         let chapter = RefPart::parse(&story.get().to_string()).ok();
         let at = |reference: &HelpRef| -> Option<(RefPart, RefPart)> {
             Some((chapter.clone()?, frame_part(frame_of(reference, story)?)?))
         };
-        let notes = slot(status(HelpsPart::ObsNotes), pins, || {
-            helps
-                .notes()
-                .iter()
-                .filter_map(|note| {
-                    let (chapter, verse) = at(&note.reference)?;
-                    let academy = note
-                        .support_reference
-                        .as_ref()
-                        .and_then(|a| a.slug())
-                        .map(str::to_owned);
-                    Some(NoteCard {
-                        id: item_id(&note.id),
-                        chapter,
-                        verse,
-                        quote: note.quote.as_str().to_owned(),
-                        occurrence: occurrence(note.occurrence),
-                        note: blocks(&note.text),
-                        academy_title: academy
-                            .as_deref()
-                            .and_then(|slug| crate::understand::academy_title(helps, slug)),
-                        academy,
-                        panes: Vec::new(),
+        let notes = slot(
+            status(HelpsPart::ObsNotes),
+            language(HelpsPart::ObsNotes),
+            || {
+                helps
+                    .notes()
+                    .iter()
+                    .filter_map(|note| {
+                        let (chapter, verse) = at(&note.reference)?;
+                        let academy = note
+                            .support_reference
+                            .as_ref()
+                            .and_then(|a| a.slug())
+                            .map(str::to_owned);
+                        Some(NoteCard {
+                            id: item_id(&note.id),
+                            chapter,
+                            verse,
+                            quote: note.quote.as_str().to_owned(),
+                            occurrence: occurrence(note.occurrence),
+                            note: blocks(&note.text),
+                            academy_title: academy
+                                .as_deref()
+                                .and_then(|slug| crate::understand::academy_title(helps, slug)),
+                            academy,
+                            panes: Vec::new(),
+                        })
                     })
-                })
-                .collect()
-        });
-        let words = slot(status(HelpsPart::ObsWordLinks), pins, || {
-            helps
-                .word_links()
-                .iter()
-                .filter_map(|link| {
-                    let (chapter, verse) = at(&link.reference)?;
-                    let category = link.article.category().map(|c| c.folder().to_owned());
-                    let slug = word_slug(&link.article);
-                    Some(WordCard {
-                        id: item_id(&link.id),
-                        chapter,
-                        verse,
-                        quote: link.orig_words.as_str().to_owned(),
-                        occurrence: occurrence(link.occurrence),
-                        intro: crate::understand::word_intro(helps, category.clone(), slug.clone()),
-                        category,
-                        slug,
-                        panes: Vec::new(),
+                    .collect()
+            },
+        );
+        let words = slot(
+            status(HelpsPart::ObsWordLinks),
+            language(HelpsPart::ObsWordLinks),
+            || {
+                helps
+                    .word_links()
+                    .iter()
+                    .filter_map(|link| {
+                        let (chapter, verse) = at(&link.reference)?;
+                        let category = link.article.category().map(|c| c.folder().to_owned());
+                        let slug = word_slug(&link.article);
+                        Some(WordCard {
+                            id: item_id(&link.id),
+                            chapter,
+                            verse,
+                            quote: link.orig_words.as_str().to_owned(),
+                            occurrence: occurrence(link.occurrence),
+                            intro: crate::understand::word_intro(
+                                helps,
+                                category.clone(),
+                                slug.clone(),
+                            ),
+                            category,
+                            slug,
+                            panes: Vec::new(),
+                        })
                     })
-                })
-                .collect()
-        });
-        let questions = slot(status(HelpsPart::ObsQuestions), pins, || {
-            helps
-                .questions()
-                .iter()
-                .filter_map(|q| {
-                    let (chapter, verse) = at(&q.reference)?;
-                    Some(QuestionCard {
-                        id: item_id(&q.id),
-                        chapter,
-                        verse,
-                        question: q.question.clone(),
-                        response: q.response.clone(),
+                    .collect()
+            },
+        );
+        let questions = slot(
+            status(HelpsPart::ObsQuestions),
+            language(HelpsPart::ObsQuestions),
+            || {
+                helps
+                    .questions()
+                    .iter()
+                    .filter_map(|q| {
+                        let (chapter, verse) = at(&q.reference)?;
+                        Some(QuestionCard {
+                            id: item_id(&q.id),
+                            chapter,
+                            verse,
+                            question: q.question.clone(),
+                            response: q.response.clone(),
+                        })
                     })
-                })
-                .collect()
-        });
+                    .collect()
+            },
+        );
         PassageView {
             notes,
             words,

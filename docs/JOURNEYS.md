@@ -125,7 +125,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   the interface language, with Western digits (#1043, DIFFERENCES). A gateway Bible in the
   source column reads in its own direction and language, in its script's face (Amiri for
   Arabic, Noto Serif Devanagari for Hindi), where tC4 sets every gateway Bible left to right in
-  Charis (#1137, #1147, DIFFERENCES).
+  Charis (#1137, #1147, DIFFERENCES). The helps beside the passage read in the direction and
+  language of their package, as in J16 (#1145, DIFFERENCES).
 
 ### J3 Get pinned resources
 
@@ -162,7 +163,10 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   The literal and simplified cards and the check's heading read in their Bible's direction and
   language, in its script's face (Amiri for Arabic, Noto Serif Devanagari for Hindi), and a
   heading that shows the original quote in the original's, where tC4 sets them in Charis with no
-  language and the literal card in `dir="auto"` (#1139, #1147, `docs/DIFFERENCES.md`).
+  language and the literal card in `dir="auto"` (#1139, #1147, `docs/DIFFERENCES.md`). The note
+  card and the Academy drawer read in the direction and language of their helps package (its
+  metadata's, else its gateway's), where tC4 takes the registry's direction and sets no language
+  (#1145, `docs/DIFFERENCES.md`).
 - Must not: store a check comment anywhere but its decision; count a bookmarked or commented check
   differently from a plain one.
 
@@ -322,7 +326,10 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   interface language (#1043, DIFFERENCES). The passage reads in its Bible's own direction and
   language, in its script's face (Amiri for Arabic, Noto Serif Devanagari for Hindi), where tC4
   sets it left to right in Charis (#1137, #1147, DIFFERENCES). The helps panel's simplified Bible
-  is in its language and face too, where tC4 sets it in Charis (#1139, DIFFERENCES).
+  is in its language and face too, where tC4 sets it in Charis (#1139, DIFFERENCES). The notes,
+  words and questions cards and the translationWords and translationAcademy articles read in the
+  direction and language of their helps package (its metadata's, else its gateway's), where tC4
+  takes the registry's direction and sets no language (#1145, DIFFERENCES).
 
 ### J17 Open a shared project on another computer
 
