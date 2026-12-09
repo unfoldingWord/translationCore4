@@ -10,7 +10,7 @@ use std::fmt;
 pub const FORMAT_MAJOR: u16 = 1;
 /// The newest project format minor this app knows. A change's `v` above it comes from a
 /// newer app.
-pub const FORMAT_MINOR: u16 = 0;
+pub const FORMAT_MINOR: u16 = 1;
 
 /// Where `format.json` lives.
 pub const FORMAT_PATH: &str = "ingredients/tc/format.json";

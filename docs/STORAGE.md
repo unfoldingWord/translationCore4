@@ -576,6 +576,7 @@ pub enum ImportSource {
     Tc4Reconcile,
     Tc3 { user: Option<Box<str>> },
     Usfm { file_name: Box<str>, unknown_base: bool },
+    Markdown { file_name: Box<str>, unknown_base: bool },
     Burrito { file_name: Box<str> },
 }
 pub enum SystemReason { PinCoverageBackfill }
@@ -979,7 +980,7 @@ it again.
 | `BatchReleaseValue` | `{"changes": [..]}` (sorted, no repeats) |
 | `Cause` | `{"edit": {}}`, `{"resolve": {}}`, `{"restore": {"from"}}`, `{"carryOver": {"group"}}`, `{"external": {"source", "unknownBase"}}`, `{"import": <ImportSource>}`, `{"seed": {}}`, `{"startOver": {}}`, `{"system": "pinCoverageBackfill"}` |
 | `ExternalSource` | `{"localFile": {"path", "seenMd5"}}` (`door43` and `exchangeFile` left the format before the freeze, §12.2) |
-| `ImportSource` | `{"tc4": {"actor", "op", "ts"}}`, `{"tc4Reconcile": {}}`, `{"tc3": {"user"?}}`, `{"usfm": {"fileName", "unknownBase"?}}` (`unknownBase` written only when true), `{"burrito": {"fileName"}}` |
+| `ImportSource` | `{"tc4": {"actor", "op", "ts"}}`, `{"tc4Reconcile": {}}`, `{"tc3": {"user"?}}`, `{"usfm": {"fileName", "unknownBase"?}}` (`unknownBase` written only when true), `{"markdown": {"fileName", "unknownBase"?}}` (`unknownBase` written only when true; format 1.1), `{"burrito": {"fileName"}}` |
 | identifiers | `ChangeId` 64 hex; `ShortId`, `BatchId`, `CommentId`, `Md5`, `PackName` 32 hex; `GitOid` 40 hex; `DeviceId` `d` + 26 base32, whose unused bits are zero; `BookId` its upper-case USFM code; `ProjectId` lowercase hyphenated; numbers as integers (`ChapterNo`, `VerseNo` 1–65,535, `StoryNo` 1–50, `FrameNo` 0–65,535, `WallTime` an `i64`, `DeviceSeq` a `u64`) |
 
 ---
@@ -4606,6 +4607,10 @@ two open rows on 2026-11-09 (`rulings/2026-11-09-H9-freeze.md`), each with no mi
   `plan_outside_edit` in `tc-journal/src/outside.rs`, reached from the open, from taking a held
   file in and from importing a kept story copy) and of a carried file's version (§11.4,
   `tc-store/src/carried.rs`); only "Update a book" replaces it with `Import(Usfm)`.
+  Format 1.1 (`#967`, Slice 1) adds `ImportSource::Markdown { file_name, unknown_base }`:
+  creating an OBS project from Markdown writes `unknown_base: false`, which is inert for
+  1.0 readers (`Cause::Newer`, `minReaderMinor` stays `0`); "Update a story from Markdown"
+  is Slice 2 of `#967`.
   `ExternalSource::Door43`, `ExchangeFile` and the device kinds `Door43Edit` = 4 and
   `ExchangeEdit` = 5 **left the format**: such edits are unsupported (rulings H18 and H22), and
   no build ever wrote one (`git log -S` finds only their definitions and the screens' match

@@ -69,6 +69,7 @@ Check, Exchange, Deliver.
 | J29 | translator | Translate | Take in a book another program changed | V1 | rebuild |
 | J30 | translator | Understand | Read helps from Aquifer | V4 | rebuild |
 | J31 | translator | Start | Update translationCore itself | V2, V1 | rebuild |
+| J32 | facilitator | Start | Create an OBS project from Markdown files | V6, V1 | rebuild |
 
 Retired: J9b (x-tcore import: no data exists), J10 (right to left is an axis of J2, J4, J5 and
 J7, not a journey), J14 (project isolation is a "must not" of J1 and J2), J15 (a slow open is a
@@ -405,6 +406,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - End state: a valid OBS Scripture Burrito with fifty stories; each frame holds its picture line
   and an empty paragraph; Home shows the project at 0%.
 - Must not: offer a subset of stories; copy source text into a frame; change a picture line.
+- **Differs from tC4:** New Open Bible Stories asks how to start (Blank or From Markdown files,
+  #967, `docs/DIFFERENCES.md`).
 
 ### J21 Translate a story frame by frame
 
@@ -556,3 +559,17 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   or SHA-256 differ from the listing; close while work is unsaved; offer a draft, a withdrawn
   release, or a preview to a stable build; touch a project.
 - Not the source texts' "Check for updates" (J12), which is about resources, not the app.
+
+### J32 Create an OBS project from Markdown files
+
+- Actor: facilitator. Activity: Start. Serves V6, V1.
+- Steps: New Open Bible Stories · From Markdown files · pick `.md` files, a folder, or a `.zip`
+  archive of `NN.md` story files; each row shows its story numbers, and a damaged file (with
+  its line number) or a duplicate story is refused until removed · Next · New Open Bible Stories
+  fields · Create, which makes the fifty-story project in one write (unprovided stories start
+  blank from the template).
+- End state: one **new**, valid 50-story OBS Scripture Burrito whose imported stories hold the
+  files' title, frames and reference text and record `Import(Markdown { fileName })` in the
+  journal.
+- Must not: create a project from damaged input; leave part of a project after a failed create.
+- **Differs from tC4:** tC4 4.0 has no Markdown import (`docs/DIFFERENCES.md`).

@@ -44,6 +44,7 @@ pub(super) fn make_project(app_data: &Path, projects: &Path, name: &str) -> Path
             records: sample_records(&BTreeMap::from([(BookId::Titus, titus)]), None),
             books: Vec::new(),
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap();

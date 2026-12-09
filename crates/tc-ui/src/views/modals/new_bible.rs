@@ -22,14 +22,14 @@ use tc_api::shown::Direction;
 
 use super::language_name_field::LanguageNameField;
 use crate::app::forms::{
-    BurritoPick, CodeOffer, CopyrightKind, LicenseKind, NewKind, NewProjectForm, NewStart, NewStep,
-    SCRIPT_FONTS, code_offer,
+    BurritoPick, CodeOffer, CopyrightKind, LicenseKind, MdRow, MdRowState, NewKind, NewProjectForm,
+    NewStart, NewStep, SCRIPT_FONTS, code_offer, md_problem_words,
 };
 use crate::app::web::{Actions, AppCtx, use_app, use_runtime};
 use crate::ds::{
-    Attrs, Button, ButtonVariant, Callout, CalloutTone, DropZone, FilterChip, IconButton,
-    IconButtonVariant, OptionCard, Overline, Select, SelectOption, Text, TextArea, TextField,
-    TextRole, TextTone,
+    Attrs, Button, ButtonVariant, Callout, CalloutTone, Corner, DropZone, Edge, Fill, FilterChip,
+    IconButton, IconButtonVariant, OptionCard, Overline, Select, SelectOption, Status, StatusDot,
+    Surface, Text, TextArea, TextField, TextRole, TextTone,
 };
 use crate::i18n::{book_name, keys, t};
 
@@ -134,7 +134,7 @@ fn new_project(kind: NewKind) -> AnyView {
                         </Button>
                         <Button
                             disabled=next_disabled
-                            attrs=Attrs::from([("data-testid", "nb-usfm-next")])
+                            attrs=Attrs::from([("data-testid", if bible { "nb-usfm-next" } else { "no-md-next" })])
                             on_click=Callback::new(move |_| next.np_files_next())
                         >
                             {move || t(keys::share_dialog::NEXT, &[])}
@@ -280,6 +280,7 @@ fn new_project(kind: NewKind) -> AnyView {
                 {versification}
                 {burrito_fields}
                 {from_files(&np)}
+                {from_markdown(&np)}
                 {from_burrito(&np)}
                 {error}
             }
@@ -291,16 +292,20 @@ fn new_project(kind: NewKind) -> AnyView {
         Arc::new(move || {
             let (actions, details) = (actions.clone(), details.clone());
             (move || match step.get() {
-                NewStep::Start => start_step(&actions).into_any(),
+                NewStep::Start => start_step(&actions, bible).into_any(),
                 NewStep::Burrito => burrito_step(&actions, &np).into_any(),
                 NewStep::Files => {
-                    let rows = Signal::derive(move || {
-                        np.with(|np| np.as_ref().map(NewProjectForm::rows).unwrap_or_default())
-                    });
-                    let error = Signal::derive(move || {
-                        np.with(|np| np.as_ref().and_then(|np| np.error.clone()))
-                    });
-                    super::add_book::usfm_step(&actions, rows, error, "nb").into_any()
+                    if bible {
+                        let rows = Signal::derive(move || {
+                            np.with(|np| np.as_ref().map(NewProjectForm::rows).unwrap_or_default())
+                        });
+                        let error = Signal::derive(move || {
+                            np.with(|np| np.as_ref().and_then(|np| np.error.clone()))
+                        });
+                        super::add_book::usfm_step(&actions, rows, error, "nb").into_any()
+                    } else {
+                        obs_markdown_step(&actions, &np).into_any()
+                    }
                 }
                 NewStep::Details => details().into_any(),
             })
@@ -332,17 +337,28 @@ fn new_project(kind: NewKind) -> AnyView {
     .into_any()
 }
 
-/// How New Bible starts (J9c, J9d): a card for each way.
-fn start_step(actions: &Actions) -> impl IntoView + use<> {
-    let cards = NewStart::ALL
-        .into_iter()
+/// How New Bible or New Open Bible Stories starts: a card for each way.
+fn start_step(actions: &Actions, bible: bool) -> impl IntoView + use<> {
+    let prefix = if bible { "nb" } else { "no" };
+    let options = if bible {
+        NewStart::ALL.as_slice()
+    } else {
+        NewStart::OBS.as_slice()
+    };
+    let cards = options
+        .iter()
+        .copied()
         .map(|start| {
             let actions = actions.clone();
             let (icon, title, desc): (crate::ds::Content, _, _) = match start {
                 NewStart::Blank => (
                     "+".into(),
                     keys::new_bible::START_BLANK,
-                    keys::new_bible::START_BLANK_DESC,
+                    if bible {
+                        keys::new_bible::START_BLANK_DESC
+                    } else {
+                        keys::new_obs::START_BLANK_DESC
+                    },
                 ),
                 NewStart::Usfm => (
                     (move || t(keys::importer::kind::usfm::ICON, &[])).into(),
@@ -354,6 +370,11 @@ fn start_step(actions: &Actions) -> impl IntoView + use<> {
                     keys::new_bible::START_BURRITO,
                     keys::importer::kind::burrito::DESC,
                 ),
+                NewStart::Markdown => (
+                    (move || t(keys::importer::kind::usfm::ICON, &[])).into(),
+                    keys::new_obs::START_MARKDOWN,
+                    keys::new_obs::START_MARKDOWN_DESC,
+                ),
             };
             view! {
                 <OptionCard
@@ -361,7 +382,7 @@ fn start_step(actions: &Actions) -> impl IntoView + use<> {
                     title=move || t(title, &[])
                     description=move || t(desc, &[])
                     trailing="→"
-                    attrs=Attrs::new().with("data-testid", format!("nb-start-{}", start.id()))
+                    attrs=Attrs::new().with("data-testid", format!("{prefix}-start-{}", start.id()))
                     on_click=Callback::new(move |_| actions.np_choose_start(start))
                 />
             }
@@ -370,6 +391,197 @@ fn start_step(actions: &Actions) -> impl IntoView + use<> {
     view! {
         <div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 18px;">
             {cards}
+        </div>
+    }
+}
+
+fn md_row_words(row: &MdRow) -> String {
+    match &row.state {
+        MdRowState::Reading => t(keys::new_obs::MD_READING, &[]),
+        MdRowState::Stories(stories) => {
+            if let [only] = stories.as_slice() {
+                t(keys::new_obs::MD_ONE_STORY, &[("story", &only.to_string())])
+            } else {
+                let list = stories
+                    .iter()
+                    .take(6)
+                    .map(u8::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let list = if stories.len() > 6 {
+                    format!("{list}, …")
+                } else {
+                    list
+                };
+                t(
+                    keys::new_obs::MD_STORIES_COUNT,
+                    &[("count", &stories.len().to_string()), ("stories", &list)],
+                )
+            }
+        }
+        MdRowState::Refused(problem) => md_problem_words(problem, &row.name),
+        MdRowState::Unreadable(reason) => reason.clone(),
+    }
+}
+
+fn md_row(actions: &Actions, row: MdRow) -> impl IntoView + use<> {
+    let valid = matches!(row.state, MdRowState::Stories(_) | MdRowState::Reading);
+    let remove = {
+        let actions = actions.clone();
+        let id = row.id;
+        Callback::new(move |_| actions.np_remove_md_file(id))
+    };
+    let words = md_row_words(&row);
+    let tone = if valid {
+        TextTone::Muted
+    } else {
+        TextTone::Default
+    };
+    view! {
+        <Surface
+            fill=Fill::Card
+            border=Edge::Line
+            radius=Corner::Md
+            pad="10px 10px 10px 14px"
+            attrs=Attrs::new()
+                .with("data-testid", "no-md-file")
+                .with("data-status", if valid { "valid" } else { "refused" })
+        >
+            <div style="display: flex; align-items: baseline; gap: 10px;">
+                <StatusDot status=if valid { Status::Valid } else { Status::Warn } size=8.0 />
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;">
+                    <Text role=TextRole::Strong truncate=true>{row.name.clone()}</Text>
+                    <Text role=TextRole::Caption tone=tone>{words}</Text>
+                </div>
+                <IconButton
+                    variant=IconButtonVariant::Plain
+                    title=t(keys::importer::files::REMOVE, &[])
+                    on_click=Callback::new(move |_| remove.run(()))
+                >
+                    "✕"
+                </IconButton>
+            </div>
+        </Surface>
+    }
+}
+
+fn obs_markdown_step(
+    actions: &Actions,
+    np: &Signal<Option<NewProjectForm>>,
+) -> impl IntoView + use<> {
+    let file_input: NodeRef<leptos::html::Input> = NodeRef::new();
+    let folder_input: NodeRef<leptos::html::Input> = NodeRef::new();
+    let pick_files = {
+        let actions = actions.clone();
+        move |files: Option<web_sys::FileList>| {
+            if let Some(list) = files {
+                actions.np_md_files(list, false);
+            }
+        }
+    };
+    let pick_folder = {
+        let actions = actions.clone();
+        move |files: Option<web_sys::FileList>| {
+            if let Some(list) = files {
+                actions.np_md_files(list, true);
+            }
+        }
+    };
+    let on_files_change = {
+        let pick_files = pick_files.clone();
+        move |_| {
+            if let Some(input) = file_input.get() {
+                pick_files(input.files());
+                input.set_value("");
+            }
+        }
+    };
+    let on_folder_change = {
+        move |_| {
+            if let Some(input) = folder_input.get() {
+                pick_folder(input.files());
+                input.set_value("");
+            }
+        }
+    };
+    let on_drop = move |event: web_sys::DragEvent| {
+        event.prevent_default();
+        pick_files(event.data_transfer().and_then(|transfer| transfer.files()));
+    };
+    let click_files = Callback::new(move |_: web_sys::Event| {
+        if let Some(input) = file_input.get() {
+            input.click();
+        }
+    });
+    let click_folder = Callback::new(move |_: web_sys::MouseEvent| {
+        if let Some(input) = folder_input.get() {
+            input.click();
+        }
+    });
+    Effect::new(move |_| {
+        if let Some(input) = folder_input.get() {
+            let _ = input.set_attribute("webkitdirectory", "");
+        }
+    });
+    let np_signal = *np;
+    let rows = {
+        let actions = actions.clone();
+        move || {
+            np_signal
+                .with(|np| np.as_ref().map(|np| np.markdown.rows()).unwrap_or_default())
+                .into_iter()
+                .map(|row| md_row(&actions, row))
+                .collect_view()
+        }
+    };
+    let error = move || {
+        np_signal
+            .with(|np| np.as_ref().and_then(|np| np.error.clone()))
+            .map(|error| {
+                view! { <Callout tone=CalloutTone::Warn attrs=Attrs::from([("role", "alert")])>{error}</Callout> }
+            })
+    };
+    view! {
+        <div
+            data-testid="no-md"
+            style="display: flex; flex-direction: column; gap: 14px; padding-bottom: 18px;"
+            on:dragover=move |event: web_sys::DragEvent| event.prevent_default()
+            on:drop=on_drop
+        >
+            <input
+                node_ref=file_input
+                type="file"
+                multiple
+                accept=".md,.zip"
+                data-testid="no-md-input"
+                hidden
+                on:change=on_files_change
+            />
+            <input
+                node_ref=folder_input
+                type="file"
+                multiple
+                data-testid="no-md-folder-input"
+                hidden
+                on:change=on_folder_change
+            />
+            <DropZone
+                title=t(keys::new_obs::MD_DROP, &[])
+                hint=t(keys::new_obs::MD_HINT, &[])
+                attrs=Attrs::new().with("data-testid", "no-md-drop")
+                on_click=click_files
+            />
+            <div style="display: flex; justify-content: flex-start;">
+                <Button
+                    variant=ButtonVariant::Secondary
+                    attrs=Attrs::from([("data-testid", "no-md-folder")])
+                    on_click=click_folder
+                >
+                    {move || t(keys::new_obs::MD_CHOOSE_FOLDER, &[])}
+                </Button>
+            </div>
+            {rows}
+            {error}
         </div>
     }
 }
@@ -1013,6 +1225,36 @@ fn from_files(np: &Signal<Option<NewProjectForm>>) -> impl IntoView + use<> {
                 </Text>
                 <Text role=TextRole::Caption tone=TextTone::Muted attrs=Attrs::new().with("data-testid", "nb-versification-note").with("data-fit", fit)>
                     {note}
+                </Text>
+            })
+        })
+    }
+}
+
+fn from_markdown(np: &Signal<Option<NewProjectForm>>) -> impl IntoView + use<> {
+    let np = *np;
+    move || {
+        np.with(|np| {
+            let np = np.as_ref()?;
+            if np.markdown.files.is_empty() {
+                return None;
+            }
+            let count = np.markdown.story_count();
+            let rest = 50usize.saturating_sub(count);
+            let text = if rest == 0 {
+                t(keys::new_obs::MD_SUMMARY_ALL, &[])
+            } else {
+                t(
+                    keys::new_obs::MD_SUMMARY_PARTIAL,
+                    &[
+                        ("count", &count.to_string()),
+                        ("rest", &rest.to_string()),
+                    ],
+                )
+            };
+            Some(view! {
+                <Text role=TextRole::Caption tone=TextTone::Muted attrs=Attrs::from([("data-testid", "no-md-summary")])>
+                    {text}
                 </Text>
             })
         })

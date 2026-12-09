@@ -213,6 +213,7 @@ fn story_disk(project: &MemoryProject) -> FaultFs {
             records,
             books: Vec::new(),
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap();

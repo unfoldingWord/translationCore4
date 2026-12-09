@@ -1037,6 +1037,13 @@
         "the newest version says so",
         "cancel stops the download and leaves no file"
       ]
+    },
+    "J32": {
+      "file": "parity/app/journeys/create.test.mjs",
+      "tests": [
+        "J32: create an OBS project from Markdown files refuses a damaged file with its line and creates a valid 50-story Burrito",
+        "J32: create an OBS project from a Door43-like Markdown zip imports only NN.md stories"
+      ]
     }
   }
 }

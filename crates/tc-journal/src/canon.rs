@@ -1826,6 +1826,16 @@ impl Wire for ImportSource {
                     .o("unknownBase", unknown_base.then_some(&true))
                     .done(),
             ),
+            Self::Markdown {
+                file_name,
+                unknown_base,
+            } => variant(
+                "markdown",
+                Out::new()
+                    .f("fileName", file_name)
+                    .o("unknownBase", unknown_base.then_some(&true))
+                    .done(),
+            ),
             Self::Burrito { file_name } => {
                 variant("burrito", Out::new().f("fileName", file_name).done())
             }
@@ -1837,7 +1847,7 @@ impl Wire for ImportSource {
             j,
             cx,
             "import source",
-            &["tc4", "tc4Reconcile", "tc3", "usfm", "burrito"],
+            &["tc4", "tc4Reconcile", "tc3", "usfm", "markdown", "burrito"],
         )?;
         let read = || -> R<Self> {
             let mut o = In::new(inner, cx)?;
@@ -1852,6 +1862,10 @@ impl Wire for ImportSource {
                     user: o.opt("user")?,
                 },
                 "usfm" => Self::Usfm {
+                    file_name: o.req("fileName")?,
+                    unknown_base: o.opt::<bool>("unknownBase")?.unwrap_or(false),
+                },
+                "markdown" => Self::Markdown {
                     file_name: o.req("fileName")?,
                     unknown_base: o.opt::<bool>("unknownBase")?.unwrap_or(false),
                 },

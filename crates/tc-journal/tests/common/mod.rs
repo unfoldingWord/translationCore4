@@ -740,6 +740,10 @@ pub fn arb_cause() -> impl Strategy<Value = Cause> {
             file_name: f.into(),
             unknown_base
         }),
+        (arb_text(), any::<bool>()).prop_map(|(f, unknown_base)| ImportSource::Markdown {
+            file_name: f.into(),
+            unknown_base
+        }),
         arb_text().prop_map(|f| ImportSource::Burrito {
             file_name: f.into()
         }),
@@ -800,7 +804,7 @@ pub fn arb_body() -> impl Strategy<Value = ChangeBody> {
         .prop_map(|((record, device), parents, seq, at, batch_id, n, cause)| {
             let grow_only = matches!(record, Record::Comment { .. } | Record::BatchRelease { .. });
             ChangeBody {
-                v: 0,
+                v: tc_journal::FORMAT_MINOR,
                 record,
                 parents: if grow_only { vec![] } else { parents },
                 device,

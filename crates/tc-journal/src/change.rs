@@ -82,6 +82,13 @@ pub enum ImportSource {
         file_name: Box<str>,
         unknown_base: bool,
     },
+    /// An OBS Markdown story file: a new OBS project from Markdown, or "Update a story"
+    /// (§13.6). `unknown_base` marks a change recorded without parents (§13.6 U3, F7).
+    /// Added in format minor 1 (#967).
+    Markdown {
+        file_name: Box<str>,
+        unknown_base: bool,
+    },
     Burrito {
         file_name: Box<str>,
     },

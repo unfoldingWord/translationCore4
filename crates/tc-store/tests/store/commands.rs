@@ -1195,6 +1195,7 @@ fn new_from_usfm(texts: Vec<(BookId, String, &str)>) -> tc_store::NewProject {
                 file_name: name.into(),
             })
             .collect(),
+        stories: Vec::new(),
         carried: Vec::new(),
     }
 }
@@ -1897,6 +1898,7 @@ pub(crate) fn stories() -> (FaultFs, PathBuf) {
             records,
             books: Vec::new(),
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap();
@@ -2318,4 +2320,105 @@ fn a_save_of_a_merged_verse_whose_heads_moved_is_stored_as_a_conflict() {
     let conflict = conflict_of(handle.snapshot().fold(), &verse(1, 1));
     assert_eq!(conflict.candidates.len(), 2);
     handle.close().unwrap();
+}
+
+#[test]
+fn an_obs_project_from_markdown_imports_stories_and_seeds_the_rest() {
+    let fs = FaultFs::new();
+    let rig = rig(fs.clone());
+    let imported_no = tc_journal::StoryNo::new(1).unwrap();
+    let mut records: Vec<Record> = first_records()
+        .into_iter()
+        .filter(|r| !matches!(r, Record::Versification { .. }))
+        .collect();
+    for story in tc_obs::ids::StoryNo::all() {
+        if story.get() == 1 {
+            continue;
+        }
+        records.push(Record::StoryBase {
+            story: tc_journal::StoryNo::new(story.get()).unwrap(),
+            value: tc_obs::story::seed_story(tc_obs::template::template_story(story)).unwrap(),
+        });
+    }
+    let md_01 = "# 1. La creación\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg)\n\nAsí es como Dios creó todo.\n\n_Una historia bíblica de: Génesis 1-2_\n";
+    let folder = rig
+        .store
+        .create(&tc_store::NewProject {
+            name: "ObsFromMd".into(),
+            kind: tc_journal::fold::ProjectKind::Stories,
+            records,
+            books: Vec::new(),
+            texts: Vec::new(),
+            stories: vec![tc_store::StoryText {
+                story: imported_no,
+                markdown: md_01.to_owned(),
+                file_name: "01.md".to_owned(),
+            }],
+            carried: Vec::new(),
+        })
+        .unwrap();
+
+    assert_valid_burrito(&fs, &folder);
+    let on_disk = files(&fs, &folder);
+    let content = std::str::from_utf8(&on_disk["ingredients/content/01.md"]).unwrap();
+    assert!(content.contains("# 1. La creación"));
+    assert!(content.contains("Así es como Dios creó todo."));
+    assert!(content.contains("_Una historia bíblica de: Génesis 1-2_"));
+    let story_02 = std::str::from_utf8(&on_disk["ingredients/content/02.md"]).unwrap();
+    assert!(story_02.starts_with("# 2.\n"));
+
+    let (_rig, handle) = open(&fs, &folder);
+    let snap = handle.snapshot();
+    let frame_id = snap
+        .fold()
+        .heads(&frame(1, 1))
+        .into_iter()
+        .next()
+        .expect("frame 1:1 head");
+    let body = snap.fold().body(&frame_id).unwrap();
+    assert_eq!(body.v, 1);
+    assert_eq!(
+        body.cause,
+        Cause::Import(tc_journal::ImportSource::Markdown {
+            file_name: "01.md".into(),
+            unknown_base: false,
+        })
+    );
+    drop(snap);
+    handle.close().unwrap();
+}
+
+#[test]
+fn an_obs_project_from_markdown_refuses_damaged_story_with_line_and_writes_nothing() {
+    let fs = FaultFs::new();
+    let rig = rig(fs.clone());
+    let records: Vec<Record> = first_records()
+        .into_iter()
+        .filter(|r| !matches!(r, Record::Versification { .. }))
+        .collect();
+    let bad_md = "# 1. T\n![img](url)\n\nfirst\n\nsecond\n";
+    let err = rig
+        .store
+        .create(&tc_store::NewProject {
+            name: "ObsBroken".into(),
+            kind: tc_journal::fold::ProjectKind::Stories,
+            records,
+            books: Vec::new(),
+            texts: Vec::new(),
+            stories: vec![tc_store::StoryText {
+                story: tc_journal::StoryNo::new(1).unwrap(),
+                markdown: bad_md.to_owned(),
+                file_name: "01.md".to_owned(),
+            }],
+            carried: Vec::new(),
+        })
+        .unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("line 6"), "expected line 6 in {msg:?}");
+    assert!(rig.store.list().unwrap().is_empty());
+    assert!(
+        tc_store::Vfs::read_dir(&fs, Path::new("/projects"))
+            .unwrap_or_default()
+            .is_empty()
+    );
 }
