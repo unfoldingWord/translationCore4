@@ -30,6 +30,8 @@ concurrency:
 jobs:
   # What this run must check. `code`: false when the change is wholly prose (docs/ outside
   # docs/contracts/, top-level *.md; scripts/ci-changes.sh), which the node step still checks.
+  # `version`: true on a pull request that only bumps the workspace version, which runs just the
+  # lints (their --locked builds check the lock); its push run after the merge runs everything.
   # `tested`: true on a push to main that the merge queue already tested (the same commit, in a
   # merge_group run of this workflow that passed); an admin merge has no such run, so its push
   # still runs everything. A skipped job reports success, so required checks still pass.

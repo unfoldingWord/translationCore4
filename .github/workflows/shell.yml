@@ -26,6 +26,8 @@ env:
 jobs:
   # Whether the change can affect this workflow's tests: false when it is wholly prose
   # (scripts/ci-changes.sh). A skipped job reports success, so required checks still pass.
+  # `version`: true on a pull request that only bumps the workspace version, which runs just the
+  # lints (their --locked builds check the lock); its push run after the merge runs everything.
   changes:
     if: github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')
     runs-on: ubuntu-latest

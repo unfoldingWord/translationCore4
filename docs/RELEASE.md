@@ -103,8 +103,8 @@ and a patch is only for a critical fix or new content (ruling
   it as a pick.
 - **The checks.** A release branch has no merge queue. A pull request to it runs the checks a
   change to `main` must pass (`AGENTS.md` "How work lands") and needs one approving review. A
-  repository admin may merge one without them (the owner, 2026-12-09, for #1155, which the review
-  bench held only for its size); the checks on the merged commit still have to pass for
+  repository admin may merge one without them (the owner, 2026-12-09, for #1155, which the
+  review bench held only for its size); the checks on the merged commit still have to pass for
   `ready.sh`. It must be up to date with the release branch before it merges. Nobody can push to a release
   branch without a pull request, force-push it or delete it. The merge then runs `ci`,
   `app-e2e` and `shell` on the branch, so the commit to tag has runs of its own.
@@ -141,8 +141,9 @@ pull request carries its part of the release in its `## For the release` section
 
 1. Set `[workspace.package] version` in `Cargo.toml` to the tag's, less its `v` and any
    `-preview` part, by pull request to the release branch (`Cargo.lock` changes with it). That
-   pull request runs only the lints when it changes nothing but that version (and prose):
-   `scripts/ci-changes.sh` reads its patch. Its merge runs every check on the branch. For an
+   pull request runs only the lints and `unit` when it changes nothing but that version
+   (`scripts/ci-changes.sh` reads its patch; any other file runs every check). Its merge runs
+   every check on the branch, which `ready.sh` needs. For an
    `X.Y.0` this is the one pull request after the cut. A preview tag, `vX.Y.Z-preview` or
    `vX.Y.Z-previewN` (N a whole number from 2), builds from version `X.Y.Z`, so
    `v4.2.0-preview`, `v4.2.0-preview2` and then `v4.2.0` need no version pull request between
