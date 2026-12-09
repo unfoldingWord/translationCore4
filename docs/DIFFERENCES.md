@@ -273,7 +273,11 @@ Under the same rule, tC4 4.0 bugs the rebuild fixes on purpose (FIX-R, 2026-10-2
   Bible the package's direction and Check's literal card `dir="auto"`, but sets both, and the
   heading, in Charis SIL with no language of their own (`src/views/HelpsPanel.jsx`,
   `src/views/Check.jsx`), so the browser draws their Arabic in a face of the computer's
-  (#1139).
+  (#1139). A gateway Bible in an Indic script reads in its script's Noto Serif face, which the
+  app bundles: Devanagari (`hi`, `mr`, `ne`, `ur-deva`), Bengali, Gujarati, Oriya, Telugu,
+  Kannada and Malayalam, each in a `--font-<script>` token, at the step's own size, with no
+  `font-size-adjust` (Birch, 2026-12-08). tC4 sets it in Charis SIL, which has no Indic letters,
+  so the browser draws it in a face of the computer's, or in none (#1147).
 - The quotation marks around a check's phrase (in its heading and on its row of the Check
   list), around the phrase of a note card and around the reference on Align are the interface
   language's, as its catalog has them in `check.next`: «…» in Arabic, « … » in French, “…” in
