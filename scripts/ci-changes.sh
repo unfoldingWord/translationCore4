@@ -10,14 +10,14 @@
 set -uo pipefail
 
 classify() {
-  local path kind=prose any=false help=false cargo=false toml=false prose=false
+  local path kind=prose any=false help=false cargo=false toml=false lock=false prose=false
   while IFS= read -r path || [[ -n "$path" ]]; do
     [[ -z "$path" ]] && continue
     any=true
     case "$path" in
       crates/tc-ui/help/*|crates/tc-ui/help-pages.txt|crates/tc-ui/vendor-help.sh|crates/tc-ui/tests/help_pages.rs) help=true ;;
       Cargo.toml) cargo=true toml=true ;;
-      Cargo.lock) cargo=true ;;
+      Cargo.lock) cargo=true lock=true ;;
       docs/contracts/*) echo code; return ;;
       docs/*) prose=true ;;
       */*) echo code; return ;;
@@ -29,8 +29,9 @@ classify() {
   # A version bump carries nothing else, so the prose checks a skipped job would hold still run.
   [[ $cargo == true && ( $help == true || $prose == true ) ]] && { echo code; return; }
   [[ $help == true ]] && kind=help
-  # A lock change alone is never a version bump: the version is set in Cargo.toml.
-  [[ $cargo == true ]] && { [[ $toml == true ]] && kind=cargo || kind=code; }
+  # A version bump changes both files: the version is set in Cargo.toml and every workspace
+  # crate's entry in Cargo.lock moves with it.
+  [[ $cargo == true ]] && { [[ $toml == true && $lock == true ]] && kind=cargo || kind=code; }
   echo "$kind"
 }
 
@@ -61,8 +62,9 @@ workspace_version() {
 }
 
 # version_bump <Cargo.toml patch> <Cargo.lock patch>
+# The lock patch alone must move the version too: a file absent from the compare gives no patch.
 version_bump() {
-  workspace_version <<< "$1" && version_only <<< "$1"$'\n'"$2"
+  workspace_version <<< "$1" && version_only <<< "$2" && version_only <<< "$1"$'\n'"$2"
 }
 
 case "${1:-}" in

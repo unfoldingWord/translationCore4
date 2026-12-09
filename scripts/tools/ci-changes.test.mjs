@@ -98,6 +98,7 @@ test('INV-VERSION-CI: anything else in the Cargo patches is not a version bump',
     'the workspace version and a dependency table\'s': [TOML + '\n' + tableDep, LOCK],
     'a file whose patch GitHub left out': [TOML, '+no patch'],
     'no Cargo.toml change': ['', LOCK],
+    'no Cargo.lock change': [TOML, ''],
     'no change at all': ['', ''],
   };
   for (const [why, [toml, lock]] of Object.entries(cases)) assert.equal(classifyVersion(toml, lock), 'false', why);
@@ -127,6 +128,8 @@ test('INV-VERSION-CI: a version bump PR runs only the lints; its push run and an
   assert.equal(run('Cargo.toml\nCargo.lock\nREADME.md'), all);
   assert.equal(run('Cargo.toml\nCargo.lock\ncrates/tc4/Cargo.toml'), all);
   assert.equal(run('Cargo.lock'), all);
+  // The compare has no Cargo.lock entry, so its patch reads empty.
+  assert.equal(run('Cargo.toml', { LOCK: '' }), all);
   assert.equal(run('Cargo.toml\nCargo.lock\ncrates/tc-ui/help/index.html'), all);
   assert.equal(run('Cargo.toml\nCargo.lock', { LOCK: hunk('serde', '1.0.1', '1.0.2', '\n-checksum = "a"\n+checksum = "b"') }), all);
   assert.equal(run('Cargo.toml\nCargo.lock', { BASE: '' }), all);
