@@ -1,4 +1,4 @@
-// CI classifies prose, help and code; unknown input runs every existing check.
+// CI classifies prose, help, version bumps and code; unknown input runs every existing check.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -58,10 +58,68 @@ test('INV-HELP-CI: CI emits both outputs and unknown comparisons run all checks'
   `, 'ci-changes-test', SCRIPT], { env: { ...process.env, BASE: 'base', HEAD: 'head',
     GITHUB_REPOSITORY: 'local/fixture', GITHUB_OUTPUT: '', COMPARE_FILES: files,
     COMPARE_EXIT: '0', ...overrides } }).toString().trim();
-  assert.equal(run('crates/tc-ui/help/index.html\nREADME.md'), 'code=true\nhelp=true');
-  assert.equal(run('README.md'), 'code=false\nhelp=false');
+  assert.equal(run('crates/tc-ui/help/index.html\nREADME.md'), 'code=true\nhelp=true\nversion=false');
+  assert.equal(run('README.md'), 'code=false\nhelp=false\nversion=false');
   for (const overrides of [{ BASE: '' }, { BASE: '0000' }, { HEAD: '' }, { COMPARE_EXIT: '1' }]) {
-    assert.equal(run('crates/tc-ui/help/index.html', overrides), 'code=true\nhelp=false');
+    assert.equal(run('crates/tc-ui/help/index.html', overrides), 'code=true\nhelp=false\nversion=false');
   }
-  assert.equal(run(''), 'code=true\nhelp=false');
+  assert.equal(run(''), 'code=true\nhelp=false\nversion=false');
+});
+
+// The hunks of a real version bump (#1156): Cargo.toml's workspace version and each workspace
+// crate's entry in Cargo.lock.
+const hunk = (name, from, to, extra = '') => `@@ -3595,7 +3595,7 @@ dependencies = [
+
+ [[package]]
+ name = "${name}"
+-version = "${from}"
++version = "${to}"${extra}
+ dependencies = [
+  "proptest",`;
+const BUMP = [
+  '@@ -6,7 +6,7 @@ resolver = "3"\n\n [workspace.package]\n-version = "4.1.1"\n+version = "4.1.2"\n edition = "2024"',
+  hunk('tc-align', '4.1.1', '4.1.2'),
+  hunk('tc-api', '4.1.1', '4.1.2'),
+].join('\n');
+const classifyVersion = (patch) =>
+  execFileSync('bash', [SCRIPT, '--classify-version'], { input: patch }).toString().trim();
+
+test('INV-VERSION-CI: a patch that only moves the workspace version is a version bump', () => {
+  assert.equal(classifyVersion(BUMP), 'true');
+});
+
+test('INV-VERSION-CI: anything else in the Cargo patches is not a version bump', () => {
+  const cases = {
+    'a dependency moved too': BUMP + '\n' + hunk('serde', '1.0.1', '1.0.2',
+      '\n-checksum = "aaa"\n+checksum = "bbb"'),
+    'two different new versions': BUMP + '\n' + hunk('tc-app', '4.1.1', '4.1.3'),
+    'two different old versions': BUMP + '\n' + hunk('tc-app', '4.1.0', '4.1.2'),
+    'a line added without one removed': BUMP + '\n+version = "4.1.2"',
+    'a dependency added': BUMP + '\n+ "zstd",',
+    'a feature changed': BUMP + '\n-default = []\n+default = ["x"]',
+    'a file whose patch GitHub left out': BUMP + '\n+no patch',
+    'no change at all': '',
+  };
+  for (const [why, patch] of Object.entries(cases)) assert.equal(classifyVersion(patch), 'false', why);
+});
+
+test('INV-VERSION-CI: a version bump PR runs only the lints; its push run and anything else run all', () => {
+  const run = (files, overrides = {}) => execFileSync('bash', ['-c', `
+    gh() { case "$*" in *.patch*) printf '%s\\n' "$COMPARE_PATCH" ;; *) printf '%s\\n' "$COMPARE_FILES" ;; esac; }
+    export -f gh
+    bash "$1"
+  `, 'ci-changes-test', SCRIPT], { env: { ...process.env, BASE: 'base', HEAD: 'head',
+    GITHUB_REPOSITORY: 'local/fixture', GITHUB_OUTPUT: '', GITHUB_EVENT_NAME: 'pull_request',
+    COMPARE_FILES: files, COMPARE_PATCH: BUMP, ...overrides } }).toString().trim();
+  const version = 'code=true\nhelp=false\nversion=true';
+  const all = 'code=true\nhelp=false\nversion=false';
+  assert.equal(run('Cargo.toml\nCargo.lock'), version);
+  assert.equal(run('Cargo.toml\nCargo.lock\ndocs/RELEASE.md\nREADME.md'), version);
+  assert.equal(run('Cargo.toml\nCargo.lock', { GITHUB_EVENT_NAME: 'push' }), all);
+  assert.equal(run('Cargo.toml\nCargo.lock', { GITHUB_EVENT_NAME: 'merge_group' }), all);
+  assert.equal(run('Cargo.toml\nCargo.lock\ncrates/tc4/Cargo.toml'), all);
+  assert.equal(run('Cargo.lock'), all);
+  assert.equal(run('Cargo.toml\nCargo.lock\ncrates/tc-ui/help/index.html'), all);
+  assert.equal(run('Cargo.toml\nCargo.lock', { COMPARE_PATCH: hunk('serde', '1.0.1', '1.0.2', '\n-checksum = "a"\n+checksum = "b"') }), all);
+  assert.equal(run('Cargo.toml\nCargo.lock', { BASE: '' }), all);
 });

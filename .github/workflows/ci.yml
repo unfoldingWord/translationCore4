@@ -42,6 +42,7 @@ jobs:
     outputs:
       code: ${{ steps.changes.outputs.code }}
       help: ${{ steps.changes.outputs.help }}
+      version: ${{ steps.changes.outputs.version }}
       tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@v7
@@ -151,7 +152,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.version != 'true' }}
     # actions: write, so a dropped merge group can cancel its own run (first step).
     permissions:
       contents: read
@@ -198,7 +199,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.version != 'true' }}
     # actions: write, so a dropped merge group can cancel its own run (first step).
     permissions:
       contents: read
@@ -242,7 +243,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): a failed part must not skip this job, which would read as a pass.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.version != 'true' }}
     steps:
       - run: '[[ "${{ needs.test-shard.result }}" = success && "${{ needs.test-extra.result }}" = success ]]'
 
@@ -257,7 +258,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' && needs.plan.outputs.version != 'true' }}
     # actions: write, so a dropped merge group can cancel its own run (first step).
     permissions:
       contents: read
@@ -316,7 +317,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): a failed part must not skip this job, which would read as a pass.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' && needs.plan.outputs.version != 'true' }}
     steps:
       - run: '[[ "${{ needs.test-app-shard.result }}" = success ]]'
 
@@ -460,7 +461,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' && needs.plan.outputs.version != 'true' }}
     steps:
       - uses: actions/checkout@v7
       # The runner image leaves too little disk for this workspace ("No space left on device",
@@ -487,7 +488,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.code != 'false' && needs.plan.outputs.help != 'true' && needs.plan.outputs.version != 'true' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/free-disk
@@ -519,7 +520,7 @@ jobs:
     # Full tests run where they gate a merge: main, gate/*, release/*, a pull request to release/*, and
     # on request (rulings/2026-10-24-test-process.md, rulings/2026-11-19-release-branches.md).
     # !cancelled(): if plan fails, its outputs are empty and nothing is skipped.
-    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && (!inputs.nightly && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/gate/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/') || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')) && needs.plan.outputs.tested != 'true' && needs.plan.outputs.version != 'true' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
