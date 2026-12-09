@@ -472,32 +472,21 @@ impl App {
     }
 }
 
-fn is_obs_story_entry(path: &str) -> bool {
-    let lower = path.replace('\\', "/").to_ascii_lowercase();
-    if !lower.ends_with(".md") {
-        return false;
-    }
-    let base = lower.rsplit('/').next().unwrap_or(&lower);
-    if base.starts_with('.') || base == "readme.md" || base == "license.md" {
-        return false;
-    }
-    let has_dir =
-        |dir: &str| lower.starts_with(&format!("{dir}/")) || lower.contains(&format!("/{dir}/"));
-    !has_dir("front") && !has_dir("back")
-}
-
 /// Decodes one `.md` file or `.zip` of `NN.md` story files for New Open Bible Stories (#967).
 pub fn classify_obs_markdown(
     name: &str,
     bytes: &[u8],
 ) -> Result<Vec<tc_store::StoryText>, MarkdownProblem> {
-    if name.to_ascii_lowercase().ends_with(".zip") {
+    if std::path::Path::new(name)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+    {
         let entries = crate::burrito::read_zip_entries(bytes)
             .map_err(|reason| MarkdownProblem::Damaged { reason })?;
         let mut seen: BTreeMap<u8, String> = BTreeMap::new();
         let mut stories = Vec::new();
         for (entry_path, entry_bytes) in entries {
-            if !is_obs_story_entry(&entry_path) {
+            if !tc_api::create::is_obs_story_markdown_path(&entry_path) {
                 continue;
             }
             let text = String::from_utf8(entry_bytes).map_err(|_| MarkdownProblem::Damaged {

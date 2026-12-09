@@ -336,6 +336,7 @@ pub enum MarkdownProblem {
 
 impl MarkdownProblem {
     /// The catalog key of the row's sentence.
+    #[must_use]
     pub fn key(&self) -> &'static str {
         match self {
             Self::NotText => "newObs.mdNotText",
@@ -346,6 +347,7 @@ impl MarkdownProblem {
     }
 
     /// The values of the sentence's placeholders, for the file named `file`.
+    #[must_use]
     pub fn vars(&self, file: &str) -> Vec<(&'static str, String)> {
         match self {
             Self::NotText | Self::NoStories => vec![("file", file.to_owned())],
@@ -359,6 +361,29 @@ impl MarkdownProblem {
             ],
         }
     }
+}
+
+/// Whether `path` inside an OBS folder or `.zip` names a story Markdown file (`NN.md`,
+/// ignoring hidden entries, `front/` and `back/` directories, and non-story files such as
+/// `README.md` or `CONTRIBUTING.md`).
+#[must_use]
+pub fn is_obs_story_markdown_path(path: &str) -> bool {
+    let lower = path.replace('\\', "/").to_ascii_lowercase();
+    if lower.split('/').any(|seg| seg.starts_with('.')) {
+        return false;
+    }
+    let Some(stem_ext) = lower.rsplit('/').next() else {
+        return false;
+    };
+    let Some(stem) = stem_ext.strip_suffix(".md") else {
+        return false;
+    };
+    if stem.is_empty() || !stem.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    let has_dir =
+        |dir: &str| lower.starts_with(&format!("{dir}/")) || lower.contains(&format!("/{dir}/"));
+    !has_dir("front") && !has_dir("back")
 }
 
 /// `create/reviewUsfm`: what one uploaded file is, the moment it lands (tC4 `classifyUsfmFiles`'
@@ -576,5 +601,19 @@ mod tests {
         assert_eq!(folder("Библия", "кр"), Err(CreateRefusal::AbbrRequired));
         assert_eq!(folder("", "kr"), Err(CreateRefusal::NameRequired));
         assert_eq!(folder("Kanuri", " "), Err(CreateRefusal::CodeRequired));
+    }
+
+    #[test]
+    fn obs_story_markdown_path_accepts_only_numbered_stories() {
+        assert!(is_obs_story_markdown_path("01.md"));
+        assert!(is_obs_story_markdown_path("en_obs/content/50.MD"));
+        assert!(is_obs_story_markdown_path(r"en_obs\content\09.md"));
+        assert!(!is_obs_story_markdown_path("en_obs/README.md"));
+        assert!(!is_obs_story_markdown_path("en_obs/CONTRIBUTING.md"));
+        assert!(!is_obs_story_markdown_path("en_obs/content/_sidebar.md"));
+        assert!(!is_obs_story_markdown_path("en_obs/content/front/01.md"));
+        assert!(!is_obs_story_markdown_path("en_obs/content/back/01.md"));
+        assert!(!is_obs_story_markdown_path(".git/01.md"));
+        assert!(!is_obs_story_markdown_path("01.txt"));
     }
 }

@@ -4960,6 +4960,8 @@ Markdown") with a file chosen anywhere (outside-edits ruling rule 5; F1 adds the
 Rulings: `rulings/2026-10-22-H20.md` (the no-base rule and the empty-verse rule),
 `rulings/2026-10-22-H22.md` part 1 (*Bring it back*).
 
+> **Status (Part of #967):** "Update a story from Markdown" (U1–U6 for OBS stories) is deferred to Slice 2 of #967.
+
 ```
 U1  Read and decode the file with the codec (§13.5; the same refusals, with the line). A story
     decodes into StoryBase, Frame and StoryRef. A file whose book the project lacks adds the book:

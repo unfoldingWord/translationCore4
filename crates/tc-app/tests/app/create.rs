@@ -1263,6 +1263,8 @@ async fn obs_from_markdown_zip_imports_stories_and_skips_front_back_readme_licen
     let zip_bytes = make_zip(&[
         ("en_obs/README.md", b"# Not a story\n"),
         ("en_obs/LICENSE.md", b"CC BY-SA 4.0\n"),
+        ("en_obs/CONTRIBUTING.md", b"# Contributing\n"),
+        ("en_obs/content/_sidebar.md", b"* [01](01.md)\n"),
         ("en_obs/content/front/title.md", b"Open Bible Stories\n"),
         ("en_obs/content/back/intro.md", b"Back matter\n"),
         ("en_obs/content/01.md", md_01.as_bytes()),

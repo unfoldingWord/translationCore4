@@ -207,19 +207,7 @@ impl Actions {
                 .and_then(|v| v.as_string())
                 .unwrap_or_default();
                 let path = if rel.is_empty() { file.name() } else { rel };
-                let lower = path.replace('\\', "/").to_ascii_lowercase();
-                if !lower.ends_with(".md") {
-                    continue;
-                }
-                let base = lower.rsplit('/').next().unwrap_or(&lower);
-                if base.starts_with('.') || base == "readme.md" || base == "license.md" {
-                    continue;
-                }
-                if lower.starts_with("front/")
-                    || lower.contains("/front/")
-                    || lower.starts_with("back/")
-                    || lower.contains("/back/")
-                {
+                if !tc_api::create::is_obs_story_markdown_path(&path) {
                     continue;
                 }
             }

@@ -296,6 +296,8 @@ browserTest('J32: create an OBS project from a Door43-like Markdown zip imports 
       'en_obs/content/02.md': VALID_STORY_02,
       'en_obs/README.md': '# Not a story\n',
       'en_obs/LICENSE.md': '# License\n',
+      'en_obs/CONTRIBUTING.md': '# Contributing\n',
+      'en_obs/content/_sidebar.md': '* [01](01.md)\n',
       'en_obs/content/front/title.md': 'Open Bible Stories\n',
     }));
 
