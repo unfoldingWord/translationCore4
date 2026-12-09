@@ -4,6 +4,10 @@
 // Translate's source column, Check's gateway and simplified cards and its quote heading, and
 // Align's gateway lens. The package is the whole of Titus from `ar_avd` v6.9 (the literal
 // Bible) and `ar_arst` v4.9 (the simplified one), in `fixtures/tc4/test-fixtures/resources/`.
+// #1145 (J2, J4): with the package's helps installed too (`ar_tn` v6.1, `ar_twl` v6, `ar_tw` v5
+// and `ar_ta` v3 for Titus, `ar_tq` v4 for 1 Timothy, the same folder), the helps panel's cards
+// and articles and Check's note and Academy drawer read right to left and in Arabic, from their
+// package.
 // The edges are proved beside it: a heading of the original quote keeps Greek (this package) or
 // Hebrew (Jonah on the English gateway), and a book the package lacks reads its English fallback
 // as English.
@@ -26,12 +30,22 @@ const RESOURCE_SLICES = path.join(REPO, 'fixtures', 'tc4', 'test-fixtures', 'res
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 
+/** Each helps slot of BSOJ's package: its fixture folder, which holds the export's own tree. */
+const HELPS = [
+  ['ar_tn', 'v6.1', 'translationNotes'],
+  ['ar_twl', 'v6', 'translationWordsLinks'],
+  ['ar_tq', 'v4', 'translationQuestions'],
+  ['ar_tw', 'v5', 'translationWords'],
+  ['ar_ta', 'v3', 'translationAcademy'],
+];
+
 /** The scenario's state with BSOJ's package as the project's primary gateway: its literal Bible
  * (`ar_avd`) as the only source pane (`glt`) and its simplified Bible (`ar_arst`) in the primary
- * set, both sideloaded as burritos of Titus. The helps stay the English fallback's. With
- * `literal` false, the literal Bible is pinned and not on the computer. With `book`, the Titus
- * slices are relabelled as that book, so the package lacks Titus. */
-const arabicPackage = ({ literal = true, book = 'TIT' } = {}) => (state) => {
+ * set, both sideloaded as burritos of Titus. The helps stay the English fallback's, unless
+ * `helps`: then the primary set pins the package's Titus helps, sideloaded as they were
+ * exported. With `literal` false, the literal Bible is pinned and not on the computer. With
+ * `book`, the Titus slices are relabelled as that book, so the package lacks Titus. */
+const arabicPackage = ({ literal = true, book = 'TIT', helps = false } = {}) => (state) => {
   const records = path.join(state, 'client_settings', 'uw-tc4.json');
   const installed = readJson(records);
   const slice = (repo, tag, install = true) => {
@@ -58,8 +72,46 @@ const arabicPackage = ({ literal = true, book = 'TIT' } = {}) => (state) => {
   pins.languageSets.primary.gatewayLanguage = { languageId: 'ar', owner: 'BSOJ' };
   pins.languageSets.primary.simplifiedText = slice('ar_arst', 'v4.9');
   pins.extraScripture = [{ id: 'glt', ...slice('ar_avd', 'v6.9', literal) }];
+  if (helps) {
+    // The scenario's saved Titus checks were made under the English pins; a project whose
+    // primary helps are BSOJ's would have its own.
+    for (const tool of ['translationNotes', 'translationWords']) {
+      fs.rmSync(path.join(state, 'repos', '_local_', '_local_', BIBLE, 'ingredients', 'checking', tool, 'TIT.json'));
+    }
+    for (const [repo, tag, slot] of HELPS) {
+      const from = path.join(RESOURCE_SLICES, `${repo}@${tag}`);
+      const metadata = readJson(path.join(from, 'metadata.json'));
+      const flavor = metadata.type.flavorType;
+      const pin = {
+        repoPath: `git.door43.org/BSOJ/${repo}`,
+        version: tag,
+        sha: metadata.identification.primary.dcs[`BSOJ/${repo}`].revision,
+        flavor: `${flavor.name}/${flavor.flavor.name}`,
+      };
+      fs.cpSync(from, path.join(state, 'repos', '_local_', '_sideloaded_', repo), { recursive: true });
+      installed.installedResources[`_local_/_sideloaded_/${repo}`] = pin;
+      pins.languageSets.primary[slot] = pin;
+    }
+  }
   writeJson(file, pins);
   writeJson(records, installed);
+};
+
+/** The project with a 1 Timothy of its own, where BSOJ's questions are (it has no Arabic Titus
+ * questions): the sample's Titus relabelled, listed in its metadata like its other books. */
+const withFirstTimothy = (state) => {
+  const project = path.join(state, 'repos', '_local_', '_local_', BIBLE);
+  const book = Buffer.from(fs.readFileSync(path.join(project, 'ingredients', 'TIT.usfm'), 'utf8').replace('\\id TIT', '\\id 1TI'));
+  fs.writeFileSync(path.join(project, 'ingredients', '1TI.usfm'), book);
+  const metadata = readJson(path.join(project, 'metadata.json'));
+  metadata.ingredients['ingredients/1TI.usfm'] = {
+    checksum: { md5: crypto.createHash('md5').update(book).digest('hex') },
+    mimeType: 'text/plain',
+    size: book.length,
+    scope: { '1TI': [] },
+  };
+  metadata.type.flavorType.currentScope['1TI'] = [];
+  writeJson(path.join(project, 'metadata.json'), metadata);
 };
 
 /** The scenario's installed Translation Notes with Jonah's: v86's `JON.tsv` stands in for v91's,
@@ -100,6 +152,17 @@ async function readsEnglish(locator, where) {
   assert.ok(lang === null || lang === 'en', `${where}: lang ${lang}`);
   assert.match(await font(locator), /Charis/, `${where}: the scripture face`);
   assert.doesNotMatch(await font(locator), /Amiri/, `${where}: not the Arabic face`);
+}
+
+/** `locator` is laid out right to left and in Arabic, as its helps package says, in the
+ * interface's face (helps keep `--font-ui`); with `letters`, it shows Arabic letters. */
+async function readsArabicHelps(locator, where, { letters = true } = {}) {
+  await locator.waitFor();
+  assert.equal(await locator.getAttribute('dir'), 'rtl', `${where}: dir`);
+  assert.equal(await direction(locator), 'rtl', `${where}: direction`);
+  assert.equal(await locator.getAttribute('lang'), 'ar', `${where}: lang`);
+  assert.doesNotMatch(await font(locator), /Amiri/, `${where}: the interface's face`);
+  if (letters) assert.match(await locator.textContent(), ARABIC_LETTER, `${where}: Arabic text`);
 }
 
 async function evidence(page, name) {
@@ -180,6 +243,49 @@ browserTest('arabic_gateway_package_from_package_to_screen', async () => {
   }, { scenario: 'en-pins', editState: arabicPackage() });
 });
 
+// #1145 (J2, J4): BSOJ's helps, from the package on disk to the screen, with no reply changed on
+// the way.
+browserTest('arabic_helps_from_package_to_screen', async () => {
+  await withApp(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openTitus(page);
+
+    // J2: the helps panel's cards and articles.
+    await readsArabicHelps(page.getByTestId('helps-note').first(), 'notes card');
+    await page.getByRole('tab', { name: 'Words', exact: true }).click();
+    const word = page.getByTestId('helps-word').first();
+    await readsArabicHelps(word, 'words card');
+    await word.getByText('Read the article').click();
+    await readsArabicHelps(page.getByTestId('understand-article'), 'translationWords article');
+    await evidence(page, 'helps-words-article');
+    await page.getByTestId('helps-article-close').click();
+
+    // J4: Check's note card and its Academy drawer.
+    await openTool(page, 'translationNotes');
+    await readsArabicHelps(page.getByTestId('check-note-text'), 'Check note card');
+    await page.getByTestId('open-academy').click();
+    await readsArabicHelps(page.getByTestId('academy-drawer').getByTestId('article-panel'), 'Academy drawer');
+    await evidence(page, 'check-academy-drawer');
+  }, { scenario: 'en-pins', editState: arabicPackage({ helps: true }) });
+});
+
+// #1145 (J2): BSOJ's questions, on 1 Timothy, where it has them. The package's Bibles hold
+// Titus only, so they are relabelled as 1 Timothy to give Understand a passage; the questions
+// are the package's own 1 Timothy questions.
+browserTest('arabic_questions_from_package_to_screen', async () => {
+  await withApp(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByTestId(`project-${BIBLE}`).getByRole('button', { name: /1 Timothy/ }).click();
+    await page.getByTestId('understand-unit-s1').waitFor();
+    await page.getByRole('tab', { name: 'Questions', exact: true }).click();
+    await readsArabicHelps(page.getByTestId('understand-question').first(), 'questions card');
+    await evidence(page, 'helps-questions');
+  }, { scenario: 'en-pins', editState: (state) => {
+    arabicPackage({ book: '1TI', helps: true })(state);
+    withFirstTimothy(state);
+  } });
+});
+
 // With the literal Bible not on the computer, no gateway words render a quote: the heading is
 // the original quote, in Greek and in the Greek face, not the Arabic one.
 browserTest('a_heading_of_the_original_quote_reads_in_greek', async () => {
@@ -249,9 +355,16 @@ browserTest('an_english_gateway_reads_left_to_right_on_the_same_screens', async 
   await withApp(async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openTitus(page);
+    // #1145: the English helps read left to right, in English.
+    const note = page.getByTestId('helps-note').first();
+    await note.waitFor();
+    assert.deepEqual([await note.getAttribute('dir'), await note.getAttribute('lang')], ['ltr', 'en'], 'notes card');
     await page.getByRole('tab', { name: 'UST', exact: true }).click();
     await readsEnglish(page.getByTestId('understand-simplified').locator('p'), 'helps Bible box');
     await openTool(page, 'translationNotes');
+    const checkNote = page.getByTestId('check-note-text');
+    await checkNote.waitFor();
+    assert.deepEqual([await checkNote.getAttribute('dir'), await checkNote.getAttribute('lang')], ['ltr', 'en'], 'Check note card');
     await readsEnglish(page.getByTestId('ult-pane-text'), 'Check gateway card');
     await readsEnglish(page.getByTestId('simplified-pane-text'), 'Check simplified card');
     const heading = await headingOf(page, /[A-Za-z]/);

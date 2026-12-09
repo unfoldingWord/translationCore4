@@ -274,6 +274,15 @@ Under the same rule, tC4 4.0 bugs the rebuild fixes on purpose (FIX-R, 2026-10-2
   heading, in Charis SIL with no language of their own (`src/views/HelpsPanel.jsx`,
   `src/views/Check.jsx`), so the browser draws their Arabic in a face of the computer's
   (#1139).
+  The helps read by the same rule (#1145): the helps panel's notes, words and questions cards,
+  its translationWords and translationAcademy articles, and Check's note and Academy drawer each
+  take the direction and language of the package whose text they show: its metadata's, else
+  its gateway's in the registry, else left to right; a card with neither takes the page's, as
+  an Aquifer card does. They keep the interface's face (`--font-ui`); only `dir` and `lang`
+  change, so the browser shapes and selects Arabic helps as Arabic. tC4 takes the helps'
+  direction from its registry alone and gives them no language (`src/views/scriptStyle.js`
+  `helpsDir`, `src/data/gateways.ts` `languageSetDir`), so a package the registry does not list
+  reads left to right whatever its metadata says.
 - The quotation marks around a check's phrase (in its heading and on its row of the Check
   list), around the phrase of a note card and around the reference on Align are the interface
   language's, as its catalog has them in `check.next`: «…» in Arabic, « … » in French, “…” in

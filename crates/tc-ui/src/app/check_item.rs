@@ -916,6 +916,7 @@ mod tests {
             title_lang: None,
             note: Vec::new(),
             helps_dir: None,
+            helps_lang: None,
             article: CheckArticle {
                 link: ArticleLink::Academy {
                     slug: "figs-abstractnouns".into(),

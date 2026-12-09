@@ -2376,6 +2376,7 @@ impl Example for PassageView {
                     panes: vec![focus.clone()],
                 }],
                 dir: Some(Direction::Ltr),
+                lang: Some("en".into()),
                 fallback: false,
             }),
             words: Slot::Ready(ReadySlot {
@@ -2395,6 +2396,7 @@ impl Example for PassageView {
                     panes: vec![focus],
                 }],
                 dir: None,
+                lang: None,
                 fallback: true,
             }),
             questions: Slot::Fetch,
@@ -2405,6 +2407,7 @@ impl Example for PassageView {
                     source: Some("1:1".into()),
                 }],
                 dir: Some(Direction::Ltr),
+                lang: Some("en".into()),
                 fallback: false,
             }),
             simplified_pin: Some("en_ust".into()),
@@ -2450,6 +2453,7 @@ impl Example for ArticleView {
                 },
             ],
             dir: Direction::Ltr,
+            lang: Some("en".into()),
         }
     }
 }
@@ -3024,6 +3028,7 @@ impl Example for CheckItemView {
                 }],
             )],
             helps_dir: Some(Direction::Ltr),
+            helps_lang: Some("en".into()),
             article: CheckArticle {
                 link: ArticleLink::Academy {
                     slug: "figs-abstractnouns".into(),

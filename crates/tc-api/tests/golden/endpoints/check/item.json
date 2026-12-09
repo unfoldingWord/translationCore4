@@ -41,6 +41,7 @@
         }
       ],
       "helpsDir": "ltr",
+      "helpsLang": "en",
       "article": {
         "link": {
           "type": "academy",
