@@ -117,6 +117,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   Choosing BSOJ with `ar_arst` installed or `ru_gl` with `ru_rlob` and `ru_rsob` installed
   shows those Bibles in the source panes, and a pane whose Bible lacks the open book shows
   the pinned English ULT or UST (`ULT`/`UST`) without changing the pane's pin (#1048,
+  DIFFERENCES). When the open source pane marks no `\ts\*` sections in a chapter and the
+  translation marks none either, the sections fall back to the pinned English ULT's `\ts\*`
+  starts for that chapter when English ULT is installed and the versification matches (#1050,
   DIFFERENCES). A source Bible's tab and name show the abbreviation in its metadata (`TPL`,
   `AVD`) where tC4 shows GLT or GST, the name under the tabs is the full name in its metadata
   ("Texto Puente Literal"), and the helps' simplified tab shows its own (#1045, DIFFERENCES).
@@ -334,7 +337,10 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   tabs wrap at narrow panel widths so they do not push the panel sideways (#993, DIFFERENCES).
   A note card's phrase has the interface language's quotation marks, at its two ends whichever
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
-  interface language (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch
+  interface language (#1043, DIFFERENCES). When the open source pane marks no `\ts\*` sections in
+  a chapter and the translation marks none either, Section view falls back to the pinned English
+  ULT's `\ts\*` starts for that chapter when English ULT is installed and the versification
+  matches (#1050, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch
   between Understand, Translate and Check (#569, DIFFERENCES). The passage reads in its Bible's
   own direction and language, in its script's face (Amiri for Arabic, Noto Serif Devanagari for
   Hindi), where tC4 sets it left to right in Charis (#1137, #1147, DIFFERENCES). The helps

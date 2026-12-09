@@ -118,7 +118,11 @@
             }
           ]
         }
-      }
+      },
+      "fallbackSections": [
+        1,
+        4
+      ]
     }
   },
   "error": {

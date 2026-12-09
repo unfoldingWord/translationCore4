@@ -352,10 +352,14 @@ fn chapter_view(
             Some(PaneText::Ready(c)) => Some(c.clone()),
             _ => None,
         });
+        let fallback = panes.with(|p| {
+            p.as_ref()
+                .map_or_else(Vec::new, |v| v.fallback_sections.clone())
+        });
         let cross = cross_frame.get();
         chapter_text.with(|c| {
             c.as_ref()
-                .map(|c| sections(ready.as_ref(), c, cross))
+                .map(|c| sections(ready.as_ref(), c, &fallback, cross))
                 .unwrap_or_default()
         })
     });

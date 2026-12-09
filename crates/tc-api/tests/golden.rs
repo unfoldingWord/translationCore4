@@ -2252,6 +2252,7 @@ impl Example for SourcesView {
                     },
                 ],
             },
+            fallback_sections: vec![1, 4],
         }
     }
 }

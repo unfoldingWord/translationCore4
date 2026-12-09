@@ -901,6 +901,17 @@ pub fn literal_pane_book(store: &ResourceStore, pins: &ProjectPins, book: BookId
     }
 }
 
+/// The book's USFM in the bundled pinned English ULT (`unfoldingWord/en_ult`), when installed
+/// on this computer, for falling back to English translator's sections (`\ts\*`) when a
+/// gateway Bible marks none (#1050).
+pub fn english_literal_book(store: &ResourceStore, book: BookId) -> Option<String> {
+    let (english_ult, _) = crate::suite::english_bibles();
+    match load_usfm(store, english_ult, Some(Rung::Fallback), book) {
+        TextStatus::Loaded { usfm, .. } => Some(usfm),
+        TextStatus::Missing(_) => None,
+    }
+}
+
 fn load_usfm(
     store: &ResourceStore,
     pin: &ResourcePin,
