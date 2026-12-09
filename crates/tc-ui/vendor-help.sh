@@ -8,8 +8,8 @@
 #
 #   crates/tc-ui/vendor-help.sh [REV]
 #
-# REV defaults to the commit this build pins: the merge of the site's What's new in 4.1.1 (its
-# PR #14). Since its localized help (#1036) the site holds the help pages as sources
+# REV defaults to the commit this build pins: the merge of the site's What's new in 4.1.2 (its
+# PR #16). Since its localized help (#1036) the site holds the help pages as sources
 # (`src/tc-help/`, `src/i18n/`), so the pages exist only in its build: `npm ci`, which installs
 # what the site's package-lock.json pins, then `npm run build`. It needs the network, git, and a
 # Node the site accepts (its package.json `engines`); tests never run it.
@@ -27,7 +27,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 REPO=https://github.com/unfoldingWord/translationCore-Suite-website.git
-REV="${1:-53ffb72f59d7c4439123f7ac464189618e2fa3e5}"
+REV="${1:-84720499a13c17971575dc160251eccabb84a25f}"
 # The help languages an app language shows (`help` in crates/tc-ui/src/i18n.rs LOCALES);
 # tests/help_pages.rs fails when the folders copied here are not the ones LOCALES names. The
 # site builds more: add one here when the app gains its interface language.
