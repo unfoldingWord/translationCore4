@@ -610,11 +610,20 @@ pub struct CheckItemView {
     pub place: CheckPlace,
     /// The heading: the gateway words that render the quote, else the original quote.
     pub title: String,
+    /// The language tag of the heading's text (`ar`, else `el` or `hbo` for the original
+    /// quote); none when the app does not know it (#1139).
+    pub title_lang: Option<String>,
     /// What to check (a note's blocks); empty for a check that has none.
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub note: Vec<ArticleBlock>,
-    /// The direction the note reads in: the gateway language's (#650).
+    /// The direction the note reads in: its package's, by the rule of [`ReadySlot`]'s `dir`
+    /// (#650, #1145).
+    ///
+    /// [`ReadySlot`]: crate::helps::ReadySlot
     pub helps_dir: Option<Direction>,
+    /// The language tag of the note's package, by the same rule (#1145).
+    #[serde(default)]
+    pub helps_lang: Option<String>,
     /// The check's article, and its title when the pinned resources carry it.
     pub article: CheckArticle,
     pub sources: CheckSources,
@@ -653,7 +662,7 @@ pub enum CheckSources {
         gateway: GatewayView,
         /// The simplified Bible's verse (#996); none when it has no text to show at the
         /// check's place, so the card is never empty.
-        simplified: Option<SimplifiedPane>,
+        simplified: Option<Box<SimplifiedPane>>,
     },
     Story {
         pane: StoryPane,
@@ -730,6 +739,10 @@ pub enum GatewayView {
         /// The abbreviation in the pane's metadata (`TPL`): the card's name when present
         /// (#1045).
         abbreviation: Option<String>,
+        /// The direction and language tag of the pane's text: its metadata's, else its
+        /// package's (#1139).
+        dir: Direction,
+        lang: Option<String>,
         text: GatewayText,
     },
 }
@@ -745,6 +758,10 @@ pub struct SimplifiedPane {
     pub repo: String,
     /// The abbreviation in the text's metadata (`GST`): the card's name when present (#1045).
     pub abbreviation: Option<String>,
+    /// The direction and language tag of the text: its metadata's, else its package's
+    /// (#1139).
+    pub dir: Direction,
+    pub lang: Option<String>,
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub tokens: Vec<String>,
     /// The tokens that render the check's quote.

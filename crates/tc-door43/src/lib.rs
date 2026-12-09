@@ -1,7 +1,8 @@
 //! Door43 (DCS, a Gitea fork) HTTP client, and the app's session internet switch.
 //!
 //! This is the only crate that uses the network. Every request leaves through [`Http`]
-//! (Door43's REST client, [`Door43Client`], and `tc-resources`' Aquifer client) or through
+//! (Door43's REST client, [`Door43Client`], the app update's GitHub client,
+//! [`github::GithubClient`], and `tc-resources`' Aquifer client) or through
 //! [`git`] (sync's fetch and push), and each is refused while the [`InternetSwitch`] is off. The switch starts off in each
 //! session and is never stored (decision D95).
 //!
@@ -47,6 +48,7 @@ pub mod download;
 mod error;
 pub mod git;
 mod git_tree;
+pub mod github;
 mod http;
 mod internet;
 mod listing;
@@ -61,7 +63,7 @@ mod winproxy;
 
 pub use catalog::{CatalogEntry, CatalogQuery, CatalogRef, Ingredient, Stage};
 pub use client::{Door43Client, Limits, in_door43_order};
-pub use download::{DownloadTo, DownloadWatch, DownloadedZip, Unwatched};
+pub use download::{DownloadTo, DownloadWatch, DownloadedZip, KeptFile, Unwatched};
 pub use error::{AuthStatus, Door43Error, UnreachableCause, VerificationError};
 pub use git::{FastForwardRefspec, GitRemote};
 pub use http::{

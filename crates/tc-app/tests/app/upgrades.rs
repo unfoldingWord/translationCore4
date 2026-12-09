@@ -1588,6 +1588,13 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
         Some("ULT"),
         "#1045: a fallback book is named after the English text it shows"
     );
+    assert!(
+        titus_sources
+            .panes
+            .iter()
+            .all(|p| p.dir == tc_api::shown::Direction::Ltr && p.lang.as_deref() == Some("en")),
+        "#1137: a fallback book reads in the direction and language of the English text it shows"
+    );
     for pane in &titus_sources.panes {
         assert!(
             matches!(pane.text, tc_api::editor::PaneText::Ready(_)),
@@ -1655,10 +1662,18 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
             tc_api::check::GatewayView::Pane {
                 pane,
                 abbreviation,
-                text: tc_api::check::GatewayText::Verse { tokens, .. }
-            } if pane == "ult" && abbreviation.as_deref() == Some("ULT") && !tokens.is_empty()
+                dir: tc_api::shown::Direction::Ltr,
+                lang,
+                text: tc_api::check::GatewayText::Verse { tokens, .. },
+            } if pane == "ult" && abbreviation.as_deref() == Some("ULT") && lang.as_deref() == Some("en") && !tokens.is_empty()
         ),
         "INV-PANE-BOOK-FALLBACK: Check's gateway card shows the English fallback ULT verse on a missing book"
+    );
+    assert_eq!(
+        check_item.title_lang.as_deref(),
+        Some("en"),
+        "#1139: a fallback book's check heading is in the English text's language: {}",
+        check_item.title
     );
 
     let align_open = ok(

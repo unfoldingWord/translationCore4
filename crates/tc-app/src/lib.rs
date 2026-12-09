@@ -11,6 +11,7 @@
 pub mod account;
 mod align;
 pub mod app;
+mod app_update;
 pub mod backend;
 pub mod bundle;
 mod burrito;

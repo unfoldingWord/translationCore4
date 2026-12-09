@@ -26,8 +26,8 @@ use super::source_verse::source_verse;
 use crate::app::load::Load;
 use crate::app::save::{Pair, View};
 use crate::app::understand::{
-    HelpFocus, Unit, UnitMode, UnitNotice, bible_long_name, bible_name, frame_units, paragraphs,
-    shown_comment, shown_source_tab, units,
+    HelpFocus, TextLook, Unit, UnitMode, UnitNotice, bible_long_name, bible_name, frame_units,
+    paragraphs, shown_comment, shown_source_tab, units,
 };
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
@@ -202,12 +202,35 @@ fn chapter_view(
                 })
         })
     });
+    let pane_look = Memo::new(move |_| {
+        let id = chosen.get();
+        panes.with(|p| {
+            p.as_ref()
+                .and_then(|v| v.panes.iter().find(|pane| Some(&pane.id) == id.as_ref()))
+                .map(TextLook::of_pane)
+                .unwrap_or_default()
+        })
+    });
     // tC4's `crossFrame`: the project numbers its verses otherwise, or its numbering is not
     // known (#118).
     let cross_frame = Memo::new(move |_| {
         panes.with(|p| {
             p.as_ref()
                 .is_some_and(|v| !matches!(v.frame, SourceFrame::Same))
+        })
+    });
+    let translation_sections = Memo::new(move |_| {
+        text.with(|read| {
+            read.as_ref()
+                .and_then(|v| v.chapters.iter().find(|c| c.chapter == chapter))
+                .map(|c| c.sections.clone())
+                .unwrap_or_default()
+        })
+    });
+    let fallback_sections = Memo::new(move |_| {
+        panes.with(|p| {
+            p.as_ref()
+                .map_or_else(Vec::new, |v| v.fallback_sections.clone())
         })
     });
     let all = Memo::new(move |_| {
@@ -219,7 +242,11 @@ fn chapter_view(
         });
         match rows {
             Some(rows) => frame_units(book_id, chapter, &rows),
-            None => chapter_text.with(|c| units(mode, book_id, chapter, c.as_ref())),
+            None => translation_sections.with(|own| {
+                fallback_sections.with(|fallback| {
+                    chapter_text.with(|c| units(mode, book_id, chapter, c.as_ref(), own, fallback))
+                })
+            }),
         }
     });
     // A word lights by Translate's sections in either mode, so it lights alike in both screens.
@@ -229,8 +256,11 @@ fn chapter_view(
             read.as_ref()
                 .and_then(|v| v.chapters.iter().find(|c| c.chapter == chapter))
                 .map(|text| {
-                    chapter_text
-                        .with(|pane| crate::app::translate::sections(pane.as_ref(), text, cross))
+                    fallback_sections.with(|fallback| {
+                        chapter_text.with(|pane| {
+                            crate::app::translate::sections(pane.as_ref(), text, fallback, cross)
+                        })
+                    })
                 })
                 .unwrap_or_default()
         })
@@ -380,6 +410,7 @@ fn chapter_view(
         let (s, at) = (s.clone(), open.at.clone());
         move || {
             let pane = chosen.get().unwrap_or_default();
+            let look = pane_look.get();
             chapter_text.with(|text| {
                 text.as_ref().map(|text| {
                     all.with(|units| {
@@ -392,6 +423,7 @@ fn chapter_view(
                                     unit,
                                     text,
                                     &pane,
+                                    &look,
                                     focus,
                                     focused_key,
                                     active_key,
@@ -664,6 +696,7 @@ fn understand_unit(
     unit: &Unit,
     text: &PaneChapter,
     pane: &str,
+    look: &TextLook,
     focus: Memo<Option<HelpFocus>>,
     focused_key: Memo<Option<String>>,
     active_key: RwSignal<Option<String>>,
@@ -754,14 +787,14 @@ fn understand_unit(
         .into_iter()
         .map(|(verses, level)| {
             let mut p = crate::css! {
-                "direction": "ltr",
+                "direction": look.dir_attr(),
                 "text-align": "start",
-                "font-family": "var(--font-scripture)",
                 "font-size": "var(--fs-verse-lg)",
                 "line-height": "var(--lh-verse-lg)",
                 "color": "var(--text-scripture)",
                 "margin": "10px 0",
             };
+            p.extend(&look.face());
             match level {
                 1 => p.set("padding-inline-start", "1.5em"),
                 2 => p.set("padding-inline-start", "3em"),
@@ -783,7 +816,7 @@ fn understand_unit(
                     }
                 })
                 .collect_view();
-            view! { <p style=p.to_style()>{body}</p> }
+            view! { <p dir=look.dir_attr() lang=look.lang.clone() style=p.to_style()>{body}</p> }
         })
         .collect_view();
     let on_focus = {

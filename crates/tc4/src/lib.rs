@@ -248,6 +248,15 @@ fn serve(args: &Args) -> ExitCode {
     } else {
         deps
     };
+    // The journeys' fake GitHub (J31). Only a build with the hooks reads the flag at all.
+    #[cfg(feature = "test-hooks")]
+    let deps = match &args.test_github {
+        Some(bases) => AppDeps {
+            github: bases.clone(),
+            ..deps
+        },
+        None => deps,
+    };
     // The app starts before the address line, so a start that fails (a `--projects` folder
     // that is not there, say) prints its one error line and nothing else: the shell reads the
     // first line, and an address followed by an error would send it to a server that is gone.

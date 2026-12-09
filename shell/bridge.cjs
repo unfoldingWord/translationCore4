@@ -149,6 +149,11 @@ const BRIDGE = Object.freeze({
   chooseFile: { kind: 'invoke', channel: 'shell:chooseFile', handle: chooseFile },
   chooseFolder: { kind: 'invoke', channel: 'shell:chooseFolder', handle: chooseFolder },
   feedbackSend: { kind: 'invoke', channel: 'shell:feedbackSend', handle: feedbackSend },
+  // The app's own update (J31, SHELL.md item 12): never rejects; see update.cjs `installer`.
+  installUpdate: { kind: 'invoke', channel: 'shell:installUpdate', handle: (ctx, _e, request) => ctx.installUpdate(request) },
+  // The macOS app menu's "Check for Updates…": the shell sends on the channel; the page's
+  // function needs no registration with the main process.
+  onCheckForUpdates: { kind: 'listen', channel: 'shell:checkForUpdates', handle: () => {} },
   // The page registers once; the shell sends `shell:closeRequested` with an id, and the page
   // answers on `shell:closeAnswer`.
   onCloseRequested: { kind: 'listen', channel: 'shell:closeRequested', handle: (ctx, event) => ctx.closeHandler(event.sender) },

@@ -6,6 +6,7 @@
 //! chapters ([`crate::sources`]), and every chapter's panes and helps are answered from them.
 //! Nothing here writes the project.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use tc_api::editor::{
@@ -63,6 +64,10 @@ struct LoadedPane {
     abbreviation: Option<String>,
     /// The full name in that metadata (`Texto Puente Literal`).
     title: Option<String>,
+    /// The direction of the text that loaded.
+    dir: Direction,
+    /// The language tag of the text that loaded (`ar`), when it is known.
+    lang: Option<String>,
     text: LoadedText,
 }
 
@@ -82,14 +87,26 @@ pub(crate) struct LoadedBook {
     simplified_pin: Option<String>,
     /// The abbreviation in the metadata of the simplified text that loaded (`GST`, #1045).
     simplified_abbreviation: Option<String>,
+    /// The language tag of the simplified text that loaded; its direction is the slot's.
+    simplified_lang: Option<String>,
     /// How the project numbers the book's verses against its sources.
     pub(crate) numbering: Numbering,
+    /// Pinned English ULT section starts by chapter, when in the same versification (#1050).
+    fallback_sections: BTreeMap<u16, Vec<u16>>,
     /// Read with the Door43 helps, whatever the project's helps setting: the check lists'
     /// reading (Q33).
     door43: bool,
 }
 
 impl LoadedBook {
+    pub(crate) fn resources_ref(&self) -> BookResourcesRef<'_> {
+        BookResourcesRef {
+            helps: &self.resources.helps,
+            parts: &self.resources.parts,
+            pins: self.pins.as_ref(),
+        }
+    }
+
     /// The source panes' ids, in order.
     pub(crate) fn pane_ids(&self) -> Vec<String> {
         self.panes.iter().map(|p| p.id.clone()).collect()
@@ -105,6 +122,28 @@ impl LoadedBook {
             .iter()
             .find(|p| p.id == id)
             .and_then(|p| p.abbreviation.as_deref())
+    }
+
+    /// The direction and language tag of the text pane `id` shows.
+    pub(crate) fn pane_language(&self, id: &str) -> Option<(Direction, Option<&str>)> {
+        self.panes
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| (p.dir, p.lang.as_deref()))
+    }
+
+    /// The language tag of the book's original-language text (`el` or `hbo`).
+    pub(crate) fn original_language(&self) -> Option<&str> {
+        self.original.as_ref().and_then(|pane| pane.lang.as_deref())
+    }
+
+    /// The direction and language tag of the simplified text that loaded.
+    pub(crate) fn simplified_language(&self) -> (Direction, Option<&str>) {
+        let dir = match &self.simplified {
+            Slot::Ready(ready) => ready.dir.unwrap_or(Direction::Ltr),
+            _ => Direction::Ltr,
+        };
+        (dir, self.simplified_lang.as_deref())
     }
 
     /// The book's original-language text (the UGNT or the UHB of its testament).
@@ -334,28 +373,75 @@ pub(crate) fn missing_slot<T>(missing: &Missing) -> Slot<T> {
 /// The direction of the helps a rung answered with (#650): its gateway's, when the app knows
 /// the gateway.
 pub(crate) fn rung_dir(pins: Option<&ProjectPins>, rung: Option<Rung>) -> Option<Direction> {
-    let set = pins?.set(rung?)?;
-    let gateway = tc_resources::gateways::of_set(set)?;
-    Some(match gateway.direction {
+    package_gateway(pins, rung).map(|gateway| match gateway.direction {
         tc_resources::gateways::Direction::Ltr => Direction::Ltr,
         tc_resources::gateways::Direction::Rtl => Direction::Rtl,
     })
 }
 
+/// The registry's gateway of the set a rung names, when the app knows it.
+fn package_gateway(
+    pins: Option<&ProjectPins>,
+    rung: Option<Rung>,
+) -> Option<&'static tc_resources::gateways::Gateway> {
+    tc_resources::gateways::of_set(pins?.set(rung?)?)
+}
+
+/// The direction and language a helps text reads in (#1145), by the rule of the source panes
+/// ([`text_language`]): its package's metadata, else the registry's gateway for the set that
+/// answered. Each is none when neither knows it (an Aquifer part): a card then takes the page's
+/// direction.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct HelpsLanguage {
+    pub(crate) dir: Option<Direction>,
+    pub(crate) lang: Option<String>,
+}
+
+pub(crate) fn helps_language(
+    pins: Option<&ProjectPins>,
+    status: Option<&PartStatus>,
+) -> HelpsLanguage {
+    use tc_helps::metadata::ScriptDirection;
+    let Some(PartStatus::Loaded { rung, declared, .. }) = status else {
+        return HelpsLanguage::default();
+    };
+    let dir = match declared.as_ref().and_then(|d| d.direction) {
+        Some(ScriptDirection::Rtl) => Some(Direction::Rtl),
+        Some(ScriptDirection::Ltr) => Some(Direction::Ltr),
+        None => rung_dir(pins, *rung),
+    };
+    let lang = match declared {
+        Some(declared) => Some(declared.tag.clone()),
+        None => package_gateway(pins, *rung).map(|g| g.language.to_owned()),
+    };
+    HelpsLanguage { dir, lang }
+}
+
+/// The language of the text a part's cards show: a words card shows its article's intro, so
+/// it reads in the words articles' language when they loaded.
+pub(crate) fn shown_language(resources: &BookResourcesRef<'_>, part: HelpsPart) -> HelpsLanguage {
+    let articles = match part {
+        HelpsPart::WordLinks | HelpsPart::ObsWordLinks => Some(HelpsPart::WordArticles),
+        _ => None,
+    };
+    let status = articles
+        .and_then(|a| resources.parts.get(&a))
+        .filter(|s| s.is_loaded())
+        .or_else(|| resources.parts.get(&part));
+    helps_language(resources.pins, status)
+}
+
 /// A part's slot, with `items` when it loaded.
 pub(crate) fn slot<T>(
     status: Option<&PartStatus>,
-    pins: Option<&ProjectPins>,
+    language: HelpsLanguage,
     items: impl FnOnce() -> Vec<T>,
 ) -> Slot<T> {
     match status {
-        Some(PartStatus::Loaded {
-            rung,
-            substitute_for,
-            ..
-        }) => Slot::Ready(ReadySlot {
+        Some(PartStatus::Loaded { substitute_for, .. }) => Slot::Ready(ReadySlot {
             items: items(),
-            dir: rung_dir(pins, *rung),
+            dir: language.dir,
+            lang: language.lang,
             fallback: substitute_for.is_some(),
         }),
         Some(PartStatus::Missing(missing)) => missing_slot(missing),
@@ -375,6 +461,8 @@ fn load(
     let read_pins = pins.clone().unwrap_or_default();
     let resources = tc_resources::load_book(store, &read_pins, choice, book);
     app.inner.counters.add(AppCounter::BookResourceLoads, 1);
+    let (english_ult, _) = tc_resources::suite::english_bibles();
+    let mut exact_english_sections: Option<BTreeMap<u16, Vec<u16>>> = None;
     let panes = read_pins
         .extra_scripture
         .iter()
@@ -400,12 +488,30 @@ fn load(
                 ),
             };
             let identity = loaded_identity(store, status);
+            let text = status.map_or(LoadedText::Missing, text_state);
+            if let (Some(TextStatus::Loaded { pin, .. }), LoadedText::Ready(pane_book)) =
+                (status, &text)
+            {
+                let sections = || {
+                    pane_book
+                        .chapters
+                        .iter()
+                        .map(|(&c, m)| (c, m.sections.clone()))
+                        .collect()
+                };
+                if exact_english_sections.is_none() && pin.same_identity(english_ult) {
+                    exact_english_sections = Some(sections());
+                }
+            }
+            let (dir, lang) = text_language(pins.as_ref(), status, identity.as_ref());
             LoadedPane {
                 id,
                 version,
                 abbreviation: identity.as_ref().and_then(|i| i.abbreviation.clone()),
+                dir,
+                lang,
                 title: identity.and_then(|i| i.title),
-                text: status.map_or(LoadedText::Missing, text_state),
+                text,
             }
         })
         .collect();
@@ -422,6 +528,18 @@ fn load(
             // The Greek and Hebrew tabs keep their own names.
             abbreviation: None,
             title: None,
+            // The Hebrew Bible reads right to left (tC4's `SourceCell`).
+            dir: match book.testament() {
+                tc_core::Testament::Old => Direction::Rtl,
+                tc_core::Testament::New => Direction::Ltr,
+            },
+            lang: Some(
+                match book.testament() {
+                    tc_core::Testament::Old => "hbo",
+                    tc_core::Testament::New => "el",
+                }
+                .to_owned(),
+            ),
             text: text_state(status),
         });
     // The tab is named after the text that loaded: a book the package's simplified Bible lacks
@@ -438,16 +556,38 @@ fn load(
             }),
     }
     .map(|pin| pin.repo.name().as_str().to_owned());
-    let simplified_abbreviation =
-        loaded_identity(store, resources.text(&TextRole::Simplified)).and_then(|i| i.abbreviation);
-    let simplified = match resources.text(&TextRole::Simplified) {
-        Some(TextStatus::Loaded { usfm, rung, .. }) => Slot::Ready(ReadySlot {
-            items: vec![pane_book(usfm)],
-            dir: rung_dir(pins.as_ref(), *rung),
-            fallback: false,
-        }),
-        Some(TextStatus::Missing(missing)) => missing_slot(missing),
-        None => Slot::None,
+    let simplified_identity = loaded_identity(store, resources.text(&TextRole::Simplified));
+    // The text reads in its own direction and language, by the rule of the source panes
+    // (#1139): its metadata's, else its package's.
+    let (simplified_dir, simplified_lang) = text_language(
+        pins.as_ref(),
+        resources.text(&TextRole::Simplified),
+        simplified_identity.as_ref(),
+    );
+    let simplified_abbreviation = simplified_identity.and_then(|i| i.abbreviation);
+    let (simplified, simplified_lang) = match resources.text(&TextRole::Simplified) {
+        Some(TextStatus::Loaded { usfm, .. }) => (
+            Slot::Ready(ReadySlot {
+                items: vec![pane_book(usfm)],
+                dir: Some(simplified_dir),
+                lang: simplified_lang.clone(),
+                fallback: false,
+            }),
+            simplified_lang,
+        ),
+        Some(TextStatus::Missing(missing)) => (missing_slot(missing), None),
+        None => (Slot::None, None),
+    };
+    let numbering = Numbering::of(register);
+    let fallback_sections = if matches!(numbering, Numbering::Same) {
+        exact_english_sections
+            .or_else(|| {
+                tc_resources::english_literal_book(store, book)
+                    .map(|usfm| crate::sources::book_sections(&usfm))
+            })
+            .unwrap_or_default()
+    } else {
+        BTreeMap::new()
     };
     LoadedBook {
         book,
@@ -459,7 +599,9 @@ fn load(
         simplified,
         simplified_pin,
         simplified_abbreviation,
-        numbering: Numbering::of(register),
+        simplified_lang,
+        numbering,
+        fallback_sections,
         door43: matches!(choice, HelpsChoice::Dcs),
     }
 }
@@ -473,6 +615,32 @@ fn loaded_identity(store: &ResourceStore, status: Option<&TextStatus>) -> Option
         return None;
     };
     Some(store.dcs(pin).ok()??.metadata()?.identity)
+}
+
+/// The direction and language of a source pane's text: its metadata's, else those of the
+/// package it came from ([`rung_dir`], the registry's), else left to right; the helps read by
+/// the same rule ([`helps_language`]). A pane's
+/// own pin is the primary rung's; a book it lacks loads the fallback rung's English text.
+fn text_language(
+    pins: Option<&ProjectPins>,
+    status: Option<&TextStatus>,
+    identity: Option<&ResourceIdentity>,
+) -> (Direction, Option<String>) {
+    use tc_helps::metadata::ScriptDirection;
+    let rung = match status {
+        Some(TextStatus::Loaded { rung, .. }) => rung.unwrap_or(Rung::Primary),
+        _ => Rung::Primary,
+    };
+    let dir = match identity.and_then(|i| i.direction) {
+        Some(ScriptDirection::Rtl) => Direction::Rtl,
+        Some(ScriptDirection::Ltr) => Direction::Ltr,
+        None => rung_dir(pins, Some(rung)).unwrap_or(Direction::Ltr),
+    };
+    let lang = match identity {
+        Some(identity) => Some(identity.language.clone()),
+        None => package_gateway(pins, Some(rung)).map(|g| g.language.to_owned()),
+    };
+    (dir, lang)
 }
 
 impl App {
@@ -862,12 +1030,13 @@ impl Handle<Sources> for App {
         let session = self.read(&req.at)?;
         let loaded = self.loaded_book(&session, req.book).await?;
         let frame = loaded.frame(&session.read(), req.chapter);
-        let pane_view = |pane: &LoadedPane, dir: Direction| SourcePane {
+        let pane_view = |pane: &LoadedPane| SourcePane {
             id: pane.id.clone(),
             abbreviation: pane.abbreviation.clone(),
             title: pane.title.clone(),
             version: pane.version.clone(),
-            dir,
+            dir: pane.dir,
+            lang: pane.lang.clone(),
             text: match &pane.text {
                 LoadedText::Ready(book) => PaneText::Ready(match &frame {
                     SourceFrame::Same => book
@@ -885,24 +1054,21 @@ impl Handle<Sources> for App {
                 },
             },
         };
-        let panes = loaded
-            .panes
-            .iter()
-            .map(|pane| pane_view(pane, Direction::Ltr))
-            .collect();
-        // The Hebrew Bible reads right to left (tC4's `SourceCell`).
-        let original_dir = match req.book.testament() {
-            tc_core::Testament::Old => Direction::Rtl,
-            tc_core::Testament::New => Direction::Ltr,
+        let panes = loaded.panes.iter().map(pane_view).collect();
+        let original = loaded.original.as_ref().map(pane_view);
+        let fallback_sections = match &frame {
+            SourceFrame::Same => loaded
+                .fallback_sections
+                .get(&req.chapter)
+                .cloned()
+                .unwrap_or_default(),
+            SourceFrame::Mapped { .. } | SourceFrame::Unknown => Vec::new(),
         };
-        let original = loaded
-            .original
-            .as_ref()
-            .map(|pane| pane_view(pane, original_dir));
         Ok(SourcesView {
             panes,
             original,
             frame,
+            fallback_sections,
         })
     }
 }
@@ -1135,72 +1301,85 @@ impl LoadedBook {
     fn passage(&self, chapter: u16, frame: &SourceFrame) -> PassageView {
         let helps = &self.resources.helps;
         let parts_of = |part| self.resources.parts.get(&part);
-        let pins = self.pins.as_ref();
-        let notes = slot(parts_of(HelpsPart::Notes), pins, || {
-            helps
-                .notes()
-                .iter()
-                .filter_map(|note| {
-                    let at = self.place(frame, chapter, &note.reference)?;
-                    let academy = note
-                        .support_reference
-                        .as_ref()
-                        .and_then(|a| a.slug())
-                        .map(str::to_owned);
-                    Some(NoteCard {
-                        id: item_id(&note.id),
-                        panes: self.placed_focus(frame, &at, &note.quote, note.occurrence),
-                        chapter: at.chapter,
-                        verse: at.verse,
-                        quote: note.quote.as_str().to_owned(),
-                        occurrence: occurrence(note.occurrence),
-                        note: blocks(&note.text),
-                        academy_title: academy
-                            .as_deref()
-                            .and_then(|slug| academy_title(helps, slug)),
-                        academy,
+        let resources = self.resources_ref();
+        let language = |part| shown_language(&resources, part);
+        let notes = slot(
+            parts_of(HelpsPart::Notes),
+            language(HelpsPart::Notes),
+            || {
+                helps
+                    .notes()
+                    .iter()
+                    .filter_map(|note| {
+                        let at = self.place(frame, chapter, &note.reference)?;
+                        let academy = note
+                            .support_reference
+                            .as_ref()
+                            .and_then(|a| a.slug())
+                            .map(str::to_owned);
+                        Some(NoteCard {
+                            id: item_id(&note.id),
+                            panes: self.placed_focus(frame, &at, &note.quote, note.occurrence),
+                            chapter: at.chapter,
+                            verse: at.verse,
+                            quote: note.quote.as_str().to_owned(),
+                            occurrence: occurrence(note.occurrence),
+                            note: blocks(&note.text),
+                            academy_title: academy
+                                .as_deref()
+                                .and_then(|slug| academy_title(helps, slug)),
+                            academy,
+                        })
                     })
-                })
-                .collect()
-        });
-        let words = slot(parts_of(HelpsPart::WordLinks), pins, || {
-            helps
-                .word_links()
-                .iter()
-                .filter_map(|link| {
-                    let at = self.place(frame, chapter, &link.reference)?;
-                    let category = link.article.category().map(|c| c.folder().to_owned());
-                    let slug = word_slug(&link.article);
-                    Some(WordCard {
-                        id: item_id(&link.id),
-                        panes: self.placed_focus(frame, &at, &link.orig_words, link.occurrence),
-                        chapter: at.chapter,
-                        verse: at.verse,
-                        quote: link.orig_words.as_str().to_owned(),
-                        occurrence: occurrence(link.occurrence),
-                        intro: word_intro(helps, category.clone(), slug.clone()),
-                        category,
-                        slug,
+                    .collect()
+            },
+        );
+        let words = slot(
+            parts_of(HelpsPart::WordLinks),
+            language(HelpsPart::WordLinks),
+            || {
+                helps
+                    .word_links()
+                    .iter()
+                    .filter_map(|link| {
+                        let at = self.place(frame, chapter, &link.reference)?;
+                        let category = link.article.category().map(|c| c.folder().to_owned());
+                        let slug = word_slug(&link.article);
+                        Some(WordCard {
+                            id: item_id(&link.id),
+                            panes: self.placed_focus(frame, &at, &link.orig_words, link.occurrence),
+                            chapter: at.chapter,
+                            verse: at.verse,
+                            quote: link.orig_words.as_str().to_owned(),
+                            occurrence: occurrence(link.occurrence),
+                            intro: word_intro(helps, category.clone(), slug.clone()),
+                            category,
+                            slug,
+                        })
                     })
-                })
-                .collect()
-        });
-        let questions = slot(parts_of(HelpsPart::Questions), pins, || {
-            helps
-                .questions()
-                .iter()
-                .filter_map(|q| {
-                    let at = self.place(frame, chapter, &q.reference)?;
-                    Some(QuestionCard {
-                        id: item_id(&q.id),
-                        chapter: at.chapter,
-                        verse: at.verse,
-                        question: q.question.clone(),
-                        response: q.response.clone(),
+                    .collect()
+            },
+        );
+        let questions = slot(
+            parts_of(HelpsPart::Questions),
+            language(HelpsPart::Questions),
+            || {
+                helps
+                    .questions()
+                    .iter()
+                    .filter_map(|q| {
+                        let at = self.place(frame, chapter, &q.reference)?;
+                        Some(QuestionCard {
+                            id: item_id(&q.id),
+                            chapter: at.chapter,
+                            verse: at.verse,
+                            question: q.question.clone(),
+                            response: q.response.clone(),
+                        })
                     })
-                })
-                .collect()
-        });
+                    .collect()
+            },
+        );
         let simplified = match &self.simplified {
             Slot::Ready(ready) => Slot::Ready(ReadySlot {
                 items: ready
@@ -1209,6 +1388,7 @@ impl LoadedBook {
                     .map(|book| simplified_verses(book, chapter, frame))
                     .unwrap_or_default(),
                 dir: ready.dir,
+                lang: ready.lang.clone(),
                 fallback: ready.fallback,
             }),
             Slot::None => Slot::None,
@@ -1239,6 +1419,7 @@ impl LoadedBook {
             simplified,
             simplified_pin: self.simplified_pin.clone(),
             simplified_abbreviation: self.simplified_abbreviation.clone(),
+            simplified_lang: self.simplified_lang.clone(),
             other_book,
         }
     }
@@ -1364,11 +1545,7 @@ fn find_article<'a>(
 /// The article behind a check or a help, as the screens draw it.
 pub(crate) fn article_view(loaded: &LoadedBook, link: &ArticleLink) -> ArticleView {
     resources_article_view(
-        &BookResourcesRef {
-            helps: &loaded.resources.helps,
-            parts: &loaded.resources.parts,
-            pins: loaded.pins.as_ref(),
-        },
+        &loaded.resources_ref(),
         link,
         (HelpsPart::Notes, HelpsPart::WordLinks),
     )
@@ -1388,10 +1565,18 @@ pub(crate) fn resources_article_view(
     parts: (HelpsPart, HelpsPart),
 ) -> ArticleView {
     let (found, part) = find_article(resources.helps, link, parts);
-    let rung = match resources.parts.get(&part) {
-        Some(PartStatus::Loaded { rung, .. }) => *rung,
-        _ => None,
+    // The article reads in the language of the package it came from, else of the part that
+    // links to it.
+    let articles = match link {
+        ArticleLink::Academy { .. } => HelpsPart::AcademyArticles,
+        ArticleLink::Words { .. } => HelpsPart::WordArticles,
     };
+    let status = resources
+        .parts
+        .get(&articles)
+        .filter(|s| s.is_loaded())
+        .or_else(|| resources.parts.get(&part));
+    let language = helps_language(resources.pins, status);
     match found {
         Some(Found { title, body, path }) => {
             let body = match link {
@@ -1402,7 +1587,8 @@ pub(crate) fn resources_article_view(
                 title: title.to_owned(),
                 path,
                 blocks: blocks(&body),
-                dir: rung_dir(resources.pins, rung).unwrap_or(Direction::Ltr),
+                dir: language.dir.unwrap_or(Direction::Ltr),
+                lang: language.lang,
             }
         }
         None => ArticleView::Missing,
@@ -1477,6 +1663,53 @@ impl Handle<Article> for App {
 )]
 mod tests {
     use super::*;
+
+    /// #1137: a pane's text reads in its metadata's direction and language, else its
+    /// package's: the primary set's for the pane's own text, the fallback set's for the English
+    /// text of a book the pane lacks. A text with no metadata (a Resource Container) takes the
+    /// set's language too.
+    #[test]
+    fn a_pane_reads_in_its_metadatas_else_its_packages_direction() {
+        let mut pins = tc_resources::suite::project_pins();
+        let primary = pins.primary.as_mut().unwrap();
+        primary.gateway = tc_resources::SetGateway::Named {
+            gateway: tc_resources::GatewayLanguage {
+                language: "ar".to_owned(),
+                owner: "BSOJ".parse().unwrap(),
+            },
+            extra: serde_json::Map::new(),
+        };
+        let loaded = |rung: Option<Rung>| TextStatus::Loaded {
+            pin: tc_resources::ResourcePin::new(
+                "git.door43.org/BSOJ/ar_avd".parse().unwrap(),
+                "1".repeat(40).parse().unwrap(),
+            ),
+            rung,
+            usfm: String::new(),
+        };
+        let pins = Some(&pins);
+        assert_eq!(
+            text_language(pins, Some(&loaded(None)), None),
+            (Direction::Rtl, Some("ar".to_owned())),
+            "the pane's own text, with no metadata"
+        );
+        assert_eq!(
+            text_language(pins, Some(&loaded(Some(Rung::Fallback))), None),
+            (Direction::Ltr, Some("en".to_owned())),
+            "a book the pane lacks: the fallback set's English"
+        );
+        let stated = tc_helps::metadata::parse_rc_manifest(
+            "dublin_core:\n  identifier: avd\n  language:\n    identifier: ar\n    direction: ltr\n",
+        )
+        .unwrap()
+        .identity;
+        assert_eq!(
+            text_language(pins, Some(&loaded(None)), Some(&stated)),
+            (Direction::Ltr, Some("ar".to_owned())),
+            "a stated direction wins"
+        );
+        assert_eq!(text_language(None, None, None), (Direction::Ltr, None));
+    }
 
     /// tC4 #118: in `rsc`, Jonah 2:1 is the sources' 1:17. The pane shows that verse under the
     /// project's key, and the next under the next.

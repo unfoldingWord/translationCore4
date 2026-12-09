@@ -233,16 +233,30 @@ from the draft as a translator would, before the owner publishes. -->
 
 ## The website
 
-<!-- The app does not check for new versions; the download page and the notes are the only ways
-to reach translators (`docs/RELEASE.md` "What the app does not do"). The page is
-https://translationcore.com/desktop/ (ruling H16 part 3; its first address, /tc4, redirects there,
-#1031), in translationCore-Suite-website. -->
+<!-- The app never checks for new versions on its own; it looks only when a translator asks
+(J31, `docs/RELEASE.md` "How the app updates itself"). So the download page and the notes are
+still the main ways to reach translators. The page is https://translationcore.com/desktop/
+(ruling H16 part 3; its first address, /tc4, redirects there, #1031), in
+translationCore-Suite-website. -->
 
 - [ ] *(public only)* The download page offers this version's three files and names the
       version; the links resolve to the published release's assets.
 - [ ] *(public only)* The download page says how to open the unsigned macOS package.
 - [ ] A preview: the named testers were sent the pre-release link and told what still shows in
       English and what is not promised across a preview (H9).
+
+## The app update
+
+<!-- `docs/RELEASE.md` "How the app updates itself". A draft is never offered, so this is done
+after publication. A stable build is offered only stable releases, and a preview build also
+newer previews. Skip it while the previous release has no "Check for a new version of
+translationCore" in its account menu (it came with J31). -->
+
+- [ ] On each platform, from the previous release installed as a translator has it: the account
+      menu's "Check for a new version of translationCore" offers this version, downloads it with
+      progress, and "Close and install" (Windows, macOS) installs it, or "Save to Downloads"
+      (Linux) saves the zip; About then shows this version, and a project the previous version
+      wrote opens as it was. Link what was seen.
 
 ## After publication
 

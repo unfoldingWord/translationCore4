@@ -17,12 +17,12 @@
 use tc_api::check::{
     CheckArticle, CheckArticleRead, CheckItemView, CheckNotice, CheckPlace, CheckSources,
     CheckUnit, Decide, DecideEdit, DecisionStatus, DecisionView, GatewayText, GatewayView, Item,
-    OriginalVerse, OriginalView, RailRowPatch, Rung, SimplifiedPane, StoryPane, TargetWords,
-    Testament, Tool,
+    OriginalVerse, OriginalView, RailRowPatch, SimplifiedPane, StoryPane, TargetWords, Testament,
+    Tool,
 };
 use tc_api::helps::{ArticleLink, ArticleView};
 use tc_api::ids::ViewSeq;
-use tc_api::shown::Shown;
+use tc_api::shown::{Direction, Shown};
 use tc_api::write::Ack;
 use tc_api::{ApiError, NotSaved};
 use tc_check::selection::{self, TargetText};
@@ -41,7 +41,7 @@ use crate::dispatch::Handle;
 use crate::numbering::Numbering;
 use crate::understand::{
     LoadedBook, LoadedText, article_title, article_view, blocks, literal_pane,
-    resources_article_title, resources_article_view, rung_dir,
+    resources_article_title, resources_article_view, shown_language,
 };
 use crate::wire;
 
@@ -355,11 +355,28 @@ fn gateway(loaded: &LoadedBook, place: &CheckPlace, item: &CheckItem) -> Gateway
             reason: reason.clone(),
         },
     };
+    let (dir, lang) = loaded
+        .pane_language(&pane)
+        .map_or((Direction::Ltr, None), |(dir, lang)| {
+            (dir, lang.map(str::to_owned))
+        });
     GatewayView::Pane {
         pane,
         abbreviation,
+        dir,
+        lang,
         text,
     }
+}
+
+/// The language of a check's heading: the original's when the heading is the original quote
+/// (no gateway words render it), else the literal Bible's whose words it is (`title`).
+fn title_language(loaded: &LoadedBook, title: &str, item: &CheckItem) -> Option<String> {
+    if title == item.original_title() {
+        return loaded.original_language().map(str::to_owned);
+    }
+    let pane = literal_pane(&loaded.pane_ids())?;
+    loaded.pane_language(&pane)?.1.map(str::to_owned)
 }
 
 /// A gateway text's verse as its card shows it: the tokens, and the ones that render the
@@ -383,7 +400,11 @@ fn lit_verse(
 /// has no simplified text for the book on this computer, when the text numbers its verses
 /// otherwise than the project, or when it has no such verse. A check on a verse range (`9-10`)
 /// has the card only when the text holds the range inside one span; a list (`3,5`) has none.
-fn simplified(loaded: &LoadedBook, place: &CheckPlace, item: &CheckItem) -> Option<SimplifiedPane> {
+fn simplified(
+    loaded: &LoadedBook,
+    place: &CheckPlace,
+    item: &CheckItem,
+) -> Option<Box<SimplifiedPane>> {
     if !matches!(loaded.numbering, Numbering::Same) {
         return None;
     }
@@ -394,12 +415,15 @@ fn simplified(loaded: &LoadedBook, place: &CheckPlace, item: &CheckItem) -> Opti
     let chapter = book.chapters.get(&chapter.as_str().parse::<u16>().ok()?)?;
     let (model, aligned) = chapter.holding(verse.as_str())?;
     let (tokens, lit) = lit_verse(model, &aligned, item);
-    Some(SimplifiedPane {
+    let (dir, lang) = loaded.simplified_language();
+    Some(Box::new(SimplifiedPane {
         repo: repo.to_owned(),
         abbreviation: abbreviation.map(str::to_owned),
+        dir,
+        lang: lang.map(str::to_owned),
         tokens,
         lit,
-    })
+    }))
 }
 
 /// A verse's tokens as tC4's usfm-js hands them to the pane: the USFM breaks a line between the
@@ -517,10 +541,7 @@ impl Handle<Item> for App {
                 req.list.tool,
                 req.list.unit,
                 &installed,
-                |entry, read| {
-                    facts(entry, read, req.index)
-                        .map(|f| f.map(|f| (f, entry.derived.citation.rung)))
-                },
+                |entry, read| facts(entry, read, req.index),
             )
             .await?
             .ok_or(ApiError::ToolNotReady)?
@@ -530,45 +551,39 @@ impl Handle<Item> for App {
                     crate::reports::facts(serde_json::json!({ "reason": reason })),
                 )
             })?;
-        let Some((facts, set)) = facts else {
+        let Some(facts) = facts else {
             return Err(ApiError::BadRequest {
                 field: "index".to_owned(),
                 reason: format!("the list has no check {}", req.index),
             });
         };
         let link = link_of(&facts.item);
-        let (sources, helps_dir, title) = match self.beside(&session, req.list.unit).await? {
-            Beside::Book(book, loaded) => {
-                let part = match req.list.tool {
-                    Tool::TranslationNotes => tc_helps::HelpsPart::Notes,
-                    Tool::TranslationWords => tc_helps::HelpsPart::WordLinks,
-                };
-                let rung = match loaded.resources.parts.get(&part) {
-                    Some(tc_resources::PartStatus::Loaded { rung, .. }) => *rung,
-                    _ => None,
-                };
-                (
-                    CheckSources::Verse {
-                        original: original(&loaded, book, &facts.place, &facts.item),
-                        gateway: gateway(&loaded, &facts.place, &facts.item),
-                        simplified: simplified(&loaded, &facts.place, &facts.item),
-                    },
-                    rung_dir(loaded.pins(), rung),
-                    article_title(&loaded, &link),
-                )
-            }
+        let (book_part, story_part) = match req.list.tool {
+            Tool::TranslationNotes => (tc_helps::HelpsPart::Notes, tc_helps::HelpsPart::ObsNotes),
+            Tool::TranslationWords => (
+                tc_helps::HelpsPart::WordLinks,
+                tc_helps::HelpsPart::ObsWordLinks,
+            ),
+        };
+        let (sources, helps, title, title_lang) = match self.beside(&session, req.list.unit).await?
+        {
+            Beside::Book(book, loaded) => (
+                CheckSources::Verse {
+                    original: original(&loaded, book, &facts.place, &facts.item),
+                    gateway: gateway(&loaded, &facts.place, &facts.item),
+                    simplified: simplified(&loaded, &facts.place, &facts.item),
+                },
+                shown_language(&loaded.resources_ref(), book_part),
+                article_title(&loaded, &link),
+                title_language(&loaded, &facts.title, &facts.item),
+            ),
             Beside::Story(loaded) => (
                 CheckSources::Story {
                     pane: story_pane(&loaded, &facts.place, &facts.item),
                 },
-                rung_dir(
-                    loaded.pins.as_ref(),
-                    Some(match set {
-                        Rung::Primary => tc_resources::Rung::Primary,
-                        Rung::Fallback => tc_resources::Rung::Fallback,
-                    }),
-                ),
+                shown_language(&loaded.resources_ref(), story_part),
                 resources_article_title(&loaded.resources_ref(), &link, STORY_PARTS),
+                None,
             ),
         };
         Ok(CheckItemView {
@@ -578,13 +593,15 @@ impl Handle<Item> for App {
             sources,
             place: facts.place,
             title: facts.title,
+            title_lang,
             note: facts
                 .item
                 .note
                 .as_deref()
                 .map(note_blocks)
                 .unwrap_or_default(),
-            helps_dir,
+            helps_dir: helps.dir,
+            helps_lang: helps.lang,
             article: CheckArticle {
                 title,
                 category: super::category(facts.item.category),

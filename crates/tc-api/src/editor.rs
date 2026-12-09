@@ -84,6 +84,12 @@ pub struct SourcesView {
     pub original: Option<SourcePane>,
     /// How the project numbers the chapter's verses against the sources (tC4's `sourceRefs`).
     pub frame: SourceFrame,
+    /// The pinned English ULT's translator's section starts (`\ts\*`) for this chapter when the
+    /// project uses the same versification and English ULT is installed (#1050). Empty in another
+    /// numbering or when English ULT is not installed.
+    #[serde(default)]
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub fallback_sections: Vec<u16>,
 }
 
 /// The project's verse numbering against the sources', which are all in `eng` (tC4's
@@ -157,7 +163,10 @@ pub struct SourcePane {
     /// The pinned version, `v91` (Translate's caption "· v91 · pinned"); none when the pin
     /// names no version.
     pub version: Option<String>,
+    /// The direction of the text that loaded: its metadata's, else its package's (#1137).
     pub dir: Direction,
+    /// The language tag of the text that loaded (`ar`), when it is known: the text's `lang`.
+    pub lang: Option<String>,
     pub text: PaneText,
 }
 
