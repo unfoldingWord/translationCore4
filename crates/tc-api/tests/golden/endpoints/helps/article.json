@@ -112,7 +112,8 @@
             "header": true
           }
         ],
-        "dir": "ltr"
+        "dir": "ltr",
+        "lang": "en"
       }
     }
   },

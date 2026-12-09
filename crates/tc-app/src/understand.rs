@@ -96,6 +96,14 @@ pub(crate) struct LoadedBook {
 }
 
 impl LoadedBook {
+    pub(crate) fn resources_ref(&self) -> BookResourcesRef<'_> {
+        BookResourcesRef {
+            helps: &self.resources.helps,
+            parts: &self.resources.parts,
+            pins: self.pins.as_ref(),
+        }
+    }
+
     /// The source panes' ids, in order.
     pub(crate) fn pane_ids(&self) -> Vec<String> {
         self.panes.iter().map(|p| p.id.clone()).collect()
@@ -376,20 +384,61 @@ fn package_gateway(
     tc_resources::gateways::of_set(pins?.set(rung?)?)
 }
 
+/// The direction and language a helps text reads in (#1145), by the rule of the source panes
+/// ([`text_language`]): its package's metadata, else the registry's gateway for the set that
+/// answered. Each is none when neither knows it (an Aquifer part): a card then takes the page's
+/// direction.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct HelpsLanguage {
+    pub(crate) dir: Option<Direction>,
+    pub(crate) lang: Option<String>,
+}
+
+pub(crate) fn helps_language(
+    pins: Option<&ProjectPins>,
+    status: Option<&PartStatus>,
+) -> HelpsLanguage {
+    use tc_helps::metadata::ScriptDirection;
+    let Some(PartStatus::Loaded { rung, declared, .. }) = status else {
+        return HelpsLanguage::default();
+    };
+    let dir = match declared.as_ref().and_then(|d| d.direction) {
+        Some(ScriptDirection::Rtl) => Some(Direction::Rtl),
+        Some(ScriptDirection::Ltr) => Some(Direction::Ltr),
+        None => rung_dir(pins, *rung),
+    };
+    let lang = match declared {
+        Some(declared) => Some(declared.tag.clone()),
+        None => package_gateway(pins, *rung).map(|g| g.language.to_owned()),
+    };
+    HelpsLanguage { dir, lang }
+}
+
+/// The language of the text a part's cards show: a words card shows its article's intro, so
+/// it reads in the words articles' language when they loaded.
+pub(crate) fn shown_language(resources: &BookResourcesRef<'_>, part: HelpsPart) -> HelpsLanguage {
+    let articles = match part {
+        HelpsPart::WordLinks | HelpsPart::ObsWordLinks => Some(HelpsPart::WordArticles),
+        _ => None,
+    };
+    let status = articles
+        .and_then(|a| resources.parts.get(&a))
+        .filter(|s| s.is_loaded())
+        .or_else(|| resources.parts.get(&part));
+    helps_language(resources.pins, status)
+}
+
 /// A part's slot, with `items` when it loaded.
 pub(crate) fn slot<T>(
     status: Option<&PartStatus>,
-    pins: Option<&ProjectPins>,
+    language: HelpsLanguage,
     items: impl FnOnce() -> Vec<T>,
 ) -> Slot<T> {
     match status {
-        Some(PartStatus::Loaded {
-            rung,
-            substitute_for,
-            ..
-        }) => Slot::Ready(ReadySlot {
+        Some(PartStatus::Loaded { substitute_for, .. }) => Slot::Ready(ReadySlot {
             items: items(),
-            dir: rung_dir(pins, *rung),
+            dir: language.dir,
+            lang: language.lang,
             fallback: substitute_for.is_some(),
         }),
         Some(PartStatus::Missing(missing)) => missing_slot(missing),
@@ -501,6 +550,7 @@ fn load(
             Slot::Ready(ReadySlot {
                 items: vec![pane_book(usfm)],
                 dir: Some(simplified_dir),
+                lang: simplified_lang.clone(),
                 fallback: false,
             }),
             simplified_lang,
@@ -536,7 +586,8 @@ fn loaded_identity(store: &ResourceStore, status: Option<&TextStatus>) -> Option
 }
 
 /// The direction and language of a source pane's text: its metadata's, else those of the
-/// package it came from (the rule the helps read in, [`rung_dir`]), else left to right. A pane's
+/// package it came from ([`rung_dir`], the registry's), else left to right; the helps read by
+/// the same rule ([`helps_language`]). A pane's
 /// own pin is the primary rung's; a book it lacks loads the fallback rung's English text.
 fn text_language(
     pins: Option<&ProjectPins>,
@@ -1209,72 +1260,85 @@ impl LoadedBook {
     fn passage(&self, chapter: u16, frame: &SourceFrame) -> PassageView {
         let helps = &self.resources.helps;
         let parts_of = |part| self.resources.parts.get(&part);
-        let pins = self.pins.as_ref();
-        let notes = slot(parts_of(HelpsPart::Notes), pins, || {
-            helps
-                .notes()
-                .iter()
-                .filter_map(|note| {
-                    let at = self.place(frame, chapter, &note.reference)?;
-                    let academy = note
-                        .support_reference
-                        .as_ref()
-                        .and_then(|a| a.slug())
-                        .map(str::to_owned);
-                    Some(NoteCard {
-                        id: item_id(&note.id),
-                        panes: self.placed_focus(frame, &at, &note.quote, note.occurrence),
-                        chapter: at.chapter,
-                        verse: at.verse,
-                        quote: note.quote.as_str().to_owned(),
-                        occurrence: occurrence(note.occurrence),
-                        note: blocks(&note.text),
-                        academy_title: academy
-                            .as_deref()
-                            .and_then(|slug| academy_title(helps, slug)),
-                        academy,
+        let resources = self.resources_ref();
+        let language = |part| shown_language(&resources, part);
+        let notes = slot(
+            parts_of(HelpsPart::Notes),
+            language(HelpsPart::Notes),
+            || {
+                helps
+                    .notes()
+                    .iter()
+                    .filter_map(|note| {
+                        let at = self.place(frame, chapter, &note.reference)?;
+                        let academy = note
+                            .support_reference
+                            .as_ref()
+                            .and_then(|a| a.slug())
+                            .map(str::to_owned);
+                        Some(NoteCard {
+                            id: item_id(&note.id),
+                            panes: self.placed_focus(frame, &at, &note.quote, note.occurrence),
+                            chapter: at.chapter,
+                            verse: at.verse,
+                            quote: note.quote.as_str().to_owned(),
+                            occurrence: occurrence(note.occurrence),
+                            note: blocks(&note.text),
+                            academy_title: academy
+                                .as_deref()
+                                .and_then(|slug| academy_title(helps, slug)),
+                            academy,
+                        })
                     })
-                })
-                .collect()
-        });
-        let words = slot(parts_of(HelpsPart::WordLinks), pins, || {
-            helps
-                .word_links()
-                .iter()
-                .filter_map(|link| {
-                    let at = self.place(frame, chapter, &link.reference)?;
-                    let category = link.article.category().map(|c| c.folder().to_owned());
-                    let slug = word_slug(&link.article);
-                    Some(WordCard {
-                        id: item_id(&link.id),
-                        panes: self.placed_focus(frame, &at, &link.orig_words, link.occurrence),
-                        chapter: at.chapter,
-                        verse: at.verse,
-                        quote: link.orig_words.as_str().to_owned(),
-                        occurrence: occurrence(link.occurrence),
-                        intro: word_intro(helps, category.clone(), slug.clone()),
-                        category,
-                        slug,
+                    .collect()
+            },
+        );
+        let words = slot(
+            parts_of(HelpsPart::WordLinks),
+            language(HelpsPart::WordLinks),
+            || {
+                helps
+                    .word_links()
+                    .iter()
+                    .filter_map(|link| {
+                        let at = self.place(frame, chapter, &link.reference)?;
+                        let category = link.article.category().map(|c| c.folder().to_owned());
+                        let slug = word_slug(&link.article);
+                        Some(WordCard {
+                            id: item_id(&link.id),
+                            panes: self.placed_focus(frame, &at, &link.orig_words, link.occurrence),
+                            chapter: at.chapter,
+                            verse: at.verse,
+                            quote: link.orig_words.as_str().to_owned(),
+                            occurrence: occurrence(link.occurrence),
+                            intro: word_intro(helps, category.clone(), slug.clone()),
+                            category,
+                            slug,
+                        })
                     })
-                })
-                .collect()
-        });
-        let questions = slot(parts_of(HelpsPart::Questions), pins, || {
-            helps
-                .questions()
-                .iter()
-                .filter_map(|q| {
-                    let at = self.place(frame, chapter, &q.reference)?;
-                    Some(QuestionCard {
-                        id: item_id(&q.id),
-                        chapter: at.chapter,
-                        verse: at.verse,
-                        question: q.question.clone(),
-                        response: q.response.clone(),
+                    .collect()
+            },
+        );
+        let questions = slot(
+            parts_of(HelpsPart::Questions),
+            language(HelpsPart::Questions),
+            || {
+                helps
+                    .questions()
+                    .iter()
+                    .filter_map(|q| {
+                        let at = self.place(frame, chapter, &q.reference)?;
+                        Some(QuestionCard {
+                            id: item_id(&q.id),
+                            chapter: at.chapter,
+                            verse: at.verse,
+                            question: q.question.clone(),
+                            response: q.response.clone(),
+                        })
                     })
-                })
-                .collect()
-        });
+                    .collect()
+            },
+        );
         let simplified = match &self.simplified {
             Slot::Ready(ready) => Slot::Ready(ReadySlot {
                 items: ready
@@ -1283,6 +1347,7 @@ impl LoadedBook {
                     .map(|book| simplified_verses(book, chapter, frame))
                     .unwrap_or_default(),
                 dir: ready.dir,
+                lang: ready.lang.clone(),
                 fallback: ready.fallback,
             }),
             Slot::None => Slot::None,
@@ -1439,11 +1504,7 @@ fn find_article<'a>(
 /// The article behind a check or a help, as the screens draw it.
 pub(crate) fn article_view(loaded: &LoadedBook, link: &ArticleLink) -> ArticleView {
     resources_article_view(
-        &BookResourcesRef {
-            helps: &loaded.resources.helps,
-            parts: &loaded.resources.parts,
-            pins: loaded.pins.as_ref(),
-        },
+        &loaded.resources_ref(),
         link,
         (HelpsPart::Notes, HelpsPart::WordLinks),
     )
@@ -1463,10 +1524,18 @@ pub(crate) fn resources_article_view(
     parts: (HelpsPart, HelpsPart),
 ) -> ArticleView {
     let (found, part) = find_article(resources.helps, link, parts);
-    let rung = match resources.parts.get(&part) {
-        Some(PartStatus::Loaded { rung, .. }) => *rung,
-        _ => None,
+    // The article reads in the language of the package it came from, else of the part that
+    // links to it.
+    let articles = match link {
+        ArticleLink::Academy { .. } => HelpsPart::AcademyArticles,
+        ArticleLink::Words { .. } => HelpsPart::WordArticles,
     };
+    let status = resources
+        .parts
+        .get(&articles)
+        .filter(|s| s.is_loaded())
+        .or_else(|| resources.parts.get(&part));
+    let language = helps_language(resources.pins, status);
     match found {
         Some(Found { title, body, path }) => {
             let body = match link {
@@ -1477,7 +1546,8 @@ pub(crate) fn resources_article_view(
                 title: title.to_owned(),
                 path,
                 blocks: blocks(&body),
-                dir: rung_dir(resources.pins, rung).unwrap_or(Direction::Ltr),
+                dir: language.dir.unwrap_or(Direction::Ltr),
+                lang: language.lang,
             }
         }
         None => ArticleView::Missing,
