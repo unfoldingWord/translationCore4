@@ -4,6 +4,7 @@
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app node --test parity/app/journeys/understand.test.mjs
 import assert from 'node:assert/strict';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { newRequestId } from '../env-rust.mjs';
 import { browserTest, recordRequests, sleep, until, withApp } from './kit.mjs';
 
@@ -409,7 +410,38 @@ browserTest('note_and_word_titles_under_an_arabic_set_read_in_their_own_directio
     assert.equal(await directionOf(title(arabic)), 'rtl', 'the Arabic note title reads right to left');
     await page.getByRole('tab', { name: 'Words', exact: true }).click();
     const word = page.getByTestId('helps-word').first();
-    assert.equal(await word.getAttribute('dir'), 'rtl', 'the word card is laid out in the set\'s direction');
     assert.equal(await directionOf(title(word)), 'ltr', 'the English word title reads left to right');
+    assert.equal(await word.getAttribute('dir'), 'rtl', 'the word card is laid out in the set\'s direction');
   }, { scenario: 'en-pins' });
+});
+
+// #1050: when the gateway Bible marks no \ts\* in the open chapter and the translation marks
+// none either, Understand's Section view falls back to the pinned English ULT's section starts,
+// and clicking a fallback unit focuses it and filters/lights Helps for that range.
+// The fallback is the pinned (bundled) English ULT, which an installed app holds; the
+// scenario's en_ult v91 pane is another commit and is not used (INV-FALLBACK-SECTIONS-LADDER).
+browserTest('understand_falls_back_to_english_sections_when_gateway_marks_none', async () => {
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      for (const pane of [...reply.value.panes, reply.value.original].filter(Boolean)) {
+        if (pane.text.type === 'ready') pane.text.value.sections = [1];
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await openTitus(page);
+    const ids = await page.locator('[data-testid^="understand-unit-"]').evaluateAll((els) => els.map((el) => el.dataset.testid));
+    assert.deepEqual(ids, [
+      'understand-unit-s1',
+      'understand-unit-s4',
+      'understand-unit-s6',
+      'understand-unit-s8',
+      'understand-unit-s10',
+      'understand-unit-s12',
+      'understand-unit-s15',
+    ]);
+    await page.getByTestId('understand-unit-s4').click();
+    await until('words lit in fallback Titus 1:4-5', async () => (await page.getByTestId('understand-unit-s4').getByTestId('source-hl').count()) > 0);
+    assert.equal(await page.getByTestId('understand-unit-s4').getAttribute('data-focused'), 'true');
+  }, { scenario: 'en-pins', editState: sideloadBundledHelps });
 });

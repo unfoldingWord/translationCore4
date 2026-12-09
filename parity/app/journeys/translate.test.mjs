@@ -7,6 +7,7 @@
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app TC4_UI_HOOKS=target/tc-ui-app-hooks \
 //     node --test parity/app/journeys/translate.test.mjs
 import assert from 'node:assert/strict';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { newRequestId } from '../env-rust.mjs';
 import { bookName, browserTest, catalog, choose, openLanguage, recordRequests, sleep, tabSize, until, withApp } from './kit.mjs';
 
@@ -527,4 +528,38 @@ browserTest('a_translate_save_names_the_link_it_sends_back_to_the_bank', async (
     await notice.getByRole('button', { name: 'Dismiss' }).click();
     await notice.waitFor({ state: 'detached' });
   });
+});
+
+// #1050: when the gateway Bible marks no \ts\* in the open chapter and the translation marks
+// none either, Translate falls back to the pinned English ULT's section starts, and clicking a
+// fallback section filters Helps to that section.
+// The fallback is the pinned (bundled) English ULT, which an installed app holds; the
+// scenario's en_ult v91 pane is another commit and is not used (INV-FALLBACK-SECTIONS-LADDER).
+browserTest('translate_falls_back_to_english_sections_when_gateway_marks_none', async () => {
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      for (const pane of [...reply.value.panes, reply.value.original].filter(Boolean)) {
+        if (pane.text.type === 'ready') pane.text.value.sections = [1];
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await openTranslate(page);
+    const sections = await page.getByRole('button', { name: /Draft section/ }).allTextContents();
+    assert.deepEqual(sections, [
+      'Draft section 1–3',
+      'Draft section 4–5',
+      'Draft section 6–7',
+      'Draft section 8–9',
+      'Draft section 10–11',
+      'Draft section 12–14',
+      'Draft section 15–16',
+    ]);
+    // Clicking the second fallback section (1:4–5) filters Helps to verses 4–5.
+    const introNote = page.getByTestId('helps-note').filter({ hasText: 'Titus 1 Chapter Introduction' });
+    await introNote.waitFor();
+    await page.getByTestId('draft-target-text').nth(1).click();
+    await until('Helps filter to section 4-5', async () => (await introNote.count()) === 0);
+    assert.ok((await page.getByTestId('helps-note').count()) > 0, 'notes in 1:4-5 remain');
+  }, { scenario: 'en-pins', editState: sideloadBundledHelps });
 });

@@ -6,6 +6,7 @@
 //! chapters ([`crate::sources`]), and every chapter's panes and helps are answered from them.
 //! Nothing here writes the project.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use tc_api::editor::{
@@ -90,6 +91,8 @@ pub(crate) struct LoadedBook {
     simplified_lang: Option<String>,
     /// How the project numbers the book's verses against its sources.
     pub(crate) numbering: Numbering,
+    /// Pinned English ULT section starts by chapter, when in the same versification (#1050).
+    fallback_sections: BTreeMap<u16, Vec<u16>>,
     /// Read with the Door43 helps, whatever the project's helps setting: the check lists'
     /// reading (Q33).
     door43: bool,
@@ -458,6 +461,8 @@ fn load(
     let read_pins = pins.clone().unwrap_or_default();
     let resources = tc_resources::load_book(store, &read_pins, choice, book);
     app.inner.counters.add(AppCounter::BookResourceLoads, 1);
+    let (english_ult, _) = tc_resources::suite::english_bibles();
+    let mut exact_english_sections: Option<BTreeMap<u16, Vec<u16>>> = None;
     let panes = read_pins
         .extra_scripture
         .iter()
@@ -483,6 +488,21 @@ fn load(
                 ),
             };
             let identity = loaded_identity(store, status);
+            let text = status.map_or(LoadedText::Missing, text_state);
+            if let (Some(TextStatus::Loaded { pin, .. }), LoadedText::Ready(pane_book)) =
+                (status, &text)
+            {
+                let sections = || {
+                    pane_book
+                        .chapters
+                        .iter()
+                        .map(|(&c, m)| (c, m.sections.clone()))
+                        .collect()
+                };
+                if exact_english_sections.is_none() && pin.same_identity(english_ult) {
+                    exact_english_sections = Some(sections());
+                }
+            }
             let (dir, lang) = text_language(pins.as_ref(), status, identity.as_ref());
             LoadedPane {
                 id,
@@ -491,7 +511,7 @@ fn load(
                 dir,
                 lang,
                 title: identity.and_then(|i| i.title),
-                text: status.map_or(LoadedText::Missing, text_state),
+                text,
             }
         })
         .collect();
@@ -558,6 +578,17 @@ fn load(
         Some(TextStatus::Missing(missing)) => (missing_slot(missing), None),
         None => (Slot::None, None),
     };
+    let numbering = Numbering::of(register);
+    let fallback_sections = if matches!(numbering, Numbering::Same) {
+        exact_english_sections
+            .or_else(|| {
+                tc_resources::english_literal_book(store, book)
+                    .map(|usfm| crate::sources::book_sections(&usfm))
+            })
+            .unwrap_or_default()
+    } else {
+        BTreeMap::new()
+    };
     LoadedBook {
         book,
         stamp,
@@ -569,7 +600,8 @@ fn load(
         simplified_pin,
         simplified_abbreviation,
         simplified_lang,
-        numbering: Numbering::of(register),
+        numbering,
+        fallback_sections,
         door43: matches!(choice, HelpsChoice::Dcs),
     }
 }
@@ -1024,10 +1056,19 @@ impl Handle<Sources> for App {
         };
         let panes = loaded.panes.iter().map(pane_view).collect();
         let original = loaded.original.as_ref().map(pane_view);
+        let fallback_sections = match &frame {
+            SourceFrame::Same => loaded
+                .fallback_sections
+                .get(&req.chapter)
+                .cloned()
+                .unwrap_or_default(),
+            SourceFrame::Mapped { .. } | SourceFrame::Unknown => Vec::new(),
+        };
         Ok(SourcesView {
             panes,
             original,
             frame,
+            fallback_sections,
         })
     }
 }
