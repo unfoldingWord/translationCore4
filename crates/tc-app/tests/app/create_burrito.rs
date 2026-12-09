@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 use tc_api::ApiError;
 use tc_api::Refusal;
 use tc_api::create::{
-    Bible, BurritoCopyright, BurritoCreate, BurritoFound, BurritoLicenseFile, BurritoMeta,
-    CopyrightLicense, CopyrightStatement, Details, ReadBurrito,
+    AddBlankBooks, Bible, BurritoCopyright, BurritoCreate, BurritoFound, BurritoLicenseFile,
+    BurritoMeta, CopyrightLicense, CopyrightStatement, Details, ReadBurrito, ReviewBurritoBooks,
+    UsfmProblem, UsfmVerdict,
 };
 use tc_api::event::CheckpointOutcome;
 use tc_api::home::List;
@@ -156,11 +157,170 @@ async fn read(t: &TestApp, upload: &UploadId) -> Result<BurritoFound, ApiError> 
     .await
 }
 
+/// INV-BURRITO-BOOK-REVIEW: the inventory uses current project presence without taking in
+/// any book, and the uploaded Burrito stays available for another review or New Bible.
+#[tokio::test]
+async fn burrito_book_review_classifies_without_importing_or_consuming_the_upload() {
+    let (dir, t, world) = app().await;
+    let id = upload(dir.path(), 1, &zip(&sample()));
+    let found = read(&t, &id).await.unwrap();
+    let mut details = found.details.clone();
+    details.name = "Receiving project".to_owned();
+    let created = post(
+        &t.app,
+        &Bible {
+            request: rid(1),
+            details,
+            versification: "eng".to_owned(),
+            files: Vec::new(),
+            burrito: None,
+        },
+    )
+    .await
+    .unwrap();
+    let req = ReviewBurritoBooks {
+        project: created.project.clone(),
+        upload: id.clone(),
+    };
+    let review = post(&t.app, &req).await.unwrap();
+    assert_eq!(review.found, found);
+    assert_eq!(
+        review.rows,
+        vec![
+            UsfmVerdict::Book {
+                book: BookId::Jonah
+            },
+            UsfmVerdict::Book {
+                book: BookId::Titus
+            },
+        ],
+        "INV-BURRITO-BOOK-REVIEW: books not held are new"
+    );
+
+    post(
+        &t.app,
+        &AddBlankBooks {
+            request: rid(2),
+            project: created.project.clone(),
+            books: vec![BookId::Titus],
+        },
+    )
+    .await
+    .unwrap();
+    // Keep the screen's session open: the review must share it, and must not save or close it.
+    let opened = t
+        .app
+        .sessions()
+        .open_screen(&created.project, super::common::open_progress())
+        .await
+        .unwrap();
+    let session = t.app.sessions().reader(&opened.at).unwrap();
+    let seq = session.read().seq();
+    let before = files(&world.fs, &world.folder(&created.project));
+    let counts = t.app.counters();
+    let review = post(&t.app, &req).await.unwrap();
+    assert_eq!(
+        review.rows,
+        vec![
+            UsfmVerdict::Book {
+                book: BookId::Jonah
+            },
+            UsfmVerdict::Refused(UsfmProblem::Exists {
+                book: BookId::Titus
+            }),
+        ],
+        "INV-BURRITO-BOOK-REVIEW: a later review reads current presence"
+    );
+    assert_eq!(
+        t.app.counters().since(&counts).records_read,
+        2,
+        "INV-BURRITO-BOOK-REVIEW: one presence read per incoming book"
+    );
+    assert_eq!(
+        session.read().seq(),
+        seq,
+        "INV-BURRITO-BOOK-REVIEW: no commands"
+    );
+    assert_eq!(
+        files(&world.fs, &world.folder(&created.project)),
+        before,
+        "INV-BURRITO-BOOK-REVIEW: the project's files do not change"
+    );
+    assert!(
+        uploaded(dir.path(), &id),
+        "INV-BURRITO-BOOK-REVIEW: upload kept"
+    );
+    assert_eq!(read(&t, &id).await.unwrap(), found);
+    assert_valid_burrito(&world.fs, &world.folder(&created.project));
+}
+
 fn refused(error: ApiError) -> CreateRefusal {
     match error {
         ApiError::Refused(Refusal::Create(refusal)) => refusal,
         other => panic!("{other:?}"),
     }
+}
+
+#[tokio::test]
+async fn burrito_book_review_keeps_removed_books_unavailable_and_handles_no_vrs() {
+    let (dir, t, world) = app().await;
+    let mut source = sample();
+    set_file(&mut source, "ingredients/vrs.json", None);
+    let id = upload(dir.path(), 1, &zip(&source));
+    let req = ReviewBurritoBooks {
+        project: world.bible.clone(),
+        upload: id.clone(),
+    };
+    let expected = vec![
+        UsfmVerdict::Refused(UsfmProblem::Exists {
+            book: BookId::Jonah,
+        }),
+        UsfmVerdict::Refused(UsfmProblem::Exists {
+            book: BookId::Titus,
+        }),
+    ];
+    let review = post(&t.app, &req).await.unwrap();
+    assert_eq!(
+        review.rows, expected,
+        "INV-BURRITO-BOOK-REVIEW: all books exist"
+    );
+    assert!(
+        review.found.guess.is_some(),
+        "INV-BURRITO-BOOK-REVIEW: no vrs uses the reader's guess"
+    );
+    t.app.sessions().settled(&world.bible).await;
+    let project = world.open(&world.bible);
+    let handle = project.store_handle().unwrap();
+    handle
+        .submit(tc_journal::command::Command::RemoveBook {
+            book: BookId::Titus,
+            presence_shown: handle
+                .mint(&RecordKey::BookPresence(BookId::Titus), None)
+                .unwrap(),
+        })
+        .await
+        .unwrap();
+    drop(handle);
+    project.close().await.unwrap();
+    let opened = t
+        .app
+        .sessions()
+        .open_screen(&world.bible, super::common::open_progress())
+        .await
+        .unwrap();
+    let session = t.app.sessions().reader(&opened.at).unwrap();
+    let seq = session.read().seq();
+    let review = post(&t.app, &req).await.unwrap();
+    assert_eq!(
+        review.rows, expected,
+        "INV-BURRITO-BOOK-REVIEW: removed text must not be replaced"
+    );
+    assert_eq!(
+        session.read().seq(),
+        seq,
+        "INV-BURRITO-BOOK-REVIEW: no commands"
+    );
+    assert!(uploaded(dir.path(), &id));
 }
 
 /// The non-derived fields of `metadata.json` that P9 compares, by dotted path.
@@ -472,6 +632,26 @@ async fn what_is_not_a_bible_burrito_is_refused_in_words_and_nothing_is_written(
         let id = upload(dir.path(), n, &bytes);
         let refusal = refused(read(&t, &id).await.unwrap_err());
         assert!(expected(&refusal), "case {n}: {refusal:?}");
+        let before_review = files(&world.fs, &world.folder(&world.bible));
+        let error = post(
+            &t.app,
+            &ReviewBurritoBooks {
+                project: world.bible.clone(),
+                upload: id.clone(),
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            refused(error),
+            refusal,
+            "INV-BURRITO-BOOK-REVIEW: review uses the same reader and refusals"
+        );
+        assert_eq!(
+            files(&world.fs, &world.folder(&world.bible)),
+            before_review,
+            "INV-BURRITO-BOOK-REVIEW: a refused file changes nothing"
+        );
         let details = Details {
             name: format!("Refused {n}"),
             language_name: "Español".to_owned(),

@@ -119,6 +119,7 @@ const PHASE_0: &[&str] = &[
     "create/reviewUsfm",
     "create/guessUsfm",
     "create/readBurrito",
+    "create/reviewBurritoBooks",
     "create/addUsfmBooks",
     // Review 2026-10-28 #7: a dialog's upload goes when nothing can use it any more.
     "uploads/drop",

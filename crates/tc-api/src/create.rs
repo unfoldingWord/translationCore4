@@ -180,6 +180,28 @@ pub struct ReadBurrito {
     pub upload: UploadId,
 }
 
+/// `create/reviewBurritoBooks`: validate a Burrito and classify its books against the
+/// project's current presence records (#952). This inventory imports nothing and keeps the
+/// upload. It is not the full difference review or permission to add books.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReviewBurritoBooks {
+    pub project: ProjectRef,
+    pub upload: UploadId,
+}
+
+/// The existing New Bible reader's findings and one verdict per book, in the same order.
+/// An existing book, including one the project removed, uses USFM's `Exists` refusal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct BurritoBookReview {
+    pub found: BurritoFound,
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub rows: Vec<UsfmVerdict>,
+}
+
 /// What a Scripture Burrito brings to New Bible: the fields as its `metadata.json` fills
 /// them, which the person can change, and what the project will hold.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

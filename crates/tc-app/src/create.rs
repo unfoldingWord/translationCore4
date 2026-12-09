@@ -9,9 +9,9 @@
 
 use serde_json::{Value, json};
 use tc_api::create::{
-    AddBlankBooks, AddUsfmBooks, Bible, BooksAdded, BurritoCreate, BurritoFound, BurritoMeta,
-    Claims, Created, Details, GuessUsfm, Obs, ReadBurrito, ReviewUsfm, UsfmAdded, UsfmFile,
-    UsfmOutcome, UsfmProblem, UsfmRow, UsfmVerdict,
+    AddBlankBooks, AddUsfmBooks, Bible, BooksAdded, BurritoBookReview, BurritoCreate, BurritoFound,
+    BurritoMeta, Claims, Created, Details, GuessUsfm, Obs, ReadBurrito, ReviewBurritoBooks,
+    ReviewUsfm, UsfmAdded, UsfmFile, UsfmOutcome, UsfmProblem, UsfmRow, UsfmVerdict,
 };
 use tc_api::ids::{ProjectRef, WallMs};
 use tc_api::jobs::{OpenPhase, Phase};
@@ -464,6 +464,31 @@ impl Handle<ReadBurrito> for App {
     async fn handle(&self, req: ReadBurrito) -> Result<BurritoFound, ApiError> {
         let (_held, burrito) = self.read_burrito(&req.upload).await?;
         Ok(burrito.found)
+    }
+}
+
+impl Handle<ReviewBurritoBooks> for App {
+    async fn handle(&self, req: ReviewBurritoBooks) -> Result<BurritoBookReview, ApiError> {
+        let (held, burrito) = self.read_burrito(&req.upload).await?;
+        let lease = self.books_session(&req.project).await?;
+        let snapshot = lease.session().read();
+        let mut claims = Claims::default();
+        let rows = burrito
+            .found
+            .books
+            .iter()
+            .map(|book| {
+                let exists = !snapshot.heads(&RecordKey::BookPresence(*book)).is_empty();
+                match claims.claim(held.name(), *book, exists) {
+                    Ok(book) => UsfmVerdict::Book { book },
+                    Err(problem) => UsfmVerdict::Refused(problem),
+                }
+            })
+            .collect();
+        Ok(BurritoBookReview {
+            found: burrito.found,
+            rows,
+        })
     }
 }
 

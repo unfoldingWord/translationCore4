@@ -1,0 +1,75 @@
+{
+  "path": "create/reviewBurritoBooks",
+  "kind": "query",
+  "net": null,
+  "request": {
+    "project": "kr_ulb",
+    "upload": "00112233445566778899aabbccddeeff"
+  },
+  "reply": {
+    "type": "ok",
+    "value": {
+      "found": {
+        "details": {
+          "name": "Kanuri Bible",
+          "languageName": "Kanuri",
+          "code": "acm-x-lebarabi-c",
+          "door43Code": "acm-x-lebarabic",
+          "direction": "rtl",
+          "font": "Noto Sans (default)"
+        },
+        "meta": {
+          "abbreviation": "kr_ulb",
+          "copyright": {
+            "type": "shortStatements",
+            "value": [
+              {
+                "statement": "CC BY-SA 4.0"
+              }
+            ]
+          },
+          "licenseFiles": [
+            {
+              "path": "ingredients/LICENSE.md",
+              "text": "# License\n\nCC BY-SA 4.0\n"
+            }
+          ]
+        },
+        "guess": null,
+        "books": [
+          "TIT",
+          "JON"
+        ],
+        "carried": [
+          "ingredients/LICENSE.md"
+        ]
+      },
+      "rows": [
+        {
+          "type": "refused",
+          "value": {
+            "type": "exists",
+            "value": {
+              "book": "TIT"
+            }
+          }
+        },
+        {
+          "type": "book",
+          "value": {
+            "book": "JON"
+          }
+        }
+      ]
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}

@@ -902,6 +902,31 @@ impl Example for tc_api::create::ReadBurrito {
     }
 }
 
+impl Example for tc_api::create::ReviewBurritoBooks {
+    fn example() -> Self {
+        Self {
+            project: ProjectRef::parse("kr_ulb").unwrap(),
+            upload: tc_api::create::ReadBurrito::example().upload,
+        }
+    }
+}
+
+impl Example for tc_api::create::BurritoBookReview {
+    fn example() -> Self {
+        Self {
+            found: tc_api::create::BurritoFound::example(),
+            rows: vec![
+                UsfmVerdict::Refused(UsfmProblem::Exists {
+                    book: BookId::Titus,
+                }),
+                UsfmVerdict::Book {
+                    book: BookId::Jonah,
+                },
+            ],
+        }
+    }
+}
+
 impl Example for tc_api::create::BurritoFound {
     fn example() -> Self {
         tc_api::create::BurritoFound {
