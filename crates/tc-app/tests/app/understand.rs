@@ -807,4 +807,65 @@ async fn sources_returns_english_ult_fallback_sections_when_installed_and_same_n
         sources_rsc.fallback_sections.is_empty(),
         "cross-frame project gets no fallback sections"
     );
+
+    // 4. Another commit of en_ult, loaded as a pane while the pin is absent, is not the pin:
+    // fallback_sections stays empty (INV-FALLBACK-SECTIONS-LADDER).
+    let lookalike: tc_resources::ResourcePin = serde_json::from_value(serde_json::json!({
+        "repoPath": "git.door43.org/unfoldingWord/en_ult",
+        "version": "v91",
+        "sha": "35d215957f3203fd2e2fac5702ce14902d417f9d",
+        "flavor": "scripture/textTranslation",
+    }))
+    .unwrap();
+    assert!(lookalike.is_repo(bundled_ult.repo.repo()) && !lookalike.same_identity(bundled_ult));
+    let files: Vec<(String, Vec<u8>)> = state
+        .files()
+        .iter()
+        .map(|(path, bytes)| {
+            if path.ends_with("sample_burrito/ingredients/checking/resources.json") {
+                let mut res: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+                res["extraScripture"][1] = serde_json::to_value(&lookalike).unwrap();
+                res["extraScripture"][1]["id"] = serde_json::json!("ult");
+                (path.clone(), serde_json::to_vec_pretty(&res).unwrap())
+            } else {
+                (path.clone(), bytes.clone())
+            }
+        })
+        .collect();
+    let lookalike_state = ScenarioState::from_files(files).unwrap();
+    let (_dir_look, t_look) = start_over(&lookalike_state).await;
+    let store_look =
+        tc_resources::ResourceStore::open(t_look.app_data.join(tc_app::RESOURCES_FOLDER)).unwrap();
+    let zip_look = dcs_zip("unfoldingWord/en_ult", &lookalike, &ult_meta, &ult_tit);
+    tc_resources::install_dcs_zip(&store_look, &lookalike, &zip_look, 1 << 30).unwrap();
+    let at_look = at(&t_look).await;
+    let sources_look = ok(
+        &t_look.app,
+        &Sources {
+            at: at_look,
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    let PaneText::Ready(look) = &sources_look.panes[1].text else {
+        panic!("{:?}", sources_look.panes[1].text)
+    };
+    assert_eq!(
+        look.sections,
+        vec![1, 4, 6, 8, 10, 12, 15],
+        "the lookalike en_ult pane loaded with its own \\ts\\*"
+    );
+    let PaneText::Ready(glt_look) = &sources_look.panes[0].text else {
+        panic!("{:?}", sources_look.panes[0].text)
+    };
+    assert_eq!(
+        glt_look.sections,
+        vec![1],
+        "gateway pane keeps its own sections"
+    );
+    assert!(
+        sources_look.fallback_sections.is_empty(),
+        "another commit of en_ult is not the pinned English ULT"
+    );
 }

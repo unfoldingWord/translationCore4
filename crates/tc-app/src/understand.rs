@@ -414,7 +414,6 @@ fn load(
     app.inner.counters.add(AppCounter::BookResourceLoads, 1);
     let (english_ult, _) = tc_resources::suite::english_bibles();
     let mut exact_english_sections: Option<BTreeMap<u16, Vec<u16>>> = None;
-    let mut repo_english_sections: Option<BTreeMap<u16, Vec<u16>>> = None;
     let panes = read_pins
         .extra_scripture
         .iter()
@@ -453,8 +452,6 @@ fn load(
                 };
                 if exact_english_sections.is_none() && pin.same_identity(english_ult) {
                     exact_english_sections = Some(sections());
-                } else if repo_english_sections.is_none() && pin.repo == english_ult.repo {
-                    repo_english_sections = Some(sections());
                 }
             }
             let (dir, lang) = text_language(pins.as_ref(), status, identity.as_ref());
@@ -538,7 +535,6 @@ fn load(
                 tc_resources::english_literal_book(store, book)
                     .map(|usfm| crate::sources::book_sections(&usfm))
             })
-            .or(repo_english_sections)
             .unwrap_or_default()
     } else {
         BTreeMap::new()
