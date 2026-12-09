@@ -4,6 +4,7 @@
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app node --test parity/app/journeys/understand.test.mjs
 import assert from 'node:assert/strict';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { newRequestId } from '../env-rust.mjs';
 import { browserTest, recordRequests, sleep, until, withApp } from './kit.mjs';
 
@@ -429,6 +430,8 @@ browserTest('note_and_word_titles_under_an_arabic_set_read_in_their_own_directio
 // #1050: when the gateway Bible marks no \ts\* in the open chapter and the translation marks
 // none either, Understand's Section view falls back to the pinned English ULT's section starts,
 // and clicking a fallback unit focuses it and filters/lights Helps for that range.
+// The fallback is the pinned (bundled) English ULT, which an installed app holds; the
+// scenario's en_ult v91 pane is another commit and is not used (INV-FALLBACK-SECTIONS-LADDER).
 browserTest('understand_falls_back_to_english_sections_when_gateway_marks_none', async () => {
   await withApp(async ({ page }) => {
     await page.route('**/api/v1/editor/sources', async (route) => {
@@ -452,5 +455,5 @@ browserTest('understand_falls_back_to_english_sections_when_gateway_marks_none',
     await page.getByTestId('understand-unit-s4').click();
     await until('words lit in fallback Titus 1:4-5', async () => (await page.getByTestId('understand-unit-s4').getByTestId('source-hl').count()) > 0);
     assert.equal(await page.getByTestId('understand-unit-s4').getAttribute('data-focused'), 'true');
-  }, { scenario: 'en-pins' });
+  }, { scenario: 'en-pins', editState: sideloadBundledHelps });
 });
