@@ -124,7 +124,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   (#1075, DIFFERENCES). The heading, the book rail and each verse's reference name the book in
   the interface language, with Western digits (#1043, DIFFERENCES). A gateway Bible in the
   source column reads in its own direction and language, in its script's face (Amiri for
-  Arabic), where tC4 sets every gateway Bible left to right in Charis (#1137, DIFFERENCES).
+  Arabic, Noto Serif Devanagari for Hindi), where tC4 sets every gateway Bible left to right in
+  Charis (#1137, #1147, DIFFERENCES).
 
 ### J3 Get pinned resources
 
@@ -159,9 +160,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   "Next:" line uses the same marks and phrase direction (#1086, `docs/DIFFERENCES.md`). The tool picker
   and a check's header name the book in the interface language (#1043, `docs/DIFFERENCES.md`).
   The literal and simplified cards and the check's heading read in their Bible's direction and
-  language, in its script's face (Amiri for Arabic), and a heading that shows the original quote
-  in the original's, where tC4 sets them in Charis with no language and the literal card in
-  `dir="auto"` (#1139, `docs/DIFFERENCES.md`).
+  language, in its script's face (Amiri for Arabic, Noto Serif Devanagari for Hindi), and a
+  heading that shows the original quote in the original's, where tC4 sets them in Charis with no
+  language and the literal card in `dir="auto"` (#1139, #1147, `docs/DIFFERENCES.md`).
 - Must not: store a check comment anywhere but its decision; count a bookmarked or commented check
   differently from a plain one.
 
@@ -181,8 +182,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   (#1045, `docs/DIFFERENCES.md`). The reference in the heading has the interface language's
   quotation marks (#1075, `docs/DIFFERENCES.md`). A verse's reference names the book in the
   interface language (#1043, `docs/DIFFERENCES.md`). The gateway lens's verse and the gateway
-  words over its cards read in the literal Bible's direction and language, in its script's face,
-  where tC4 sets them left to right in Charis (#1137, `docs/DIFFERENCES.md`).
+  words over its cards read in the literal Bible's direction and language, in its script's face
+  (Noto Serif Devanagari for Hindi), where tC4 sets them left to right in Charis (#1137, #1147,
+  `docs/DIFFERENCES.md`).
 
 ### J6 Edit a checked verse
 
@@ -318,9 +320,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   A note card's phrase has the interface language's quotation marks, at its two ends whichever
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
   interface language (#1043, DIFFERENCES). The passage reads in its Bible's own direction and
-  language, in its script's face (Amiri for Arabic), where tC4 sets it left to right in Charis
-  (#1137, DIFFERENCES). The helps panel's simplified Bible is in its language and face too, where
-  tC4 sets it in Charis (#1139, DIFFERENCES).
+  language, in its script's face (Amiri for Arabic, Noto Serif Devanagari for Hindi), where tC4
+  sets it left to right in Charis (#1137, #1147, DIFFERENCES). The helps panel's simplified Bible
+  is in its language and face too, where tC4 sets it in Charis (#1139, DIFFERENCES).
 
 ### J17 Open a shared project on another computer
 

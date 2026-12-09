@@ -155,6 +155,12 @@
           "arabic_gateway_package_from_package_to_screen",
           "a_book_the_arabic_package_lacks_reads_its_english_fallback_as_english"
         ]
+      },
+      {
+        "file": "parity/app/journeys/hindi-gateway-package.test.mjs",
+        "tests": [
+          "hindi_gateway_package_from_package_to_screen"
+        ]
       }
     ],
     "J3": [
@@ -235,6 +241,12 @@
           "a_heading_of_the_original_quote_reads_in_hebrew",
           "a_book_the_arabic_package_lacks_reads_its_english_fallback_as_english"
         ]
+      },
+      {
+        "file": "parity/app/journeys/hindi-gateway-package.test.mjs",
+        "tests": [
+          "hindi_gateway_package_from_package_to_screen"
+        ]
       }
     ],
     "J5": [
@@ -255,6 +267,12 @@
         "file": "parity/app/journeys/arabic-gateway-package.test.mjs",
         "tests": [
           "arabic_gateway_package_from_package_to_screen"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/hindi-gateway-package.test.mjs",
+        "tests": [
+          "hindi_gateway_package_from_package_to_screen"
         ]
       }
     ],
@@ -429,6 +447,12 @@
         "file": "parity/app/journeys/arabic-gateway-package.test.mjs",
         "tests": [
           "arabic_gateway_package_from_package_to_screen"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/hindi-gateway-package.test.mjs",
+        "tests": [
+          "hindi_gateway_package_from_package_to_screen"
         ]
       }
     ],
