@@ -616,8 +616,14 @@ pub struct CheckItemView {
     /// What to check (a note's blocks); empty for a check that has none.
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub note: Vec<ArticleBlock>,
-    /// The direction the note reads in: the gateway language's (#650).
+    /// The direction the note reads in: its package's, by the rule of [`ReadySlot`]'s `dir`
+    /// (#650, #1145).
+    ///
+    /// [`ReadySlot`]: crate::helps::ReadySlot
     pub helps_dir: Option<Direction>,
+    /// The language tag of the note's package, by the same rule (#1145).
+    #[serde(default)]
+    pub helps_lang: Option<String>,
     /// The check's article, and its title when the pinned resources carry it.
     pub article: CheckArticle,
     pub sources: CheckSources,

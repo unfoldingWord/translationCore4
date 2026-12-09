@@ -831,13 +831,15 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
         let detail = detail.clone();
         move |_| {
             detail.with(|d| match d {
-                Some(Detail::Ready(view)) => (view.note.clone(), view.helps_dir),
-                _ => (Vec::new(), None),
+                Some(Detail::Ready(view)) => {
+                    (view.note.clone(), view.helps_dir, view.helps_lang.clone())
+                }
+                _ => (Vec::new(), None, None),
             })
         }
     });
     let note = move || {
-        let (note, helps_dir) = note.get();
+        let (note, helps_dir, helps_lang) = note.get();
         (!note.is_empty()).then(|| {
         let boxed = crate::css! {
             "font-size": "var(--fs-title-sm)",
@@ -861,7 +863,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
         view! {
             <div data-testid="check-note" style=boxed.to_style()>
                 <Overline style=overline>{t(keys::check::WHAT_TO_CHECK, &[])}</Overline>
-                <div dir=helps_dir.map(dir_attr) data-testid="check-note-text" style=text.to_style()>
+                <div dir=helps_dir.map(dir_attr) lang=helps_lang data-testid="check-note-text" style=text.to_style()>
                     {expandable_note(note)}
                 </div>
             </div>
@@ -1719,7 +1721,7 @@ fn comment_editor(
 }
 
 /// The Academy drawer (tC4's `AcademyDrawer` and `ArticleBody`): the article behind the check,
-/// in the direction of its gateway package (#650).
+/// in the direction and language of the package it came from (#650, #1145).
 pub fn academy_drawer(s: &AppState, actions: &Actions) -> impl IntoView + use<> {
     let academy = s.c.academy.clone();
     let detail = s.c.detail.clone();
@@ -1803,7 +1805,11 @@ fn article_body(state: &Academy) -> AnyView {
         }
         .into_any(),
         Academy::Read(ArticleView::Found {
-            blocks, path, dir, ..
+            blocks,
+            path,
+            dir,
+            lang,
+            ..
         }) => {
             let paras = with_tables(blocks, |b| {
                 use tc_api::model::BlockKind;
@@ -1843,7 +1849,7 @@ fn article_body(state: &Academy) -> AnyView {
                 "margin": "10px 0 0",
             };
             view! {
-                <div data-testid="article-panel" dir=dir_attr(*dir)>
+                <div data-testid="article-panel" dir=dir_attr(*dir) lang=lang.clone()>
                     {paras}
                     {(!path.is_empty()).then(|| view! { <p style=footer.to_style()>{path.clone()}</p> })}
                 </div>

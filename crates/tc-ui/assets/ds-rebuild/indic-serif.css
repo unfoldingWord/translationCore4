@@ -1,0 +1,45 @@
+/* #1147: a gateway Bible in an Indic script is set in the Noto Serif face of its script, as
+   Greek is in Noto Serif and Hebrew in Noto Serif Hebrew, so it reads the same on every computer
+   and offline. Each is one variable face with its own script's subset only, from the
+   @fontsource-variable/noto-serif-<script> 5.3.0 packages, with the package's own weights and
+   unicode-range. Noto Serif, behind each, draws the Latin digits and marks the subsets lack.
+   Script::face() names these tokens (crates/tc-ui/src/tokens.rs). Unlike Greek, Hebrew and
+   Arabic, these faces take no --fs-adjust-scripture: they draw at the step's own size. */
+
+@font-face { font-family: "Noto Serif Devanagari"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/noto-serif-devanagari-devanagari-wght-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09; }
+
+@font-face { font-family: "Noto Serif Bengali"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/noto-serif-bengali-bengali-wght-normal.woff2") format("woff2");
+  unicode-range: U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0,U+1CD2,U+1CD5-1CD6,U+1CD8,U+1CE1,U+1CEA,U+1CED,U+1CF2,U+1CF5-1CF7,U+200C-200D,U+20B9,U+25CC,U+A8F1; }
+
+@font-face { font-family: "Noto Serif Gujarati"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/noto-serif-gujarati-gujarati-wght-normal.woff2") format("woff2");
+  unicode-range: U+0951-0952,U+0964-0965,U+0A80-0AFF,U+200C-200D,U+20B9,U+25CC,U+A830-A839; }
+
+@font-face { font-family: "Noto Serif Oriya"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("fonts/noto-serif-oriya-oriya-wght-normal.woff2") format("woff2");
+  unicode-range: U+0951-0952,U+0964-0965,U+0B01-0B77,U+1CDA,U+1CF2,U+200C-200D,U+20B9,U+25CC; }
+
+@font-face { font-family: "Noto Serif Telugu"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/noto-serif-telugu-telugu-wght-normal.woff2") format("woff2");
+  unicode-range: U+0951-0952,U+0964-0965,U+0C00-0C7F,U+1CDA,U+1CF2,U+200C-200D,U+25CC; }
+
+@font-face { font-family: "Noto Serif Kannada"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/noto-serif-kannada-kannada-wght-normal.woff2") format("woff2");
+  unicode-range: U+0951-0952,U+0964-0965,U+0C80-0CF3,U+1CD0,U+1CD2-1CD3,U+1CDA,U+1CF2,U+1CF4,U+200C-200D,U+20B9,U+25CC,U+A830-A835; }
+
+@font-face { font-family: "Noto Serif Malayalam"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/noto-serif-malayalam-malayalam-wght-normal.woff2") format("woff2");
+  unicode-range: U+0307,U+0323,U+0951-0952,U+0964-0965,U+0D00-0D7F,U+1CDA,U+1CF2,U+200C-200D,U+20B9,U+25CC,U+A830-A832; }
+
+:root {
+  --font-devanagari: "Noto Serif Devanagari","Noto Serif",serif;
+  --font-bengali: "Noto Serif Bengali","Noto Serif",serif;
+  --font-gujarati: "Noto Serif Gujarati","Noto Serif",serif;
+  --font-oriya: "Noto Serif Oriya","Noto Serif",serif;
+  --font-telugu: "Noto Serif Telugu","Noto Serif",serif;
+  --font-kannada: "Noto Serif Kannada","Noto Serif",serif;
+  --font-malayalam: "Noto Serif Malayalam","Noto Serif",serif;
+}

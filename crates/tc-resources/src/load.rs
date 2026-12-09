@@ -33,7 +33,7 @@ use tc_helps::aquifer::{
     words_from_aquifer,
 };
 use tc_helps::articles::{academy_article, parse_word_article, word_article_id};
-use tc_helps::metadata::{AquiferPin as HelpsAquiferPin, DcsPin, HelpsSource};
+use tc_helps::metadata::{AquiferPin as HelpsAquiferPin, DcsPin, HelpsSource, ScriptDirection};
 use tc_helps::obs::{ObsStory, parse_obs_story};
 use tc_helps::tsv::{TsvScope, parse_notes, parse_questions_leniently, parse_word_links};
 use tc_helps::{HelpRef, Helps, HelpsPart};
@@ -88,8 +88,28 @@ pub enum PartStatus {
         substitute_for: Option<ResourcePin>,
         /// Items the reader refused alone, each named; the rest loaded.
         refused: Vec<String>,
+        /// The language the package's own metadata declares; none for a package without
+        /// burrito metadata, and for Aquifer.
+        declared: Option<DeclaredLanguage>,
     },
     Missing(Missing),
+}
+
+/// The language of a package, as its `metadata.json` names it (`languages[0]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeclaredLanguage {
+    /// The BCP 47 tag (`ar`).
+    pub tag: String,
+    /// `scriptDirection`, when the metadata states it.
+    pub direction: Option<ScriptDirection>,
+}
+
+fn declared_language(installed: &Installed) -> Option<DeclaredLanguage> {
+    let identity = installed.metadata()?.identity;
+    Some(DeclaredLanguage {
+        tag: identity.language,
+        direction: identity.direction,
+    })
 }
 
 impl PartStatus {
@@ -391,7 +411,7 @@ fn load_table(
 ) -> PartStatus {
     let pin = &resolution.pin;
     let name = pin.to_string();
-    let result = (|| -> Result<(), Missing> {
+    let result = (|| -> Result<Option<DeclaredLanguage>, Missing> {
         let installed = open_dcs(store, pin)?;
         let path = match scope {
             TsvScope::Book(book) => layout::book_file(installed.files(), book, "tsv"),
@@ -428,14 +448,16 @@ fn load_table(
                 });
             }
         };
-        added.map_err(unreadable)
+        added.map_err(unreadable)?;
+        Ok(declared_language(&installed))
     })();
     match result {
-        Ok(()) => PartStatus::Loaded {
+        Ok(declared) => PartStatus::Loaded {
             source: dcs_source(pin),
             rung: Some(resolution.rung),
             substitute_for,
             refused: Vec::new(),
+            declared,
         },
         Err(missing) => PartStatus::Missing(missing),
     }
@@ -462,7 +484,7 @@ fn load_articles(
         return PartStatus::Missing(Missing::NotPinned);
     };
     let name = pin.to_string();
-    let result = (|| -> Result<Vec<String>, Missing> {
+    let result = (|| -> Result<(Vec<String>, Option<DeclaredLanguage>), Missing> {
         let installed = open_dcs(store, pin)?;
         let source = dcs_source(pin);
         let mut refused = Vec::new();
@@ -520,14 +542,15 @@ fn load_articles(
             source: name.clone(),
             problem: e.to_string(),
         })?;
-        Ok(refused)
+        Ok((refused, declared_language(&installed)))
     })();
     match result {
-        Ok(refused) => PartStatus::Loaded {
+        Ok((refused, declared)) => PartStatus::Loaded {
             source: dcs_source(pin),
             rung: Some(rung),
             substitute_for: None,
             refused,
+            declared,
         },
         Err(missing) => PartStatus::Missing(missing),
     }
@@ -581,6 +604,7 @@ fn load_stories(store: &ResourceStore, resolution: &Resolution) -> (Vec<ObsStory
         rung: Some(resolution.rung),
         substitute_for: None,
         refused,
+        declared: declared_language(&installed),
     };
     (stories, status)
 }
@@ -757,6 +781,7 @@ fn aquifer_part(
             rung: None,
             substitute_for: None,
             refused,
+            declared: None,
         },
         Err(missing) => PartStatus::Missing(missing),
     }

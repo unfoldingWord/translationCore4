@@ -45,6 +45,7 @@ mod app {
     mod folders;
     mod gateway_span;
     mod hello;
+    mod helps_language;
     mod home;
     mod hooks;
     mod import;

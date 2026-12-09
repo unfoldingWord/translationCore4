@@ -323,24 +323,8 @@ browserTest('simplified_tab_verse_numbers_are_superscript', async () => {
   }, { scenario: 'en-pins' });
 });
 
-// tC4 #650: helps in a right-to-left gateway read right to left in an English interface. The
-// sample's helps are English, so the reply is the server's for a project whose helps rung is
-// an Arabic gateway (`rung_dir`).
-browserTest('arabic_helps_panes_are_rtl_in_an_english_interface', async () => {
-  await withApp(async ({ page }) => {
-    await page.route('**/api/v1/helps/passage', async (route) => {
-      const reply = await (await route.fetch()).json();
-      for (const slot of ['notes', 'words', 'questions']) {
-        if (reply.value[slot].type === 'ready') reply.value[slot].value.dir = 'rtl';
-      }
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
-    });
-    await openTitus(page);
-    await page.getByTestId('helps-note').first().waitFor();
-    assert.equal(await page.getByTestId('helps-note').first().getAttribute('dir'), 'rtl');
-    assert.equal(await page.evaluate(() => document.documentElement.dir || 'ltr'), 'ltr', 'the interface stays English');
-  }, { scenario: 'en-pins' });
-});
+// tC4 #650's right-to-left helps under an English interface are proved on BSOJ's real package
+// (#1145): `arabic-gateway-package.test.mjs`, `arabic_helps_from_package_to_screen`.
 
 // #1137: a gateway Bible that reads right to left reads so in Understand's passage and in
 // Translate's source column, under its own language and in the Arabic face, in an English
@@ -377,7 +361,9 @@ browserTest('an_arabic_bible_pane_reads_right_to_left_in_understand_and_translat
 });
 
 // tC4 #836: an English question under an Arabic set keeps its own direction; the pane's
-// direction lays the cards out, each text reads as it is written.
+// direction lays the cards out, each text reads as it is written. The reply stays faked
+// (#1145): the fixtures hold no package with English questions under an Arabic set (BSOJ's
+// own English Titus questions were left out by owner decision, 2026-12-08).
 browserTest('an_english_question_under_an_arabic_set_reads_left_to_right', async () => {
   await withApp(async ({ page }) => {
     await page.route('**/api/v1/helps/passage', async (route) => {
@@ -401,6 +387,8 @@ browserTest('an_english_question_under_an_arabic_set_reads_left_to_right', async
 
 // tC4 #836: a note or word title reads by its own first strong character under a
 // right-to-left set, while the card keeps the set's direction.
+// The reply stays faked (#1145): BSOJ's real package titles its cards with Arabic gateway words,
+// so no real package here puts an English title and an Arabic one under a right-to-left set.
 browserTest('note_and_word_titles_under_an_arabic_set_read_in_their_own_direction', async () => {
   await withApp(async ({ page }) => {
     await page.route('**/api/v1/helps/passage', async (route) => {

@@ -61,6 +61,7 @@
             }
           ],
           "dir": "ltr",
+          "lang": "en",
           "fallback": false
         }
       },
@@ -113,6 +114,7 @@
             }
           ],
           "dir": null,
+          "lang": null,
           "fallback": true
         }
       },
@@ -130,6 +132,7 @@
             }
           ],
           "dir": "ltr",
+          "lang": "en",
           "fallback": false
         }
       },
