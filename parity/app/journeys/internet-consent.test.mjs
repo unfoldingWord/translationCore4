@@ -66,6 +66,7 @@ async function signIn(page, { stay = false } = {}) {
   await page.getByTestId('signin-submit').click();
   if (await internet(page) === 'off') await page.getByTestId('net-confirm').click();
   await until('signed in', async () => (await state(page)) === 'in');
+  await until('the step closes', async () => (await page.getByTestId('share-signin').count()) === 0);
 }
 
 async function turnOn(page) {
@@ -284,7 +285,7 @@ browserTest('d. sign-in from the menu asks when the password is sent; Not now ke
     await page.getByTestId('net-confirm').click();
     await until('signed in', async () => (await state(page)) === 'in');
     assert.equal(await internet(page), 'on');
-    assert.equal(await page.getByTestId('share-signin').count(), 0, 'the step closes');
+    await until('the step closes', async () => (await page.getByTestId('share-signin').count()) === 0);
   }, opts);
 });
 
@@ -313,6 +314,7 @@ browserTest('d. Cancel while the sign-in is sent signs nothing in; the step open
     await fill(page, FAKE_USER.username, FAKE_USER.password);
     await page.getByTestId('signin-submit').click();
     await until('signed in', async () => (await state(page)) === 'in');
+    await until('the step closes', async () => (await page.getByTestId('share-signin').count()) === 0);
     counted = await asks(page);
     assert.equal(counted, 1, 'one question in all');
   }, { ...opts, init: (context) => countAsks(context) });
@@ -393,6 +395,7 @@ browserTest('f. a switch that does not turn on stops the step: net-failed, nothi
     await page.unroute('**/api/v1/net/set');
     await page.getByTestId('net-confirm').click();
     await until('signed in', async () => (await state(page)) === 'in');
+    await until('the step closes', async () => (await page.getByTestId('share-signin').count()) === 0);
   }, opts);
 });
 
