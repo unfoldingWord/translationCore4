@@ -454,10 +454,13 @@ test('random_lifecycles_end_with_no_tc4_running', () => {
 // each step must appear in the machine's order. The nine translated catalogs are not read here.
 const STEP_OF_ACTION = { askPage: 'save', launchInstaller: 'start', sendQuit: 'close', exitApp: 'close' };
 // Third-person forms only: "open translationCore again when it finishes" is the person's step
-// after the install, not the shell's. Not "runs": "runs the close flow" comes before the save.
+// after the install, not the shell's. The start mark holds what is started (the installer, Inno
+// Setup, or "it" where the sentence is about the installer), so another "opens" or "runs" in the
+// passage ("opens the download", "runs the close flow") is not the start. Widen it only with
+// the thing started still in the match, and only for a passage that would otherwise fail.
 const STEP_MARK = {
   save: /\b(saves|saved)\b/i,
-  start: /\b(starts|opens)\b/i,
+  start: /\b(?:starts|opens)\s+(?:the installer|inno setup|it)\b|\binstaller starts\b/i,
   close: /\b(closes|quits)\b/i,
 };
 const REPO = require('node:path').join(__dirname, '..', '..');
@@ -520,6 +523,9 @@ test('the_install_order_check_refuses_the_order_1136_first_stated', () => {
     // A later verb must not stand in for the step it skipped over (#1168 review).
     'saves your work, closes translationCore, starts the installer, and closes the splash',
     'saves your work. The check runs, the app closes and the installer starts.',
+    // Another thing opened first must not stand in for starting the installer (#1168 review).
+    'saves your work, opens the download, closes translationCore and starts the installer',
+    'saves your work, starts the download, quits and opens the Installer',
   ]) {
     assert.notDeepEqual(statedOrder(wrong.replace('Close and install', ''), steps), steps, wrong);
   }
