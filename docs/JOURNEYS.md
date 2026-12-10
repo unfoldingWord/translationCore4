@@ -25,8 +25,10 @@ feature enters").
 - **Proof.** The tests that prove each journey are listed under its id in
   `parity/app/journeys/coverage.json`: tC4's journeys under `journeys`, the rebuild's under
   `rebuildJourneys`. `parity/app/journeys/coverage.test.mjs` fails when a listed test is missing,
-  when a journey has no entry, or when a pending card is done (INV-P1-COVERED). To find the proof
-  of one journey: `grep -n '"J17"' parity/app/journeys/coverage.json`.
+  when a journey has no entry, or when a pending card is done (INV-P1-COVERED). A journey whose
+  test is not built yet is marked `"pending"`, with a card of the retired board (J30) or with
+  the issue that will add the test (`"#1116"`); that issue's pull request replaces the marker.
+  To find the proof of one journey: `grep -n '"J17"' parity/app/journeys/coverage.json`.
 - Only reachable scenarios count: the app's own screens and API, the app or computer stopping at
   any moment, another program editing a project file, a teammate's work arriving by sync or file,
   a full disk, the network dropping. Nothing else is a journey or a bug.
@@ -70,6 +72,7 @@ Check, Exchange, Deliver.
 | J30 | translator | Understand | Read helps from Aquifer | V4 | rebuild |
 | J31 | translator | Start | Update translationCore itself | V2, V1 | rebuild |
 | J32 | facilitator | Start | Create an OBS project from Markdown files | V6, V1 | rebuild |
+| J33 | translator | Understand | Ask BT Servant about the verse or frame in front of you | V4, V7, V2 | rebuild |
 
 Retired: J9b (x-tcore import: no data exists), J10 (right to left is an axis of J2, J4, J5 and
 J7, not a journey), J14 (project isolation is a "must not" of J1 and J2), J15 (a slow open is a
@@ -577,3 +580,23 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   journal.
 - Must not: create a project from damaged input; leave part of a project after a failed create.
 - **Differs from tC4:** tC4 4.0 has no Markdown import (`docs/DIFFERENCES.md`).
+### J33 Ask BT Servant about the verse or frame in front of you
+
+- Actor: translator. Activity: Understand. Serves V4 (BT Servant is the same helps, asked in
+  chat; `docs/rulings/2026-12-10-bt-servant.md`), V7 and V2 (nothing is sent until the person
+  says yes).
+- Before: J3, in a Bible project or a story project (J20); a build that holds a BT Servant key.
+- Steps:
+  1. Open the helps panel's BT Servant tab, in Understand or Translate.
+  2. Type a question about the verse (or story frame) in focus, and send it.
+  3. Say yes to what is sent: in the internet question for BT Servant if the internet is off;
+     in a notice shown once for each installation if it is already on.
+  4. Read the answer as it arrives, under the heading of that verse or frame.
+- End state: the question and its answer are in this book's conversation (a story project has
+  one conversation) on this computer, and are still there after a restart. The project is
+  unchanged, byte for byte.
+- Must not: send anything before the person has seen what is sent and said yes; send the verse's
+  source text, the translator's draft or the Door43 name; write to the project; lose the typed
+  question; show a cut-off answer as a whole one; need BT Servant for any other part of the app.
+- Work: epic #651. No end-to-end test yet; `coverage.json` marks it pending on #1116, which
+  builds the tab and adds the test.

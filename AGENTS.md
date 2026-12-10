@@ -73,9 +73,11 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
 - Write project files only through the atomic helpers in `crates/tc-store/src/atomic.rs`
   (`atomic_write` and its siblings). They write a temporary file in the same directory, fsync it,
   rename it over the target and fsync the directory. Never write a project file in place.
-- No network access outside the clients in `tc-door43` and `tc-resources`, and only
-  behind the app's internet switch. Tests never touch the network. They use fixtures and
-  local fake servers.
+- No network access outside the clients in `tc-door43`, `tc-resources` and `tc-bts` (the
+  BT Servant client, which #1115 adds; `docs/rulings/2026-12-10-bt-servant.md`), and only
+  behind the app's internet switch. Only `tc-door43` depends on a network library; every
+  other client sends through it. Tests never touch the network. They use fixtures and local
+  fake servers.
 - Count only scenarios a translator can reach: the app's own screens and API, the app or computer
   stopping at any moment, another program editing or holding a project file the app wrote, a
   teammate's work arriving by sync or file, a full disk, the network dropping. Do not test, fix or
