@@ -804,20 +804,22 @@ browserTest('mark_to_do_shows_the_words_the_check_has_stored', async () => {
     await page.getByTestId('mark-valid').click();
     await storedAs(env, index, 'valid', [1]);
     // To do on a valid check keeps its stored word, on disk and on screen.
+    // The store answers before the screen redraws, so each screen read after a stored state
+    // waits for it (the one-time reads failed in the merge queue on 2026-12-10).
     await page.getByTestId('mark-todo').click();
     await storedAs(env, index, 'todo', [1]);
-    assert.deepEqual(await pressedWords(page), ['tw-1']);
-    assert.equal((await navOff(page))[1], false);
+    await until('the stored word is shown', async () => String(await pressedWords(page)) === 'tw-1');
+    await until('Next is on', async () => (await navOff(page))[1] === false);
     // A second word takes the mark away, and the words with it: nothing is stored now.
     await page.getByTestId('tw-2').click();
     await storedAs(env, index, null, []);
-    assert.deepEqual(await pressedWords(page), ['tw-1', 'tw-2']);
+    await until('both words are shown', async () => String(await pressedWords(page)) === 'tw-1,tw-2');
     await until('Next is off', async () => (await navOff(page))[1] === true);
     // To do now has no stored words to show.
     await page.getByTestId('mark-todo').click();
     await until('the words are off the screen', async () => String(await pressedWords(page)) === '');
     await storedAs(env, index, 'todo', []);
-    assert.equal((await navOff(page))[1], false);
+    await until('Next is on again', async () => (await navOff(page))[1] === false);
     await awayAndBack(page, index);
     assert.deepEqual(await pressedWords(page), []);
   }, { scenario: 'en-pins' });
