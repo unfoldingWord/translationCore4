@@ -37,7 +37,7 @@ use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, ConfirmDialog, ConfirmDialogProps, IconButton,
-    IconButtonVariant, Overline, OverlineTone, Size,
+    IconButtonVariant, InputVariant, Overline, OverlineTone, Size, TextArea,
 };
 use crate::i18n::{keys, t};
 
@@ -945,36 +945,31 @@ fn edit_version_card(
     let place = place.map(|place| {
         view! { <span data-testid="conflict-version-place" style=date_style.to_style()>{place}</span> }
     });
-    let area: NodeRef<leptos::html::Textarea> = NodeRef::new();
+    // The field opens focused. `ds::TextArea` keeps its node to itself, so the box around it
+    // finds the field it holds.
+    let editor: NodeRef<leptos::html::Div> = NodeRef::new();
     Effect::new(move |_| {
-        if let Some(el) = area.get() {
-            let _ = el.focus();
+        use wasm_bindgen::JsCast;
+        let field = editor
+            .get()
+            .and_then(|el| el.query_selector("textarea").ok().flatten())
+            .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok());
+        if let Some(field) = field {
+            let _ = field.focus();
         }
     });
-    let mut field = crate::css! {
-        "width": "100%",
-        "box-sizing": "border-box",
-        "border": 0,
-        "outline": "none",
-        "resize": "vertical",
-        "color": "var(--text-scripture)",
-        "background": "transparent",
-    };
-    field.extend(&super::translate::target_type());
-    let editor_box = crate::css! {
-        "background": "var(--surface-card)",
-        "border": "var(--stroke-hair) solid var(--border-input)",
-        "border-radius": "var(--radius-md)",
-        "padding": "10px 12px",
-    };
     let field_label = t(keys::review::EDIT_FIELD_LABEL, &[("ref", &reference)]);
     let on_input = {
         let actions = actions.clone();
-        move |_: leptos::ev::Event| {
-            if let Some(el) = area.get_untracked() {
-                actions.set_edit_text(el.value());
+        Callback::new(move |e: web_sys::Event| {
+            use wasm_bindgen::JsCast;
+            let field = e
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::HtmlTextAreaElement>().ok());
+            if let Some(field) = field {
+                actions.set_edit_text(field.value());
             }
-        }
+        })
     };
     let cancel = {
         let actions = actions.clone();
@@ -997,19 +992,18 @@ fn edit_version_card(
                     {place}
                 </span>
                 {clock}
-                <div style=editor_box.to_style()>
-                    <textarea
-                        node_ref=area
-                        data-testid="conflict-edit-field"
-                        aria-label=field_label
+                <div node_ref=editor>
+                    <TextArea
+                        variant=InputVariant::Scripture
                         dir=dir
-                        rows="3"
-                        disabled=move || busy.get()
-                        style=field.to_style()
-                        on:input=on_input
-                    >
-                        {initial_text}
-                    </textarea>
+                        rows=3
+                        disabled=busy
+                        default_value=initial_text
+                        on_change=on_input
+                        attrs=Attrs::new()
+                            .with("data-testid", "conflict-edit-field")
+                            .with("aria-label", field_label)
+                    />
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px;">
                     <Button variant=ButtonVariant::Secondary disabled=busy on_click=cancel
