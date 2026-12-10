@@ -18,6 +18,9 @@ const en = catalog('en');
 const rebuilt = JSON.parse(fs.readFileSync(path.join(REPO, 'crates', 'tc-ui', 'assets', 'i18n-rebuild', 'en.json'), 'utf8'));
 const read = (env, ...parts) => fs.readFileSync(path.join(env.projectsDir, ...parts), 'utf8');
 const json = (env, ...parts) => JSON.parse(read(env, ...parts));
+// A story project keeps its stories under `ingredients/content/` (STORAGE.md, the 1.1 capsules).
+const STORY_INGREDIENT = /^ingredients\/content\/\d{2}\.md$/;
+const story = (env, folder, file) => read(env, folder, 'ingredients', 'content', file);
 const listed = (env) => fs.readdirSync(env.projectsDir).filter((name) => !name.startsWith('.')).sort();
 const fixture = (...parts) => path.join(REPO, 'fixtures', 'tc4', 'test-fixtures', ...parts);
 
@@ -250,9 +253,11 @@ browserTest('J32: create an OBS project from Markdown files refuses a damaged fi
     ]);
 
     const rows = page.getByTestId('no-md-file');
-    await until('both markdown files are reviewed', async () => (await rows.count()) === 2);
+    // A row that is still reading also shows as valid, so wait for both answers, not the count.
+    await until('both markdown files are reviewed', async () => (await rows.count()) === 2
+      && !(await page.getByText(rebuilt['newObs.mdReading']).count())
+      && (await rows.nth(1).getAttribute('data-status')) === 'refused');
     assert.equal(await rows.nth(0).getAttribute('data-status'), 'valid');
-    assert.equal(await rows.nth(1).getAttribute('data-status'), 'refused');
     assert.match(await rows.nth(1).textContent(), /line 1/);
 
     const next = page.getByTestId('no-md-next');
@@ -278,9 +283,9 @@ browserTest('J32: create an OBS project from Markdown files refuses a damaged fi
 
     const metadata = json(env, folder, 'metadata.json');
     assert.equal(metadata.type.flavorType.flavor.name, 'textStories');
-    assert.equal(Object.keys(metadata.ingredients).filter((k) => /^ingredients\/\d{2}\.md$/.test(k)).length, 50);
-    assert.match(read(env, folder, 'ingredients', '01.md'), /In the beginning God created the heavens and the earth\./);
-    assert.doesNotMatch(read(env, folder, 'ingredients', '02.md'), /Adam and Eve/);
+    assert.equal(Object.keys(metadata.ingredients).filter((k) => STORY_INGREDIENT.test(k)).length, 50);
+    assert.match(story(env, folder, '01.md'), /In the beginning God created the heavens and the earth\./);
+    assert.doesNotMatch(story(env, folder, '02.md'), /Adam and Eve/);
   });
 });
 
@@ -302,9 +307,11 @@ browserTest('J32: create an OBS project from a Door43-like Markdown zip imports 
     }));
 
     const rows = page.getByTestId('no-md-file');
-    await until('only the two NN.md story files appear', async () => (await rows.count()) === 2);
+    // One picked file is one row: the archive's row lists the two NN.md stories it holds.
+    await until('the archive is reviewed', async () => (await rows.count()) === 1
+      && !(await page.getByText(rebuilt['newObs.mdReading']).count()));
     assert.equal(await rows.nth(0).getAttribute('data-status'), 'valid');
-    assert.equal(await rows.nth(1).getAttribute('data-status'), 'valid');
+    assert.match(await rows.nth(0).textContent(), /2 stories \(1, 2\)/);
 
     await page.getByTestId('no-md-next').click();
     await page.getByTestId('no-md-summary').waitFor();
@@ -316,7 +323,7 @@ browserTest('J32: create an OBS project from a Door43-like Markdown zip imports 
       return made.length ? made : null;
     });
     await page.getByTestId(`project-${folder}`).waitFor();
-    assert.match(read(env, folder, 'ingredients', '01.md'), /In the beginning God created/);
-    assert.match(read(env, folder, 'ingredients', '02.md'), /Adam and Eve lived in the garden\./);
+    assert.match(story(env, folder, '01.md'), /In the beginning God created/);
+    assert.match(story(env, folder, '02.md'), /Adam and Eve lived in the garden\./);
   });
 });
