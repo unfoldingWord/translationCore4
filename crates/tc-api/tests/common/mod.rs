@@ -22,6 +22,38 @@ fn ui_assets() -> PathBuf {
     crate_dir().join("../tc-ui/assets")
 }
 
+/// The tags the release accepts for Cargo.toml's version 4.2.0, in the order they are cut
+/// (INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW). The tag check (`refusals.rs`) and the
+/// updater's version order (`app_update.rs`) both read this list, so an order that puts a valid
+/// tag below an older one fails a test.
+pub const RELEASE_TAGS_OF_4_2_0: &[&str] = &[
+    "v4.2.0-preview",
+    "v4.2.0-preview2",
+    "v4.2.0-preview3",
+    "v4.2.0-preview9",
+    "v4.2.0-preview10",
+    "v4.2.0-preview11",
+    "v4.2.0-preview100",
+    "v4.2.0",
+];
+
+/// Tags the release refuses for Cargo.toml's version 4.2.0.
+pub const NOT_RELEASE_TAGS_OF_4_2_0: &[&str] = &[
+    "v4.2.0-rc.1",
+    "v4.2.0-preview1",
+    "v4.2.0-previewx",
+    "v4.2.1-preview",
+    "v4.2.0-preview0",
+    "v4.2.0-preview02",
+    "v4.2.0-preview2x",
+    "v4.2.0-preview-2",
+    "v4.2.0-preview.2",
+    "v4.2.0+build.7",
+    "v4.2.0-preview2+build.7",
+    "4.2.0",
+    "v4.2.1",
+];
+
 /// A key no request type has.
 const UNKNOWN_KEY: &str = "sneaky";
 

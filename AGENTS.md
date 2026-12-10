@@ -47,6 +47,7 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
 | A screen | "tC4 and its design system" below |
 | A word you do not know | `docs/GLOSSARY.md` |
 | Why something is the way it is | `docs/rulings/`, then `docs/rebuild.tsv`; a `tracker:<path>` link is in git at 9249a60d (`docs/MAP.md`) |
+| A helper, conversion, lookup, component or part of a screen, before you write it | `crates/tc-arch/allow/owners.txt` (the jobs done in one place, and the function or component to call), then `graft ask "<the job>" --source` |
 | Where code lives | `graft ask "<question>" --source` when graft is installed; else `docs/ARCHITECTURE.md` "Crates" and `grep` |
 
 ## How work lands

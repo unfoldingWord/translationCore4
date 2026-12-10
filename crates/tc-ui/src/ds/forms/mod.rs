@@ -477,6 +477,7 @@ pub fn SearchField(
 
 /// TextArea.jsx: multi-line entry for translator comments and draft text. An `id` goes to the
 /// Field, so the label reaches the control.
+/// One owner: a multi-line text field a person types into (textarea, text box, comment field, verse editor, draft editor)
 #[component]
 pub fn TextArea(
     #[prop(optional, into)] label: Option<Signal<String>>,

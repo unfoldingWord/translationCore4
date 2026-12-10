@@ -302,6 +302,7 @@ struct Candidate<'a> {
 /// verse (en_tn GEN 33:5 mix3). That is [`MatchQuality::Exact`] when the verse holds each
 /// quote word exactly as often as the quote does (so nothing else can be meant), and
 /// [`MatchQuality::Approximate`] otherwise.
+/// One owner: highlight a note's or a check's original-language quote in a verse (quote matching, occurrence, aligned words, gateway words, tN and tW highlight)
 pub fn highlight_quote(verse: &AlignedVerse, quote: &Quote, occurrence: Occurrence) -> Highlight {
     let words = quote_words(quote.as_str());
     let Some(first) = words.first() else {
