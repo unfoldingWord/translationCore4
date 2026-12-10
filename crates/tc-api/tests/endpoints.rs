@@ -117,6 +117,7 @@ const PHASE_0: &[&str] = &[
     "create/obs",
     "create/addBlankBooks",
     "create/reviewUsfm",
+    "create/reviewMarkdown",
     "create/guessUsfm",
     "create/readBurrito",
     "create/addUsfmBooks",

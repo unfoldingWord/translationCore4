@@ -52,6 +52,41 @@ pub enum StoryError {
     TooManyFrames { story: StoryNo, line: usize },
 }
 
+impl StoryError {
+    /// The 1-based line number in `text` where this error occurred.
+    #[must_use]
+    pub fn line_in(&self, text: &str) -> usize {
+        match self {
+            Self::CarriageReturn => text
+                .split('\n')
+                .position(|line| line.contains('\r'))
+                .map_or(1, |i| i + 1),
+            Self::NotTitle { .. } | Self::StoryNumber { .. } => 1,
+            Self::BlankReference { .. } | Self::ReferenceWithoutFrame { .. } => text
+                .split('\n')
+                .enumerate()
+                .filter(|(_, line)| !line.trim().is_empty())
+                .last()
+                .map_or(1, |(i, _)| i + 1),
+            Self::TextBeforeFirstImage { line }
+            | Self::SecondParagraph { line, .. }
+            | Self::TooManyFrames { line, .. } => *line,
+        }
+    }
+
+    /// Formats the error so the 1-based line number in `text` is always named.
+    #[must_use]
+    pub fn with_line(&self, text: &str) -> String {
+        let line = self.line_in(text);
+        let msg = self.to_string();
+        if msg.contains(&format!("line {line}")) {
+            msg
+        } else {
+            format!("line {line}: {msg}")
+        }
+    }
+}
+
 /// `Number(digits)` as JavaScript prints it, for the digits of a title line short enough to
 /// be exact.
 fn number_text(digits: &str) -> &str {

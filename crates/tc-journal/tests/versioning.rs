@@ -50,8 +50,8 @@ fn rule(v: &Verified) -> &RuleViolation {
 }
 
 #[test]
-fn this_app_is_format_1_0() {
-    assert_eq!(FORMAT_MINOR, 0);
+fn this_app_is_format_1_1() {
+    assert_eq!(FORMAT_MINOR, 1);
     assert_eq!(tc_journal::FORMAT_MAJOR, 1);
 }
 
@@ -60,7 +60,7 @@ fn a_known_kind_with_newer_fields_keeps_its_own_key() {
     let lines = newer_minor();
     let newer = change(&lines[0]);
     let older = change(&lines[1]);
-    assert_eq!(newer.body().v, 1);
+    assert_eq!(newer.body().v, 65535);
     assert_eq!(newer.body().record.key(), older.body().record.key());
     assert_eq!(
         newer.body().record.key(),
@@ -285,7 +285,7 @@ fn format(name: &str) -> FormatDoc {
 
 #[test]
 fn format_json_is_written_in_one_byte_form() {
-    let path = fixtures().join("format-1.0.json");
+    let path = fixtures().join("format-1.1.json");
     let bytes = FormatDoc::current().to_bytes();
     if std::env::var_os("TC_JOURNAL_BLESS").is_some() {
         refuse_bless_if_frozen("TC_JOURNAL_BLESS");
@@ -295,6 +295,7 @@ fn format_json_is_written_in_one_byte_form() {
     let doc = FormatDoc::parse(&bytes).unwrap();
     assert_eq!(doc, FormatDoc::current());
     assert_eq!(doc.to_bytes(), bytes);
+    assert_eq!(format("format-1.0.json").gate(), FormatGate::Writable);
     let text = String::from_utf8(bytes).unwrap();
     assert!(!text.contains("version\":\"0."), "no app version: {text}");
 }
@@ -540,8 +541,9 @@ fn header_line(bytes: &[u8]) -> &[u8] {
 /// of `version`.
 fn pins_now(version: &str) -> std::collections::BTreeMap<String, String> {
     let mut pins = std::collections::BTreeMap::new();
+    let format_fixture = format!("format-{version}.json");
     for name in [
-        "format-1.0.json",
+        format_fixture.as_str(),
         "newer-minor.ndjson",
         "v0-every-kind.ndjson",
     ] {
@@ -711,4 +713,78 @@ fn pinned_bytes_need_a_new_version() {
             );
         }
     }
+}
+
+#[test]
+fn markdown_import_unknown_base_ranking() {
+    use tc_journal::fold::{FoldInput, FoldState, ProjectKind};
+    use tc_journal::{ChangeBody, DeviceSeq, FrameNo, ImportSource, StoryNo};
+
+    let key = RecordKey::Frame(StoryNo::new(1).unwrap(), FrameNo::new(1));
+    let edit = Change::new(ChangeBody {
+        v: 1,
+        record: Record::Frame {
+            story: StoryNo::new(1).unwrap(),
+            frame: FrameNo::new(1),
+            value: "translator text".into(),
+        },
+        parents: vec![],
+        device: local(1),
+        seq: DeviceSeq(1),
+        at: WallTime(100),
+        batch: batch(1, 1),
+        cause: Cause::Edit,
+    })
+    .unwrap();
+    // Newer timestamp, but unknown_base: true -> never provisional over Edit.
+    let unknown_md = Change::new(ChangeBody {
+        v: 1,
+        record: Record::Frame {
+            story: StoryNo::new(1).unwrap(),
+            frame: FrameNo::new(1),
+            value: "unknown base import".into(),
+        },
+        parents: vec![],
+        device: local(2),
+        seq: DeviceSeq(1),
+        at: WallTime(200),
+        batch: batch(2, 1),
+        cause: Cause::Import(ImportSource::Markdown {
+            file_name: "01.md".into(),
+            unknown_base: true,
+        }),
+    })
+    .unwrap();
+    let fold = FoldState::fold(
+        ProjectKind::Stories,
+        [edit.clone(), unknown_md].map(FoldInput::from),
+    );
+    let conflict = fold.conflicts().find(|c| c.key == key).unwrap();
+    assert_eq!(conflict.provisional, edit.id());
+
+    // unknown_base: false -> normal rank (newer timestamp wins provisional).
+    let known_md = Change::new(ChangeBody {
+        v: 1,
+        record: Record::Frame {
+            story: StoryNo::new(1).unwrap(),
+            frame: FrameNo::new(1),
+            value: "known base import".into(),
+        },
+        parents: vec![],
+        device: local(3),
+        seq: DeviceSeq(1),
+        at: WallTime(300),
+        batch: batch(3, 1),
+        cause: Cause::Import(ImportSource::Markdown {
+            file_name: "01.md".into(),
+            unknown_base: false,
+        }),
+    })
+    .unwrap();
+    let fold_known = FoldState::fold(
+        ProjectKind::Stories,
+        [edit, known_md.clone()].map(FoldInput::from),
+    );
+    let conflict_known = fold_known.conflicts().find(|c| c.key == key).unwrap();
+    assert_eq!(conflict_known.provisional, known_md.id());
 }

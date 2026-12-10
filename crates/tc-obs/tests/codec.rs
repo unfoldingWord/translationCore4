@@ -746,3 +746,25 @@ proptest! {
         prop_assert_eq!(apply_story_state(&base, &state), apply_one_by_one(&base, &state));
     }
 }
+
+#[test]
+fn story_error_line_in_names_exact_line() {
+    let cases = [
+        ("# 1. T\n![a](b)\r\nhi", 2usize),
+        ("Not a title\n![a](b)\nhi", 1),
+        ("# 51. Too high\n![a](b)\nhi", 1),
+        ("# 1. T\n\nstray text\n![a](b)\nhi", 3),
+        ("# 1. T\n![a](b)\n\nfirst\n\nsecond\n", 6),
+        ("# 1. T\n![a](b)\n\nhi\n\n_ _\n\n", 6),
+        ("# 1. T\n\n_ref_\n", 3),
+    ];
+    for (text, want_line) in cases {
+        let err = decode_story(text).unwrap_err();
+        assert_eq!(err.line_in(text), want_line, "{text:?} -> {err}");
+        let msg = err.with_line(text);
+        assert!(
+            msg.contains(&format!("line {want_line}")),
+            "expected 'line {want_line}' in {msg:?}"
+        );
+    }
+}

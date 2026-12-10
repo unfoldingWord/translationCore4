@@ -1,0 +1,31 @@
+{
+  "path": "create/reviewMarkdown",
+  "kind": "query",
+  "net": null,
+  "request": {
+    "file": {
+      "upload": "00112233445566778899aabbccddeeff",
+      "name": "01.md"
+    }
+  },
+  "reply": {
+    "type": "ok",
+    "value": {
+      "type": "stories",
+      "value": {
+        "stories": [
+          1
+        ]
+      }
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}

@@ -50,8 +50,9 @@ use tc_api::check::{
     SimplifiedPane, TargetWords, Testament as CheckTestament, Tool, ToolCard, ToolState,
 };
 use tc_api::create::{
-    AddBlankBooks, AddUsfmBooks, Bible, BooksAdded, Created, Details, GuessUsfm, Obs, ReviewUsfm,
-    UsfmAdded, UsfmFile, UsfmOutcome, UsfmProblem, UsfmRow, UsfmVerdict,
+    AddBlankBooks, AddUsfmBooks, Bible, BooksAdded, Created, Details, GuessUsfm, MarkdownFile,
+    MarkdownVerdict, Obs, ReviewMarkdown, ReviewUsfm, UsfmAdded, UsfmFile, UsfmOutcome,
+    UsfmProblem, UsfmRow, UsfmVerdict,
 };
 use tc_api::door43::{
     OpenDoor43, ProjectName, RepoName, RepoSource, ShareOnDoor43, ShareOwner, SharedRepo,
@@ -832,6 +833,7 @@ impl Example for Obs {
         Obs {
             request: request(42),
             details: details(),
+            files: Vec::new(),
         }
     }
 }
@@ -883,6 +885,23 @@ impl Example for ReviewUsfm {
         ReviewUsfm {
             file: usfm_file("57-TIT.usfm"),
         }
+    }
+}
+
+impl Example for ReviewMarkdown {
+    fn example() -> Self {
+        ReviewMarkdown {
+            file: MarkdownFile {
+                upload: UploadId::parse("00112233445566778899aabbccddeeff").unwrap(),
+                name: "01.md".into(),
+            },
+        }
+    }
+}
+
+impl Example for MarkdownVerdict {
+    fn example() -> Self {
+        MarkdownVerdict::Stories { stories: vec![1] }
     }
 }
 

@@ -8,6 +8,7 @@
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app node --test parity/app/journeys/create.test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { REPO } from '../env-rust.mjs';
 import { sideloadBundledHelps } from '../bundled-helps.mjs';
@@ -17,6 +18,9 @@ const en = catalog('en');
 const rebuilt = JSON.parse(fs.readFileSync(path.join(REPO, 'crates', 'tc-ui', 'assets', 'i18n-rebuild', 'en.json'), 'utf8'));
 const read = (env, ...parts) => fs.readFileSync(path.join(env.projectsDir, ...parts), 'utf8');
 const json = (env, ...parts) => JSON.parse(read(env, ...parts));
+// A story project keeps its stories under `ingredients/content/` (STORAGE.md, the 1.1 capsules).
+const STORY_INGREDIENT = /^ingredients\/content\/\d{2}\.md$/;
+const story = (env, folder, file) => read(env, folder, 'ingredients', 'content', file);
 const listed = (env) => fs.readdirSync(env.projectsDir).filter((name) => !name.startsWith('.')).sort();
 const fixture = (...parts) => path.join(REPO, 'fixtures', 'tc4', 'test-fixtures', ...parts);
 
@@ -27,7 +31,7 @@ const languageField = (page) => page.getByLabel('Language name');
 async function openNew(page, which) {
   await page.getByTestId('add-project').click();
   await page.getByTestId(`add-project-${which}`).click();
-  if (which === 'bible') await page.getByTestId('nb-start-blank').click();
+  await page.getByTestId(which === 'bible' ? 'nb-start-blank' : 'no-start-blank').click();
   await languageField(page).waitFor();
 }
 
@@ -208,5 +212,124 @@ browserTest('settings-contract: Save from a Home card writes the direction and t
     await settings().click();
     await until('Save is enabled once the values came', () => save.isEnabled());
     assert.equal(await page.getByRole('button', { name: en['wizard.rtl'] }).getAttribute('data-selected'), 'true');
+  });
+});
+
+function zipped(name, files) {
+  const modules = process.env.PLAYWRIGHT_MODULE ? path.dirname(process.env.PLAYWRIGHT_MODULE) : path.join(REPO, 'parity', 'tc4-baseline', 'node_modules');
+  const fflate = createRequire(import.meta.url)(path.join(modules, 'fflate'));
+  const entries = Object.fromEntries(Object.entries(files).map(([at, text]) => [at, Buffer.from(text, 'utf8')]));
+  return { name, mimeType: 'application/zip', buffer: Buffer.from(fflate.zipSync(entries)) };
+}
+
+const VALID_STORY_01 = `# 1. The Creation
+
+![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg)
+
+In the beginning God created the heavens and the earth.
+
+_A Bible story from: Genesis 1-2_
+`;
+
+const VALID_STORY_02 = `# 2. Sin Enters the World
+
+![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-01.jpg)
+
+Adam and Eve lived in the garden.
+
+_A Bible story from: Genesis 3_
+`;
+
+browserTest('J32: create an OBS project from Markdown files refuses a damaged file with its line and creates a valid 50-story Burrito', async () => {
+  await withApp(async ({ page, env }) => {
+    const before = listed(env);
+    await page.getByTestId('add-project').click();
+    await page.getByTestId('add-project-obs').click();
+    await page.getByTestId('no-start-markdown').click();
+
+    await page.getByTestId('no-md-input').setInputFiles([
+      { name: '01.md', mimeType: 'text/markdown', buffer: Buffer.from(VALID_STORY_01, 'utf8') },
+      { name: '02.md', mimeType: 'text/markdown', buffer: Buffer.from('Not a title\n', 'utf8') },
+    ]);
+
+    const rows = page.getByTestId('no-md-file');
+    // A row that is still reading also shows as valid, so wait for both answers, not the count.
+    await until('both markdown files are reviewed', async () => (await rows.count()) === 2
+      && !(await page.getByText(rebuilt['newObs.mdReading']).count())
+      && (await rows.nth(1).getAttribute('data-status')) === 'refused');
+    assert.equal(await rows.nth(0).getAttribute('data-status'), 'valid');
+    assert.match(await rows.nth(1).textContent(), /line 1/);
+
+    const next = page.getByTestId('no-md-next');
+    assert.equal(await next.isEnabled(), false);
+
+    // Removing the damaged file unblocks Next, leaving only the valid story.
+    await rows.nth(1).getByRole('button', { name: en['importer.files.remove'] }).click();
+    assert.equal(await rows.count(), 1);
+    await until('Next enables once no refused files remain', () => next.isEnabled());
+    await next.click();
+
+    await page.getByTestId('no-md-summary').waitFor();
+    await fill(page, { obs: true, name: 'Creation OBS', language: 'Spanish', code: 'es' });
+    await createStories(page).click();
+
+    const [folder] = await until('the created OBS folder', () => {
+      const made = listed(env).filter((n) => !before.includes(n));
+      return made.length ? made : null;
+    });
+    const card = page.getByTestId(`project-${folder}`);
+    await card.waitFor();
+    // The line shows "—" until Home has read the project's progress; only story 1 holds text.
+    const drafted = new RegExp(en['home.drafted'].replace('{n}', '\\d+'));
+    const line = await until('the card shows its progress', async () => {
+      const text = await card.textContent();
+      return drafted.test(text) ? text : null;
+    });
+    assert.match(line, new RegExp(en['home.inProgress'].replace('{n}', '1')));
+
+    const metadata = json(env, folder, 'metadata.json');
+    assert.equal(metadata.type.flavorType.flavor.name, 'textStories');
+    assert.equal(Object.keys(metadata.ingredients).filter((k) => STORY_INGREDIENT.test(k)).length, 50);
+    assert.match(story(env, folder, '01.md'), /In the beginning God created the heavens and the earth\./);
+    assert.doesNotMatch(story(env, folder, '02.md'), /Adam and Eve/);
+  });
+});
+
+browserTest('J32: create an OBS project from a Door43-like Markdown zip imports only NN.md stories', async () => {
+  await withApp(async ({ page, env }) => {
+    const before = listed(env);
+    await page.getByTestId('add-project').click();
+    await page.getByTestId('add-project-obs').click();
+    await page.getByTestId('no-start-markdown').click();
+
+    await page.getByTestId('no-md-input').setInputFiles(zipped('en_obs.zip', {
+      'en_obs/content/01.md': VALID_STORY_01,
+      'en_obs/content/02.md': VALID_STORY_02,
+      'en_obs/README.md': '# Not a story\n',
+      'en_obs/LICENSE.md': '# License\n',
+      'en_obs/CONTRIBUTING.md': '# Contributing\n',
+      'en_obs/content/_sidebar.md': '* [01](01.md)\n',
+      'en_obs/content/front/title.md': 'Open Bible Stories\n',
+    }));
+
+    const rows = page.getByTestId('no-md-file');
+    // One picked file is one row: the archive's row lists the two NN.md stories it holds.
+    await until('the archive is reviewed', async () => (await rows.count()) === 1
+      && !(await page.getByText(rebuilt['newObs.mdReading']).count()));
+    assert.equal(await rows.nth(0).getAttribute('data-status'), 'valid');
+    assert.match(await rows.nth(0).textContent(), /2 stories \(1, 2\)/);
+
+    await page.getByTestId('no-md-next').click();
+    await page.getByTestId('no-md-summary').waitFor();
+    await fill(page, { obs: true, name: 'Zipped OBS', language: 'French', code: 'fr' });
+    await createStories(page).click();
+
+    const [folder] = await until('the zipped OBS folder', () => {
+      const made = listed(env).filter((n) => !before.includes(n));
+      return made.length ? made : null;
+    });
+    await page.getByTestId(`project-${folder}`).waitFor();
+    assert.match(story(env, folder, '01.md'), /In the beginning God created/);
+    assert.match(story(env, folder, '02.md'), /Adam and Eve lived in the garden\./);
   });
 });

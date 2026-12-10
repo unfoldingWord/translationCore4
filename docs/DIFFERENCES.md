@@ -728,3 +728,7 @@ keeping the checking tool session open. tC4 4.0 keeps
 Previous and Next flanking the decision buttons, draws Bookmark and Comment in a separate row
 below them, places History on its own row, and ends the rail with "← Back to translating"
 (`d25b7871:src/views/Check.jsx`).
+
+New Open Bible Stories first asks how to start (Blank or From Markdown files) and can create a
+new 50-story OBS project from individual `NN.md` files, a folder, or a `.zip` archive (#967).
+tC4 4.0 has no Markdown import (`d25b7871:src/views/modals/NewObs.jsx`).

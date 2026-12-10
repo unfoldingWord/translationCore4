@@ -311,7 +311,7 @@ fn usfm_rows_are_judged_again_at_every_add_and_remove() {
 fn new_bible_from_usfm_files_checks_the_files_then_takes_the_guessed_versification() {
     let mut form = NewProjectForm::bible(Ok(vec!["eng".into(), "org".into()]));
     assert_eq!(form.step, NewStep::Start);
-    assert_eq!(NewProjectForm::stories().step, NewStep::Details);
+    assert_eq!(NewProjectForm::stories().step, NewStep::Start);
     form.choose_start(NewStart::Usfm);
     assert_eq!(form.step, NewStep::Files);
     assert!(!form.files_ready(), "no file");
@@ -342,6 +342,59 @@ fn new_bible_from_usfm_files_checks_the_files_then_takes_the_guessed_versificati
     form.choose_start(NewStart::Blank);
     assert_eq!(form.step, NewStep::Details);
     assert!(form.usfm.sent().is_empty() && form.file_books().is_empty());
+}
+
+#[test]
+fn new_obs_from_markdown_files_checks_stories_duplicates_and_back() {
+    use tc_api::create::{MarkdownProblem, MarkdownVerdict};
+    use tc_ui::app::forms::{MdRowState, MdState};
+
+    let mut form = NewProjectForm::stories();
+    assert_eq!(form.step, NewStep::Start);
+    form.choose_start(NewStart::Markdown);
+    assert_eq!(form.step, NewStep::Files);
+    assert!(!form.files_ready());
+
+    let md_upload = |n: u8| tc_api::ids::UploadId::parse(&format!("{n:032x}")).unwrap();
+
+    let a = form.markdown.add_file("01.md".into());
+    assert!(!form.files_ready(), "reading");
+    form.markdown.file_read(
+        a,
+        MdState::Read {
+            upload: md_upload(1),
+            verdict: MarkdownVerdict::Stories { stories: vec![1] },
+        },
+    );
+    assert!(form.files_ready());
+    assert_eq!(form.markdown.story_count(), 1);
+
+    let b = form.markdown.add_file("dup-01.md".into());
+    form.markdown.file_read(
+        b,
+        MdState::Read {
+            upload: md_upload(2),
+            verdict: MarkdownVerdict::Stories { stories: vec![1] },
+        },
+    );
+    assert!(!form.files_ready(), "duplicate story 1");
+    let rows = form.markdown.rows();
+    assert!(matches!(
+        &rows[1].state,
+        MdRowState::Refused(MarkdownProblem::TwoFiles { story: 1, first }) if first == "01.md"
+    ));
+
+    form.markdown.remove_file(b);
+    assert!(form.files_ready());
+    assert!(form.press_next_obs());
+    assert_eq!(form.step, NewStep::Details);
+    assert_eq!(form.markdown.sent().len(), 1);
+
+    assert_eq!(form.drain_markdown(), vec![a]);
+    assert_eq!(form.back_to_start(), Vec::<u32>::new());
+    assert!(form.markdown.sent().is_empty());
+    form.choose_start(NewStart::Blank);
+    assert_eq!(form.step, NewStep::Details);
 }
 
 /// J9d: from a Scripture Burrito, a refused file stays on the Burrito step with its words; a

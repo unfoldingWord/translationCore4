@@ -6,7 +6,7 @@
 //! and depth) before and while they are parsed; V3 to V6 and V8 are checked here on the
 //! decoded body.
 
-use crate::change::ChangeBody;
+use crate::change::{Cause, ChangeBody, ImportSource};
 use crate::format::{FORMAT_MINOR, PathPattern, derived_paths};
 use crate::ids::{ChapterNo, DeviceId, DeviceKind, RepoPath};
 use crate::record::{ChapterFront, Record, VerseValue};
@@ -97,6 +97,12 @@ impl RuleViolation {
 
 /// Checks V3 to V6 and V8 on a decoded change.
 pub fn check(body: &ChangeBody) -> Result<(), RuleViolation> {
+    if body.v < 1 && matches!(body.cause, Cause::Import(ImportSource::Markdown { .. })) {
+        return Err(RuleViolation::Shape {
+            at: "/cause/import".into(),
+            problem: "markdown import requires format minor 1 or newer".into(),
+        });
+    }
     check_usfm(&body.record)?;
     check_profile(body)?;
     check_parents(body)?;

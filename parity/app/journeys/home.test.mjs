@@ -105,6 +105,7 @@ browserTest('add_project_dialogs_swap_in_place_and_close', async () => {
     await until('New Bible closes', async () => (await page.locator('#nb-name').count()) === 0);
     await page.getByTestId('add-project').click();
     await page.getByTestId('add-project-obs').click();
+    await page.getByTestId('no-start-blank').click();
     await page.locator('#no-name').waitFor();
     await page.keyboard.press('Escape');
     await until('New Open Bible Stories closes', async () => (await page.locator('#no-name').count()) === 0);

@@ -1,0 +1,1149 @@
+{
+  "format": {
+    "major": 1,
+    "minor": 1
+  },
+  "records": [
+    {
+      "key": {
+        "projectMeta": {
+          "field": {
+            "name": {}
+          }
+        }
+      },
+      "projected": {
+        "projectMeta": {
+          "field": {
+            "name": {}
+          },
+          "value": {
+            "en": "Stories from Markdown"
+          }
+        }
+      },
+      "heads": [
+        "c495e80ebb8aa4dbf18fdfb28b2b9f79e3d559b01cf37b9f2d12a098cf301897"
+      ],
+      "history": [
+        "c495e80ebb8aa4dbf18fdfb28b2b9f79e3d559b01cf37b9f2d12a098cf301897"
+      ]
+    },
+    {
+      "key": {
+        "projectMeta": {
+          "field": {
+            "abbreviation": {}
+          }
+        }
+      },
+      "projected": {
+        "projectMeta": {
+          "field": {
+            "abbreviation": {}
+          },
+          "value": {
+            "en": "sfm"
+          }
+        }
+      },
+      "heads": [
+        "26a64f24b3e9379e631ac622f2b24836afa6992332366d1036b0e97e09b248d9"
+      ],
+      "history": [
+        "26a64f24b3e9379e631ac622f2b24836afa6992332366d1036b0e97e09b248d9"
+      ]
+    },
+    {
+      "key": {
+        "projectMeta": {
+          "field": {
+            "languages": {}
+          }
+        }
+      },
+      "projected": {
+        "projectMeta": {
+          "field": {
+            "languages": {}
+          },
+          "value": [
+            {
+              "name": {
+                "en": "English"
+              },
+              "scriptDirection": "ltr",
+              "tag": "en"
+            }
+          ]
+        }
+      },
+      "heads": [
+        "38ef174e75166be6dca864d9d5408687747f0a63cf7439e65ffcb471faf45563"
+      ],
+      "history": [
+        "38ef174e75166be6dca864d9d5408687747f0a63cf7439e65ffcb471faf45563"
+      ]
+    },
+    {
+      "key": {
+        "projectMeta": {
+          "field": {
+            "extra": "meta.dateCreated"
+          }
+        }
+      },
+      "projected": {
+        "projectMeta": {
+          "field": {
+            "extra": "meta.dateCreated"
+          },
+          "value": "2026-10-17T00:00:00.000Z"
+        }
+      },
+      "heads": [
+        "9b65aff96b9464155bb233b7687249464e238c4e4a1a2127533a1a5dc71e784f"
+      ],
+      "history": [
+        "9b65aff96b9464155bb233b7687249464e238c4e4a1a2127533a1a5dc71e784f"
+      ]
+    },
+    {
+      "key": {
+        "projectMeta": {
+          "field": {
+            "extra": "meta.defaultLocale"
+          }
+        }
+      },
+      "projected": {
+        "projectMeta": {
+          "field": {
+            "extra": "meta.defaultLocale"
+          },
+          "value": "en"
+        }
+      },
+      "heads": [
+        "878e704b1a66865219b9554cc2fa6247db1e720148ab06b7c47d833b099ed540"
+      ],
+      "history": [
+        "878e704b1a66865219b9554cc2fa6247db1e720148ab06b7c47d833b099ed540"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 1
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 1,
+          "value": "# 1.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "ce4b3d53d4bd3f6c64758b9f13231737005fe137e96141990dcf3dad718aaee5"
+      ],
+      "history": [
+        "ce4b3d53d4bd3f6c64758b9f13231737005fe137e96141990dcf3dad718aaee5"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 2
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 2,
+          "value": "# 2.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-12.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "f14b4d54070b8e06073512c4541d645ffd2016a2a900f5417fc6de047939f84d"
+      ],
+      "history": [
+        "f14b4d54070b8e06073512c4541d645ffd2016a2a900f5417fc6de047939f84d"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 3
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 3,
+          "value": "# 3.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-15.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-03-16.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "9e90c2fb7c24595c224af2ded3096581c05bdaa88586df30d5478501f6e7217e"
+      ],
+      "history": [
+        "9e90c2fb7c24595c224af2ded3096581c05bdaa88586df30d5478501f6e7217e"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 4
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 4,
+          "value": "# 4.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-09.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "782af26bb06239dcce074ce9ff11215eab020e5c09b273bdd7a002dbdc0cfb7a"
+      ],
+      "history": [
+        "782af26bb06239dcce074ce9ff11215eab020e5c09b273bdd7a002dbdc0cfb7a"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 5
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 5,
+          "value": "# 5.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-05-10.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "810bfbe1f6e1d88e94f55b6f58133b15fb21328b2315806f694a68b637cc3a55"
+      ],
+      "history": [
+        "810bfbe1f6e1d88e94f55b6f58133b15fb21328b2315806f694a68b637cc3a55"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 6
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 6,
+          "value": "# 6.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-06-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-06-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-06-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-06-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-06-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-06-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-06-07.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "ab819f2f389bc995178e7636f8b508660028e64a6351cdf1124a1ec1424c53db"
+      ],
+      "history": [
+        "ab819f2f389bc995178e7636f8b508660028e64a6351cdf1124a1ec1424c53db"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 7
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 7,
+          "value": "# 7.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-07-10.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "634a0a116d2af7a5eaaa926b7a096d23caa2aa8f212e656e0041c20fc5ed20b2"
+      ],
+      "history": [
+        "634a0a116d2af7a5eaaa926b7a096d23caa2aa8f212e656e0041c20fc5ed20b2"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 8
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 8,
+          "value": "# 8.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-08-15.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "342e222bafadc2f4f48b91fdfe61c318282581f1734f24f94efeec7ce56ae099"
+      ],
+      "history": [
+        "342e222bafadc2f4f48b91fdfe61c318282581f1734f24f94efeec7ce56ae099"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 9
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 9,
+          "value": "# 9.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-09-15.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "d71b9933d11c46ead932aa77ea54fb3927b08644d551852e7f915caad008ea43"
+      ],
+      "history": [
+        "d71b9933d11c46ead932aa77ea54fb3927b08644d551852e7f915caad008ea43"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 10
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 10,
+          "value": "# 10.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-10-12.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "2781a94565df6d022c904bec96c92f91d58af05672fd7ad731d65f2291391c01"
+      ],
+      "history": [
+        "2781a94565df6d022c904bec96c92f91d58af05672fd7ad731d65f2291391c01"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 11
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 11,
+          "value": "# 11.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-11-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-11-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-11-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-11-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-11-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-11-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-11-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-11-08.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "1a6011eacbee3475722b650dccdd7e467101684a3385505e24b9480a82a16f09"
+      ],
+      "history": [
+        "1a6011eacbee3475722b650dccdd7e467101684a3385505e24b9480a82a16f09"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 12
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 12,
+          "value": "# 12.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-12-14.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "de4c1cafdc96e465094c5ac7c166ed9135a55efb617ec30fe4e48d1e1455f535"
+      ],
+      "history": [
+        "de4c1cafdc96e465094c5ac7c166ed9135a55efb617ec30fe4e48d1e1455f535"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 13
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 13,
+          "value": "# 13.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-13-15.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "6b7848bb320ae4c0b508398f1a709118d7911c969d5503ae63f9d4263ad1701a"
+      ],
+      "history": [
+        "6b7848bb320ae4c0b508398f1a709118d7911c969d5503ae63f9d4263ad1701a"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 14
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 14,
+          "value": "# 14.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-14-15.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "e880c4f4a439ebb37ec387947c2b1672cac6ba1d9c37ae1238b78e64b4bb80bc"
+      ],
+      "history": [
+        "e880c4f4a439ebb37ec387947c2b1672cac6ba1d9c37ae1238b78e64b4bb80bc"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 15
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 15,
+          "value": "# 15.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-15-13.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "20a46b979f89dc0a8cc54c3b012927ec2d8b5cb3d42799ec425b0c2e506929ec"
+      ],
+      "history": [
+        "20a46b979f89dc0a8cc54c3b012927ec2d8b5cb3d42799ec425b0c2e506929ec"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 16
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 16,
+          "value": "# 16.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-15.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-16.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-17.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-16-18.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "1544ec11ea4149a3366237356a5949e1ecd09effe0776fda07b82da5354f8690"
+      ],
+      "history": [
+        "1544ec11ea4149a3366237356a5949e1ecd09effe0776fda07b82da5354f8690"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 17
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 17,
+          "value": "# 17.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-17-14.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "7b9749ec5fdcc25638240ca7aa1f05484173932f9fad13d13c8c5b3069e8bed8"
+      ],
+      "history": [
+        "7b9749ec5fdcc25638240ca7aa1f05484173932f9fad13d13c8c5b3069e8bed8"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 18
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 18,
+          "value": "# 18.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-18-13.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "6bdda5e2905ccdc5a9e1394323ebecb49540fc9ff128867b44c1183fe1368a3e"
+      ],
+      "history": [
+        "6bdda5e2905ccdc5a9e1394323ebecb49540fc9ff128867b44c1183fe1368a3e"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 19
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 19,
+          "value": "# 19.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-15.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-16.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-17.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-19-18.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "2fc7476c0a9850addb94a4423d238e7eba3a742513b37188cfe1c41434d55d2e"
+      ],
+      "history": [
+        "2fc7476c0a9850addb94a4423d238e7eba3a742513b37188cfe1c41434d55d2e"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 20
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 20,
+          "value": "# 20.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-20-13.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "ce47d34121ec6c9eaf225d46c8460f1530eafb7e1f1ccdc27482a56a2b174d0d"
+      ],
+      "history": [
+        "ce47d34121ec6c9eaf225d46c8460f1530eafb7e1f1ccdc27482a56a2b174d0d"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 21
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 21,
+          "value": "# 21.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-21-15.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "f65a2217108e7cb4c636629f011e7d5b14d84a1cf196cd7926f5709f2a050c51"
+      ],
+      "history": [
+        "f65a2217108e7cb4c636629f011e7d5b14d84a1cf196cd7926f5709f2a050c51"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 22
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 22,
+          "value": "# 22.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-22-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-22-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-22-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-22-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-22-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-22-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-22-07.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "6cc4d76968ae46fd8f78413922c7a35894228bd0931c5f884f5d1af331942dcb"
+      ],
+      "history": [
+        "6cc4d76968ae46fd8f78413922c7a35894228bd0931c5f884f5d1af331942dcb"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 23
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 23,
+          "value": "# 23.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-23-10.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "5600840a1c28e32a6892a2bf7b8fe651ff8c848d8440f6c0fd6100bacb67855b"
+      ],
+      "history": [
+        "5600840a1c28e32a6892a2bf7b8fe651ff8c848d8440f6c0fd6100bacb67855b"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 24
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 24,
+          "value": "# 24.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-24-09.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "51125ac5885af101f0b92cfd8740f43d54eba97ae9491919460d85e9eab63bc4"
+      ],
+      "history": [
+        "51125ac5885af101f0b92cfd8740f43d54eba97ae9491919460d85e9eab63bc4"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 25
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 25,
+          "value": "# 25.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-25-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-25-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-25-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-25-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-25-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-25-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-25-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-25-08.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "9547fb45529692e71757ae0fb6a7ba8834ae3d1391c9062b92eed2b5c914b236"
+      ],
+      "history": [
+        "9547fb45529692e71757ae0fb6a7ba8834ae3d1391c9062b92eed2b5c914b236"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 26
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 26,
+          "value": "# 26.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-26-10.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "791635253e3785bceb28bdc182ef4f399fd762de01432ad2c10ff745655ab136"
+      ],
+      "history": [
+        "791635253e3785bceb28bdc182ef4f399fd762de01432ad2c10ff745655ab136"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 27
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 27,
+          "value": "# 27.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-27-11.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "799d421bf522936534f4532951771af784fd72ca0db63e184c94a62e15dbf628"
+      ],
+      "history": [
+        "799d421bf522936534f4532951771af784fd72ca0db63e184c94a62e15dbf628"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 28
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 28,
+          "value": "# 28.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-28-10.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "0dbb7c124734439e581699e9a2d88af3b05e5d3409e2301c6410b59c666eec9b"
+      ],
+      "history": [
+        "0dbb7c124734439e581699e9a2d88af3b05e5d3409e2301c6410b59c666eec9b"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 29
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 29,
+          "value": "# 29.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-29-09.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "11d1724ae3a633478cf86ca7ffa1b02192ed2b9569d411a28f27166d2430b93d"
+      ],
+      "history": [
+        "11d1724ae3a633478cf86ca7ffa1b02192ed2b9569d411a28f27166d2430b93d"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 30
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 30,
+          "value": "# 30.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-30-09.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "b28c149957eba6e761be23249587ca1238a53efa38e84bc382cdaf87984a6286"
+      ],
+      "history": [
+        "b28c149957eba6e761be23249587ca1238a53efa38e84bc382cdaf87984a6286"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 31
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 31,
+          "value": "# 31.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-31-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-31-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-31-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-31-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-31-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-31-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-31-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-31-08.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "cae5fc922f93c88b7310922d0871489fca0895f082d14ba68f721992f0f160c7"
+      ],
+      "history": [
+        "cae5fc922f93c88b7310922d0871489fca0895f082d14ba68f721992f0f160c7"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 32
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 32,
+          "value": "# 32.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-15.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-32-16.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "ec3e0152382afff570b1cff0731786c9f0d5f9bf1a7c815a544cad58fdf9d8d2"
+      ],
+      "history": [
+        "ec3e0152382afff570b1cff0731786c9f0d5f9bf1a7c815a544cad58fdf9d8d2"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 33
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 33,
+          "value": "# 33.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-33-09.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "8aafdb003e7f833ae57efea27581643cf546d4ed1a55110f550e12fbe1da1527"
+      ],
+      "history": [
+        "8aafdb003e7f833ae57efea27581643cf546d4ed1a55110f550e12fbe1da1527"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 34
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 34,
+          "value": "# 34.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-34-10.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "0182c22d682656df55f87f409a674c9433e079f54c724641fc87124e333c0bba"
+      ],
+      "history": [
+        "0182c22d682656df55f87f409a674c9433e079f54c724641fc87124e333c0bba"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 35
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 35,
+          "value": "# 35.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-35-13.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "1ac74f87a91530554a718d3abbbef1d85e9c26143b7144e522226bd258c2e903"
+      ],
+      "history": [
+        "1ac74f87a91530554a718d3abbbef1d85e9c26143b7144e522226bd258c2e903"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 36
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 36,
+          "value": "# 36.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-36-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-36-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-36-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-36-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-36-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-36-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-36-07.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "72ff672aceb843d1277458ecc9e2e0ad3ffcc9c9073e3a65fa9cefcbe36582bb"
+      ],
+      "history": [
+        "72ff672aceb843d1277458ecc9e2e0ad3ffcc9c9073e3a65fa9cefcbe36582bb"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 37
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 37,
+          "value": "# 37.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-37-11.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "940df87155f6943306bd6cfbf08156b54808b52c010526cb9d6f899fbf005993"
+      ],
+      "history": [
+        "940df87155f6943306bd6cfbf08156b54808b52c010526cb9d6f899fbf005993"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 38
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 38,
+          "value": "# 38.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-38-15.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "ef48fdd85543ca0554fddcc61acf1e9cf029908d5d71bcc5b9015cbd97d0f5db"
+      ],
+      "history": [
+        "ef48fdd85543ca0554fddcc61acf1e9cf029908d5d71bcc5b9015cbd97d0f5db"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 39
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 39,
+          "value": "# 39.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-39-12.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "0266b75a2697df96ae40324acac096a2176d1d656bd2abdc625e8fe4ea7a7770"
+      ],
+      "history": [
+        "0266b75a2697df96ae40324acac096a2176d1d656bd2abdc625e8fe4ea7a7770"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 40
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 40,
+          "value": "# 40.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-40-09.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "ec97897360ed2d08d0c5c24b3b14b1e16589e42228bd0b992d4f2db8bc0ae577"
+      ],
+      "history": [
+        "ec97897360ed2d08d0c5c24b3b14b1e16589e42228bd0b992d4f2db8bc0ae577"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 41
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 41,
+          "value": "# 41.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-41-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-41-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-41-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-41-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-41-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-41-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-41-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-41-08.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "a4a7404a83daaf609b8eafd464f92fc73f406d9599b2c5e2eb95803050cac00d"
+      ],
+      "history": [
+        "a4a7404a83daaf609b8eafd464f92fc73f406d9599b2c5e2eb95803050cac00d"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 42
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 42,
+          "value": "# 42.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-42-11.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "919d53d332901329d79c5d53f35e8c964480b166b4ce15b0b9ed34c2730af3ba"
+      ],
+      "history": [
+        "919d53d332901329d79c5d53f35e8c964480b166b4ce15b0b9ed34c2730af3ba"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 43
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 43,
+          "value": "# 43.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-43-13.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "9fd86ea5bf49aee830b750a3b94a507ac262f8e73052c48328a2b8f81c75fcac"
+      ],
+      "history": [
+        "9fd86ea5bf49aee830b750a3b94a507ac262f8e73052c48328a2b8f81c75fcac"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 44
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 44,
+          "value": "# 44.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-44-09.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "afb93a568214e6a0a6716bf91193b00d17dded0cf490d30ad18c2bed24ad6bf0"
+      ],
+      "history": [
+        "afb93a568214e6a0a6716bf91193b00d17dded0cf490d30ad18c2bed24ad6bf0"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 45
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 45,
+          "value": "# 45.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-45-13.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "69c57ee9914fdaf8067300140b9693baab9c2b291bd38c201ee4123e5c34e54c"
+      ],
+      "history": [
+        "69c57ee9914fdaf8067300140b9693baab9c2b291bd38c201ee4123e5c34e54c"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 46
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 46,
+          "value": "# 46.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-46-10.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "b5120e5e4205f9369307025e79b38d530edbf811334b07e9a1a5f4093eeafa8c"
+      ],
+      "history": [
+        "b5120e5e4205f9369307025e79b38d530edbf811334b07e9a1a5f4093eeafa8c"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 47
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 47,
+          "value": "# 47.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-47-14.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "1d0738f6bb509344a19e5edb80d7adf1b170689e5a0ba4526138f3bbe0ecfbe6"
+      ],
+      "history": [
+        "1d0738f6bb509344a19e5edb80d7adf1b170689e5a0ba4526138f3bbe0ecfbe6"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 48
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 48,
+          "value": "# 48.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-48-14.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "041022c7a4ecacc3ab7352e393726e8154b8e193c7ad837128118a4240fbd25e"
+      ],
+      "history": [
+        "041022c7a4ecacc3ab7352e393726e8154b8e193c7ad837128118a4240fbd25e"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 49
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 49,
+          "value": "# 49.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-15.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-16.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-17.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-49-18.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "d5ebb7b0fd8464e8d41c346d35a18dbdc8dadc73c78cd54763d5aaf0edd713ef"
+      ],
+      "history": [
+        "d5ebb7b0fd8464e8d41c346d35a18dbdc8dadc73c78cd54763d5aaf0edd713ef"
+      ]
+    },
+    {
+      "key": {
+        "storyBase": {
+          "story": 50
+        }
+      },
+      "projected": {
+        "storyBase": {
+          "story": 50,
+          "value": "# 50.\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-01.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-02.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-03.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-04.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-05.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-06.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-07.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-08.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-09.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-10.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-11.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-12.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-13.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-14.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-15.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-16.jpg)\n\n\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-50-17.jpg)\n\n\n\n\n\n"
+        }
+      },
+      "heads": [
+        "a5713e0aaa96cb55dc578c83251b87516c9c07ff1351b4c56e85997c8277021b"
+      ],
+      "history": [
+        "a5713e0aaa96cb55dc578c83251b87516c9c07ff1351b4c56e85997c8277021b"
+      ]
+    },
+    {
+      "key": {
+        "frame": {
+          "frame": 0,
+          "story": 1
+        }
+      },
+      "projected": {
+        "frame": {
+          "frame": 0,
+          "story": 1,
+          "value": "The Creation"
+        }
+      },
+      "heads": [
+        "4be7af9ff3c8ec511f53de8862d7a994e24c8b8b98aa0d3686870ce28c081446"
+      ],
+      "history": [
+        "4be7af9ff3c8ec511f53de8862d7a994e24c8b8b98aa0d3686870ce28c081446"
+      ]
+    },
+    {
+      "key": {
+        "frame": {
+          "frame": 1,
+          "story": 1
+        }
+      },
+      "projected": {
+        "frame": {
+          "frame": 1,
+          "story": 1,
+          "value": "This is how the beginning of everything happened."
+        }
+      },
+      "heads": [
+        "5c75db12d204ac2ec3f05c77a5f28dbc87693f7a8ce7b999b60a3fc9ba0f1cd1"
+      ],
+      "history": [
+        "5c75db12d204ac2ec3f05c77a5f28dbc87693f7a8ce7b999b60a3fc9ba0f1cd1"
+      ]
+    },
+    {
+      "key": {
+        "storyRef": {
+          "story": 1
+        }
+      },
+      "projected": {
+        "storyRef": {
+          "story": 1,
+          "value": "A Bible story from: Genesis 1-2"
+        }
+      },
+      "heads": [
+        "e4efc9747f2da6544deb9eea460ffab318a7e15a4c40b1f12f91c127cf97f99c"
+      ],
+      "history": [
+        "e4efc9747f2da6544deb9eea460ffab318a7e15a4c40b1f12f91c127cf97f99c"
+      ]
+    }
+  ],
+  "conflicts": [],
+  "carried": [],
+  "anomalies": []
+}

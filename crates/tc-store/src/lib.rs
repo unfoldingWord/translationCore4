@@ -85,7 +85,7 @@ pub use reply::{
     CommandError, DroppedLinks, FocusReport, ReadOnlyReason, Refusal, StoreReply, Stored, TakenIn,
 };
 pub use store::{
-    BookText, CreateError, NewProject, RemovedStaging, StagingKind, Store, StoreConfig,
+    BookText, CreateError, NewProject, RemovedStaging, StagingKind, Store, StoreConfig, StoryText,
 };
 pub use training::{EditorText, TrainingVerse};
 pub use vfs::{StdFs, Vfs};
