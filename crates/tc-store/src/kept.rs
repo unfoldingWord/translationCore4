@@ -1017,6 +1017,7 @@ impl crate::project::Project {
                 let usfm = std::str::from_utf8(bytes)
                     .map_err(|_| StoreError::Other(format!("{rel} is not UTF-8 text")))?;
                 let command = tc_journal::command::Command::AddBookText {
+                    burrito: None,
                     book,
                     scope: tc_journal::record::Scope::Whole,
                     usfm: usfm.to_owned(),

@@ -1037,6 +1037,12 @@
         "the newest version says so",
         "cancel stops the download and leaves no file"
       ]
+    },
+    "J32": {
+      "file": "parity/app/journeys/j32-add-burrito-books.test.mjs",
+      "tests": [
+        "J32. Review a Burrito, cancel without writing, then add only its missing book with sidecars while keeping the receiving project details and versification"
+      ]
     }
   }
 }

@@ -24,6 +24,10 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
 
 ## Where the rebuild differs from tC4 4.0 on purpose
 
+- Add a book accepts the missing books of a Scripture Burrito after a review of language,
+  identity, versification and sources. The receiving project keeps its own details and existing
+  books; Import explains the New Bible and Add a book paths (#952, J32).
+
 - Inside an open project, `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd+1`, `Cmd+2` and `Cmd+3` on macOS)
   switch between Understand, Translate and Check through the same navigation path as clicking the
   header tabs (honoring the editing lock and the Check unsaved-words prompt, returning to All

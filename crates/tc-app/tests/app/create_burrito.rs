@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use tc_api::ApiError;
 use tc_api::Refusal;
 use tc_api::create::{
-    AddBlankBooks, Bible, BurritoCopyright, BurritoCreate, BurritoFound, BurritoLicenseFile,
-    BurritoMeta, CopyrightLicense, CopyrightStatement, Details, ReadBurrito, ReviewBurritoBooks,
-    UsfmProblem, UsfmVerdict,
+    AddBlankBooks, AddBurritoBooks, Bible, BurritoAddOutcome, BurritoCopyright, BurritoCreate,
+    BurritoFound, BurritoLicenseFile, BurritoMeta, CopyrightLicense, CopyrightStatement, Details,
+    ReadBurrito, ReviewBurritoBooks, UsfmProblem, UsfmVerdict,
 };
 use tc_api::event::CheckpointOutcome;
 use tc_api::home::List;
@@ -217,6 +217,7 @@ async fn burrito_book_review_classifies_without_importing_or_consuming_the_uploa
     let session = t.app.sessions().reader(&opened.at).unwrap();
     let seq = session.read().seq();
     let before = files(&world.fs, &world.folder(&created.project));
+    let expected_reads = session.read().book_import_context().len() as u64 + 2;
     let counts = t.app.counters();
     let review = post(&t.app, &req).await.unwrap();
     assert_eq!(
@@ -233,8 +234,8 @@ async fn burrito_book_review_classifies_without_importing_or_consuming_the_uploa
     );
     assert_eq!(
         t.app.counters().since(&counts).records_read,
-        2,
-        "INV-BURRITO-BOOK-REVIEW: one presence read per incoming book"
+        expected_reads,
+        "INV-BURRITO-BOOK-REVIEW: context and one presence read per incoming book"
     );
     assert_eq!(
         session.read().seq(),
@@ -259,6 +260,257 @@ fn refused(error: ApiError) -> CreateRefusal {
         ApiError::Refused(Refusal::Create(refusal)) => refusal,
         other => panic!("{other:?}"),
     }
+}
+
+#[tokio::test]
+async fn burrito_add_keeps_the_projects_context_and_imports_whole_book_sidecars() {
+    let (dir, t, world) = app().await;
+    let source = sample();
+    let id = upload(dir.path(), 20, &zip(&source));
+    let found = read(&t, &id).await.unwrap();
+    let mut details = found.details.clone();
+    details.name = "Existing project".to_owned();
+    details.code = "kr".to_owned();
+    details.language_name = "Kanuri".to_owned();
+    details.direction = Direction::Rtl;
+    let project = post(
+        &t.app,
+        &Bible {
+            request: rid(20),
+            details,
+            versification: "eng".into(),
+            files: vec![],
+            burrito: None,
+        },
+    )
+    .await
+    .unwrap()
+    .project;
+    post(
+        &t.app,
+        &AddBlankBooks {
+            request: rid(21),
+            project: project.clone(),
+            books: vec![BookId::Jonah],
+        },
+    )
+    .await
+    .unwrap();
+    let before = files(&world.fs, &world.folder(&project));
+    let review = post(
+        &t.app,
+        &ReviewBurritoBooks {
+            project: project.clone(),
+            upload: id.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        !review.differences.is_empty(),
+        "INV-BURRITO-REVIEW: differences precede Add"
+    );
+    for kind in [
+        tc_api::create::BurritoDifferenceKind::Language,
+        tc_api::create::BurritoDifferenceKind::Identity,
+        tc_api::create::BurritoDifferenceKind::Sources,
+        tc_api::create::BurritoDifferenceKind::Metadata,
+    ] {
+        assert!(
+            review.differences.iter().any(|row| row.kind == kind),
+            "INV-BURRITO-REVIEW: {kind:?} difference is listed"
+        );
+    }
+    let done = post(
+        &t.app,
+        &AddBurritoBooks {
+            request: rid(22),
+            project: project.clone(),
+            upload: id.clone(),
+            review: review.review,
+            books: vec![BookId::Titus, BookId::Jonah],
+        },
+    )
+    .await
+    .unwrap();
+    let BurritoAddOutcome::Added(done) = done else {
+        panic!("INV-BURRITO-REVIEW: unchanged review can add")
+    };
+    assert!(matches!(
+        done.rows[0].outcome,
+        tc_api::create::UsfmOutcome::Added {
+            book: BookId::Titus
+        }
+    ));
+    assert!(matches!(
+        done.rows[1].outcome,
+        tc_api::create::UsfmOutcome::Refused(UsfmProblem::Exists {
+            book: BookId::Jonah
+        })
+    ));
+    let after = files(&world.fs, &world.folder(&project));
+    for path in [
+        "ingredients/JON.usfm",
+        "ingredients/vrs.json",
+        "ingredients/checking/resources.json",
+        "ingredients/checking/settings.json",
+    ] {
+        assert_eq!(
+            after.get(path),
+            before.get(path),
+            "INV-BURRITO-ADD: keep {path}"
+        );
+    }
+    for field in KEPT {
+        assert_eq!(
+            at(&metadata_of(&after), field),
+            at(&metadata_of(&before), field),
+            "INV-BURRITO-ADD: keep {field}"
+        );
+    }
+    assert_eq!(
+        after["ingredients/TIT.usfm"],
+        source["ingredients/TIT.usfm"]
+    );
+    assert_valid_burrito(&world.fs, &world.folder(&project));
+    assert!(
+        uploaded(dir.path(), &id),
+        "the dialog keeps the upload for partial retries"
+    );
+
+    let id = upload(dir.path(), 23, &zip(&source));
+    let expected = post(&t.app, &create(23, found.details, id, found.meta))
+        .await
+        .unwrap();
+    let expected = world.open(&expected.project);
+    let actual = world.open(&project);
+    let expected_fold = expected.snapshot();
+    let actual_fold = actual.snapshot();
+    let keys: Vec<_> = expected_fold
+        .fold()
+        .book_keys(BookId::Titus)
+        .into_iter()
+        .filter(|key| matches!(key, RecordKey::Alignment(..) | RecordKey::Check(_)))
+        .collect();
+    assert!(!keys.is_empty());
+    for key in keys {
+        assert_eq!(
+            actual_fold.fold().projected(&key),
+            expected_fold.fold().projected(&key),
+            "INV-BURRITO-ADD: keep sidecar {key:?}"
+        );
+    }
+    expected.close().await.unwrap();
+    actual.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn burrito_add_requires_a_new_review_when_the_project_changes() {
+    let (dir, t, world) = app().await;
+    let id = upload(dir.path(), 30, &zip(&sample()));
+    let req = ReviewBurritoBooks {
+        project: world.bible.clone(),
+        upload: id.clone(),
+    };
+    let review = post(&t.app, &req).await.unwrap();
+    t.app.sessions().settled(&world.bible).await;
+    let handle = world.open(&world.bible);
+    let key = RecordKey::Setting(tc_journal::keys::SettingKey::parse("textFont").unwrap());
+    let shown = handle.snapshot().mint(&key, None).unwrap();
+    handle
+        .submit(tc_app::backend::StoreCommand::set_setting(
+            shown,
+            Some(Json::Str("Changed font".into())),
+        ))
+        .await
+        .unwrap();
+    handle.close().await.unwrap();
+    let before = files(&world.fs, &world.folder(&world.bible));
+    let done = post(
+        &t.app,
+        &AddBurritoBooks {
+            request: rid(30),
+            project: world.bible.clone(),
+            upload: id.clone(),
+            review: review.review,
+            books: vec![BookId::Titus],
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        matches!(done, BurritoAddOutcome::ReviewChanged { .. }),
+        "INV-BURRITO-REVIEW: changed context needs another review"
+    );
+    t.app.sessions().settled(&world.bible).await;
+    assert_eq!(files(&world.fs, &world.folder(&world.bible)), before);
+    assert!(uploaded(dir.path(), &id));
+}
+
+#[tokio::test]
+async fn burrito_review_names_missing_renumbered_references_and_actual_sidecar_sources() {
+    use tc_api::create::{BurritoDifferenceKind as Kind, BurritoReferenceProblem as Problem};
+    let (dir, t, world) = app().await;
+    let mut source = sample();
+    let mut vrs: Value = serde_json::from_slice(&source["ingredients/vrs.json"]).unwrap();
+    vrs["maxVerses"]["TIT"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("1"));
+    vrs["mappedVerses"]["TIT 1:1"] = json!("TIT 1:2");
+    rewrite(
+        &mut source,
+        "ingredients/vrs.json",
+        &serde_json::to_vec(&vrs).unwrap(),
+    );
+    let mut text = String::from_utf8(source["ingredients/TIT.usfm"].clone()).unwrap();
+    text.push_str("\n\\c 4\n\\p\n\\v 1 An additional chapter.\n");
+    rewrite(&mut source, "ingredients/TIT.usfm", text.as_bytes());
+    let path = "ingredients/checking/translationNotes/TIT.json";
+    let mut checks: Value = serde_json::from_slice(&source[path]).unwrap();
+    for decision in checks["decisions"].as_array_mut().unwrap() {
+        decision["invalidated"] = json!(true);
+        decision["pinnedResource"] =
+            json!({"repoPath": "git.door43.org/es-419_gl/es-419_tn", "sha": "f".repeat(40)});
+    }
+    rewrite(&mut source, path, &serde_json::to_vec(&checks).unwrap());
+    let id = upload(dir.path(), 40, &zip(&source));
+    let review = post(
+        &t.app,
+        &ReviewBurritoBooks {
+            project: world.bible,
+            upload: id,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        review
+            .references
+            .iter()
+            .any(|row| row.problem == Problem::Missing && row.reference == "TIT 4:1"),
+        "INV-BURRITO-REVIEW: missing chapter is named"
+    );
+    assert!(
+        review
+            .references
+            .iter()
+            .any(|row| row.problem == Problem::NumberedElsewhere
+                && row.reference == "TIT 1:1"
+                && row.mapped_to == ["TIT 1:2"]),
+        "INV-BURRITO-REVIEW: numbering changes are named"
+    );
+    assert!(
+        review
+            .differences
+            .iter()
+            .any(|row| row.kind == Kind::Sources
+                && row
+                    .incoming
+                    .as_ref()
+                    .is_some_and(|source| source.contains(&"f".repeat(40)))),
+        "INV-BURRITO-REVIEW: decisions' actual source stamp is shown even when general pins match"
+    );
 }
 
 #[tokio::test]

@@ -530,6 +530,7 @@ pub(crate) fn every_command(handle: &ProjectHandle) -> Vec<(&'static str, Comman
     out.push((
         "AddBookText",
         Command::AddBookText {
+            burrito: None,
             book: BookId::SecondJohn,
             scope: Scope::Whole,
             usfm: ult("TIT"),
@@ -1061,6 +1062,7 @@ fn a_book_is_added_with_stubs_removed_with_what_was_seen_and_restored_either_way
 
 fn add_text(book: BookId, usfm: String) -> Command {
     Command::AddBookText {
+        burrito: None,
         book,
         scope: Scope::Whole,
         usfm,
@@ -1112,6 +1114,89 @@ fn adding_a_book_from_usfm_is_one_batch_whole_or_absent() {
         },
     );
     assert!(points >= 4, "{points} kill points");
+}
+
+fn burrito_text(handle: &ProjectHandle, book: BookId) -> Command {
+    let usfm = ult("TIT");
+    let parts = tc_usfm::codec::decompose(&usfm).unwrap();
+    let tc_usfm::codec::VersePart::Text(verse) = &parts.chapters[&1].verses[&1] else {
+        panic!("fixture verse")
+    };
+    let content = tc_usfm::codec::join_verse(&verse.words, &verse.layout);
+    let (_, mut value) =
+        tc_journal::alignment::split_aligned(&content, VerseNo::new(verse.last).unwrap()).unwrap();
+    value.marked_invalid = true;
+    Command::AddBookText {
+        book,
+        scope: Scope::Whole,
+        usfm,
+        file_name: "burrito.zip".into(),
+        burrito: Some(tc_journal::command::BurritoBookImport {
+            reviewed: handle.snapshot().fold().book_import_context(),
+            sidecars: vec![tc_journal::command::BookSidecar::Alignment {
+                chapter: ChapterNo::new(1).unwrap(),
+                verse: VerseNo::new(1).unwrap(),
+                value,
+            }],
+        }),
+    }
+}
+
+#[test]
+fn burrito_book_and_sidecars_survive_every_crash_whole_or_absent() {
+    let (base, folder) = rich();
+    let book = BookId::SecondJohn;
+    let whole = {
+        let (_rig, handle) = open(&base.copy(), &folder);
+        submit(&handle, burrito_text(&handle, book)).unwrap();
+        assert!(
+            matches!(handle.snapshot().fold().projected(&RecordKey::Alignment(book, ChapterNo::new(1).unwrap(), VerseNo::new(1).unwrap())), Some(Record::Alignment { value, .. }) if value.marked_invalid)
+        );
+        book_keys(&handle, book)
+    };
+    let points = kill_everywhere(
+        &base,
+        &folder,
+        &|handle| outcome_of(submit(handle, burrito_text(handle, book))),
+        &|handle, outcome| {
+            let keys = book_keys(handle, book);
+            assert!(
+                keys.is_empty() || keys == whole,
+                "INV-BURRITO-ADD: half a book or sidecars"
+            );
+            if outcome == Outcome::Saved {
+                assert_eq!(keys, whole, "INV-BURRITO-ADD: acknowledged book lost");
+            }
+            if !keys.is_empty() {
+                assert!(
+                    matches!(handle.snapshot().fold().projected(&RecordKey::Alignment(book, ChapterNo::new(1).unwrap(), VerseNo::new(1).unwrap())), Some(Record::Alignment { value, .. }) if value.marked_invalid),
+                    "INV-BURRITO-ADD: sidecar replaced by inline alignment"
+                );
+            }
+        },
+    );
+    assert!(points >= 4);
+}
+
+#[test]
+fn burrito_book_refuses_a_context_that_changed_before_the_actor_writes() {
+    let (base, folder) = rich();
+    let (_rig, handle) = open(&base, &folder);
+    let command = burrito_text(&handle, BookId::SecondJohn);
+    let key = RecordKey::Setting(SettingKey::parse("textFont").unwrap());
+    submit(
+        &handle,
+        Command::SetSetting {
+            shown: token(&handle, &key),
+            value: Some(Json::from("Another font")),
+        },
+    )
+    .unwrap();
+    assert!(
+        matches!(submit(&handle, command), Err(CommandError::PlanStale)),
+        "INV-BURRITO-REVIEW: actor checks the reviewed context"
+    );
+    assert!(book_keys(&handle, BookId::SecondJohn).is_empty());
 }
 
 /// tC4 #553: an aligned file keeps its alignments. Every verse of en_ult Titus splits into its
@@ -2170,6 +2255,7 @@ fn verses_with_a_layout_line_inside_save_whole() {
         let book: BookId = code.parse().unwrap();
         handle
             .submit(Command::AddBookText {
+                burrito: None,
                 book,
                 scope: Scope::Whole,
                 usfm: usfm.clone(),

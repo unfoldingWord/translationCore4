@@ -55,6 +55,47 @@ fn said(error: CallError) -> Said {
     }
 }
 
+fn burrito_rows_words(rows: &[tc_api::create::UsfmRow]) -> String {
+    let added = rows
+        .iter()
+        .filter_map(|row| match row.outcome {
+            UsfmOutcome::Added { book } => Some(crate::i18n::book_name(book)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let mut words = Vec::new();
+    if !added.is_empty() {
+        words.push(t(
+            keys::add_book::BURRITO_SOME_ADDED,
+            &[("books", &added.join(", "))],
+        ));
+    }
+    words.extend(rows.iter().filter_map(|row| match &row.outcome {
+        UsfmOutcome::Added { .. } => None,
+        UsfmOutcome::Refused(problem) => Some(problem_words(problem, &row.name)),
+        UsfmOutcome::NotAdded { reason } => Some(reason.clone()),
+    }));
+    words.join(" ")
+}
+
+fn burrito_problem(error: CallError) -> String {
+    match error {
+        CallError::Api(ApiError::Refused(Refusal::Create(CreateRefusal::BurritoForReceive))) => {
+            t(keys::add_book::BURRITO_RECEIVE, &[])
+        }
+        CallError::Api(ApiError::Refused(Refusal::Create(CreateRefusal::BurritoTc4))) => {
+            t(keys::add_book::BURRITO_TC4, &[])
+        }
+        CallError::Api(ApiError::Refused(Refusal::Create(CreateRefusal::BurritoFlavor {
+            flavor,
+        }))) => t(keys::add_book::BURRITO_FLAVOR, &[("flavor", &flavor)]),
+        CallError::Api(ApiError::Refused(Refusal::Create(CreateRefusal::BurritoUnusable {
+            reason,
+        }))) => reason,
+        error => unreadable(error),
+    }
+}
+
 impl Actions {
     /// New Bible's Create (tC4 `createBible`).
     pub fn create_bible(&self) {
@@ -254,10 +295,22 @@ impl Actions {
 
     /// The method step's two cards, and Back (tC4 `patchAb({ step })`).
     pub fn ab_choose(&self, step: AddBookStep) {
+        let mut drop_burrito = false;
         self.patch_ab(|ab| {
+            if matches!(ab.burrito, crate::app::burrito_books::State::Adding { .. }) {
+                return;
+            }
+            if ab.step == AddBookStep::Burrito && step != AddBookStep::Burrito {
+                ab.burrito
+                    .transition(crate::app::burrito_books::Event::Back);
+                drop_burrito = true;
+            }
             ab.step = step;
             ab.error = None;
         });
+        if drop_burrito {
+            self.removed_upload(Slot::Burrito);
+        }
     }
 
     /// The single pick of the pick step.
@@ -405,7 +458,7 @@ impl Actions {
         }
     }
 
-    /// The ✕ of a row (tC4 `abRemoveUsfmFile`).
+    /// The âœ• of a row (tC4 `abRemoveUsfmFile`).
     pub fn remove_usfm_file(&self, id: u32) {
         self.patch_usfm(|form| form.remove_file(id));
         self.removed_upload(Slot::Usfm(id));
@@ -484,6 +537,169 @@ impl Actions {
                         }
                     });
                 }
+            }
+        });
+    }
+
+    pub fn ab_toggle_burrito_book(&self, book: BookId) {
+        self.patch_ab(|ab| {
+            ab.burrito
+                .transition(crate::app::burrito_books::Event::Toggle(book))
+        });
+    }
+
+    pub fn ab_pick_burrito(&self, file: web_sys::File) {
+        use crate::app::burrito_books::{Event, State};
+        let name = file.name();
+        let pressed = self
+            .s()
+            .ab_slot()
+            .try_update(|ab| {
+                let ab = ab.as_mut()?;
+                if matches!(ab.burrito, State::Adding { .. }) {
+                    return None;
+                }
+                ab.burrito_picks += 1;
+                let pick = ab.burrito_picks;
+                ab.burrito.transition(Event::Pick { name, pick });
+                Some((ab.project.clone(), pick))
+            })
+            .flatten();
+        let Some((project, pick)) = pressed else {
+            return;
+        };
+        if file.size() > UploadFlow::Import.cap() as f64 {
+            self.patch_ab(|ab| {
+                ab.burrito.transition(Event::Read {
+                    pick,
+                    result: Err(t(keys::wizard::ERROR, &[])),
+                })
+            });
+            return;
+        }
+        let opening = self.upload_opening();
+        let this = self.clone();
+        spawn_local(async move {
+            let api = this.runtime().api();
+            let read = match api.upload(&file, UploadFlow::Import).await {
+                Ok(upload) => {
+                    let waits = this.s().ab_slot().with_untracked(|ab| {
+                        ab.as_ref()
+                            .is_some_and(|ab| ab.project == project && ab.burrito.waits(pick))
+                    });
+                    if !waits || !this.upload_current(opening) {
+                        this.drop_upload(upload.id);
+                        return;
+                    }
+                    if !this.picked_upload(opening, Slot::Burrito, &upload.id) {
+                        return;
+                    }
+                    api.call(&tc_api::create::ReviewBurritoBooks {
+                        project: project.clone(),
+                        upload: upload.id.clone(),
+                    })
+                    .await
+                    .map(|review| (upload.id, Box::new(review)))
+                }
+                Err(error) => Err(error),
+            }
+            .map_err(burrito_problem);
+            if this.upload_current(opening) {
+                this.patch_ab(|ab| {
+                    if ab.project == project {
+                        ab.burrito.transition(Event::Read { pick, result: read });
+                    }
+                });
+            }
+        });
+    }
+
+    pub fn add_burrito_books(&self) {
+        use crate::app::burrito_books::{Event, State};
+        use tc_api::create::{AddBurritoBooks, BurritoAddOutcome, ReviewBurritoBooks};
+        let pressed = self
+            .s()
+            .ab_slot()
+            .try_update(|ab| {
+                let ab = ab.as_mut()?;
+                if !ab.burrito.can_add() {
+                    return None;
+                }
+                ab.burrito.transition(Event::Add(js::random_request_id()));
+                let State::Adding { form, request } = &ab.burrito else {
+                    return None;
+                };
+                Some(AddBurritoBooks {
+                    project: ab.project.clone(),
+                    request: *request,
+                    upload: form.upload.clone(),
+                    review: form.review.review.clone(),
+                    books: form.selected.iter().copied().collect(),
+                })
+            })
+            .flatten();
+        let Some(asked) = pressed else {
+            return;
+        };
+        let taken = self.uploads_taken();
+        let this = self.clone();
+        spawn_local(async move {
+            let result = this.runtime().api().call(&asked).await;
+            this.uploads_given_back(&taken);
+            this.refresh_projects();
+            if !this.upload_current(taken.opening()) {
+                return;
+            }
+            match result {
+                Ok(BurritoAddOutcome::Added(done)) => {
+                    if done
+                        .rows
+                        .iter()
+                        .all(|row| matches!(row.outcome, UsfmOutcome::Added { .. }))
+                    {
+                        this.patch_ab(|ab| ab.burrito.transition(Event::Done));
+                        this.close_modal();
+                        return;
+                    }
+                    let problems = burrito_rows_words(&done.rows);
+                    let reviewed = this
+                        .runtime()
+                        .api()
+                        .call(&ReviewBurritoBooks {
+                            project: asked.project,
+                            upload: asked.upload,
+                        })
+                        .await;
+                    if this.upload_current(taken.opening()) {
+                        this.patch_ab(|ab| {
+                            ab.burrito.transition(match reviewed {
+                                Ok(review) => Event::Refresh {
+                                    review: Box::new(review),
+                                    error: problems,
+                                },
+                                Err(error) => Event::Refused(unreadable(error)),
+                            })
+                        });
+                    }
+                }
+                Ok(BurritoAddOutcome::ReviewChanged { review, rows }) => {
+                    this.patch_ab(|ab| {
+                        ab.burrito.transition(Event::Refresh {
+                            review,
+                            error: format!(
+                                "{} {}",
+                                burrito_rows_words(&rows),
+                                t(keys::add_book::BURRITO_REVIEW_AGAIN, &[])
+                            ),
+                        })
+                    });
+                }
+                Err(error) => this.patch_ab(|ab| {
+                    ab.burrito.transition(match said(error) {
+                        Said::Answered(error) => Event::Refused(error),
+                        Said::Lost(error) => Event::Lost(error),
+                    })
+                }),
             }
         });
     }

@@ -4946,6 +4946,20 @@ the codec; tC4-shaped `x-` sidecars become records as in §13.2. A burrito with
 `ingredients/tc/project.json` is an exchange file (§10.2); one with
 `ingredients/checking/journal/` is a tC4 project (§13.1).
 
+For adding books to an existing Bible (#952, J32), the same reader validates the foreign
+Burrito first. The review compares the source with an immutable project snapshot: language,
+identity, versification and affected references, pins and the actual source stamps of sidecars,
+and other metadata and settings. Nothing is imported at review. The ZIP and reviewed project
+context identify the review; a changed context requires another review.
+
+Each selected missing book is one `AddBookText`, with typed alignment/check sidecars in its
+`BurritoBookImport`. The actor compares the reviewed metadata, pins, settings and versification
+again before planning the batch, refusing `PlanStale` when they changed. Only that book's text,
+presence and sidecars can enter the batch. A sidecar for another book, a duplicate key, or an
+existing sidecar key refuses the entire book. Explicit sidecars take precedence over alignments
+split from inline markup. The receiving project keeps all its project records. Existing and
+removed books are never replaced. A failure or crash leaves each book whole or absent.
+
 ### 13.6 Update a book from USFM, or a story from Markdown
 
 §13.5 makes a new project from raw USFM; this section changes an existing project with §13.5's

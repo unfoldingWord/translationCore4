@@ -181,8 +181,8 @@ pub struct ReadBurrito {
 }
 
 /// `create/reviewBurritoBooks`: validate a Burrito and classify its books against the
-/// project's current presence records (#952). This inventory imports nothing and keeps the
-/// upload. It is not the full difference review or permission to add books.
+/// project's books and context (#952). The review imports nothing and keeps the upload;
+/// its stamp binds Add to the source and receiving context the person reviewed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -198,8 +198,88 @@ pub struct ReviewBurritoBooks {
 #[serde(rename_all = "camelCase")]
 pub struct BurritoBookReview {
     pub found: BurritoFound,
+    pub review: crate::ids::BurritoReviewId,
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub differences: Vec<BurritoDifference>,
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub references: Vec<BurritoReferenceDifference>,
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub rows: Vec<UsfmVerdict>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub enum BurritoDifferenceKind {
+    Language,
+    Identity,
+    Versification,
+    Sources,
+    Metadata,
+    Settings,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct BurritoDifference {
+    pub kind: BurritoDifferenceKind,
+    pub field: String,
+    pub current: Option<String>,
+    pub incoming: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub enum BurritoReferenceProblem {
+    Missing,
+    NumberedElsewhere,
+    NeedsReview,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct BurritoReferenceDifference {
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::book()"))]
+    pub book: BookId,
+    pub reference: String,
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub mapped_to: Vec<String>,
+    pub problem: BurritoReferenceProblem,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AddBurritoBooks {
+    pub request: RequestId,
+    pub project: ProjectRef,
+    pub upload: UploadId,
+    pub review: crate::ids::BurritoReviewId,
+    #[cfg_attr(
+        feature = "proptest",
+        proptest(strategy = "proptest::collection::vec(crate::arb::book(), 0..4)")
+    )]
+    pub books: Vec<BookId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum BurritoAddOutcome {
+    Added(UsfmAdded),
+    ReviewChanged {
+        review: Box<BurritoBookReview>,
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+        rows: Vec<UsfmRow>,
+    },
 }
 
 /// What a Scripture Burrito brings to New Bible: the fields as its `metadata.json` fills

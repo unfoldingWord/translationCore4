@@ -771,6 +771,7 @@ pub enum AddBookStep {
     Method,
     Pick,
     Usfm,
+    Burrito,
 }
 
 /// A file picked for Add a book: its name, and what the server made of it.
@@ -956,6 +957,8 @@ pub struct AddBookForm {
     pub books: BTreeSet<BookId>,
     /// The picked files, in the order they were picked (#484).
     pub usfm: UsfmFiles,
+    pub burrito: super::burrito_books::State,
+    pub burrito_picks: u32,
     pub busy: bool,
     pub error: Option<String>,
     /// The id of the add in flight or lost: see [`NewProjectForm::request`].
@@ -989,6 +992,8 @@ impl AddBookForm {
             multi: false,
             books: BTreeSet::new(),
             usfm: UsfmFiles::default(),
+            burrito: super::burrito_books::State::Empty,
+            burrito_picks: 0,
             busy: false,
             error: None,
             request: None,

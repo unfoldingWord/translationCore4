@@ -69,6 +69,7 @@ Check, Exchange, Deliver.
 | J29 | translator | Translate | Take in a book another program changed | V1 | rebuild |
 | J30 | translator | Understand | Read helps from Aquifer | V4 | rebuild |
 | J31 | translator | Start | Update translationCore itself | V2, V1 | rebuild |
+| J32 | facilitator | Exchange | Add books from a Scripture Burrito to an existing project | V6, V1 | rebuild |
 
 Retired: J9b (x-tcore import: no data exists), J10 (right to left is an axis of J2, J4, J5 and
 J7, not a journey), J14 (project isolation is a "must not" of J1 and J2), J15 (a slow open is a
@@ -556,3 +557,19 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   or SHA-256 differ from the listing; close while work is unsaved; offer a draft, a withdrawn
   release, or a preview to a stable build; touch a project.
 - Not the source texts' "Check for updates" (J12), which is about resources, not the app.
+
+### J32 Add books from a Scripture Burrito to an existing project
+
+- Actor: facilitator. Activity: Exchange. Serves V6, V1. Issue #952.
+- Steps: Add a book · From a Scripture Burrito · pick the ZIP · review its language, name and
+  identity, versification and affected references, source versions, books and other metadata ·
+  select missing books · Add.
+- End state: the selected books and their alignments and check decisions are in the existing
+  project, one whole batch per book. The project keeps its metadata, versification, pins and
+  settings. Existing or removed books are refused, never replaced. The result is a valid
+  Scripture Burrito.
+- Must not: write before Add; omit a meaningful difference; add against a context the person
+  did not review; leave half a book or its sidecars after a failure or stop. Back during review
+  writes nothing. A request already sent finishes its per-book writes even if the dialog closes.
+- Differs from tC4: Add a book gains the Scripture Burrito path; Import explains both Burrito
+  entry points instead of showing a disabled importer card.

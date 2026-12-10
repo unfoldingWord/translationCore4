@@ -55,7 +55,7 @@ pub fn AddBook() -> impl IntoView {
     };
     let step =
         { Memo::new(move |_| ab.with(|ab| ab.as_ref().map_or(AddBookStep::Method, |ab| ab.step))) };
-    let busy = read(|ab| ab.busy);
+    let busy = read(|ab| ab.busy || ab.burrito.busy());
     let add_disabled = read(AddBookForm::add_disabled);
     let footer: ChildrenFn = {
         let (actions, ab) = (actions.clone(), ab);
@@ -87,6 +87,15 @@ pub fn AddBook() -> impl IntoView {
                         </Button>
                     }
                     .into_any()
+                }
+                AddBookStep::Burrito => {
+                    let back = actions.clone();
+                    let add = actions.clone();
+                    let disabled = Signal::derive(move || ab.with(|ab| ab.as_ref().is_none_or(|ab| !ab.burrito.can_add())));
+                    view! {
+                        <Button variant=ButtonVariant::Secondary disabled=busy on_click=Callback::new(move |_| back.ab_choose(AddBookStep::Method))>{move || t(keys::add_book::BACK, &[])}</Button>
+                        <Button disabled=disabled attrs=Attrs::from([("data-testid", "ab-burrito-add")]) on_click=Callback::new(move |_| add.add_burrito_books())>{move || t(keys::add_book::ADD_ONE, &[])}</Button>
+                    }.into_any()
                 }
                 AddBookStep::Usfm => {
                     let (back, add, ab) = (actions.clone(), actions.clone(), ab);
@@ -131,6 +140,7 @@ pub fn AddBook() -> impl IntoView {
                     });
                     usfm_step(&actions, rows, error, "ab").into_any()
                 }
+                AddBookStep::Burrito => super::burrito_books::burrito_step(&actions, ab).into_any(),
                 AddBookStep::Pick => pick_step(&actions, &ab).into_any(),
             })
             .into_any()
@@ -168,7 +178,7 @@ pub fn AddBook() -> impl IntoView {
 }
 
 fn method_step(actions: &Actions) -> impl IntoView + use<> {
-    let (blank, usfm) = (actions.clone(), actions.clone());
+    let (blank, usfm, burrito) = (actions.clone(), actions.clone(), actions.clone());
     view! {
         <div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 18px;">
             <OptionCard
@@ -178,6 +188,10 @@ fn method_step(actions: &Actions) -> impl IntoView + use<> {
                 trailing="→"
                 on_click=Callback::new(move |_| blank.ab_choose(AddBookStep::Pick))
             />
+            <OptionCard icon="▣" title=move || t(keys::new_bible::START_BURRITO, &[])
+                description=move || t(keys::add_book::BURRITO_DESC, &[]) trailing="→"
+                attrs=Attrs::from([("data-testid", "ab-burrito-option")])
+                on_click=Callback::new(move |_| burrito.ab_choose(AddBookStep::Burrito)) />
             <OptionCard
                 icon=move || t(keys::importer::kind::usfm::ICON, &[])
                 title=move || t(keys::add_book::USFM_TITLE, &[])

@@ -467,28 +467,125 @@ impl Handle<ReadBurrito> for App {
     }
 }
 
+impl App {
+    async fn compare_burrito(
+        &self,
+        burrito: std::sync::Arc<Burrito>,
+        session: &ProjectSession,
+    ) -> Result<(BurritoBookReview, Vec<Record>), ApiError> {
+        let snapshot = session.read();
+        let project = session.id().clone();
+        tokio::task::spawn_blocking(move || {
+            crate::burrito_review::review(&burrito, &snapshot, &project)
+        })
+        .await
+        .map_err(|error| create_failed(error.to_string()))?
+    }
+}
+
 impl Handle<ReviewBurritoBooks> for App {
     async fn handle(&self, req: ReviewBurritoBooks) -> Result<BurritoBookReview, ApiError> {
-        let (held, burrito) = self.read_burrito(&req.upload).await?;
+        let (_held, burrito) = self.read_burrito(&req.upload).await?;
         let lease = self.books_session(&req.project).await?;
-        let snapshot = lease.session().read();
+        self.compare_burrito(std::sync::Arc::new(burrito), lease.session())
+            .await
+            .map(|(review, _)| review)
+    }
+}
+
+impl Handle<tc_api::create::AddBurritoBooks> for App {
+    async fn handle(
+        &self,
+        req: tc_api::create::AddBurritoBooks,
+    ) -> Result<tc_api::create::BurritoAddOutcome, ApiError> {
+        use tc_api::create::BurritoAddOutcome;
+        use tc_journal::command::{BookSidecar, BurritoBookImport};
+        let (_held, burrito) = self.read_burrito(&req.upload).await?;
+        let burrito = std::sync::Arc::new(burrito);
+        let lease = self.books_session(&req.project).await?;
+        let session = lease.session().clone();
+        let (review, context) = self.compare_burrito(burrito.clone(), &session).await?;
+        if review.review != req.review {
+            return Ok(BurritoAddOutcome::ReviewChanged {
+                review: Box::new(review),
+                rows: Vec::new(),
+            });
+        }
         let mut claims = Claims::default();
-        let rows = burrito
-            .found
-            .books
-            .iter()
-            .map(|book| {
-                let exists = !snapshot.heads(&RecordKey::BookPresence(*book)).is_empty();
-                match claims.claim(held.name(), *book, exists) {
-                    Ok(book) => UsfmVerdict::Book { book },
-                    Err(problem) => UsfmVerdict::Refused(problem),
+        let mut rows = Vec::new();
+        for book in req.books {
+            let Some(text) = burrito.texts.iter().find(|text| text.book == book) else {
+                rows.push(UsfmRow {
+                    name: book.code().into(),
+                    outcome: UsfmOutcome::NotAdded {
+                        reason: "This book is not in the Scripture Burrito.".into(),
+                    },
+                });
+                continue;
+            };
+            let held = !session
+                .read()
+                .heads(&RecordKey::BookPresence(book))
+                .is_empty();
+            let outcome = match claims.claim(book.code(), book, held) {
+                Err(problem) => UsfmOutcome::Refused(problem),
+                Ok(book) => {
+                    let sidecars = burrito
+                        .records
+                        .iter()
+                        .filter_map(|record| match record {
+                            Record::Alignment {
+                                book: held,
+                                chapter,
+                                verse,
+                                value,
+                            } if *held == book => Some(BookSidecar::Alignment {
+                                chapter: *chapter,
+                                verse: *verse,
+                                value: value.clone(),
+                            }),
+                            Record::Check { key, value } if key.book() == Some(book) => {
+                                Some(BookSidecar::Check {
+                                    key: key.clone(),
+                                    value: value.clone(),
+                                })
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    let command = StoreCommand::add_burrito_book(
+                        text.clone(),
+                        BurritoBookImport {
+                            reviewed: context.clone(),
+                            sidecars,
+                        },
+                    )
+                    .requested_by(req.request);
+                    match session.handle().submit(command).await {
+                        Ok(_) => UsfmOutcome::Added { book },
+                        Err(CommandError::PlanStale) => {
+                            let (review, _) =
+                                self.compare_burrito(burrito.clone(), &session).await?;
+                            self.books_added(lease, &req.project).await;
+                            return Ok(BurritoAddOutcome::ReviewChanged {
+                                review: Box::new(review),
+                                rows,
+                            });
+                        }
+                        Err(error) => UsfmOutcome::NotAdded {
+                            reason: error.to_string(),
+                        },
+                    }
                 }
-            })
-            .collect();
-        Ok(BurritoBookReview {
-            found: burrito.found,
-            rows,
-        })
+            };
+            rows.push(UsfmRow {
+                name: book.code().into(),
+                outcome,
+            });
+        }
+        self.books_added(lease, &req.project).await;
+        // One upload serves several books and retries. The dialog drops it on close.
+        Ok(BurritoAddOutcome::Added(UsfmAdded { rows }))
     }
 }
 
