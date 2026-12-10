@@ -148,3 +148,10 @@ pub fn indicator(
 pub fn all_clean(fields: Worst, aligns: &[AlignSave]) -> bool {
     indicator(fields, aligns, false, &[]).state == Worst::Saved
 }
+
+/// Whether the window may close without asking: everything saved, and no edited version in
+/// Review conflicts waiting for Keep (#1014). That draft lives only in the review, not in a
+/// save field, so the fields' state alone would let the close drop it.
+pub fn may_close(fields: Worst, aligns: &[AlignSave], review_draft_unkept: bool) -> bool {
+    !review_draft_unkept && all_clean(fields, aligns)
+}

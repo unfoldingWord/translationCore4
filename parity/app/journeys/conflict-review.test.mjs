@@ -521,6 +521,14 @@ browserTest('j18_restore_from_history_asks_before_writing_in_a_story_frame_confl
   });
 });
 
+// Whether closing the window now would ask first: boot.js's `beforeunload` cancels the close while
+// the page says something is unsaved (APP-DESIGN 6.5), and an unkept edited version counts (#1014).
+const closeAsks = (page) => page.evaluate(() => {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+});
+
 browserTest('j18_edit_a_verse_version_before_keeping_it_with_keyboard_cancel_leave_and_sync_refusal', async () => {
   await withApp(async ({ page, env }) => {
     const MINE_ONE = 'Pablo, mi versión del versículo uno.';
@@ -577,10 +585,13 @@ browserTest('j18_edit_a_verse_version_before_keeping_it_with_keyboard_cancel_lea
     await until('focus moves into edit field', () => field.evaluate((el) => el === document.activeElement));
 
     // Cancel writes nothing and restores the card.
+    assert.equal(await closeAsks(page), false, 'an opened edit with nothing typed does not hold the close');
     await field.fill('Cambio temporal');
+    await until('closing the window asks while the edit is unkept', () => closeAsks(page));
     await page.getByTestId('conflict-edit-cancel').click();
     await field.waitFor({ state: 'detached' });
     assert.equal(sent.length, 0);
+    await until('Cancel lets the window close', async () => !(await closeAsks(page)));
 
     // Leaving with unkept edits asks first: Stay keeps the text; Leave discards and writes nothing.
     await pencils.nth(1).click();
@@ -594,6 +605,7 @@ browserTest('j18_edit_a_verse_version_before_keeping_it_with_keyboard_cancel_lea
     await ask.waitFor({ state: 'detached' });
     assert.equal(await field.inputValue(), 'Borrador sin guardar');
     assert.equal(sent.length, 0);
+    assert.equal(await closeAsks(page), true, 'after Stay, closing the window still asks');
 
     await page.getByTestId('conflict-next').click();
     await ask.waitFor();
@@ -644,6 +656,7 @@ browserTest('j18_edit_a_verse_version_before_keeping_it_with_keyboard_cancel_lea
     await page.getByTestId('conflict-edit-keep').click();
     await page.getByTestId('conflict-none').waitFor({ timeout: 30_000 });
     assert.equal(sent.at(-1).choice.type, 'edited');
+    await until('a kept edit lets the window close', async () => !(await closeAsks(page)));
 
     const afterHistory = (await env.call('conflicts/history', { at, record })).versions;
     assert.equal(afterHistory.length, beforeHistory.length + 1);
