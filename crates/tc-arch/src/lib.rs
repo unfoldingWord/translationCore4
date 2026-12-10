@@ -101,7 +101,11 @@ fn use_group_names(code: &str, root: &str) -> Vec<String> {
         }
         names.extend(
             top.split(',')
-                .map(|n| n.trim().split("::").next().unwrap_or("").trim().to_owned())
+                .map(|n| {
+                    // `Direction as GatewayDir` names `Direction`.
+                    let n = n.trim().split("::").next().unwrap_or("");
+                    n.split_whitespace().next().unwrap_or("").to_owned()
+                })
                 .filter(|n| !n.is_empty()),
         );
         rest = &body[end.min(body.len())..];
@@ -380,6 +384,15 @@ mod tests {
                 "names tc_usfm::Node (in a use group)"
             ]
         );
+    }
+
+    #[test]
+    fn the_name_scan_finds_a_renamed_type_and_a_shorter_path() {
+        let text = "fn f() {\n    use tc_resources::gateways::{Direction as GatewayDir, GATEWAYS};\n}\nfn g(d: gateways::Direction) {}\n";
+        let found = scan_names("x.rs", text, "gateways", &["Direction"]);
+        let lines: Vec<usize> = found.iter().map(|f| f.line).collect();
+        assert_eq!(lines, vec![4, 0], "{found:?}");
+        assert!(scan_names("x.rs", text, "gateways", &["Gateway"]).is_empty());
     }
 
     #[test]

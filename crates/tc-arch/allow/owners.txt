@@ -1,0 +1,7 @@
+# INV-ONE-JOB-ONE-OWNER: a job done in one place; every other file calls it (CONTRIBUTING.md "Fix a bug").
+# One line per job: job<TAB>path<TAB>items (comma list)<TAB>owner files (comma list)<TAB>call instead
+# A file outside the owners that names one of the items of the path (a path such as
+# `tc_resources::gateways::Direction`, a shorter one such as `gateways::Direction`, or a
+# `use gateways::{Direction as X}` group) fails. The file that defines an item names it bare, which
+# does not match. An owner that no longer names an item fails as stale. When a review finds a second copy of a job, merge the copies and add the job here.
+turn a gateway's script direction into the app's	gateways	Direction	crates/tc-app/src/resources.rs	crate::resources::gateway_dir (crates/tc-app/src/resources.rs)

@@ -1,4 +1,4 @@
-//! INV-PURE-CRATES-DO-NO-IO, INV-ATOMIC-WRITES, INV-ONE-PARSER-OWNER and
+//! INV-PURE-CRATES-DO-NO-IO, INV-ATOMIC-WRITES, INV-ONE-PARSER-OWNER, INV-ONE-JOB-ONE-OWNER and
 //! INV-LOCAL-SERVER-IS-CLOSED, by scanning the product source of every crate.
 #![allow(
     clippy::unwrap_used,
@@ -143,6 +143,46 @@ fn low_level_types_stay_in_their_owning_crate() {
         }
         for reader in readers.iter().filter(|r| !used_by.contains(**r)) {
             problems.push(format!("INV-ONE-PARSER-OWNER: stale reader in crates/tc-arch/allow/imports.txt: {reader} no longer uses {root}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn each_job_has_one_owner() {
+    let dirs = crate_dirs();
+    let mut problems = Vec::new();
+    for rule in common::allow_lines("owners.txt") {
+        let [job, root, items, owners, instead] = &rule[..] else {
+            panic!("crates/tc-arch/allow/owners.txt: a job needs five tab-separated fields: {rule:?}");
+        };
+        let items: Vec<&str> = items.split(',').map(str::trim).collect();
+        let owners: Vec<&str> = owners.split(',').map(str::trim).collect();
+        let mut owners_naming = BTreeSet::new();
+        for (name, dir) in &dirs {
+            if name == "tc-arch" {
+                continue;
+            }
+            for file in common::product_sources(dir) {
+                let text = std::fs::read_to_string(&file).unwrap();
+                let path = common::rel(&file);
+                let found = tc_arch::scan_names(&path, &text, root, &items);
+                if owners.contains(&path.as_str()) {
+                    if !found.is_empty() {
+                        owners_naming.insert(path);
+                    }
+                    continue;
+                }
+                for f in found {
+                    problems.push(format!(
+                        "INV-ONE-JOB-ONE-OWNER: {}:{} {}; to {job}, call {instead}",
+                        f.path, f.line, f.what
+                    ));
+                }
+            }
+        }
+        for owner in owners.iter().filter(|o| !owners_naming.contains(**o)) {
+            problems.push(format!("INV-ONE-JOB-ONE-OWNER: stale owner in crates/tc-arch/allow/owners.txt: {owner} no longer names {root}::{}", items.join(",")));
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));

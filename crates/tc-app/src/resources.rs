@@ -46,6 +46,15 @@ pub fn resources_server(door43: &ServerUrl) -> ServerUrl {
     }
 }
 
+/// The app's direction for a gateway's script. The one place that turns the registry's
+/// direction into the app's (`crates/tc-arch/allow/owners.txt`).
+pub(crate) fn gateway_dir(direction: gateways::Direction) -> Direction {
+    match direction {
+        gateways::Direction::Ltr => Direction::Ltr,
+        gateways::Direction::Rtl => Direction::Rtl,
+    }
+}
+
 pub(crate) fn package(gateway: &Gateway) -> GatewayPackage {
     GatewayPackage {
         gateway: GatewayRef {
@@ -54,10 +63,7 @@ pub(crate) fn package(gateway: &Gateway) -> GatewayPackage {
         },
         name: gateway.name.to_owned(),
         autonym: gateway.autonym.to_owned(),
-        direction: match gateway.direction {
-            gateways::Direction::Ltr => Direction::Ltr,
-            gateways::Direction::Rtl => Direction::Rtl,
-        },
+        direction: gateway_dir(gateway.direction),
         seen: Seen {
             tn: gateway.seen.tn.to_owned(),
             tw: gateway.seen.tw.to_owned(),
