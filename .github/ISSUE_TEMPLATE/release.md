@@ -291,8 +291,8 @@ still the main ways to reach translators. The page is https://translationcore.co
 (ruling H16 part 3; its first address, /tc4, redirects there, #1031), in
 translationCore-Suite-website. -->
 
-- [ ] *(public only)* The download page offers this version's three files and names the
-      version; the links resolve to the published release's assets.
+- [ ] *(public only)* The download page offers this version's three files; the links resolve
+      to the published release's assets. It need not name the version (owner, 2026-12-10, #1154).
 - [ ] *(public only)* The download page says how to open the unsigned macOS package.
 - [ ] A preview: the named testers were sent the pre-release link and told what still shows in
       English and what is not promised across a preview (H9).
