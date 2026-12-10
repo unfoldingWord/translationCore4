@@ -94,7 +94,8 @@ All on 2026-12-10, with the published files.
   and guides opens with the internet switch off. The VM's account is an administrator.
 - **Linux, the app's own window:** the zip's `translationCore4` under Xvfb: About and Help as on
   Windows.
-- **macOS:** not done.
+- **macOS, by a person:** skipped by the owner's decision of 2026-12-10. The tag run's macOS
+  `smoke` installed the `.pkg`, started the app and passed `installed_app_seal_is_valid`.
 - **A v4.1.1 project in 4.1.2, on Windows:** v4.1.1 made a project and drafted Titus 1:1; 4.1.2
   installed over it opened the project, drafted 1:2, marked a Translation Notes item valid,
   placed one word in Align, and saved an exchange file ("saved and checked"). After a restart
@@ -120,4 +121,5 @@ All on 2026-12-10, with the published files.
    are the release managers.
 2. Settled 2026-12-10: `docs/RELEASE.md` "Signing" names the admin bypass on "release branches"
    (9269d0f3), and the live rulesets match it.
-3. Still open: the macOS check.
+3. Decided 2026-12-10: the macOS check by a person is skipped for this release, and the
+   download page need not name the version.
