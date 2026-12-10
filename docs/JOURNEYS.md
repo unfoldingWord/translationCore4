@@ -21,7 +21,7 @@ feature enters").
 - "Must not" lines are part of the end state. A journey that passes while breaking one fails.
 - Where an entry says **Differs from tC4**, the app chose the translator's need over what tC4
   did. `docs/DIFFERENCES.md` keeps those choices, with reasons, as a record. A change needs no
-  such line and no entry there (`docs/rulings/2026-12-01-no-differences-list.md`).
+  such line and no entry there (owner, 2026-12-01, #1091).
 - **Proof.** The tests that prove each journey are listed under its id in
   `parity/app/journeys/coverage.json`: tC4's journeys under `journeys`, the rebuild's under
   `rebuildJourneys`. `parity/app/journeys/coverage.test.mjs` fails when a listed test is missing,
