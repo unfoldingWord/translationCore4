@@ -84,17 +84,21 @@ write product code; a reviewer reads it first.
 
 ## 4. The Code layer: patterns this repository uses
 
-| Pattern | Use it when | Example |
-|---|---|---|
-| Typed state machine (State, Event, pure `next()`, executor, model test) | Logic decides about a translator's work, or a lifecycle has more than two states | `crates/tc-store/src/ledger.rs`; `crates/tc-api/src/model/draft.rs` |
-| Newtype for an identifier | Any id or number with rules | `BookId`, `ActorId`, `OpId`, `ChapterNo`, `VerseNo` in `tc-core` |
-| Enum instead of booleans | Two or more flags that describe one state | `KeepPhase` in `crates/tc-ui/src/app/review.rs` |
-| One entry point per job | Every write, every network call, every job, every leave | `ProjectHandle::submit` (`crates/tc-store/src/handle.rs`); `tc_store::atomic_write`; `run_net` (`crates/tc-ui/src/app/web/app_ctx.rs`) |
-| Capability token | Only some code may do something (write a project, use the network) | `WriteCap` |
-| Exhaustive match, no wildcard | Classifying errors, refusals, outcomes | `crates/tc-ui/src/app/save/classify.rs` |
-| Parse at the boundary | Files, HTTP, JSON, USFM, TSV, user input | `tc-usfm`; `tc-api` wire types refuse unknown keys |
-| Pure core, I/O at the edges | Everything that can be computed | `tc-journal`'s fold; `tc-check`; `tc-align`; `tc-export` |
-| Delete the duplicate | Two readers, two copies of a rule | Merge them into one and move every caller |
+The rules live in [AGENTS.md, Code](../AGENTS.md#code). These are examples to copy:
+
+| Pattern | Example |
+|---|---|
+| Typed state machine | `crates/tc-store/src/ledger.rs`; `crates/tc-api/src/model/draft.rs` |
+| Newtype | `BookId`, `ActorId`, `OpId`, `ChapterNo`, `VerseNo` in `tc-core` |
+| Enum | `KeepPhase` in `crates/tc-ui/src/app/review.rs` |
+| One entry point | `ProjectHandle::submit` (`crates/tc-store/src/handle.rs`); `tc_store::atomic_write`; `run_net` (`crates/tc-ui/src/app/web/app_ctx.rs`) |
+| Boundary parser | `tc-usfm`; `tc-api` wire types refuse unknown keys |
+| Pure core | `tc-journal`'s fold; `tc-check`; `tc-align`; `tc-export` |
+
+Use a capability token when only some code may do something, such as writing a project or using
+the network (`WriteCap`).
+Use exhaustive matches without wildcards to classify errors, refusals and outcomes
+(`crates/tc-ui/src/app/save/classify.rs`).
 
 ## 5. The Checks layer
 
@@ -106,8 +110,8 @@ write product code; a reviewer reads it first.
 - **Fast.** A test still running after 60 s is named SLOW and after 5 minutes is stopped
   (`.config/nextest.toml`); a browser journey stops after 2 minutes. Long variants go to the
   nightly job.
-- **Behavior, not implementation.** Test through the public API with real fixtures from
-  `fixtures/`. A test fails if the behavior it names breaks, and only then.
+- **Behavior, not implementation.** Follow [AGENTS.md, Tests](../AGENTS.md#tests); a test fails
+  only when the behavior it names breaks.
 - **Names the invariant.** The test's name is the invariant. Its failure message starts with
   `INV-<NAME>:` or the test name, then says what broke and where. A clippy lint names its
   invariant in the comment above it in `Cargo.toml`. One name per rule: `grep -rn "INV-<NAME>"`
@@ -132,19 +136,9 @@ write product code; a reviewer reads it first.
 
 ### Invariants the repository already checks
 
-| Invariant | What holds | Where |
-|---|---|---|
-| INV-ARCHITECTURE | Crate edges, no I/O in pure crates, network only in `tc-door43` and `tc-resources`, shared dependency versions | `crates/tc-arch` |
-| INV-ATOMIC-WRITES | No `std::fs` mutation in storage crates outside the atomic helpers | `crates/tc-arch` |
-| INV-ONE-PARSER-OWNER | Low-level parser and codec types stay in their crate | `crates/tc-arch` |
-| INV-LOCAL-SERVER-IS-CLOSED | Every `tc-server` route is behind the guard | `crates/tc-arch` |
-| INV-VALID-BURRITO | Every project a test writes is a valid Burrito (P5) | `tc-store` and `tc-app` tests |
-| INV-CLAIMED-TESTS-EXIST | Every test a document names exists | `scripts/tools/claims.test.mjs` |
-| INV-P1-COVERED | Every live journey maps to a journey test | `parity/app/journeys/coverage.test.mjs` |
-| INV-JOURNEYS-ONE-LIST | `docs/JOURNEYS.md` lists exactly the mapped journeys | `parity/app/journeys/coverage.test.mjs` |
-| INV-DOCS-LINKED | Every document is on the map, and every path it names exists | `scripts/tools/docs.test.mjs` |
-| INV-NO-BAGS-OF-BOOLEANS, INV-PROVEN-PANICS | Lints on bools, `unreachable`, allows without reasons | `Cargo.toml`, `clippy.toml` |
-| INV-A-SKIP-IS-A-FAILURE | A skipped journey fails the job | `parity/app/journeys/no-skips.test.mjs` |
+Run `rg -n 'INV-' crates scripts parity Cargo.toml clippy.toml` from the repository root to
+find invariant names and their checks. This searches the source; it is not a list of passing
+checks. Run [the gates](../scripts/gates.sh) for that (`--list` lists their steps).
 
 ### Where the checks are strongest
 
@@ -156,21 +150,15 @@ Resource parsers get tests against real fixtures from tC4, Door43 and Aquifer.
 
 ## 6. The Prose layer
 
-- A comment explains a non-obvious reason. It never narrates what the code does.
+- For comments, follow [AGENTS.md, Code](../AGENTS.md#code).
 - A rule goes in `AGENTS.md` only when no check can hold it, and then in one line.
-- Design documents record decisions.
-- Issues and pull requests record what was done, with evidence. They are not proof: the checks
-  are.
+- For decisions and evidence, follow [CONTRIBUTING.md, Where knowledge goes](../CONTRIBUTING.md#where-knowledge-goes)
+  and [Evidence](../CONTRIBUTING.md#evidence). Issues and pull requests are not proof: checks are.
 
 ## 7. The Human layer
 
-- The owner answers only what a translator would notice, or what only the owner can give
-  (accounts, credentials, money, people, product direction).
-- Each question has options, the effect of each on the person using the app, and a
-  recommendation. One question per decision.
-- An answer becomes a file in `docs/rulings/` (`YYYY-MM-DD-<id>.md`): the question, the answer in
-  the owner's words, the rule, and its effect for translators.
-- Technical choices are decided by the contributor and recorded in the pull request, not asked.
+Follow [CONTRIBUTING.md, Ask the owner](../CONTRIBUTING.md#ask-the-owner).
+Record the answer through [The loop, step 7](../CONTRIBUTING.md#the-loop).
 
 ## 8. The review gate
 
@@ -186,7 +174,6 @@ A reviewer reads the funnel section first and asks, in order:
 4. **Siblings.** Was the same pattern searched for elsewhere?
 5. **No loss.** For a change that touches a translator's saved work: the three verification
    lenses (`docs/GLOSSARY.md`) and a model test with crashes and restarts.
-6. **Prose and Human.** Comments only for reasons; owner questions only for what a translator
-   would notice, each with a ruling file once answered.
+6. **Prose and Human.** Does the change follow §6 and §7?
 
 Findings are triaged by the rules in `CONTRIBUTING.md`, "Review findings".

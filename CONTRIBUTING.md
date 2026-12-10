@@ -55,9 +55,7 @@ Every change goes through these steps. Skip none; most take minutes.
 2. **Fill the funnel section** (`docs/FUNNEL.md` §1) before product code: the invariants, the
    wrong states, and which layer stops each one. It goes in the issue, or in the pull request when
    the issue has none.
-3. **Build down the funnel.** Make the wrong state impossible in code first: a type, an enum
-   state, one entry point. Add a check only for what code cannot carry. Add prose only for what a
-   check cannot carry. Ask the owner only what a translator would notice.
+3. **Build down [the funnel](docs/FUNNEL.md)**, §2–3.
 4. **Answer the interruptions.** For every flow with more than one step, or that waits on a
    server, a worker or the person, write what happens when:
    1. the person cancels partway;
@@ -86,7 +84,9 @@ Every change goes through these steps. Skip none; most take minutes.
 7. **Open the pull request.** Its description says which issue it closes (`Closes #n`), the
    funnel section, each decision you made and why, what you ran and what it printed, and each
    review finding you did not fix with its reason. A new owner ruling becomes a file in
-   `docs/rulings/`, and the documents it changes are updated in the same pull request. Fill its
+   `docs/rulings/` (`YYYY-MM-DD-<id>.md`): the question, the answer in the owner's words, the
+   rule, and its effect for translators. Update the documents it changes in the same pull request.
+   Fill its
    `## For the release` section (`.github/pull_request_template.md`): the help change, a release
    note in a translator's words, and the new interface text, each filled or "none".
 8. **Land.** The pull request needs one approving review and the required checks, and lands
@@ -170,16 +170,18 @@ Ask the owner, in the issue, only when:
 - a translator would notice the answer (a screen, a word, a behavior, a data choice);
 - a step would break a rule in `AGENTS.md`;
 - you would have to change files that another open pull request changes;
-- a required check fails twice in a row and you cannot tell why.
+- a required check fails twice in a row and you cannot tell why;
+- only the owner can give what is needed (accounts, credentials, money, people, product direction).
 
 Give the options, what each means for the person using the app, and your recommendation, in
-short plain sentences. Decide technical questions yourself and say so in the pull request.
+short plain sentences. Use one question per decision. Decide technical questions yourself and
+say so in the pull request.
 
 ## Style
 
 - Write in plain, short sentences, close to ASD-STE100 Simplified Technical English: active
   voice, one instruction per sentence. Keep numbers, paths, commands and quoted labels exact.
-- A code comment explains a reason the code cannot show. It never narrates the code.
+- For code comments, follow [AGENTS.md, Code](AGENTS.md#code).
 - Write "unfoldingWord" in camel case.
 
 ## Licence
