@@ -221,7 +221,7 @@
   "newObs.mdTwoFiles": "{file} é a história {story}, que {first} já forneceu.",
   "newObs.startBlankDesc": "Dê um nome ao projeto e depois traduza as cinquenta histórias a partir de quadros em branco.",
   "newObs.startMarkdown": "A partir de arquivos Markdown",
-  "newObs.startMarkdownDesc": "Importe arquivos de histórias (NN.md) de uma pasta, como arquivos individuais ou de um arquivo .zip.",
+  "newObs.startMarkdownDesc": "Importe arquivos de histórias (NN.md) de uma pasta, de arquivos individuais ou de um arquivo .zip.",
   "open.changeFiles": "{done} de {total} arquivos",
   "openDoor43.alreadyHere": "Este projeto já está neste computador.",
   "openDoor43.cancelled": "A abertura foi cancelada. Nenhum projeto foi adicionado a este computador.",
