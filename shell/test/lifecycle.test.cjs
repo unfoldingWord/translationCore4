@@ -450,14 +450,14 @@ test('random_lifecycles_end_with_no_tc4_running', () => {
 
 // The machine is where the install order is decided. Every text that tells the order is held to
 // it, so a text cannot say "closes, then starts the installer" while the shell starts the
-// installer first (#1136). Each passage runs from its anchor to its end mark; the marks of the
-// steps must appear in the machine's order. The nine translated catalogs are not read here.
+// installer first (#1136). Each passage runs from its anchor to its end mark; the first mark of
+// each step must appear in the machine's order. The nine translated catalogs are not read here.
 const STEP_OF_ACTION = { askPage: 'save', launchInstaller: 'start', sendQuit: 'close', exitApp: 'close' };
 // Third-person forms only: "open translationCore again when it finishes" is the person's step
-// after the install, not the shell's.
+// after the install, not the shell's. Not "runs": "runs the close flow" comes before the save.
 const STEP_MARK = {
   save: /\b(saves|saved)\b/i,
-  start: /\b(starts|opens|runs)\b/i,
+  start: /\b(starts|opens)\b/i,
   close: /\b(closes|quits)\b/i,
 };
 const REPO = require('node:path').join(__dirname, '..', '..');
@@ -471,17 +471,14 @@ const INSTALL_ORDER_TEXTS = [
   { where: 'docs/APP-DESIGN.md installUpdate', text: () => read('docs/APP-DESIGN.md'), from: 'against tc4\'s own `app/updateStatus` and the file itself, then', to: 'or on Linux' },
 ];
 
-// The steps `passage` states, in the order it states them, reading from its first save.
+// The steps `passage` states, in the order of each step's first mark. Each step is found on its
+// own, so a later verb cannot stand in for a step the passage states out of order.
 function statedOrder(passage, steps) {
-  const order = [];
-  let rest = passage;
-  for (const step of steps) {
-    const m = STEP_MARK[step].exec(rest);
-    if (!m) break;
-    order.push(step);
-    rest = rest.slice(m.index + m[0].length);
-  }
-  return order;
+  return steps
+    .map((step) => [step, passage.search(STEP_MARK[step])])
+    .filter(([, at]) => at >= 0)
+    .sort((a, b) => a[1] - b[1])
+    .map(([step]) => step);
 }
 
 function machineInstallOrder() {
@@ -515,11 +512,14 @@ test('the_install_order_every_text_states_is_the_order_the_machine_runs', () => 
 });
 
 test('the_install_order_check_refuses_the_order_1136_first_stated', () => {
-  const steps = ['save', 'start', 'close'];
+  const steps = machineInstallOrder();
   for (const wrong of [
     'Close and install saves your work, closes translationCore and starts the installer; open translationCore again when it finishes.',
     'the work is saved, the app closes and the installer starts.',
     'closes through the close flow and starts it',
+    // A later verb must not stand in for the step it skipped over (#1168 review).
+    'saves your work, closes translationCore, starts the installer, and closes the splash',
+    'saves your work. The check runs, the app closes and the installer starts.',
   ]) {
     assert.notDeepEqual(statedOrder(wrong.replace('Close and install', ''), steps), steps, wrong);
   }
