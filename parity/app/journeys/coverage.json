@@ -529,6 +529,10 @@
           "C7a (#78). Every History row but the one shown has Restore this version; a double press writes one restore, the restored text is the one kept, and the replaced version stays in History",
           "j18_restore_from_history_asks_before_writing_and_returns_focus_on_cancel_escape_and_outside_click",
           "j18_restore_from_history_asks_before_writing_in_a_story_frame_conflict",
+          "j18_edit_a_verse_version_before_keeping_it_with_keyboard_cancel_leave_and_sync_refusal",
+          "j18_edit_a_story_frame_version_before_keeping_it",
+          "j18_keep_all_while_editing_clears_edit_and_shows_no_orphan_editor",
+          "j18_edit_survives_candidate_replacement_and_keeps_after_look_again",
           "C7a. With two verses in conflict, Keep all of Teammate 1’s keeps their version in both with one request however often it is pressed, and says how many were left"
         ]
       }

@@ -242,6 +242,12 @@ Under the same rule, in the conflict review (B11 and C7a, 2026-10-23):
 - History has *Restore this version* on every version but the one shown: the old version is
   kept over every version of the record, as a choice on the conflict, so the conflict is
   settled on it and every other version stays in History. tC4 has no History (#78).
+- Each version card of a verse conflict and of a story frame conflict has a pencil button
+  (*Edit this version*) that opens the verse editor's text field in that card with *Cancel* and
+  *Keep this version*. Keeping changed text saves one new version by this translator while
+  keeping every earlier version unchanged in History (unchanged text keeps the candidate with no
+  extra version); leaving with an unkept edit asks first. tC4 4.0 has no edit in the conflict
+  review (#1014).
 - A version of a passage conflict names its verse when it is not the conflict's ("Titus 1:5"
   on the card). *Keep this version* is also offered on a book header, a chapter opening and
   a story's text, frame and reference line, which tC4 does not review; the line over the

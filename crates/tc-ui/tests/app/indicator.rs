@@ -85,3 +85,16 @@ fn unsaved_links_hold_the_close_guard() {
     let unsaved = indicator(Worst::Saved, &[AlignSave::Unsaved], false, &[]);
     assert_eq!(unsaved.label_key().as_str(), "app.unsaved");
 }
+
+/// An edited version in Review conflicts that is not kept holds the close guard even when every
+/// field and aligner is saved, since no field holds its text (#1014); it never excuses one that
+/// is not saved.
+#[test]
+fn an_unkept_review_edit_holds_the_close_guard() {
+    use tc_ui::app::save::indicator::may_close;
+    assert!(may_close(Worst::Saved, &[AlignSave::Saved], false));
+    assert!(!may_close(Worst::Saved, &[AlignSave::Saved], true));
+    assert!(!may_close(Worst::Dirty, &[], false));
+    assert!(!may_close(Worst::Saved, &[AlignSave::Unsaved], false));
+    assert!(!may_close(Worst::Dirty, &[], true));
+}

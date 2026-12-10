@@ -268,6 +268,7 @@ browserTest('C7a. A teammate joined Titus 1:4-5 on Door43 while this computer ch
     const sides = page.getByTestId('conflict-keep-passage');
     assert.deepEqual((await sides.evaluateAll((els) => els.map((e) => e.textContent))).sort(), ['Keep Teammate 1’s passage', 'Keep my passage']);
     assert.equal(await page.getByTestId('conflict-keep').count(), 0);
+    assert.equal(await page.getByTestId('conflict-edit').count(), 0, 'passage conflicts have no pencil');
     const at = await scope(env);
     const sent = resolutions(page);
     await page.locator('[data-testid="conflict-keep-passage"][data-who="Teammate(1)"]').dblclick();
@@ -518,4 +519,338 @@ browserTest('j18_restore_from_history_asks_before_writing_in_a_story_frame_confl
     await page.getByTestId('conflict-none').waitFor({ timeout: 30_000 });
     assert.equal(sent.length, 1);
   });
+});
+
+// Whether closing the window now would ask first: boot.js's `beforeunload` cancels the close while
+// the page says something is unsaved (APP-DESIGN 6.5), and an unkept edited version counts (#1014).
+const closeAsks = (page) => page.evaluate(() => {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+});
+
+browserTest('j18_edit_a_verse_version_before_keeping_it_with_keyboard_cancel_leave_and_sync_refusal', async () => {
+  await withApp(async ({ page, env }) => {
+    const MINE_ONE = 'Pablo, mi versión del versículo uno.';
+    const MIXED = 'Pablo, mezcla del compañero 1 y mía.';
+    await page.getByTestId(`share-${FOLDER}`).waitFor();
+    await openTitus(page);
+    await saveVerse(page, 1, MINE_ONE);
+    await backHome(page);
+
+    await teammatesSynced(page, env);
+    await toast(page).getByTestId('sync-dismiss').click();
+
+    // Second and third syncs create conflicts on Titus 1:2 and 1:3 so Previous/Next,
+    // unchanged-edit, and real-server LookAgain while typing can all be exercised.
+    const later = ['Con la esperanza, versión del compañero 1.', 'Con la esperanza, versión del compañero 2.'];
+    await env.call('test/script', {
+      request: newRequestId(),
+      next: { type: 'sync', value: { project: env.projectId(BIBLE), outcome: { type: 'synced', value: { teammates: { book: 'TIT', chapter: 1, verse: 2, texts: later }, restored: 0 } } } },
+    });
+    await page.getByTestId(`share-${FOLDER}`).click();
+    await toast(page).getByTestId('sync-dismiss').waitFor();
+    await toast(page).getByTestId('sync-dismiss').click();
+
+    const third = ['Según la promesa, compañero 1.', 'Según la promesa, compañero 2.'];
+    await env.call('test/script', {
+      request: newRequestId(),
+      next: { type: 'sync', value: { project: env.projectId(BIBLE), outcome: { type: 'synced', value: { teammates: { book: 'TIT', chapter: 1, verse: 3, texts: third }, restored: 0 } } } },
+    });
+    await page.getByTestId(`share-${FOLDER}`).click();
+    await toast(page).getByTestId('sync-review').click();
+    await review(page).waitFor();
+    await versions(page).nth(2).waitFor();
+
+    // Every version card (both Mine and Teammates) has the pencil with an accessible name.
+    const pencils = page.getByTestId('conflict-edit');
+    assert.equal(await pencils.count(), 3);
+    assert.ok(await page.locator('[data-owner="mine"]').count() >= 1);
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal(await pencils.nth(i).getAttribute('aria-label'), en['review.editVersion']);
+    }
+
+    // Reach and activate a pencil with the keyboard (Tab + Enter); focus lands in the field.
+    const sent = resolutions(page);
+    const firstPencil = pencils.first();
+    for (let i = 0; i < 20; i += 1) {
+      if (await firstPencil.evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    assert.equal(await firstPencil.evaluate((el) => el === document.activeElement), true, 'pencil reachable by Tab');
+    await page.keyboard.press('Enter');
+    const field = page.getByTestId('conflict-edit-field');
+    await field.waitFor();
+    assert.equal(await field.getAttribute('aria-label'), 'Edit Titus 1:1');
+    await until('focus moves into edit field', () => field.evaluate((el) => el === document.activeElement));
+
+    // Cancel writes nothing and restores the card.
+    assert.equal(await closeAsks(page), false, 'an opened edit with nothing typed does not hold the close');
+    await field.fill('Cambio temporal');
+    await until('closing the window asks while the edit is unkept', () => closeAsks(page));
+    await page.getByTestId('conflict-edit-cancel').click();
+    await field.waitFor({ state: 'detached' });
+    assert.equal(sent.length, 0);
+    await until('Cancel lets the window close', async () => !(await closeAsks(page)));
+
+    // Leaving with unkept edits asks first: Stay keeps the text; Leave discards and writes nothing.
+    await pencils.nth(1).click();
+    await field.waitFor();
+    await field.fill('Borrador sin guardar');
+    await page.getByTestId('conflict-back').click();
+    const ask = page.getByRole('alertdialog');
+    await ask.waitFor();
+    assert.match(await ask.textContent(), new RegExp(en['review.editLeave.title']));
+    await ask.getByRole('button', { name: en['review.editLeave.stay'], exact: true }).click();
+    await ask.waitFor({ state: 'detached' });
+    assert.equal(await field.inputValue(), 'Borrador sin guardar');
+    assert.equal(sent.length, 0);
+    assert.equal(await closeAsks(page), true, 'after Stay, closing the window still asks');
+
+    await page.getByTestId('conflict-next').click();
+    await ask.waitFor();
+    await ask.getByRole('button', { name: en['review.editLeave.leave'], exact: true }).click();
+    await ask.waitFor({ state: 'detached' });
+    await until('moves to Titus 1:2', async () => (await page.getByTestId('conflict-ref').textContent()) === 'Titus 1:2');
+    assert.equal(sent.length, 0);
+
+    // Unchanged edit on Titus 1:2 resolves identically to Keep this version (no extra version).
+    await page.getByTestId('conflict-edit').nth(1).click();
+    await field.waitFor();
+    await page.getByTestId('conflict-edit-keep').click();
+    await until('advances to Titus 1:3', async () => (await page.getByTestId('conflict-ref').textContent()) === 'Titus 1:3');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].choice.type, 'candidate');
+
+    // Stale conflict mid-edit on Titus 1:3: Keep is refused with LookAgain and typed text stays in field.
+    const at = await scope(env);
+    const listBefore3 = (await env.call('conflicts/list', { at, tab: 'text' })).entries.value;
+    const entry3 = listBefore3.find((e) => e.place.value.verse === 3);
+    assert.ok(entry3, 'Titus 1:3 is listed');
+    await page.getByTestId('conflict-edit').first().click();
+    await field.waitFor();
+    await field.fill('Borrador mientras llega otro cambio');
+    await env.call('conflicts/resolve', {
+      at,
+      request: newRequestId(),
+      conflict: entry3.conflict,
+      review: entry3.review,
+      choice: { type: 'candidate', value: { change: entry3.versions[0].change } },
+    });
+    await until('conflict count drops while orphan edit stays visible', async () => (await page.getByTestId('conflict-position').getAttribute('data-m')) === '1');
+    assert.equal(await field.inputValue(), 'Borrador mientras llega otro cambio');
+
+    await page.getByTestId('conflict-edit-keep').click();
+    await page.getByTestId('conflict-error').waitFor();
+    assert.equal(await field.inputValue(), 'Borrador mientras llega otro cambio', 'typed text stays in field after LookAgain refusal');
+    await page.getByTestId('conflict-edit-cancel').click();
+    await until('returns to Titus 1:1', async () => (await page.getByTestId('conflict-ref').textContent()) === 'Titus 1:1');
+
+    // Edit Teammate 1's version on Titus 1:1 and keep it -> closes conflict, preserves History.
+    const list1 = (await env.call('conflicts/list', { at, tab: 'text' })).entries.value;
+    const record = list1[0].record;
+    const beforeHistory = (await env.call('conflicts/history', { at, record })).versions;
+    await page.getByTestId('conflict-edit').nth(1).click();
+    await field.waitFor();
+    await field.fill(MIXED);
+    await page.getByTestId('conflict-edit-keep').click();
+    await page.getByTestId('conflict-none').waitFor({ timeout: 30_000 });
+    assert.equal(sent.at(-1).choice.type, 'edited');
+    await until('a kept edit lets the window close', async () => !(await closeAsks(page)));
+
+    const afterHistory = (await env.call('conflicts/history', { at, record })).versions;
+    assert.equal(afterHistory.length, beforeHistory.length + 1);
+    assert.equal(afterHistory[0].cause, 'kept');
+    assert.equal(afterHistory[0].version.by.value.who.type, 'mine');
+    assert.deepEqual(afterHistory[0].version.value, { type: 'text', value: MIXED });
+    assert.ok(afterHistory.some((v) => v.version.value.value === MINE_ONE));
+    assert.ok(afterHistory.some((v) => v.version.value.value === ONE));
+    assert.ok(afterHistory.some((v) => v.version.value.value === TWO));
+
+    await page.getByTestId('conflict-back').click();
+    await review(page).waitFor({ state: 'detached' });
+    await page.getByText(MIXED).first().waitFor();
+    assert.equal(await page.locator('[data-testid^="conflict-marker-"]').count(), 0);
+  }, opts);
+});
+
+browserTest('j18_edit_a_story_frame_version_before_keeping_it', async () => {
+  await withApp(async ({ page, env }) => {
+    const OBS = 'sample_burrito_obs';
+    const MIXED = 'STORY MIXED Frame 1';
+    await page.getByTestId(`project-${OBS}`).getByTestId('story-tile-1').click();
+    await page.getByTestId('story-understand').waitFor();
+    await page.getByRole('tab', { name: 'Translate', exact: true }).click();
+    await page.getByTestId('story-draft').waitFor();
+
+    const story = path.join(env.projectsDir, OBS, 'ingredients', 'content', '01.md');
+    const md = fs.readFileSync(story, 'utf8');
+    const edited = md.replace(/(\n\n)([^!\n#][^\n]{5})/, '$1STORY OUTSIDE $2');
+    assert.notEqual(edited, md);
+    fs.writeFileSync(story, edited);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    const changed = page.getByTestId('changed-books');
+    await changed.waitFor();
+    await changed.getByRole('button', { name: 'Not now' }).click();
+    await changed.waitFor({ state: 'detached' });
+
+    const row = page.getByTestId('story-frame-1');
+    const text = row.getByTestId('story-unit-text');
+    if (await text.count()) await text.click();
+    else await row.getByRole('button').click();
+    const editor = page.getByTestId('story-unit-editor');
+    await editor.waitFor();
+    await row.getByRole('textbox').fill('STORY APP Frame 1');
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await editor.waitFor({ state: 'detached' });
+    await until('saved', async () => (await page.getByTestId('save-indicator').getAttribute('data-state')) === 'saved');
+
+    await page.getByTestId('conflicts-review').click();
+    await review(page).waitFor();
+    await page.getByRole('tab', { name: /Notices/ }).click();
+    await page.getByTestId('kept-import').click();
+    await until('the import report shows', async () => /imported/.test(await changed.innerText().catch(() => '')));
+    await changed.getByRole('button', { name: 'Close' }).click();
+    await changed.waitFor({ state: 'detached' });
+
+    await page.getByRole('tab', { name: 'Text' }).click();
+    await versions(page).nth(1).waitFor();
+
+    const pencils = page.getByTestId('conflict-edit');
+    assert.equal(await pencils.count(), 2);
+    assert.equal(await pencils.first().getAttribute('aria-label'), en['review.editVersion']);
+
+    const at = await scope(env);
+    const { record } = (await env.call('conflicts/list', { at, tab: 'text' })).entries.value[0];
+    const beforeHistory = (await env.call('conflicts/history', { at, record })).versions;
+
+    await pencils.first().click();
+    const field = page.getByTestId('conflict-edit-field');
+    await field.waitFor();
+    await field.fill(MIXED);
+    await page.getByTestId('conflict-edit-keep').click();
+    await page.getByTestId('conflict-none').waitFor({ timeout: 30_000 });
+
+    const afterHistory = (await env.call('conflicts/history', { at, record })).versions;
+    assert.equal(afterHistory.length, beforeHistory.length + 1);
+    assert.equal(afterHistory[0].cause, 'kept');
+    assert.equal(afterHistory[0].version.by.value.who.type, 'mine');
+    assert.deepEqual(afterHistory[0].version.value, { type: 'text', value: MIXED });
+
+    await page.getByTestId('conflict-back').click();
+    await review(page).waitFor({ state: 'detached' });
+    await page.getByText(MIXED).first().waitFor();
+  });
+});
+
+browserTest('j18_keep_all_while_editing_clears_edit_and_shows_no_orphan_editor', async () => {
+  await withApp(async ({ page, env }) => {
+    await page.getByTestId(`share-${FOLDER}`).waitFor();
+    await teammatesSynced(page, env);
+    await toast(page).getByTestId('sync-dismiss').click();
+
+    const later = ['Con la esperanza, versión del compañero 1.', 'Con la esperanza, versión del compañero 2.'];
+    await env.call('test/script', {
+      request: newRequestId(),
+      next: { type: 'sync', value: { project: env.projectId(BIBLE), outcome: { type: 'synced', value: { teammates: { book: 'TIT', chapter: 1, verse: 2, texts: later }, restored: 0 } } } },
+    });
+    await page.getByTestId(`share-${FOLDER}`).click();
+    await toast(page).getByTestId('sync-review').click();
+    await review(page).waitFor();
+    await versions(page).nth(1).waitFor();
+
+    // Open an edit card and type, then press Keep all: confirming Leave must discard the edit
+    // card instead of leaving orphan_editing visible once Keep all resolves the conflicts.
+    await page.getByTestId('conflict-edit').first().click();
+    const field = page.getByTestId('conflict-edit-field');
+    await field.waitFor();
+    await field.fill('Cambio por descartar al conservar todo');
+
+    const bulk = page.locator('[data-testid="conflict-keep-all"][data-who="Teammate(1)"]');
+    const sent = requests(page, 'resolveBulk');
+    await bulk.click();
+    const ask = page.getByRole('alertdialog');
+    await ask.waitFor();
+    assert.equal(sent.length, 0);
+    await ask.getByRole('button', { name: en['review.editLeave.stay'], exact: true }).click();
+    await ask.waitFor({ state: 'detached' });
+    assert.equal(sent.length, 0);
+    assert.equal(await field.inputValue(), 'Cambio por descartar al conservar todo');
+
+    await bulk.click();
+    await ask.waitFor();
+    await ask.getByRole('button', { name: en['review.editLeave.leave'], exact: true }).click();
+    await ask.waitFor({ state: 'detached' });
+    await page.getByTestId('conflict-kept-all').waitFor({ timeout: 30_000 });
+    await page.getByTestId('conflict-none').waitFor();
+    assert.equal(await field.count(), 0);
+    assert.equal(sent.length, 1);
+  }, opts);
+});
+
+browserTest('j18_edit_survives_candidate_replacement_and_keeps_after_look_again', async () => {
+  await withApp(async ({ page, env }) => {
+    const MINE_ONE = 'Pablo, mi versión inicial.';
+    const REPLACED = 'Pablo, reemplazo en vuelo.';
+    const FINAL = 'Pablo, mezcla tras relevo.';
+
+    await page.getByTestId(`share-${FOLDER}`).waitFor();
+    await openTitus(page);
+    await saveVerse(page, 1, MINE_ONE);
+    await backHome(page);
+
+    await teammatesSynced(page, env);
+    await toast(page).getByTestId('sync-review').click();
+    await review(page).waitFor();
+    await versions(page).nth(2).waitFor();
+    assert.equal(await versions(page).first().getAttribute('data-owner'), 'mine');
+
+    const at = await scope(env);
+    const chapters = await env.call('editor/chapters', { at, book: 'TIT' });
+    const v1Token = chapters.chapters[0].verses.find((v) => v.key === '1').words.token;
+    const beforeList = (await env.call('conflicts/list', { at, tab: 'text' })).entries.value;
+    const record = beforeList[0].record;
+    const oldConflict = beforeList[0].conflict;
+
+    await page.getByTestId('conflict-edit').first().click();
+    const field = page.getByTestId('conflict-edit-field');
+    await field.waitFor();
+    await field.fill(FINAL);
+
+    // Replace the provisional Mine head on the same verse while ONE and TWO stay in conflict.
+    await env.call('editor/saveVerse', {
+      at,
+      request: newRequestId(),
+      shown: v1Token,
+      words: REPLACED,
+    });
+    await page.locator('[data-testid="conflict-text"]', { hasText: REPLACED }).waitFor({ timeout: 30_000 });
+    assert.equal(await field.inputValue(), FINAL);
+    assert.equal(await page.locator('[data-testid="conflict-text"]', { hasText: TWO }).count(), 1);
+    assert.equal(await page.locator('[data-testid="conflict-text"]', { hasText: ONE }).count(), 1);
+
+    // First Keep sends the tokens from when the editor opened -> LookAgain, draft stays put.
+    const sent = resolutions(page);
+    await page.getByTestId('conflict-edit-keep').click();
+    await page.getByTestId('conflict-error').waitFor();
+    assert.equal(await field.inputValue(), FINAL);
+
+    // Second Keep sends the refreshed conflict id/tokens and settles on FINAL.
+    await page.getByTestId('conflict-edit-keep').click();
+    await page.getByTestId('conflict-none').waitFor({ timeout: 30_000 });
+    assert.equal(sent.length, 2);
+    assert.notEqual(sent[1].conflict, oldConflict);
+    assert.equal(sent[1].choice.type, 'edited');
+
+    const afterHistory = (await env.call('conflicts/history', { at, record })).versions;
+    assert.equal(afterHistory[0].cause, 'kept');
+    assert.deepEqual(afterHistory[0].version.value, { type: 'text', value: FINAL });
+    assert.ok(afterHistory.some((v) => v.version.value.value === REPLACED));
+    assert.ok(afterHistory.some((v) => v.version.value.value === ONE));
+    assert.ok(afterHistory.some((v) => v.version.value.value === TWO));
+
+    await page.getByTestId('conflict-back').click();
+    await review(page).waitFor({ state: 'detached' });
+    await page.getByText(FINAL).first().waitFor();
+  }, opts);
 });

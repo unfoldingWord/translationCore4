@@ -14,6 +14,7 @@ use tc_api::conflicts::{
 };
 use tc_api::ids::{ChangeRef, ConflictRef, RecordRef, RequestId, WallMs};
 use tc_api::shown::{PersonLabel, Who};
+use tc_api::token::ReviewToken;
 use tc_api::write::SaveRefusal;
 use tc_api::{ApiError, NotSaved};
 use tc_core::BookId;
@@ -22,6 +23,111 @@ use crate::app::client::CallError;
 use crate::app::net::NetEnd;
 use crate::app::sync::person_label;
 use crate::i18n::{book_name, keys, t};
+
+/// What the translator picked on the conflict: nothing, a version card clicked to keep as
+/// is, or one version card opened in the inline editor (#1014). Making them mutually
+/// exclusive in one enum prevents selecting one card while editing another.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReviewPick {
+    None,
+    Selected(ChangeRef),
+    Editing(Box<VersionEdit>),
+}
+
+/// Review tokens captured when editing began, and whether a `LookAgain` refusal already told
+/// the translator to inspect the refreshed conflict.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SeenTokens {
+    AtOpen(Vec<ReviewToken>),
+    NeedsRefresh(Vec<ReviewToken>),
+}
+
+impl SeenTokens {
+    pub fn tokens(&self) -> &[ReviewToken] {
+        match self {
+            Self::AtOpen(tokens) | Self::NeedsRefresh(tokens) => tokens,
+        }
+    }
+}
+
+/// Inline edit state for a single conflict version card (#1014).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VersionEdit {
+    pub conflict: ConflictRef,
+    pub record: RecordRef,
+    pub version: Version,
+    pub reference: String,
+    pub tokens: SeenTokens,
+    pub initial: String,
+    pub text: String,
+}
+
+impl VersionEdit {
+    /// True once the translator changed the text from the version they opened.
+    #[must_use]
+    pub fn is_dirty(&self) -> bool {
+        self.text != self.initial
+    }
+
+    /// Choice to send for this edit: unchanged text resolves identically to "Keep this
+    /// version" (`Candidate`), while changed text sends `Edited`.
+    #[must_use]
+    pub fn keep_choice(&self) -> KeepChoice {
+        self.keep_choice_for(None)
+    }
+
+    /// Choice for this edit against `current` (if known): once a sync replaced the opened
+    /// version after `LookAgain`, an unchanged edit also sends `Edited` (`Choice::Values`)
+    /// because its original `from` is no longer a live candidate of the conflict.
+    #[must_use]
+    pub fn keep_choice_for(&self, current: Option<&ConflictEntry>) -> KeepChoice {
+        let keep_as_candidate = !self.is_dirty()
+            && match self.tokens {
+                SeenTokens::AtOpen(_) => true,
+                SeenTokens::NeedsRefresh(_) => !self.has_no_card(current),
+            };
+        if keep_as_candidate {
+            KeepChoice::Candidate {
+                change: self.version.change.clone(),
+            }
+        } else {
+            KeepChoice::Edited {
+                from: self.version.change.clone(),
+                text: self.text.clone(),
+            }
+        }
+    }
+
+    /// True when the record being edited is no longer shown at all (the conflict left the list
+    /// or navigation moved to another record).
+    #[must_use]
+    pub fn is_orphan(&self, shown: Option<&ConflictEntry>) -> bool {
+        shown.is_none_or(|entry| entry.record != self.record)
+    }
+
+    /// True when `shown` draws no card for this edit: nothing is shown, another record is, or
+    /// a sync replaced the version being edited while the record stays in conflict. The
+    /// editor is then drawn on its own so the typed text, Cancel and Keep stay on screen.
+    #[must_use]
+    pub fn has_no_card(&self, shown: Option<&ConflictEntry>) -> bool {
+        self.is_orphan(shown)
+            || shown.is_some_and(|entry| {
+                entry
+                    .versions
+                    .iter()
+                    .all(|v| v.change != self.version.change)
+            })
+    }
+}
+
+/// What a Keep's answer does to the pick: it was kept, so nothing is picked; another version
+/// was kept first (`LookAgain`), so an open edit sends the refreshed tokens next; or neither.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AfterKeep {
+    ClearPick,
+    MarkEditStale,
+    LeavePick,
+}
 
 /// The review as it stands: tC4's `s.conflictReview` and the view's own state.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,8 +138,8 @@ pub struct ReviewState {
     /// Where the shown conflict stood in the list. After a keep the conflict leaves the list
     /// and the one now at its place shows (tC4 `keepOutcome`).
     pub position: usize,
-    /// The version clicked: the others fade.
-    pub selected: Option<ChangeRef>,
+    /// The version clicked or edited.
+    pub pick: ReviewPick,
     /// Where the last press stands.
     pub keep: KeepPhase,
     /// The record whose History shows.
@@ -133,12 +239,13 @@ impl KeepPhase {
     /// The reply to `request`, the press in flight. A reply to another request (a press made
     /// before the review was left and opened again) answers nothing here, and in any other
     /// state there is nothing it answers.
-    pub fn reply(&mut self, request: RequestId, reply: KeepReply) {
+    /// `true` when it answered the press in flight.
+    pub fn reply(&mut self, request: RequestId, reply: KeepReply) -> bool {
         let Self::InFlight(sent) = self else {
-            return;
+            return false;
         };
         if sent.request != request {
-            return;
+            return false;
         }
         let sent = sent.clone();
         *self = match reply {
@@ -163,6 +270,7 @@ impl KeepPhase {
             },
             KeepReply::Lost(error) => Self::ReplyLost { sent, error },
         };
+        true
     }
 
     /// Another conflict shows: an answer is no longer about it. A lost reply stays, so the
@@ -360,14 +468,98 @@ impl ReviewState {
             tab,
             conflict,
             position: 0,
-            selected: None,
+            pick: ReviewPick::None,
             keep: KeepPhase::Idle,
             history: None,
         }
     }
 
-    /// The index of the conflict shown among `entries`: the one asked for, else the one at
-    /// its last place, else the first. `None` when the tab lists nothing.
+    /// The selected version change when a card is selected (not editing).
+    #[must_use]
+    pub fn selected(&self) -> Option<&ChangeRef> {
+        match &self.pick {
+            ReviewPick::Selected(change) => Some(change),
+            ReviewPick::None | ReviewPick::Editing(_) => None,
+        }
+    }
+
+    /// The active inline edit, if any.
+    #[must_use]
+    pub fn editing(&self) -> Option<&VersionEdit> {
+        match &self.pick {
+            ReviewPick::Editing(edit) => Some(edit.as_ref()),
+            ReviewPick::None | ReviewPick::Selected(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn is_editing(&self, change: &ChangeRef) -> bool {
+        self.editing().is_some_and(|e| &e.version.change == change)
+    }
+
+    #[must_use]
+    pub fn is_editing_any(&self) -> bool {
+        matches!(self.pick, ReviewPick::Editing(_))
+    }
+
+    #[must_use]
+    pub fn has_unsaved_edit(&self) -> bool {
+        self.editing().is_some_and(VersionEdit::is_dirty)
+    }
+
+    pub fn select(&mut self, change: ChangeRef) {
+        self.pick = ReviewPick::Selected(change);
+    }
+
+    pub fn clear_pick(&mut self) {
+        self.pick = ReviewPick::None;
+    }
+
+    /// Discards an open inline edit without disturbing a selected card.
+    pub fn clear_editing(&mut self) {
+        if self.is_editing_any() {
+            self.pick = ReviewPick::None;
+        }
+    }
+
+    pub fn start_edit(&mut self, edit: VersionEdit) {
+        self.pick = ReviewPick::Editing(Box::new(edit));
+    }
+
+    pub fn set_edit_text(&mut self, text: String) {
+        if let ReviewPick::Editing(edit) = &mut self.pick {
+            edit.text = text;
+        }
+    }
+
+    /// The reply to the press `request`, and then `after` on the pick. A reply to a press of an
+    /// earlier review (left and opened again while the press was in flight) answers nothing,
+    /// and leaves the pick as it is: an edit opened since keeps its text and its tokens.
+    pub fn answer(&mut self, request: RequestId, reply: KeepReply, after: AfterKeep) {
+        if !self.keep.reply(request, reply) {
+            return;
+        }
+        match after {
+            AfterKeep::ClearPick => self.clear_pick(),
+            AfterKeep::MarkEditStale => self.mark_edit_stale(),
+            AfterKeep::LeavePick => {}
+        }
+    }
+
+    /// Marks the active edit as stale after a `LookAgain` refusal while keeping the typed
+    /// text and initial tokens intact.
+    pub fn mark_edit_stale(&mut self) {
+        if let ReviewPick::Editing(edit) = &mut self.pick {
+            let tokens = std::mem::take(match &mut edit.tokens {
+                SeenTokens::AtOpen(t) | SeenTokens::NeedsRefresh(t) => t,
+            });
+            edit.tokens = SeenTokens::NeedsRefresh(tokens);
+        }
+    }
+
+    /// The index of the conflict shown among `entries`: the one asked for, else an open edit's
+    /// record (if a sync changed its `ConflictId`), else the one at its last place, else the
+    /// first. `None` when the tab lists nothing.
     pub fn shown(&self, entries: &[ConflictEntry]) -> Option<usize> {
         if entries.is_empty() {
             return None;
@@ -375,14 +567,18 @@ impl ReviewState {
         let at = self
             .conflict
             .as_ref()
-            .and_then(|c| entries.iter().position(|e| &e.conflict == c));
+            .and_then(|c| entries.iter().position(|e| &e.conflict == c))
+            .or_else(|| {
+                self.editing()
+                    .and_then(|edit| entries.iter().position(|e| e.record == edit.record))
+            });
         Some(at.unwrap_or_else(|| self.position.min(entries.len() - 1)))
     }
 
     /// Previous or Next, or a marker: the conflict shows with nothing selected.
     pub fn show(&mut self, conflict: ConflictRef, position: usize) {
         if self.conflict.as_ref() != Some(&conflict) {
-            self.selected = None;
+            self.pick = ReviewPick::None;
             self.history = None;
         }
         self.conflict = Some(conflict);
@@ -448,6 +644,17 @@ pub fn kept_name(version: &Version) -> String {
             keys::conflicts::THEIR_VERSION,
             &[("owner", &made_by(&version.by))],
         ),
+    }
+}
+
+/// The footer's name while editing a version card: "Your edited version" once changed,
+/// otherwise the version's own name (`kept_name`).
+#[must_use]
+pub fn edited_kept_name(version: &Version, dirty: bool) -> String {
+    if dirty {
+        t(keys::review::EDITED_VERSION, &[])
+    } else {
+        kept_name(version)
     }
 }
 

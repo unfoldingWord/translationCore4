@@ -390,16 +390,19 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - Steps: on Home, click "N conflicts · Review" (or the marker on a verse in Translate, or Review
   on a story screen) · see
   "Conflict n of m" with each version, newest first, its owner and its date · click one version ·
-  "Keep this version" (or open History · click "Restore this version" · confirm in the dialog) ·
-  Previous and Next · "Back to …" at any time.
+  "Keep this version" (or click the pencil "Edit this version" on a version card to edit its text
+  before keeping it, or Cancel · or open History · click "Restore this version" · confirm in the
+  dialog) · Previous and Next · "Back to …" at any time.
 - End state: the kept text is the verse; the other versions stay in History; Home, Translate and
   the story screen count only the conflicts still open; the next sync sends the choice to the
   team.
-- Must not: start a sync; write anything when the translator only leaves the review or cancels a
-  restore.
+- Must not: start a sync; write anything when the translator only leaves the review, cancels an
+  edit or cancels a restore.
 - Differs from tC4: only verse and frame text conflict (H5). Check, alignment, comment and
   setting differences never ask; see J28. A passage conflict (verses joined, renumbered or moved
-  on one side) is shown too. Each place in Review names its book in the interface language
+  on one side) is shown too. Each version card of a verse conflict or story frame conflict has a
+  pencil ("Edit this version") to edit that version before keeping it, asking before leaving an
+  unkept edit (#1014, DIFFERENCES). Each place in Review names its book in the interface language
   (#1043, DIFFERENCES).
 
 ### J19 Record findings (Phase 2)
