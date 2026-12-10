@@ -49,21 +49,16 @@ write product code; a reviewer reads it first.
 
 ## 2. How a bug goes through the funnel
 
-1. **Trace it from a screen.** If a screen can send the sequence, write a test through the public
-   API that fails today, named after the invariant it breaks
-   (`a_save_never_erases_a_newer_draft_of_its_field`, not `test_bug_123`). The test drives the
-   API, but reach is decided at the screens. If no screen can send it (a modal covers the button,
-   the button is disabled, leaving the step cancels it), it is a dormant fault: do steps 2 and 3
-   for it once, then stop. Write no test for it, add no guard for each pair of calls, and ask the
-   owner nothing. Work on a journey a translator can walk comes first.
+1. **Establish reach.** Apply [AGENTS.md, The rules that protect translators' work](../AGENTS.md#the-rules-that-protect-translators-work).
+   For an in-scope scenario, write a test through the public API that fails today, named after
+   the invariant it breaks (`a_save_never_erases_a_newer_draft_of_its_field`, not `test_bug_123`).
+   The [owner's reach ruling](rulings/2026-12-10-reach.md) resolves the former screen-only
+   interpretation and dormant-fault exception.
 2. **Ask what structure allowed it.** Was a state representable that should not be? Did a second
    path skip the rule? Did a flag stand in for a state? Was an error matched with a wildcard?
 3. **Fix the structure first**, so the bug cannot be written again: reuse the working code that
    does the same job, change the type (a state machine, a reducer, a type that cannot hold the
    state), remove the second path, or turn flags into an enum (`CONTRIBUTING.md` "Fix a bug").
-   For a dormant fault, build the structure only when it is small and local. When it is large,
-   file one issue in a later milestone, and say in one line, where the code relies on it, what
-   protects the state today.
 4. **Prove the test can fail.** Put the bug back (a mutation, or a revert of the fix), show the
    test fails with a message that names the invariant, and paste the failure into the pull
    request.
@@ -169,8 +164,7 @@ A reviewer reads the funnel section first and asks, in order:
    structural fix where one was possible is a major finding.
 2. **Checks.** Is there a test named after each invariant, shown to fail without the fix, run in
    CI, deterministic and inside the time limits?
-3. **Reach.** Can a screen send every scenario? A dormant fault gets §2 steps 2 and 3 once, and
-   nothing more.
+3. **Reach.** Does every scenario satisfy the reach rule linked in §2 step 1?
 4. **Siblings.** Was the same pattern searched for elsewhere?
 5. **No loss.** For a change that touches a translator's saved work: the three verification
    lenses (`docs/GLOSSARY.md`) and a model test with crashes and restarts.
