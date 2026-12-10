@@ -279,7 +279,13 @@ browserTest('J32: create an OBS project from Markdown files refuses a damaged fi
     });
     const card = page.getByTestId(`project-${folder}`);
     await card.waitFor();
-    assert.match(await card.textContent(), /2%/);
+    // The line shows "—" until Home has read the project's progress; only story 1 holds text.
+    const drafted = new RegExp(en['home.drafted'].replace('{n}', '\\d+'));
+    const line = await until('the card shows its progress', async () => {
+      const text = await card.textContent();
+      return drafted.test(text) ? text : null;
+    });
+    assert.match(line, new RegExp(en['home.inProgress'].replace('{n}', '1')));
 
     const metadata = json(env, folder, 'metadata.json');
     assert.equal(metadata.type.flavorType.flavor.name, 'textStories');
