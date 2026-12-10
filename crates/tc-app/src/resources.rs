@@ -46,8 +46,9 @@ pub fn resources_server(door43: &ServerUrl) -> ServerUrl {
     }
 }
 
-/// The app's direction for a gateway's script. The one place that turns the registry's
-/// direction into the app's (`crates/tc-arch/allow/owners.txt`).
+/// The app's direction for a gateway's script: the one place that turns the registry's direction
+/// into the app's (`crates/tc-arch/allow/owners.txt`).
+/// One owner: text direction of a gateway, language or resource (rtl, ltr, right to left, left to right, script direction, writing direction)
 pub(crate) fn gateway_dir(direction: gateways::Direction) -> Direction {
     match direction {
         gateways::Direction::Ltr => Direction::Ltr,

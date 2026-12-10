@@ -19,8 +19,8 @@ use common::{
     Resolved, Resolver, assert_every_variant, placeholders, rebuild, rebuild_dir, vendored,
 };
 use tc_api::NetKind;
-use tc_api::app_update::ReleaseVersion;
 use tc_api::account::AccountNotice;
+use tc_api::app_update::ReleaseVersion;
 use tc_api::feedback::FeedbackCategory;
 use tc_api::home::UnusableReason;
 use tc_api::ids::LOCALE_IDS;

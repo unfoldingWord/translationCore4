@@ -150,39 +150,73 @@ fn low_level_types_stay_in_their_owning_crate() {
 
 #[test]
 fn each_job_has_one_owner() {
-    let dirs = crate_dirs();
+    // Every product source, read once for all the jobs.
+    let sources: Vec<(String, String)> = crate_dirs()
+        .iter()
+        .filter(|(name, _)| name != "tc-arch")
+        .flat_map(|(_, dir)| common::product_sources(dir))
+        .map(|file| (common::rel(&file), std::fs::read_to_string(&file).unwrap()))
+        .collect();
     let mut problems = Vec::new();
     for rule in common::allow_lines("owners.txt") {
-        let [job, root, items, owners, instead] = &rule[..] else {
-            panic!("crates/tc-arch/allow/owners.txt: a job needs five tab-separated fields: {rule:?}");
+        let [job, root, items, allowed, instead] = &rule[..] else {
+            panic!(
+                "crates/tc-arch/allow/owners.txt: a job needs five tab-separated fields: {rule:?}"
+            );
         };
-        let items: Vec<&str> = items.split(',').map(str::trim).collect();
-        let owners: Vec<&str> = owners.split(',').map(str::trim).collect();
-        let mut owners_naming = BTreeSet::new();
-        for (name, dir) in &dirs {
-            if name == "tc-arch" {
+        let list = |field: &str| -> Vec<String> {
+            if field == "-" {
+                Vec::new()
+            } else {
+                field.split(',').map(|s| s.trim().to_owned()).collect()
+            }
+        };
+        let (items, allowed) = (list(items), list(allowed));
+        let items: Vec<&str> = items.iter().map(String::as_str).collect();
+        let mut using = BTreeSet::new();
+        for (path, text) in &sources {
+            // The scan is slow in a test build; most files hold none of the items.
+            if !items.iter().any(|item| text.contains(item)) {
                 continue;
             }
-            for file in common::product_sources(dir) {
-                let text = std::fs::read_to_string(&file).unwrap();
-                let path = common::rel(&file);
-                let found = tc_arch::scan_names(&path, &text, root, &items);
-                if owners.contains(&path.as_str()) {
-                    if !found.is_empty() {
-                        owners_naming.insert(path);
-                    }
-                    continue;
-                }
-                for f in found {
-                    problems.push(format!(
-                        "INV-ONE-JOB-ONE-OWNER: {}:{} {}; to {job}, call {instead}",
-                        f.path, f.line, f.what
-                    ));
-                }
+            let found = if root == "-" {
+                tc_arch::scan_tokens(path, text, &items)
+            } else {
+                tc_arch::scan_names(path, text, root, &items)
+            };
+            if found.is_empty() {
+                continue;
+            }
+            let by = allowed
+                .iter()
+                .find(|a| *a == path || (a.ends_with('/') && path.starts_with(a.as_str())));
+            if let Some(by) = by {
+                using.insert(by.clone());
+                continue;
+            }
+            for f in found {
+                problems.push(format!(
+                    "INV-ONE-JOB-ONE-OWNER: {}:{} {}; this file is not one that may: {job}. Call {instead} (crates/tc-arch/allow/owners.txt)",
+                    f.path, f.line, f.what
+                ));
             }
         }
-        for owner in owners.iter().filter(|o| !owners_naming.contains(**o)) {
-            problems.push(format!("INV-ONE-JOB-ONE-OWNER: stale owner in crates/tc-arch/allow/owners.txt: {owner} no longer names {root}::{}", items.join(",")));
+        for stale in allowed.iter().filter(|a| !using.contains(*a)) {
+            problems.push(format!(
+                "INV-ONE-JOB-ONE-OWNER: stale entry in crates/tc-arch/allow/owners.txt: {stale} no longer uses {}; take it off the line for: {job}",
+                items.join(", ")
+            ));
+        }
+        // The owner function carries the job's words, so a search for the job lands on it.
+        let (function, file) = instead.split_once(" (").unwrap_or((instead, ""));
+        let function = function.rsplit("::").next().unwrap_or_default();
+        let file = file.trim_end_matches(')');
+        let marker = format!("/// One owner: {job}");
+        let text = std::fs::read_to_string(common::root().join(file)).unwrap_or_default();
+        if !tc_arch::owner_is_marked(&text, &marker, function) {
+            problems.push(format!(
+                "INV-ONE-JOB-ONE-OWNER: {function} in {file} needs the doc comment line `{marker}`, with the job's words as crates/tc-arch/allow/owners.txt has them"
+            ));
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
