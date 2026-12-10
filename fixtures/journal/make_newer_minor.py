@@ -48,30 +48,30 @@ def verse(value):
 
 
 CASES = [
-    # 1. A known kind with fields minor 0 does not know, at three levels.
-    change(1, verse({"text": dict(TEXT, note="a newer field")}), sig="ed25519:…",
+    # 1. A known kind with fields this minor does not know, at three levels.
+    change(65535, verse({"text": dict(TEXT, note="a newer field")}), sig="ed25519:…",
            batch={"id": "11" * 16, "n": 1, "origin": "x"}),
     # 2. The same record and value as minor 0 writes it.
     change(0, verse({"text": dict(TEXT)}), seq=2),
-    # 3. A record kind minor 0 does not know.
-    change(1, {"noteThread": {"book": "TIT", "thread": "a1", "value": {"title": "Pablo"}}}, seq=3),
-    # 4. A record kind minor 0 does not know, without a value member.
-    change(1, {"noteThread": {"book": "TIT", "thread": "a2"}}, seq=4),
-    # 5. A cause minor 0 does not know.
-    change(1, verse({"text": dict(TEXT)}), cause={"signedEdit": {"by": "jdoe"}}, seq=5),
-    # 6. A known cause with a source variant minor 0 does not know.
-    change(1, verse({"text": dict(TEXT)}),
+    # 3. A record kind this minor does not know.
+    change(65535, {"noteThread": {"book": "TIT", "thread": "a1", "value": {"title": "Pablo"}}}, seq=3),
+    # 4. A record kind this minor does not know, without a value member.
+    change(65535, {"noteThread": {"book": "TIT", "thread": "a2"}}, seq=4),
+    # 5. A cause this minor does not know.
+    change(65535, verse({"text": dict(TEXT)}), cause={"signedEdit": {"by": "jdoe"}}, seq=5),
+    # 6. A known cause with a source variant this minor does not know.
+    change(65535, verse({"text": dict(TEXT)}),
            cause={"external": {"source": {"gitea": {"pr": 12}}, "unknownBase": False}}, seq=6),
-    # 7. A verse value variant minor 0 cannot hold.
-    change(1, verse({"split": {"at": 3}}), seq=7),
-    # 8. A minor-0 change with an unknown field: malformed.
-    change(0, verse({"text": dict(TEXT, note="x")}), seq=8),
-    # 9. A minor-0 change of an unknown kind: malformed.
-    change(0, {"noteThread": {"book": "TIT", "thread": "a3", "value": 1}}, seq=9),
-    # 10. A minor-0 change with an unknown cause: malformed.
-    change(0, verse({"text": dict(TEXT)}), cause={"signedEdit": {}}, seq=10),
-    # 11. A book code minor 0 does not know.
-    change(1, {"bookHeader": {"book": "TOB", "value": "\\id TOB\n"}}, seq=11),
+    # 7. A verse value variant this minor cannot hold.
+    change(65535, verse({"split": {"at": 3}}), seq=7),
+    # 8. A current-minor change with an unknown field: malformed.
+    change(1, verse({"text": dict(TEXT, note="x")}), seq=8),
+    # 9. A current-minor change of an unknown kind: malformed.
+    change(1, {"noteThread": {"book": "TIT", "thread": "a3", "value": 1}}, seq=9),
+    # 10. A current-minor change with an unknown cause: malformed.
+    change(1, verse({"text": dict(TEXT)}), cause={"signedEdit": {}}, seq=10),
+    # 11. A book code this minor does not know.
+    change(65535, {"bookHeader": {"book": "TOB", "value": "\\id TOB\n"}}, seq=11),
 ]
 
 

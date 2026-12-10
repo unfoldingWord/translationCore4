@@ -177,6 +177,9 @@ impl CauseClass {
                     ImportSource::Usfm {
                         unknown_base: true,
                         ..
+                    } | ImportSource::Markdown {
+                        unknown_base: true,
+                        ..
                     }
                 ),
             },

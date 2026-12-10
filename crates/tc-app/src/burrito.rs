@@ -301,29 +301,35 @@ fn edited_records(shown: &Details, chosen: &Details) -> Vec<RecordKey> {
     .collect()
 }
 
-/// The file entries of the zip under R1's rules, by path. A zip of the Burrito's folder (what a
-/// file manager makes) holds it under one top-level folder, which is taken off.
-fn unzip(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, CreateRefusal> {
-    let damaged = || unusable("This file is damaged. Ask for a new copy.");
+/// Reads enclosed, non-symlink file entries from a zip under R1's limits.
+pub(crate) fn read_zip_entries(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let damaged = || "This file is damaged. Ask for a new copy.".to_owned();
     let entries = tc_burrito::read_zip(std::io::Cursor::new(bytes), tc_burrito::ZIP_LIMITS)
         .map_err(|e| match e {
             tc_burrito::ZipReadError::NotAZip(_) | tc_burrito::ZipReadError::RepeatedName => {
                 damaged()
             }
-            too_large => unusable(format!("The file cannot be opened: {too_large}.")),
+            too_large => format!("The file cannot be opened: {too_large}."),
         })?;
     let mut files = BTreeMap::new();
     for entry in entries {
         let symlink = entry.unix_mode.is_some_and(|m| m & 0o170_000 == 0o120_000);
         if !entry.enclosed || symlink {
-            return Err(unusable(format!(
-                "The file holds {:?}, which is not a file inside the Burrito.",
+            return Err(format!(
+                "The file holds {:?}, which is not a file inside the zip.",
                 entry.name
-            )));
+            ));
         }
         let bytes = entry.bytes.map_err(|_| damaged())?;
         files.insert(entry.name, bytes);
     }
+    Ok(files)
+}
+
+/// The file entries of the zip under R1's rules, by path. A zip of the Burrito's folder (what a
+/// file manager makes) holds it under one top-level folder, which is taken off.
+fn unzip(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, CreateRefusal> {
+    let files = read_zip_entries(bytes).map_err(unusable)?;
     if files.contains_key(METADATA) {
         return Ok(files);
     }

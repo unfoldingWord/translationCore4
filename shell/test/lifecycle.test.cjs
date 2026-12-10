@@ -445,3 +445,88 @@ test('random_lifecycles_end_with_no_tc4_running', () => {
   }
   assert.ok(installed > 0, 'some walks start an installer');
 });
+
+// ---- INV-INSTALL-ORDER-IS-STATED-ONCE: the words say the order the machine runs (#1165) ----
+
+// The machine is where the install order is decided. Every text that tells the order is held to
+// it, so a text cannot say "closes, then starts the installer" while the shell starts the
+// installer first (#1136). Each passage runs from its anchor to its end mark; the first mark of
+// each step must appear in the machine's order. The nine translated catalogs are not read here.
+const STEP_OF_ACTION = { askPage: 'save', launchInstaller: 'start', sendQuit: 'close', exitApp: 'close' };
+// Third-person forms only: "open translationCore again when it finishes" is the person's step
+// after the install, not the shell's. The start mark holds what is started (the installer, Inno
+// Setup, or "it" where the sentence is about the installer), so another "opens" or "runs" in the
+// passage ("opens the download", "runs the close flow") is not the start. Widen it only with
+// the thing started still in the match, and only for a passage that would otherwise fail.
+const STEP_MARK = {
+  save: /\b(saves|saved)\b/i,
+  start: /\b(?:starts|opens)\s+(?:the installer|inno setup|it)\b|\binstaller starts\b/i,
+  close: /\b(closes|quits)\b/i,
+};
+const REPO = require('node:path').join(__dirname, '..', '..');
+const read = (file) => require('node:fs').readFileSync(require('node:path').join(REPO, file), 'utf8');
+const enCatalog = () => JSON.parse(read('crates/tc-ui/assets/i18n-rebuild/en.json'));
+const INSTALL_ORDER_TEXTS = [
+  { where: 'en.json appUpdate.ready.windows', text: () => enCatalog()['appUpdate.ready.windows'], from: 'Close and install', to: null },
+  { where: 'en.json appUpdate.ready.mac', text: () => enCatalog()['appUpdate.ready.mac'], from: 'Close and install', to: null },
+  { where: 'docs/JOURNEYS.md J31 step 5', text: () => read('docs/JOURNEYS.md'), from: '5. Windows, macOS: "Close and install";', to: 'Linux:' },
+  { where: 'docs/RELEASE.md "Install", Windows', text: () => read('docs/RELEASE.md'), from: '- **Windows:** "Close and install".', to: '- **macOS:**' },
+  { where: 'docs/APP-DESIGN.md installUpdate', text: () => read('docs/APP-DESIGN.md'), from: 'against tc4\'s own `app/updateStatus` and the file itself, then', to: 'or on Linux' },
+];
+
+// The steps `passage` states, in the order of each step's first mark. Each step is found on its
+// own, so a later verb cannot stand in for a step the passage states out of order.
+function statedOrder(passage, steps) {
+  return steps
+    .map((step) => [step, passage.search(STEP_MARK[step])])
+    .filter(([, at]) => at >= 0)
+    .sort((a, b) => a[1] - b[1])
+    .map(([step]) => step);
+}
+
+function machineInstallOrder() {
+  const r = run([...RUNNING, INSTALL_EVENT, { type: 'pageAnswered', clean: true }, { type: 'installerStarted' }]);
+  const steps = [];
+  for (const action of r.actions) {
+    const step = STEP_OF_ACTION[action];
+    if (step && !steps.includes(step)) steps.push(step);
+  }
+  return steps;
+}
+
+test('the_install_order_every_text_states_is_the_order_the_machine_runs', () => {
+  const steps = machineInstallOrder();
+  assert.equal(steps.length, 3, `the install runs a save, a start and a close: ${steps}`);
+  for (const { where, text, from, to } of INSTALL_ORDER_TEXTS) {
+    const whole = text();
+    assert.equal(typeof whole, 'string', `${where}: missing`);
+    const at = whole.indexOf(from);
+    assert.ok(at >= 0, `INV-INSTALL-ORDER-IS-STATED-ONCE: ${where} no longer holds ${JSON.stringify(from)}; point INSTALL_ORDER_TEXTS at the passage that states the install order`);
+    const tail = whole.slice(at + from.length);
+    const end = to === null ? tail.length : tail.indexOf(to);
+    assert.ok(end >= 0, `${where}: no ${JSON.stringify(to)} after the passage`);
+    const passage = tail.slice(0, end);
+    assert.deepEqual(
+      statedOrder(passage, steps),
+      steps,
+      `INV-INSTALL-ORDER-IS-STATED-ONCE: ${where} must state ${steps.join(', then ')}, the order the shell runs (lib.cjs TRANSITIONS); it says: ${passage.replace(/\s+/g, ' ').trim()}`,
+    );
+  }
+});
+
+test('the_install_order_check_refuses_the_order_1136_first_stated', () => {
+  const steps = machineInstallOrder();
+  for (const wrong of [
+    'Close and install saves your work, closes translationCore and starts the installer; open translationCore again when it finishes.',
+    'the work is saved, the app closes and the installer starts.',
+    'closes through the close flow and starts it',
+    // A later verb must not stand in for the step it skipped over (#1168 review).
+    'saves your work, closes translationCore, starts the installer, and closes the splash',
+    'saves your work. The check runs, the app closes and the installer starts.',
+    // Another thing opened first must not stand in for starting the installer (#1168 review).
+    'saves your work, opens the download, closes translationCore and starts the installer',
+    'saves your work, starts the download, quits and opens the Installer',
+  ]) {
+    assert.notDeepEqual(statedOrder(wrong.replace('Close and install', ''), steps), steps, wrong);
+  }
+});

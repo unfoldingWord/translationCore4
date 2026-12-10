@@ -101,7 +101,11 @@ fn use_group_names(code: &str, root: &str) -> Vec<String> {
         }
         names.extend(
             top.split(',')
-                .map(|n| n.trim().split("::").next().unwrap_or("").trim().to_owned())
+                .map(|n| {
+                    // `Direction as GatewayDir` names `Direction`.
+                    let n = n.trim().split("::").next().unwrap_or("");
+                    n.split_whitespace().next().unwrap_or("").to_owned()
+                })
                 .filter(|n| !n.is_empty()),
         );
         rest = &body[end.min(body.len())..];
@@ -224,6 +228,40 @@ pub fn scan_names(path: &str, text: &str, root: &str, items: &[&str]) -> Vec<Fin
         }
     }
     out
+}
+
+/// INV-ONE-JOB-ONE-OWNER: where the code of `text` holds one of `tokens` as written (`<textarea`,
+/// `var(--font-scripture)`). Comment lines and test modules are left out.
+pub fn scan_tokens(path: &str, text: &str, tokens: &[&str]) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for (line, code) in code_lines(text) {
+        for token in tokens {
+            if code.contains(token) {
+                out.push(Finding {
+                    path: path.to_owned(),
+                    line,
+                    what: format!("uses {token}"),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// INV-ONE-JOB-ONE-OWNER: whether `text` holds the comment `marker` on the doc comment of
+/// `function`: only doc lines and attributes stand between the comment and `fn function(`.
+pub fn owner_is_marked(text: &str, marker: &str, function: &str) -> bool {
+    let mut lines = text.lines().map(str::trim);
+    while let Some(line) = lines.next() {
+        if line != marker {
+            continue;
+        }
+        let next = lines
+            .by_ref()
+            .find(|l| !(l.starts_with("///") || l.starts_with("#[")));
+        return next.is_some_and(|l| l.contains(&format!("fn {function}(")));
+    }
+    false
 }
 
 /// INV-LOCAL-SERVER-IS-CLOSED: in the router's source, a `.route(` after the guard layer, or a
@@ -379,6 +417,45 @@ mod tests {
                 "names tc_usfm::Document",
                 "names tc_usfm::Node (in a use group)"
             ]
+        );
+    }
+
+    #[test]
+    fn the_name_scan_finds_a_renamed_type_and_a_shorter_path() {
+        let text = "fn f() {\n    use tc_resources::gateways::{Direction as GatewayDir, GATEWAYS};\n}\nfn g(d: gateways::Direction) {}\n";
+        let found = scan_names("x.rs", text, "gateways", &["Direction"]);
+        let lines: Vec<usize> = found.iter().map(|f| f.line).collect();
+        assert_eq!(lines, vec![4, 0], "{found:?}");
+        assert!(scan_names("x.rs", text, "gateways", &["Gateway"]).is_empty());
+    }
+
+    #[test]
+    fn the_token_scan_finds_raw_text_in_code_and_not_in_a_comment() {
+        let text =
+            "// a <textarea in a comment\nfn f() {\n    view! { <textarea rows=\"3\"/> }\n}\n";
+        let found = scan_tokens("x.rs", text, &["<textarea", "html::Textarea"]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(
+            (found[0].line, found[0].what.as_str()),
+            (3, "uses <textarea")
+        );
+    }
+
+    #[test]
+    fn an_owner_is_marked_only_by_the_comment_on_its_own_function() {
+        let text = "/// Draws it.\n/// One owner: draw it (paint)\n#[component]\npub fn Draw(x: u8) {}\n\n/// One owner: other\nfn helper() {}\n";
+        assert!(owner_is_marked(
+            text,
+            "/// One owner: draw it (paint)",
+            "Draw"
+        ));
+        assert!(
+            !owner_is_marked(text, "/// One owner: draw it", "Draw"),
+            "the words differ"
+        );
+        assert!(
+            !owner_is_marked(text, "/// One owner: other", "Draw"),
+            "another function's comment"
         );
     }
 

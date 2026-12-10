@@ -68,6 +68,7 @@ pub struct StoryPanel {
 /// tC4's `HelpsPanel` for a chapter: `focus_verses` are the focused unit's verses (none: the
 /// whole chapter; a story's, its frame in focus, `frame_focus`), `pane` the source pane whose words title the cards, `comments` the book's
 /// user comments for Translate's Comments tab (none: no such tab). A story's panel is `story`.
+/// One owner: the helps pane beside the text: notes, words, questions and the simplified Bible (translation helps panel, tN, tW, tQ, resources pane)
 #[component]
 pub fn HelpsPanel(
     chapter: u16,

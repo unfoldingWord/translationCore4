@@ -327,6 +327,7 @@ pub fn titus(computer: &Computer) -> PathBuf {
                 },
             )],
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap()
@@ -2282,6 +2283,7 @@ fn stories(computer: &Computer) -> PathBuf {
             records,
             books: Vec::new(),
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap()

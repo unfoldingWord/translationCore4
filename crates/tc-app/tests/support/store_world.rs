@@ -215,6 +215,7 @@ fn base() -> &'static Base {
                     records: records.clone(),
                     books: Vec::new(),
                     texts: Vec::new(),
+                    stories: Vec::new(),
                     carried: Vec::new(),
                 })
                 .unwrap();
@@ -283,6 +284,7 @@ pub fn add_obs(world: &StoreWorld) -> ProjectRef {
             records,
             books: Vec::new(),
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap();

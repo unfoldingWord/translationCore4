@@ -148,7 +148,7 @@ fn every_kind() -> Vec<Verified> {
         "record".into(),
         json::parse(br#"{"note":{"id":"n1","value":{"text":"later"}}}"#).unwrap(),
     );
-    map.insert("v".into(), Json::from(1u64));
+    map.insert("v".into(), Json::from(65535u64));
     let newer_text = Json::Obj(map.clone()).to_canonical_string();
     let newer = parse_change(
         ChangeId::of(newer_text.as_bytes()),
@@ -770,6 +770,25 @@ fn probe_changes() -> Vec<Verified> {
         };
         out.push(Verified::Change(dev.with(record, vec![], Cause::Edit)));
     }
+    let md_import = tc_journal::Record::Frame {
+        story: tc_journal::StoryNo::new(1).unwrap(),
+        frame: tc_journal::FrameNo::new(1),
+        value: "imported frame".into(),
+    };
+    let md_body = tc_journal::ChangeBody {
+        v: tc_journal::FORMAT_MINOR,
+        record: md_import,
+        parents: vec![],
+        device: local(9),
+        seq: tc_journal::DeviceSeq(99),
+        at: WallTime(1_760_000_000_000),
+        batch: tc_journal::BatchRef::new(tc_journal::BatchId::from_bytes([9; 16]), 1).unwrap(),
+        cause: Cause::Import(tc_journal::ImportSource::Markdown {
+            file_name: "01.md".into(),
+            unknown_base: false,
+        }),
+    };
+    out.push(Verified::Change(Change::new(md_body).unwrap()));
     out
 }
 
@@ -979,6 +998,13 @@ fn the_encoding_is_pinned() {
             7,
             0x590a_7299_7cff_abc6,
             "21480ea389e58affc01f6994b516723b2d3d03bf0f9fdef4a527608042bf82f9",
+        ),
+        // 8: format minor 1 adds ImportSource::Markdown (#967), and synthetic newer-minor
+        // probe lines use v: 65535.
+        (
+            8,
+            0x0c5e_59fd_fa8c_6114,
+            "abd58111d091da40c61c4e5f9c89e9ec28fef9dbfc8b3732770c08a929126bc7",
         ),
     ];
     let changes = probe();

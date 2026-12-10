@@ -1,0 +1,27 @@
+# INV-PR-NAMES-REUSE-AND-RUN (#1165): a pull request's description fills "Existing code for this
+# job" and "Ran it" (.github/pull_request_template.md). It runs again when the description is
+# edited. A merge-queue run has no description: the job reports skipped, which passes.
+name: pr-description
+permissions:
+  contents: read
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+  merge_group:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  pr-description:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Through the environment, never in the script's text: the description is anyone's words.
+      - env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/tools/pr-description.mjs

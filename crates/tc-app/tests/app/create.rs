@@ -396,6 +396,7 @@ async fn new_obs_makes_fifty_stories() {
                 name: "Kanuri Stories".into(),
                 ..kanuri()
             },
+            files: Vec::new(),
         },
     )
     .await
@@ -1123,6 +1124,7 @@ async fn a_new_project_writes_the_presentation_settings_and_no_checking_language
                 name: "Contrato Historias".into(),
                 ..details
             },
+            files: Vec::new(),
         },
     )
     .await
@@ -1172,4 +1174,240 @@ async fn a_save_keeps_a_checking_language_an_early_project_carries() {
     assert_eq!(settings["checkingLanguage"], "en");
     assert_eq!(settings["textDirection"], "rtl");
     assert_eq!(settings["textFont"], FONT);
+}
+
+#[tokio::test]
+async fn obs_from_markdown_files_imports_stories_and_seeds_rest() {
+    let (dir, t, world, _store) = app().await;
+    let md_01 = "# 1. La creación\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg)\n\nAsí es como Dios creó todo.\n\n_Una historia bíblica de: Génesis 1-2_\n";
+    let up_01 = upload(dir.path(), 1, "01.md", md_01.as_bytes());
+    let file_01 = tc_api::create::MarkdownFile {
+        upload: up_01.upload,
+        name: up_01.name,
+    };
+    let verdict = post(
+        &t.app,
+        &tc_api::create::ReviewMarkdown {
+            file: file_01.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        verdict,
+        tc_api::create::MarkdownVerdict::Stories { stories: vec![1] }
+    );
+
+    let created = post(
+        &t.app,
+        &Obs {
+            request: rid(10),
+            details: Details {
+                name: "Historias Md".into(),
+                ..kanuri()
+            },
+            files: vec![file_01.clone()],
+        },
+    )
+    .await
+    .unwrap();
+    assert_valid_burrito(&world.fs, &world.folder(&created.project));
+    let files = project_files(&world, &created.project);
+    let content_01 = std::str::from_utf8(&files["ingredients/content/01.md"]).unwrap();
+    assert!(content_01.contains("# 1. La creación"));
+    assert!(content_01.contains("Así es como Dios creó todo."));
+    assert!(content_01.contains("_Una historia bíblica de: Génesis 1-2_"));
+    let content_02 = std::str::from_utf8(&files["ingredients/content/02.md"]).unwrap();
+    assert!(content_02.starts_with("# 2.\n"));
+
+    let handle = world.open(&created.project);
+    let snap = handle.snapshot();
+    let frame_key = tc_journal::RecordKey::Frame(
+        tc_journal::StoryNo::new(1).unwrap(),
+        tc_journal::FrameNo::new(1),
+    );
+    let head = snap.fold().heads(&frame_key)[0];
+    assert_eq!(
+        snap.fold().body(&head).unwrap().cause,
+        tc_journal::Cause::Import(tc_journal::ImportSource::Markdown {
+            file_name: "01.md".into(),
+            unknown_base: false,
+        })
+    );
+    drop(snap);
+    handle.close().await.unwrap();
+    assert!(
+        post(&t.app, &tc_api::create::ReviewMarkdown { file: file_01 })
+            .await
+            .is_err(),
+        "upload is consumed"
+    );
+}
+
+fn make_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::Write as _;
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    for (name, bytes) in entries {
+        writer.start_file(*name, options).unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+#[tokio::test]
+async fn obs_from_markdown_zip_imports_stories_and_skips_front_back_readme_license() {
+    let (dir, t, world, _store) = app().await;
+    let md_01 = "# 1. Creation\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg)\n\nIn the beginning.\n\n_Gen 1_\n";
+    let md_02 = "# 2. Sin\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-02-01.jpg)\n\nAdam and Eve.\n\n_Gen 3_\n";
+    let zip_bytes = make_zip(&[
+        ("en_obs/README.md", b"# Not a story\n"),
+        ("en_obs/LICENSE.md", b"CC BY-SA 4.0\n"),
+        ("en_obs/CONTRIBUTING.md", b"# Contributing\n"),
+        ("en_obs/content/_sidebar.md", b"* [01](01.md)\n"),
+        ("en_obs/content/front/title.md", b"Open Bible Stories\n"),
+        ("en_obs/content/back/intro.md", b"Back matter\n"),
+        ("en_obs/content/01.md", md_01.as_bytes()),
+        ("en_obs/content/02.md", md_02.as_bytes()),
+    ]);
+    let up_zip = upload(dir.path(), 2, "en_obs.zip", &zip_bytes);
+    let zip_file = tc_api::create::MarkdownFile {
+        upload: up_zip.upload,
+        name: up_zip.name,
+    };
+    let verdict = post(
+        &t.app,
+        &tc_api::create::ReviewMarkdown {
+            file: zip_file.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        verdict,
+        tc_api::create::MarkdownVerdict::Stories {
+            stories: vec![1, 2]
+        }
+    );
+
+    let created = post(
+        &t.app,
+        &Obs {
+            request: rid(11),
+            details: Details {
+                name: "Obs Zip".into(),
+                ..kanuri()
+            },
+            files: vec![zip_file],
+        },
+    )
+    .await
+    .unwrap();
+    assert_valid_burrito(&world.fs, &world.folder(&created.project));
+    let files = project_files(&world, &created.project);
+    assert!(
+        std::str::from_utf8(&files["ingredients/content/01.md"])
+            .unwrap()
+            .contains("In the beginning.")
+    );
+    assert!(
+        std::str::from_utf8(&files["ingredients/content/02.md"])
+            .unwrap()
+            .contains("Adam and Eve.")
+    );
+}
+
+#[tokio::test]
+async fn obs_from_markdown_refuses_damaged_and_duplicate_files_and_writes_nothing() {
+    let (dir, t, _world, _store) = app().await;
+    let listed = || async {
+        post(&t.app, &List {})
+            .await
+            .unwrap()
+            .cards
+            .into_iter()
+            .map(|c| c.project)
+            .collect::<Vec<_>>()
+    };
+    let before = listed().await;
+
+    let bad_md = "# 1. T\n![img](url)\n\nfirst\n\nsecond\n";
+    let up_bad = upload(dir.path(), 1, "bad.md", bad_md.as_bytes());
+    let bad_file = tc_api::create::MarkdownFile {
+        upload: up_bad.upload,
+        name: up_bad.name,
+    };
+    let verdict = post(
+        &t.app,
+        &tc_api::create::ReviewMarkdown {
+            file: bad_file.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        matches!(
+            &verdict,
+            tc_api::create::MarkdownVerdict::Refused(tc_api::create::MarkdownProblem::Damaged { reason })
+            if reason.contains("line 6")
+        ),
+        "{verdict:?}"
+    );
+
+    let empty_zip = make_zip(&[("README.md", b"# readme\n")]);
+    let up_empty = upload(dir.path(), 2, "empty.zip", &empty_zip);
+    let empty_verdict = post(
+        &t.app,
+        &tc_api::create::ReviewMarkdown {
+            file: tc_api::create::MarkdownFile {
+                upload: up_empty.upload,
+                name: up_empty.name,
+            },
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        empty_verdict,
+        tc_api::create::MarkdownVerdict::Refused(tc_api::create::MarkdownProblem::NoStories)
+    );
+
+    let md_01 = "# 1. T\n![img](url)\n\nhi\n";
+    let up_a = upload(dir.path(), 3, "a.md", md_01.as_bytes());
+    let up_b = upload(dir.path(), 4, "b.md", md_01.as_bytes());
+    for (n, files) in [
+        (12, vec![bad_file]),
+        (
+            13,
+            vec![
+                tc_api::create::MarkdownFile {
+                    upload: up_a.upload,
+                    name: up_a.name,
+                },
+                tc_api::create::MarkdownFile {
+                    upload: up_b.upload,
+                    name: up_b.name,
+                },
+            ],
+        ),
+    ] {
+        let err = post(
+            &t.app,
+            &Obs {
+                request: rid(n),
+                details: Details {
+                    name: "Should Not Exist".into(),
+                    ..kanuri()
+                },
+                files,
+            },
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            matches!(err, ApiError::BadRequest { ref field, .. } if field == "files"),
+            "{err:?}"
+        );
+    }
+    assert_eq!(listed().await, before);
 }

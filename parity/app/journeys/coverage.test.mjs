@@ -1,5 +1,6 @@
 // INV-P1-COVERED: every live tC4 journey and every tC4 e2e spec maps to journey tests that exist,
-// or to a card that is not done. The map is coverage.json beside this file.
+// or to a card that is not done, or to the GitHub issue that will add the tests. The map is
+// coverage.json beside this file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,11 +12,15 @@ const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..',
 const coverage = JSON.parse(fs.readFileSync(path.join(REPO, 'parity/app/journeys/coverage.json'), 'utf8'));
 const known = states(REPO);
 
-/** The problems of one mapping: a missing file or test, and a pending card that is done. */
+/** The problems of one mapping: a missing file or test, a pending card that is done, and a
+ * pending marker that names neither a card nor an issue. */
 function problems(id, mapping) {
   const out = [];
   for (const part of Array.isArray(mapping) ? mapping : [mapping]) {
     for (const card of [part.pending ?? []].flat()) {
+      // A GitHub issue (`#1116`) that will add the test. This check runs offline and cannot read
+      // the issue's state; the issue's own done list replaces the marker with the test.
+      if (/^#[1-9]\d*$/.test(card)) continue;
       if (!known.has(card)) out.push(`INV-P1-COVERED: ${id} is pending on ${card}, but no card ${card} exists`);
       else if (known.get(card) === 'done') out.push(`INV-P1-COVERED: ${id} is pending on ${card}, but ${card} is done; add its journey`);
     }

@@ -1076,6 +1076,7 @@ mod tests {
                     },
                 ],
                 texts: Vec::new(),
+                stories: Vec::new(),
                 carried: Vec::new(),
             })
             .unwrap();

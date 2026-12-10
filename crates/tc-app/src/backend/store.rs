@@ -1027,6 +1027,7 @@ fn new_project(new: super::NewProjectSpec) -> tc_store::NewProject {
         records: new.records,
         books: Vec::new(),
         texts: new.texts,
+        stories: new.stories,
         carried: new.carried,
     }
 }
@@ -2251,6 +2252,7 @@ mod tests {
                 records,
                 books: Vec::new(),
                 texts: Vec::new(),
+                stories: Vec::new(),
                 carried: Vec::new(),
             })
             .unwrap();

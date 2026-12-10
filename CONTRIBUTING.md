@@ -87,8 +87,11 @@ Every change goes through these steps. Skip none; most take minutes.
    `docs/rulings/` (`YYYY-MM-DD-<id>.md`): the question, the answer in the owner's words, the
    rule, and its effect for translators. Update the documents it changes in the same pull request.
    Fill its
-   `## For the release` section (`.github/pull_request_template.md`): the help change, a release
-   note in a translator's words, and the new interface text, each filled or "none".
+   `## Reuse and proof` section (`.github/pull_request_template.md`): the existing code for this
+   job and what you ran and saw. A check fails the pull request while either line is empty
+   (INV-PR-NAMES-REUSE-AND-RUN, `scripts/tools/pr-description.mjs`). Fill its
+   `## For the release` section: the help change, a release note in a translator's words, and the
+   new interface text, each filled or "none".
 8. **Land.** The pull request needs one approving review and the required checks, and lands
    through the merge queue (`AGENTS.md` "How work lands"). A fix is picked to a release branch
    only under the owner's rule of 2026-12-05 (`docs/rulings/2026-12-05-release-per-epic.md`,
@@ -115,7 +118,9 @@ else. Do these in order:
 6. **Look for siblings.** Search for the same pattern; fix them in the same pull request when
    they are the same defect in the same files, else file an issue for each.
 
-Say in the pull request which step fixed the bug.
+Say in the pull request which step fixed the bug. When steps 2 and 3 found a second copy of a
+job, add the job to `crates/tc-arch/allow/owners.txt` with its one owner, so the arch check
+(`each_job_has_one_owner`, INV-ONE-JOB-ONE-OWNER) refuses a third copy.
 
 ## Review findings
 

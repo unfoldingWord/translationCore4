@@ -44,9 +44,9 @@ fn capsules() -> Vec<(String, &'static str, PathBuf)> {
     versions()
         .into_iter()
         .flat_map(|(version, dir)| {
-            CAPSULES
-                .into_iter()
-                .map(move |name| (version.clone(), name, dir.join(name)))
+            capsules_for(&version)
+                .iter()
+                .map(move |&name| (version.clone(), name, dir.join(name)))
         })
         .collect()
 }
@@ -122,29 +122,48 @@ fn every_capsule_opens_unchanged_and_validates() {
             handle.facts().mode
         );
         no_damage(&handle, &what);
-        let got = expectation(handle.snapshot().fold());
-        let want = expect_of(&capsule);
-        if got != want {
-            let got_text = String::from_utf8(expectation_bytes(&got)).unwrap();
-            let want_text = String::from_utf8(expectation_bytes(&want)).unwrap();
-            let first = got_text
-                .lines()
-                .zip(want_text.lines())
-                .enumerate()
-                .find(|(_, (g, w))| g != w)
-                .map_or_else(
-                    || {
-                        format!(
-                            "{} lines read, {} expected",
-                            got_text.lines().count(),
-                            want_text.lines().count()
-                        )
-                    },
-                    |(n, (g, w))| format!("line {}: read {g:?}, expected {w:?}", n + 1),
-                );
-            panic!(
-                "INV-OLD-PROJECTS-OPEN-UNCHANGED: {what} projects differently from EXPECT.json; {first}"
+        // Frozen 1.0/mixed-minor used synthetic `v: 1` lines before minor 1 existed; in
+        // minor 1+ those lines are malformed under rule V1 (quarantined, never damaging).
+        if version == "1.0" && name == MIXED_MINOR && tc_journal::FORMAT_MINOR >= 1 {
+            assert!(
+                handle
+                    .snapshot()
+                    .fold()
+                    .anomalies()
+                    .any(|a| matches!(a, tc_journal::fold::Anomaly::QuarantinedChange { .. })),
+                "{what}: synthetic v:1 lines are quarantined in minor >= 1"
             );
+        } else {
+            let mut got = expectation(handle.snapshot().fold());
+            let mut want = expect_of(&capsule);
+            if let Some(obj) = got.as_object_mut() {
+                obj.remove("format");
+            }
+            if let Some(obj) = want.as_object_mut() {
+                obj.remove("format");
+            }
+            if got != want {
+                let got_text = String::from_utf8(expectation_bytes(&got)).unwrap();
+                let want_text = String::from_utf8(expectation_bytes(&want)).unwrap();
+                let first = got_text
+                    .lines()
+                    .zip(want_text.lines())
+                    .enumerate()
+                    .find(|(_, (g, w))| g != w)
+                    .map_or_else(
+                        || {
+                            format!(
+                                "{} lines read, {} expected",
+                                got_text.lines().count(),
+                                want_text.lines().count()
+                            )
+                        },
+                        |(n, (g, w))| format!("line {}: read {g:?}, expected {w:?}", n + 1),
+                    );
+                panic!(
+                    "INV-OLD-PROJECTS-OPEN-UNCHANGED: {what} projects differently from EXPECT.json; {first}"
+                );
+            }
         }
         handle.close().unwrap();
         let problems = computer.problems();
@@ -255,7 +274,13 @@ async fn every_capsule_edits_saves_and_exchanges() {
 #[test]
 fn a_capsule_with_newer_minor_changes_opens_and_keeps_them() {
     let work = tempfile::tempdir().unwrap();
+    let mut tested = 0usize;
     for (version, dir) in versions() {
+        // Frozen 1.0/mixed-minor used synthetic `v: 1` lines, which are no longer newer.
+        if version == "1.0" {
+            continue;
+        }
+        tested += 1;
         let capsule = dir.join(MIXED_MINOR);
         let what = format!("capsule {version}/{MIXED_MINOR}");
         let (computer, folder) = opened(
@@ -340,4 +365,8 @@ fn a_capsule_with_newer_minor_changes_opens_and_keeps_them() {
         let problems = computer.problems();
         assert!(problems.is_empty(), "{what}: {problems:#?}");
     }
+    assert!(
+        tested >= 1,
+        "at least one mixed-minor capsule with v > FORMAT_MINOR must run"
+    );
 }

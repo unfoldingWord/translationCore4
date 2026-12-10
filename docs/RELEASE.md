@@ -240,7 +240,9 @@ What must be set up once in the GitHub repository, by someone with admin rights 
 - A branch ruleset for `release/*` ("release branches"): a pull request with one approval; the
   checks `main` requires and `release-base`, reported by GitHub Actions, with the branch up to
   date, and not required when a branch is created (its first commit cannot carry
-  `release-base`); no force push; no delete; nobody on its bypass list.
+  `release-base`); no force push; no delete. Its bypass list holds only the repository admin
+  role, for pull requests only, so an admin may merge a pull request without its checks or
+  review but nobody pushes past the rules ("Release branches", "The checks").
 - A second branch ruleset for `release/*` ("release branch creation") with one rule, restrict
   creation, and the release managers on its bypass list. It is a ruleset of its own because a
   bypass covers every rule of its ruleset.
