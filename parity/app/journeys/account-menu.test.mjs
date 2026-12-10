@@ -14,6 +14,7 @@ browserTest('the_menu_has_tc4s_rows_in_order_for_signed_out', async () => {
     await openMenu(page);
     assert.deepEqual(await rowIds(page), [
       'account-sign-in', 'account-internet', 'account-help', 'account-language', 'account-report', 'account-about',
+      'account-app-update',
     ]);
     assert.equal(await page.getByTestId('account-sign-out').count(), 0, 'no sign-out with nobody signed in');
     assert.equal(await trigger(page).getAttribute('aria-expanded'), 'true');
@@ -28,8 +29,8 @@ browserTest('the_keys_move_wrap_and_tab_closes_the_menu', async () => {
   await withApp(async ({ page }) => {
     await openMenu(page);
     for (const [key, want] of [
-      ['ArrowDown', 'account-internet'], ['End', 'account-about'], ['ArrowDown', 'account-sign-in'],
-      ['ArrowUp', 'account-about'], ['Home', 'account-sign-in'],
+      ['ArrowDown', 'account-internet'], ['End', 'account-app-update'], ['ArrowDown', 'account-sign-in'],
+      ['ArrowUp', 'account-app-update'], ['Home', 'account-sign-in'],
     ]) {
       await page.keyboard.press(key);
       await until(`${key} focuses ${want}`, async () => (await focused(page)) === want);

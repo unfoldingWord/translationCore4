@@ -135,6 +135,10 @@ pub struct Card {
 #[serde(rename_all = "camelCase")]
 pub struct GatewayLens {
     pub text: String,
+    /// The direction and language tag of the literal pane's text, as `editor/sources` gives
+    /// them (#1137).
+    pub dir: Direction,
+    pub lang: Option<String>,
 }
 
 /// The state of a verse on the rail, and of the open verse (tc-align `VerseState`).

@@ -8,8 +8,12 @@ const { State, EVENTS, TRANSITIONS, next, initial } = lib;
 
 const ACTIONS = new Set([
   'spawnServer', 'showWindow', 'loadPrepare', 'loadHome', 'reloadHome', 'focusWindow', 'askPage',
-  'askUser', 'sendQuit', 'killServer', 'exitApp', 'showStartError',
+  'askUser', 'sendQuit', 'killServer', 'exitApp', 'showStartError', 'launchInstaller',
+  'answerInstallQuitting', 'refuseInstallUnsaved', 'refuseInstallFailed', 'refuseInstallBusy',
 ]);
+
+// The actions that answer the page's installUpdate; each install gets exactly one.
+const ANSWERS = new Set(['answerInstallQuitting', 'refuseInstallUnsaved', 'refuseInstallFailed', 'refuseInstallBusy']);
 
 const sample = {
   ready: {},
@@ -23,16 +27,28 @@ const sample = {
   userAnswered: { close: false },
   secondInstance: {},
   quitTimeout: {},
+  installRequested: { path: '/data/updates/translationCore4-4.2.0-windows-x64.exe', kind: 'exe' },
+  installerStarted: {},
+  installerFailed: {},
 };
+
+// Every machine a state can hold: with and without an install under way, tc4 gone or not.
+const INSTALL = { path: '/data/updates/translationCore4-4.2.0-windows-x64.exe', kind: 'exe' };
+const machines = (state) =>
+  [null, INSTALL].flatMap((install) => [false, true].map((serverGone) => ({ ...initial(), state, install, serverGone })));
 
 test('every_state_answers_every_event', () => {
   assert.deepEqual(Object.keys(TRANSITIONS).sort(), Object.values(State).sort());
   for (const state of Object.values(State)) {
     assert.deepEqual(Object.keys(TRANSITIONS[state]).sort(), [...EVENTS].sort(), `the events ${state} answers`);
     for (const type of EVENTS) {
-      const { machine, actions } = next({ ...initial(), state }, { type, ...sample[type] });
-      assert.ok(Object.values(State).includes(machine.state), `${state} + ${type} gives a state`);
-      for (const action of actions) assert.ok(ACTIONS.has(action), `${state} + ${type}: ${action}`);
+      for (const from of machines(state)) {
+        for (const extra of [{}, { clean: true }, { close: true }]) {
+          const { machine, actions } = next(from, { type, ...sample[type], ...extra });
+          assert.ok(Object.values(State).includes(machine.state), `${state} + ${type} gives a state`);
+          for (const action of actions) assert.ok(ACTIONS.has(action), `${state} + ${type}: ${action}`);
+        }
+      }
     }
   }
   assert.throws(() => next(initial(), { type: 'nonsense' }), /no answer/);
@@ -47,11 +63,12 @@ function run(events) {
     machine = step.machine;
     actions.push(...step.actions);
   }
-  return { state: machine.state, actions };
+  return { state: machine.state, actions, machine };
 }
 
 test('the_window_shows_at_ready_before_tc4_answers', () => {
-  assert.deepEqual(run([{ type: 'ready' }]), { state: State.Starting, actions: ['showWindow', 'spawnServer'] });
+  const r = run([{ type: 'ready' }]);
+  assert.deepEqual({ state: r.state, actions: r.actions }, { state: State.Starting, actions: ['showWindow', 'spawnServer'] });
 });
 
 test('the_address_line_leads_to_prepare_or_home', () => {
@@ -141,6 +158,126 @@ test('a_second_launch_focuses_the_window_in_every_state', () => {
   }
 });
 
+// ---- The app's own install (J31; INV-LIFECYCLE-HAS-ONE-STATE) ----
+
+const RUNNING = [{ type: 'ready' }, { type: 'address', startup: 'ready', at: 0 }];
+const INSTALL_EVENT = { type: 'installRequested', ...INSTALL };
+
+test('an_install_launches_before_the_app_quits', () => {
+  const asked = run([...RUNNING, INSTALL_EVENT]);
+  assert.equal(asked.state, State.Closing);
+  assert.deepEqual(asked.actions.slice(-1), ['askPage'], 'the page saves everything first, as for a close');
+  assert.deepEqual(asked.machine.install, INSTALL);
+  const launching = run([...RUNNING, INSTALL_EVENT, { type: 'pageAnswered', clean: true }]);
+  assert.equal(launching.state, State.Launching);
+  assert.deepEqual(launching.actions.slice(-1), ['launchInstaller'], 'tc4 still runs while the installer starts');
+  const started = run([...RUNNING, INSTALL_EVENT, { type: 'pageAnswered', clean: true }, { type: 'installerStarted' }]);
+  assert.equal(started.state, State.Quitting);
+  assert.deepEqual(started.actions.slice(-2), ['answerInstallQuitting', 'sendQuit']);
+  assert.equal(started.machine.install, null);
+});
+
+test('unsaved_work_refuses_an_install_and_the_app_keeps_running', () => {
+  const r = run([...RUNNING, INSTALL_EVENT, { type: 'pageAnswered', clean: false }]);
+  assert.equal(r.state, State.Running);
+  assert.deepEqual(r.actions.slice(-1), ['refuseInstallUnsaved']);
+  assert.ok(!r.actions.includes('askUser'), 'an install never asks "close anyway?"');
+  assert.ok(!r.actions.includes('launchInstaller'));
+  assert.equal(r.machine.install, null);
+});
+
+test('a_page_that_does_not_answer_refuses_an_install', () => {
+  const r = run([...RUNNING, INSTALL_EVENT, { type: 'pageTimeout' }]);
+  assert.equal(r.state, State.Running);
+  assert.deepEqual(r.actions.slice(-1), ['refuseInstallUnsaved']);
+  assert.ok(!r.actions.includes('launchInstaller'));
+});
+
+test('a_failed_installer_start_keeps_the_app_running', () => {
+  const r = run([...RUNNING, INSTALL_EVENT, { type: 'pageAnswered', clean: true }, { type: 'installerFailed' }]);
+  assert.equal(r.state, State.Running);
+  assert.deepEqual(r.actions.slice(-1), ['refuseInstallFailed']);
+  assert.ok(!r.actions.includes('sendQuit') && !r.actions.includes('exitApp'), 'nothing was closed');
+  assert.equal(r.machine.install, null);
+});
+
+test('tc4_exiting_while_the_installer_starts_still_quits_once_it_has_started', () => {
+  const base = [...RUNNING, INSTALL_EVENT, { type: 'pageAnswered', clean: true }, { type: 'serverExit', at: 60000 }];
+  const gone = run(base);
+  assert.equal(gone.state, State.Launching);
+  assert.equal(gone.machine.serverGone, true);
+  const started = run([...base, { type: 'installerStarted' }]);
+  assert.equal(started.state, State.Quitting);
+  assert.deepEqual(started.actions.slice(-2), ['answerInstallQuitting', 'exitApp'], 'no tc4 is left to quit');
+  // A failed start then starts tc4 again, as any exit of a running tc4 does.
+  const failed = run([...base, { type: 'installerFailed', at: 60001 }]);
+  assert.equal(failed.state, State.Restarting);
+  assert.deepEqual(failed.actions.slice(-2), ['refuseInstallFailed', 'spawnServer']);
+  assert.equal(failed.machine.serverGone, false);
+});
+
+test('tc4_exiting_while_the_page_is_asked_refuses_the_install_and_starts_tc4_again', () => {
+  const r = run([...RUNNING, INSTALL_EVENT, { type: 'serverExit', at: 60000 }]);
+  assert.equal(r.state, State.Restarting);
+  assert.deepEqual(r.actions.slice(-2), ['refuseInstallFailed', 'spawnServer']);
+  assert.equal(r.machine.install, null);
+});
+
+test('an_install_while_closing_or_restarting_is_busy', () => {
+  for (const state of [State.Starting, State.Preparing, State.Restarting, State.Closing, State.Launching, State.Quitting, State.Stopped]) {
+    for (const from of machines(state)) {
+      const step = next(from, INSTALL_EVENT);
+      assert.deepEqual(step.actions, ['refuseInstallBusy'], state);
+      assert.deepEqual(step.machine, from, `${state}: nothing changes`);
+    }
+  }
+  // A close the person asked for and an install: the close stays a close.
+  const closing = run([...RUNNING, { type: 'closeRequested' }, INSTALL_EVENT, { type: 'pageAnswered', clean: true }]);
+  assert.equal(closing.state, State.Quitting);
+  assert.ok(!closing.actions.includes('launchInstaller'));
+});
+
+test('a_close_during_an_install_is_dropped', () => {
+  const asked = run([...RUNNING, INSTALL_EVENT, { type: 'closeRequested' }]);
+  assert.equal(asked.state, State.Closing);
+  assert.deepEqual(asked.actions.slice(-1), ['askPage'], 'no second question');
+  assert.deepEqual(asked.machine.install, INSTALL);
+  const launching = run([...RUNNING, INSTALL_EVENT, { type: 'pageAnswered', clean: true }, { type: 'closeRequested' }]);
+  assert.equal(launching.state, State.Launching);
+  assert.deepEqual(launching.actions.slice(-1), ['launchInstaller']);
+});
+
+test('only_launching_hears_from_the_installer', () => {
+  for (const state of Object.values(State)) {
+    if (state === State.Launching) continue;
+    for (const from of machines(state)) {
+      for (const type of ['installerStarted', 'installerFailed']) {
+        assert.deepEqual(next(from, { type, at: 0 }), { machine: from, actions: [] }, `${state} + ${type}`);
+      }
+    }
+  }
+});
+
+// The installer starts only in the step that follows the page's "everything is saved" during an
+// install, whatever came before.
+test('the_installer_launches_only_after_a_clean_answer_to_an_install', () => {
+  for (const state of Object.values(State)) {
+    for (const from of machines(state)) {
+      for (const type of EVENTS) {
+        for (const extra of [{}, { clean: true }, { clean: false }, { close: true }]) {
+          const event = { type, ...sample[type], ...extra, at: 0 };
+          const { actions } = next(from, event);
+          if (!actions.includes('launchInstaller')) continue;
+          assert.equal(state, State.Closing, `${state} + ${type}`);
+          assert.ok(from.install !== null, `${state} + ${type}: an install is under way`);
+          assert.equal(type, 'pageAnswered');
+          assert.equal(event.clean, true);
+        }
+      }
+    }
+  }
+});
+
 // ---- The model: random lifecycles against a world with real processes ----
 
 // A small seeded generator (mulberry32), so a failure can be run again from its seed.
@@ -172,6 +309,12 @@ function simulate(seed, steps) {
   let maxAlive = 0;
   let serverless = null;
   let stuck = null;
+  // The app install: the page's open installUpdate (main.cjs answers a second one busy without
+  // the machine), the installer being started, and what went wrong.
+  let installOpen = false;
+  let launching = false;
+  let installer = false;
+  let installFault = null;
   const trace = [];
   const alive = () => servers.filter((s) => s.phase !== 'gone');
   const current = () => alive()[alive().length - 1];
@@ -187,10 +330,20 @@ function simulate(seed, steps) {
       quitTimer = true;
     } else if (action === 'killServer') alive().forEach((s) => (s.phase = 'gone'));
     else if (action === 'exitApp') ended = true;
+    else if (action === 'launchInstaller') {
+      if (!lastClean && installFault === null) installFault = `launched without a clean answer at ${trace.length}`;
+      launching = true;
+    } else if (ANSWERS.has(action)) {
+      if (!installOpen && installFault === null) installFault = `${action} with no install open at ${trace.length}`;
+      installOpen = false;
+      if (action === 'answerInstallQuitting') installer = true;
+    }
     maxAlive = Math.max(maxAlive, alive().length);
   };
+  let lastClean = false;
   const dispatch = (event) => {
     trace.push(`${machine.state} + ${event.type}`);
+    lastClean = machine.install !== null && event.type === 'pageAnswered' && event.clean === true;
     const step = next(machine, { at: now, ...event });
     machine = step.machine;
     for (const action of step.actions) {
@@ -202,6 +355,10 @@ function simulate(seed, steps) {
     if (live && !alive().some((x) => x.phase === 'up') && serverless === null) serverless = trace.length;
     // A tc4 that never answers must not keep the app open: quitting always has its kill timer.
     if (machine.state === State.Quitting && alive().length > 0 && !quitTimer && stuck === null) stuck = trace.length;
+    // Launching always waits on an installer that will report; an open install is always
+    // under way in the machine.
+    if (machine.state === State.Launching && !launching && installFault === null) installFault = `Launching with no installer at ${trace.length}`;
+    if (installOpen && machine.install === null && !ended && installFault === null) installFault = `an install left unanswered at ${trace.length}`;
   };
 
   dispatch({ type: 'ready' });
@@ -249,6 +406,15 @@ function simulate(seed, steps) {
       quitTimer = false;
       dispatch({ type: 'quitTimeout' });
     });
+    // The translator presses "Close and install" (main.cjs checked the file first).
+    if (window && !installOpen) options.push(() => {
+      installOpen = true;
+      dispatch({ type: 'installRequested', path: INSTALL.path, kind: INSTALL.kind });
+    });
+    if (launching) options.push(() => {
+      launching = false;
+      dispatch({ type: random() < 0.7 ? 'installerStarted' : 'installerFailed' });
+    });
     // The shell itself crashes: tc4 sees its stdin close and ends (SHELL.md item 3).
     options.push(() => {
       alive().forEach((x) => (x.phase = 'gone'));
@@ -257,12 +423,16 @@ function simulate(seed, steps) {
     });
     pick(options)();
   }
-  return { ended, alive: alive().length, maxAlive, serverless, stuck, state: machine.state, trace };
+  return { ended, alive: alive().length, maxAlive, serverless, stuck, installFault, installer, state: machine.state, trace };
 }
 
 test('random_lifecycles_end_with_no_tc4_running', () => {
   const base = Number(process.env.SHELL_MODEL_SEED || Date.now() % 1e9);
-  for (let i = 0; i < 2000; i++) {
+  let installed = 0;
+  // A walk reaches a started installer only through several lucky steps (about one walk in a
+  // thousand), so 2000 walks alone sometimes hold none: walk on until one does, so the check
+  // below never depends on the seed.
+  for (let i = 0; i < 2000 || (installed === 0 && i < 100000); i++) {
     const seed = base + i;
     const result = simulate(seed, 60);
     const where = `seed ${seed} (SHELL_MODEL_SEED=${seed}): ${result.trace.join(', ')}`;
@@ -270,5 +440,8 @@ test('random_lifecycles_end_with_no_tc4_running', () => {
     assert.equal(result.stuck, null, `quitting with tc4 alive and no kill timer, ${where}`);
     assert.equal(result.serverless, null, `Preparing or Running with no tc4, ${where}`);
     if (result.ended) assert.equal(result.alive, 0, `tc4 left running after the end, ${where}`);
+    assert.equal(result.installFault, null, `install: ${result.installFault}, ${where}`);
+    if (result.installer) installed++;
   }
+  assert.ok(installed > 0, 'some walks start an installer');
 });

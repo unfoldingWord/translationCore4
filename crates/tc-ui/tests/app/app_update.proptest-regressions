@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0f67f27dd740423e6ea84e9dae7bb38c10b91d9d6238e453a820638f62fc6cb2 # shrinks to events = [Open { other_modal_open: false, check: CheckId(Attempt(2)) }, Status(Idle), Checked { check: CheckId(Attempt(2)), view: AppUpdateView { running: ReleaseVersion("4.1.0"), offer: Some(AppUpdateOffer { version: ReleaseVersion("4.2.0"), notes: WebUrl("https://github.com/unfoldingWord/translationCore4/releases/tag/v4.2.0"), installer: LinuxZip, file_name: "translationCore4-4.2.0-linux-x64.zip", size: 300000 }) } }, DownloadPressed], can_install = false

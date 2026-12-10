@@ -2,7 +2,8 @@
 
 // The Electronite main script of translationCore4 (docs/contracts/SHELL.md). It keeps one
 // running copy, starts and supervises `tc4`, gives the browser's own requests the token, mirrors
-// typed text to disk, asks before closing over unsaved text, and answers `window.tc4Shell`.
+// typed text to disk, asks before closing over unsaved text, answers `window.tc4Shell`, and starts
+// the app's own installer when the translator chose it (J31).
 //
 //   electron main.cjs --tc4 <exe> --ui <dir> --app-data <dir> [--bundle <dir>] [-- <more tc4 arguments>]
 //
@@ -10,13 +11,14 @@
 // the actions. Everything else here is I/O.
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require('electron');
-const { spawn } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const lib = require('./lib.cjs');
 const mirrorFile = require('./mirror.cjs');
 const bridge = require('./bridge.cjs');
+const update = require('./update.cjs');
 
 const ASK_PAGE_MS = 5000;
 // tc4 closes within 5 s (SHELL.md item 3); the kill comes a second later, so it never cuts a
@@ -72,6 +74,8 @@ let pageTimer = null;
 let quitTimer = null;
 let exiting = false;
 let startError = 'tc4 could not start';
+// The page's one open installUpdate on Windows and macOS: the machine's answer resolves it.
+let pendingInstall = null;
 // Opened at Electron's ready; the bridge waits for it, so an early takeBuffered still answers.
 let mirrorReady = Promise.resolve(null);
 const helpDesk = bridge.loadHelpDesk(__dirname);
@@ -333,6 +337,47 @@ async function exitApp() {
   logStream.end(() => app.exit(0));
 }
 
+// Starts the installer the machine holds (`machine.install`, set by dispatch before its actions
+// run). The machine hears whether it started; a failure leaves the app running.
+function launchInstaller() {
+  const install = machine.install;
+  const plan = install ? lib.launchPlan(install.kind, install.path) : null;
+  let reported = false;
+  const report = (type, data) => {
+    if (reported) return;
+    reported = true;
+    log(type, data);
+    dispatch({ type });
+  };
+  if (!plan) {
+    setImmediate(() => report('installerFailed', { message: 'nothing to launch' }));
+    return;
+  }
+  try {
+    if (plan.how === 'spawn') {
+      const child = spawn(plan.command, plan.args, plan.options);
+      child.once('spawn', () => {
+        child.unref();
+        report('installerStarted', { kind: install.kind });
+      });
+      child.once('error', (error) => report('installerFailed', { message: error.message }));
+    } else {
+      execFile(plan.command, plan.args, (error) =>
+        error ? report('installerFailed', { message: error.message }) : report('installerStarted', { kind: install.kind }),
+      );
+    }
+  } catch (error) {
+    setImmediate(() => report('installerFailed', { message: error.message }));
+  }
+}
+
+// The machine's answer to the page's installUpdate.
+function answerInstall(answer) {
+  const resolve = pendingInstall;
+  pendingInstall = null;
+  if (resolve) resolve(answer);
+}
+
 const ACTIONS = {
   spawnServer,
   showWindow,
@@ -357,6 +402,11 @@ const ACTIONS = {
   },
   exitApp,
   showStartError: () => load(lib.startErrorPage(startError)),
+  launchInstaller,
+  answerInstallQuitting: () => answerInstall({ ok: true, action: 'quitting' }),
+  refuseInstallUnsaved: () => answerInstall({ ok: false, reason: 'unsaved' }),
+  refuseInstallFailed: () => answerInstall({ ok: false, reason: 'failed' }),
+  refuseInstallBusy: () => answerInstall({ ok: false, reason: 'busy' }),
 };
 
 // ---- The bridge ----
@@ -406,7 +456,22 @@ const ctx = {
   closeHandler: (contents) => {
     closeHandler = contents;
   },
+  platform: process.platform,
+  // The folder tc4 downloads its installer to: serveArgs gives it the same app-data folder.
+  updatesDir: () => path.join(path.resolve(options.appData), lib.UPDATES_FOLDER),
+  updateStatus: () => query('app/updateStatus'),
+  showItemInFolder: (file) => shell.showItemInFolder(file),
+  requestInstall: ({ path: file, kind }) =>
+    new Promise((resolve) => {
+      if (pendingInstall) {
+        resolve({ ok: false, reason: 'busy' });
+        return;
+      }
+      pendingInstall = resolve;
+      dispatch({ type: 'installRequested', path: file, kind });
+    }),
 };
+ctx.installUpdate = update.installer(ctx);
 bridge.register(ipcMain, ctx);
 
 // INV-RENDERER-IS-ISOLATED: every page, the child windows included, stays on tc4's origin;
@@ -446,12 +511,17 @@ app.whenReady().then(() => {
     submenu: menu.submenu.map(({ action, ...item }) => {
       if (!action) return item;
       const run = {
-        resetZoom: (w) => setZoomLevel(w.webContents, 0),
-        reload: (w) => w.webContents.reload(),
-        forceReload: (w) => w.webContents.reloadIgnoringCache(),
-        toggleDevTools: (w) => w.webContents.toggleDevTools(),
+        resetZoom: (w) => w && setZoomLevel(w.webContents, 0),
+        reload: (w) => w && w.webContents.reload(),
+        forceReload: (w) => w && w.webContents.reloadIgnoringCache(),
+        toggleDevTools: (w) => w && w.webContents.toggleDevTools(),
+        // To the main window, never the focused one: a link opened in a window of its own has
+        // no dialog to show. The page ignores it while a dialog is open.
+        checkForUpdates: () => {
+          if (win && !win.isDestroyed()) win.webContents.send('shell:checkForUpdates');
+        },
       }[action];
-      return { ...item, click: (_item, w) => w && run(w) };
+      return { ...item, click: (_item, w) => run(w) };
     }),
   }));
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));

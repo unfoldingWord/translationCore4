@@ -16,6 +16,10 @@ on:
         description: Sign the Windows build (default branch or a release/* branch)
         type: boolean
         default: false
+      nightly:
+        description: The nightly run (ci.yml nightly-release); an issue for each job that fails
+        type: boolean
+        default: false
   push:
     tags: ['v*']
     # A change to the pipeline itself runs it, unsigned and unpublished, on its own branch. A
@@ -32,13 +36,17 @@ concurrency:
 env:
   ELECTRONITE: v44.9.3-graphite
   TC4_BUILD_COMMIT: ${{ github.sha }}
+  # A tag run's builds name themselves by the tag less its `v`: About, the feedback report, the
+  # installer names and the manifest. A preview tag builds from its minor's version, so
+  # v4.2.0-preview2 builds from 4.2.0 and shows 4.2.0-preview2 (#1127). Empty on other runs.
+  TC4_BUILD_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
 jobs:
   # INV-NO-UNTRANSLATED-STRING-SHIPS (rulings/2026-10-22-H10.md rule 2): a tag builds nothing while
   # a rebuild key is untranslated; other runs still build, to test the pipeline. A `-preview` tag
   # is for testers and may show pending keys in English (#848); a final release may not.
-  # INV-A-RELEASE-TAG-IS-ITS-VERSION (#966): a tag, preview or not, builds nothing unless it is `v`
-  # and Cargo.toml's version.
+  # INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW (#966, #1127): a tag builds nothing unless it
+  # is `v` and Cargo.toml's version, optionally followed by `-preview` or `-previewN` (N from 2).
   translations:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -251,7 +259,10 @@ jobs:
           gh release download "$tag" -R "$GITHUB_REPOSITORY" --dir previous --pattern 'translationCore4-*-${{ matrix.platform }}*'
           ls -l previous
           echo "TC4_UPGRADE_FROM=previous" >> "$GITHUB_ENV"
+      # #1046: under the job's 30 minutes, so the step ends first and its logs upload. Each step of
+      # the script has its own limit inside this one.
       - name: install over the previous release, smoke-test, start, uninstall, reinstall
+        timeout-minutes: 25
         run: scripts/release/smoke-installed.sh ${{ matrix.platform }} dist
       - if: always()
         uses: actions/upload-artifact@v7
@@ -285,3 +296,41 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft $([[ $GITHUB_REF_NAME == *-* ]] && echo --prerelease) --title "translationCore 4 ${GITHUB_REF_NAME#v}" --notes "Built from $GITHUB_SHA." dist/*
+
+  # INV-NIGHTLY-FAILURE-IS-AN-ISSUE (#1102): the nightly run that ci.yml's nightly-release starts
+  # files an issue for each job that did not pass, or adds a comment to that job's open issue.
+  # One job after the rest, not a step in each: a job that got no runner runs no step. A
+  # cancelled run files nothing. Any other run prints what it would file, and files nothing.
+  nightly-issue:
+    needs: [translations, common, build, smoke]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/nightly-issue.sh
+            crates/tc-ui/assets/i18n-rebuild
+          sparse-checkout-cone-mode: false
+      # The run is still going, so its job logs come from the API (gh run view --log waits for
+      # the whole run), by curl: gh api refuses a log's colour codes. A matrix job's name carries
+      # every matrix value; its platform is enough.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          DRY: ${{ !inputs.nightly && '--dry-run' || '' }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.status == "completed" and .name != "nightly-issue" and .conclusion != "success" and .conclusion != "skipped") | [.id, .name, ([(.steps // [])[] | select(.conclusion == "failure")][0].name // "")] | @tsv' > failed.tsv
+          while IFS=$'\t' read -r id name check; do
+            job=$(sed -E 's/ \(([^,)]*).*$/ \1/' <<< "$name")
+            curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -o "job-$id.log" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" || { echo "::warning::no log for job $id"; : > "job-$id.log"; }
+            NIGHTLY_CHECK="$check" scripts/nightly-issue.sh "release:$job" "job-$id.log" $DRY || code=1
+          done < failed.tsv
+          exit "${code:-0}"

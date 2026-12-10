@@ -27,7 +27,18 @@ Licenses: the content licenses are in `tc4/LICENSE-CONTENT.md`. unfoldingWord re
 Not from tC4: `tc4/test-fixtures/resources/id_gst@v16/` and `id_glt@v105/` are Titus slices of
 the Indonesian gateway package, fetched from Door43 on 2026-11-11 for #996 and kept beside the
 other release slices that the same README lists. They are CC BY-SA 4.0, © BAHTRAKU 2025, as
-their `metadata.json` says.
+their `metadata.json` says. `tc4/test-fixtures/resources/ar_avd@v6.9/` and `ar_arst@v4.9/` are
+Titus slices of BSOJ's Arabic gateway package (its literal and simplified Bibles), fetched from
+Door43 on 2026-12-07 for #1139 and listed in the same README. They are CC BY-SA 4.0, © BSOJ
+2024, as their `metadata.json` says, and unfoldingWord has BSOJ's full permission to use the
+text. `ar_tn@v6.1/`, `ar_twl@v6/`, `ar_tq@v4/`, `ar_tw@v5/` and `ar_ta@v3/` are the same
+package's Titus helps (its questions are 1 Timothy's), fetched on 2026-12-08 for #1145 and
+listed in the same README. They are CC BY-SA 4.0, © BSOJ, as their `metadata.json` says:
+translations of unfoldingWord's helps, which carry that license.
+`tc4/test-fixtures/resources/hi_glt@v8/` and `hi_gst@v8/` are Titus
+slices of translationCore-Create-BCS's Hindi literal and simplified Bibles, fetched from Door43
+on 2026-12-08 for #1147 and listed in the same README. They are CC BY-SA 4.0, © BCS 2025, as
+their `LICENSE.md` and `metadata.json` say.
 
 ## `tc3/`
 

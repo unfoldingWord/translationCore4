@@ -1,8 +1,8 @@
 'use strict';
 
 // The shell's pure decisions (docs/contracts/SHELL.md), apart from Electronite so that node can
-// test them: the lifecycle machine, the arguments, the address line, the token filter and the
-// redaction of log lines.
+// test them: the lifecycle machine, the arguments, the address line, the token filter, the
+// redaction of log lines, and the names and launch of an app installer (item 12).
 
 const path = require('node:path');
 
@@ -17,6 +17,9 @@ const State = Object.freeze({
   Running: 'Running',
   Restarting: 'Restarting',
   Closing: 'Closing',
+  // The page said everything is saved for an app install (J31); the installer is being started.
+  // tc4 still runs: a failed start leaves the app as it was.
+  Launching: 'Launching',
   Quitting: 'Quitting',
   // Not in the card's list: tc4 could not start, or ended three times in a row within 10 s of
   // each start. The start-error page shows and nothing restarts; closing the window ends the app.
@@ -35,6 +38,9 @@ const EVENTS = Object.freeze([
   'userAnswered', // "Unsaved changes, close anyway?"; { close }
   'secondInstance', // another launch of the shell
   'quitTimeout', // tc4 did not end within 5 s of the quit message
+  'installRequested', // the page's installUpdate, its file checked again; { path, kind: 'exe'|'pkg' }
+  'installerStarted', // the installer process started
+  'installerFailed', // the installer could not be started
 ]);
 
 const QUICK_EXIT_MS = 10000;
@@ -43,6 +49,19 @@ const QUICK_EXITS_TO_STOP = 3;
 const stay = (machine) => ({ machine, actions: [] });
 const go = (machine, state, actions, extra) => ({ machine: { ...machine, ...extra, state }, actions });
 const focus = (machine) => ({ machine, actions: ['focusWindow'] });
+// An install asked for while the shell is not Running (closing, restarting, preparing, or one
+// already under way) is answered at once; nothing changes.
+const busy = (machine) => ({ machine, actions: ['refuseInstallBusy'] });
+// Only Launching hears from the installer it started.
+const NO_INSTALL = Object.freeze({ installRequested: busy, installerStarted: stay, installerFailed: stay });
+
+const NOTHING_TO_INSTALL = Object.freeze({ install: null, serverGone: false });
+
+// An install refused or failed: the page has its answer first, then whatever the event means
+// with no install under way.
+function refused(answer, step) {
+  return { machine: { ...step.machine, ...NOTHING_TO_INSTALL }, actions: [answer, ...step.actions] };
+}
 
 // A tc4 that ends within 10 s of its start counts toward the stop; one that ran longer does not,
 // and starts the count again.
@@ -50,9 +69,9 @@ function afterExit(machine, at) {
   const quick = machine.startedAt !== null && at - machine.startedAt < QUICK_EXIT_MS;
   const quickExits = quick ? machine.quickExits + 1 : 0;
   if (quickExits >= QUICK_EXITS_TO_STOP) {
-    return go(machine, State.Stopped, ['showStartError'], { quickExits, startedAt: null });
+    return go(machine, State.Stopped, ['showStartError'], { quickExits, startedAt: null, ...NOTHING_TO_INSTALL });
   }
-  return go(machine, State.Restarting, ['spawnServer'], { quickExits, startedAt: at });
+  return go(machine, State.Restarting, ['spawnServer'], { quickExits, startedAt: at, ...NOTHING_TO_INSTALL });
 }
 
 function onAddress(machine, event, home) {
@@ -62,6 +81,7 @@ function onAddress(machine, event, home) {
 
 const TRANSITIONS = Object.freeze({
   [State.Starting]: {
+    ...NO_INSTALL,
     // The owner's ruling: the window shows at the click, before tc4 answers.
     ready: (m) => go(m, State.Starting, ['showWindow', 'spawnServer'], { startedAt: null }),
     address: (m, e) => onAddress(m, e, 'loadHome'),
@@ -78,6 +98,7 @@ const TRANSITIONS = Object.freeze({
     quitTimeout: stay,
   },
   [State.Preparing]: {
+    ...NO_INSTALL,
     ready: stay,
     address: stay,
     homeShown: (m) => go(m, State.Running, []),
@@ -103,8 +124,14 @@ const TRANSITIONS = Object.freeze({
     userAnswered: stay,
     secondInstance: focus,
     quitTimeout: stay,
+    // An install closes the app the way a close does: the page saves everything first, or the
+    // install is refused (J31; SHELL.md item 12).
+    installRequested: (m, e) => go(m, State.Closing, ['askPage'], { install: { path: e.path, kind: e.kind } }),
+    installerStarted: stay,
+    installerFailed: stay,
   },
   [State.Restarting]: {
+    ...NO_INSTALL,
     ready: stay,
     address: (m, e) => onAddress(m, e, 'reloadHome'),
     homeShown: stay,
@@ -124,17 +151,51 @@ const TRANSITIONS = Object.freeze({
     address: stay,
     homeShown: stay,
     startError: stay,
-    // The person asked to close, and every typed line is in the mirror.
-    serverExit: (m) => go(m, State.Quitting, ['exitApp']),
+    // The person asked to close, and every typed line is in the mirror. During an install
+    // nobody asked to close: tc4 starts again as from Running, and the install is refused.
+    serverExit: (m, e) =>
+      m.install ? refused('refuseInstallFailed', afterExit(m, e.at)) : go(m, State.Quitting, ['exitApp']),
+    // A close during an install is dropped; if the install is then refused, the app keeps
+    // running and the person closes again.
     closeRequested: stay,
-    pageAnswered: (m, e) =>
-      e.clean ? go(m, State.Quitting, ['sendQuit']) : go(m, State.Closing, ['askUser']),
-    pageTimeout: (m) => go(m, State.Closing, ['askUser']),
-    userAnswered: (m, e) => (e.close ? go(m, State.Quitting, ['sendQuit']) : go(m, State.Running, [])),
+    // An install never asks "close anyway?": anything not saved refuses it, and the app keeps
+    // running. The installer starts only after the page said everything is saved.
+    pageAnswered: (m, e) => {
+      if (m.install) return e.clean ? go(m, State.Launching, ['launchInstaller']) : refused('refuseInstallUnsaved', go(m, State.Running, []));
+      return e.clean ? go(m, State.Quitting, ['sendQuit']) : go(m, State.Closing, ['askUser']);
+    },
+    pageTimeout: (m) => (m.install ? refused('refuseInstallUnsaved', go(m, State.Running, [])) : go(m, State.Closing, ['askUser'])),
+    userAnswered: (m, e) => {
+      if (m.install) return stay(m);
+      return e.close ? go(m, State.Quitting, ['sendQuit']) : go(m, State.Running, []);
+    },
     secondInstance: focus,
     quitTimeout: stay,
+    ...NO_INSTALL,
+  },
+  [State.Launching]: {
+    ready: stay,
+    address: stay,
+    homeShown: stay,
+    startError: stay,
+    // The installer may still start; the app quits then with nothing left to close.
+    serverExit: (m) => go(m, State.Launching, [], { serverGone: true }),
+    closeRequested: stay,
+    pageAnswered: stay,
+    pageTimeout: stay,
+    userAnswered: stay,
+    secondInstance: focus,
+    quitTimeout: stay,
+    installRequested: busy,
+    // The installer runs on its own now: the app quits as a clean close does.
+    installerStarted: (m) =>
+      go(m, State.Quitting, ['answerInstallQuitting', m.serverGone ? 'exitApp' : 'sendQuit'], NOTHING_TO_INSTALL),
+    // Nothing was closed: the app keeps running, or starts tc4 again if it ended meanwhile.
+    installerFailed: (m, e) =>
+      refused('refuseInstallFailed', m.serverGone ? afterExit(m, e.at) : go(m, State.Running, [])),
   },
   [State.Quitting]: {
+    ...NO_INSTALL,
     ready: stay,
     // A close while tc4 was starting: it gets the quit message now.
     address: (m) => go(m, State.Quitting, ['sendQuit']),
@@ -149,6 +210,7 @@ const TRANSITIONS = Object.freeze({
     quitTimeout: (m) => go(m, State.Quitting, ['killServer', 'exitApp']),
   },
   [State.Stopped]: {
+    ...NO_INSTALL,
     ready: stay,
     address: stay,
     homeShown: stay,
@@ -164,10 +226,12 @@ const TRANSITIONS = Object.freeze({
 });
 
 function initial() {
-  return { state: State.Starting, quickExits: 0, startedAt: null };
+  return { state: State.Starting, quickExits: 0, startedAt: null, ...NOTHING_TO_INSTALL };
 }
 
-// The one way the state changes. `machine` is { state, quickExits, startedAt }; the answer is
+// The one way the state changes. `machine` is { state, quickExits, startedAt, install,
+// serverGone }, where `install` is the { path, kind } of an app install under way (Closing,
+// Launching) and `serverGone` says tc4 ended while its installer started; the answer is
 // { machine, actions }, where each action is a name the executor in main.cjs runs in order.
 function next(machine, event) {
   const row = TRANSITIONS[machine.state];
@@ -378,12 +442,117 @@ function menuTemplate(platform) {
     },
   ];
   if (mac) {
+    // The app's own update (J31). It is English like the rest of these menus; on Windows and
+    // Linux the bar is hidden, and the page's account menu is the way in.
     template.unshift({
       label: 'translationCore4',
-      submenu: [{ role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }],
+      submenu: [
+        { label: 'Check for Updates…', action: 'checkForUpdates' },
+        { type: 'separator' },
+        { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' },
+      ],
     });
   }
   return template;
+}
+
+// ---- The app's installer (J31; SHELL.md item 12) ----
+
+// The folder in app data that holds the installer tc4 downloaded. tc4 empties it before each
+// new download; its start removes only a cut-short download's part files, never an installer
+// (crates/tc-api/src/app_update.rs `UPDATES_FOLDER`).
+const UPDATES_FOLDER = 'updates';
+
+// What this platform installs from, as tc4's `installer` names it, and the kind of the
+// installer the machine starts. Linux has no in-place install: the zip goes to Downloads.
+const INSTALLERS = Object.freeze({
+  win32: { installer: 'windowsExe', kind: 'exe' },
+  darwin: { installer: 'macosPkg', kind: 'pkg' },
+  linux: { installer: 'linuxZip', kind: 'zip' },
+});
+
+function installerOf(platform) {
+  return Object.prototype.hasOwnProperty.call(INSTALLERS, platform) ? INSTALLERS[platform] : null;
+}
+
+// Strict SemVer text, build metadata allowed, as the release pipeline names files.
+const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Whether `name` is this platform's installer of `version`, by docs/RELEASE.md's file names.
+// Windows never takes an `-unsigned` installer; today's macOS pkg is unsigned.
+function installerName(platform, version, name) {
+  if (typeof version !== 'string' || !VERSION.test(version) || typeof name !== 'string') return false;
+  const v = escapeRegex(version);
+  const scheme = {
+    win32: `^translationCore4-${v}-windows-x64\\.exe$`,
+    darwin: `^translationCore4-${v}-macos-arm64(-unsigned)?\\.pkg$`,
+    linux: `^translationCore4-${v}-linux-x64\\.zip$`,
+  }[installerOf(platform) ? platform : ''];
+  return scheme !== undefined && new RegExp(scheme).test(name);
+}
+
+// Whether `file` is a direct child of `folder`: one path part below it, not the folder itself,
+// not above it, not on another drive. Both are compared as given; the caller resolves links.
+function directChild(folder, file, p = path) {
+  const relative = p.relative(folder, file);
+  if (relative === '' || p.isAbsolute(relative)) return false;
+  const parts = relative.split(/[\\/]+/);
+  return parts.length === 1 && parts[0] !== '..' && parts[0] !== '.';
+}
+
+// Whether a path names a `..` part anywhere, in either separator.
+const climbs = (file) => file.split(/[\\/]+/).includes('..');
+
+const SHA256 = /^[0-9a-f]{64}$/;
+
+// The page's request, as typed values; null when any field is not of its type.
+function installRequest(value) {
+  if (typeof value !== 'object' || value === null) return null;
+  const { path: file, sha256, size, version } = value;
+  if (typeof file !== 'string' || file === '' || file.includes('\0')) return null;
+  if (typeof sha256 !== 'string' || !SHA256.test(sha256)) return null;
+  if (!Number.isSafeInteger(size) || size <= 0) return null;
+  if (typeof version !== 'string' || !VERSION.test(version)) return null;
+  return { path: file, sha256, size, version };
+}
+
+// Whether tc4's own answer to `app/updateStatus` is Ready with exactly the request's file, for
+// this platform. The page's values are a claim; tc4's are the authority, since tc4 hashed the
+// file while it streamed and compared it with GitHub's listing.
+function readyMatches(status, request, platform) {
+  if (!status || status.type !== 'ready' || typeof status.value !== 'object' || status.value === null) return false;
+  const ready = status.value;
+  const own = installerOf(platform);
+  return (
+    own !== null &&
+    ready.installer === own.installer &&
+    ready.path === request.path &&
+    ready.sha256 === request.sha256 &&
+    ready.size === request.size &&
+    ready.version === request.version
+  );
+}
+
+// How the machine's `launchInstaller` starts a checked installer. Windows runs Inno Setup's own
+// wizard, per user, so it needs no elevation; `detached` keeps it out of the job object libuv
+// puts children in (AD39), so it outlives the shell. macOS opens the pkg in the system
+// Installer, where the person gives the password. null: nothing to launch.
+function launchPlan(kind, file) {
+  if (typeof file !== 'string' || file === '') return null;
+  if (kind === 'exe') {
+    return { how: 'spawn', command: file, args: [], options: { detached: true, stdio: 'ignore', windowsHide: false } };
+  }
+  if (kind === 'pkg') return { how: 'execFile', command: '/usr/bin/open', args: ['-b', 'com.apple.installer', file] };
+  return null;
+}
+
+// The `n`th name tried for a copy in Downloads: "name", then "name (2).zip", "name (3).zip"...
+function nextDownloadsName(name, n) {
+  if (n <= 1) return name;
+  const ext = path.extname(name);
+  return `${name.slice(0, name.length - ext.length)} (${n})${ext}`;
 }
 
 // The right-click menu of a text field (tC4 #833.4).
@@ -437,18 +606,27 @@ module.exports = {
   QUICK_EXIT_MS,
   State,
   TRANSITIONS,
+  UPDATES_FOLDER,
   USAGE,
+  climbs,
   contextMenuTemplate,
+  directChild,
   exitReason,
   filterPatterns,
   initial,
+  installRequest,
+  installerName,
+  installerOf,
   isWebUrl,
+  launchPlan,
   linkTarget,
   menuTemplate,
+  nextDownloadsName,
   next,
   originOf,
   parseAddress,
   parseArgs,
+  readyMatches,
   redact,
   sameOrigin,
   saveTitle,

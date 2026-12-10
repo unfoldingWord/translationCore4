@@ -1,0 +1,26 @@
+{
+  "path": "app/checkUpdate",
+  "kind": "query",
+  "net": "appUpdate",
+  "request": {},
+  "reply": {
+    "type": "ok",
+    "value": {
+      "running": "4.1.0",
+      "offer": {
+        "version": "4.2.0",
+        "notes": "https://github.com/unfoldingWord/translationCore4/releases/tag/v4.2.0",
+        "installer": "windowsExe",
+        "fileName": "translationCore4-4.2.0-windows-x64.exe",
+        "size": 112640000
+      }
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "needsInternet",
+      "value": "appUpdate"
+    }
+  }
+}

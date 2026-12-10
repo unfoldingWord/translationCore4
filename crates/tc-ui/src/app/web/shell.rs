@@ -25,6 +25,7 @@ use crate::views::check::Check;
 use crate::views::home::Home;
 use crate::views::modals::add_book::AddBook;
 use crate::views::modals::add_project::AddProject;
+use crate::views::modals::app_update::AppUpdateDialog;
 use crate::views::modals::changed_books::ChangedBooks;
 use crate::views::modals::exchange::{ReceiveWork, SaveForTeammate};
 use crate::views::modals::feedback::Feedback;
@@ -130,6 +131,8 @@ pub fn App() -> impl IntoView {
             {move || save_open.get().then(|| view! { <SaveForTeammate /> })}
             {move || receive_open.get().then(|| view! { <ReceiveWork /> })}
             {move || feedback_open.get().then(|| view! { <Feedback /> })}
+            // J31: before the internet question, which shows over it.
+            <AppUpdateDialog />
             <InternetDialog />
             <ChangedBooks />
             <OpenProgress />

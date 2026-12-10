@@ -1,8 +1,7 @@
 //! Translate's actions (units B4a and B4b): tC4's `startVerse`, `startSection` and `blurVerse`,
 //! the cards' lock (`Editing::Verse`, `Editing::Section`), and the writers of their fields. A
-//! verse card's field is a save-machine field of kind `Verse` (6.5): it saves on blur or 2 s
-//! after the last keystroke. A section card's is of kind `Section`: it saves only by its Save
-//! button (A-1), and Cancel discards it.
+//! verse and section fields save only by their Save button (#1061, A-1). Blur and idle
+//! preserve drafts; Cancel discards them.
 //!
 //! The production writers use the same save machine as the editor and restored buffers:
 //! request ids and sent text stay unchanged across retries, and server drafts carry the
@@ -53,7 +52,9 @@ impl Actions {
         else {
             return;
         };
-        if self.runtime().saves().write_cap(&project.at).is_none() {
+        if s.editing.with_untracked(Editing::is_open)
+            || self.runtime().saves().write_cap(&project.at).is_none()
+        {
             return;
         }
         if let Some(key) = verse_key(&project.at.project, &project.id, book, chapter, verse) {
@@ -78,7 +79,7 @@ impl Actions {
         saves.unsaved_text(&key)
     }
 
-    /// The card closes (tC4 `blurVerse`): its field saves as on a blur when the card goes.
+    /// Close after Save stored the verse or Cancel durably discarded its draft.
     pub fn close_verse(&self) {
         self.s().editing.try_set(Editing::None);
     }
@@ -102,32 +103,37 @@ impl Actions {
         }
     }
 
-    /// A section draft whose save has not landed, for `chapter` of `book`, with no card open (a
-    /// reload restored it): its card opens over the same verses, so the draft is on the page
-    /// and Save can store it (FIX-HIDE2, INV-NEVER-HIDE-UNSAVED-TEXT).
-    pub fn reopen_unsaved_section(
+    /// Reopen a recovered verse or section draft on its original buffer key, ready for Save.
+    pub fn reopen_unsaved_editor(
         &self,
         book: tc_core::BookId,
         chapter: u16,
         chapter_keys: &[String],
     ) {
+        use tc_api::buffer::FieldKind;
         let s = self.s();
-        if !matches!(s.editing.get_untracked(), Editing::None) {
+        if s.editing.with_untracked(Editing::is_open) {
             return;
         }
         let Some(project) = s.project.get_untracked() else {
             return;
         };
         let saves = self.runtime().saves();
-        for key in saves.unsaved_keys(tc_api::buffer::FieldKind::Section) {
-            if key.project != project.at.project || key.id != project.id {
-                continue;
-            }
-            // A save on its way lands or fails; only a draft that waits for the person opens.
-            if matches!(
-                saves.state(&key),
-                Some(crate::app::save::FieldSave::Saving { .. })
-            ) {
+        if saves.write_cap(&project.at).is_none() {
+            return;
+        }
+        for key in saves
+            .unsaved_keys(FieldKind::Section)
+            .into_iter()
+            .chain(saves.unsaved_keys(FieldKind::Verse))
+        {
+            if key.project != project.at.project
+                || key.id != project.id
+                || matches!(
+                    saves.state(&key),
+                    Some(crate::app::save::FieldSave::Saving { .. })
+                )
+            {
                 continue;
             }
             let Some((b, c, range)) =
@@ -138,13 +144,20 @@ impl Actions {
             if b != book || c != chapter {
                 continue;
             }
-            let keys = crate::app::translate::section_keys_of(&range, chapter_keys);
-            // The stored key, not one rebuilt from today's verses: a span a teammate joined
-            // since can widen the rebuilt place, and the draft would stay hidden.
-            if !keys.is_empty() && saves.write_cap(&project.at).is_some() {
-                s.editing.try_set(Editing::Section { key, keys });
-                return;
-            }
+            let editing = match key.field.kind {
+                FieldKind::Section => {
+                    let keys = crate::app::translate::section_keys_of(&range, chapter_keys);
+                    if keys.is_empty() {
+                        continue;
+                    }
+                    // Keep the stored key: a teammate may have joined its verses since.
+                    Editing::Section { key, keys }
+                }
+                FieldKind::Verse if chapter_keys.contains(&range) => Editing::Verse(key),
+                _ => continue,
+            };
+            s.editing.try_set(editing);
+            return;
         }
     }
 

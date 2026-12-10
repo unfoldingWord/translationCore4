@@ -650,6 +650,11 @@ impl World {
         }
     }
 
+    async fn save(&mut self) {
+        let commands = self.page.m.save(&self.key(), self.now);
+        self.run(commands).await;
+    }
+
     async fn advance(&mut self, ms: f64) {
         let key = self.key();
         let until = self.now + ms;
@@ -885,7 +890,10 @@ impl World {
                 }
             }
             self.blur().await;
-            // A restored comment waits for a user blur or navigation; unlike verse and
+            if self.key().field.kind == FieldKind::Verse {
+                self.save().await;
+            }
+            // A restored comment waits for a user blur or navigation; unlike
             // frame text, its timer only writes a draft. Finish through the real gate.
             let commands = self.page.m.flush_for_gate(self.now);
             self.run(commands).await;
@@ -1152,6 +1160,7 @@ impl World {
 enum Step {
     Type(usize),
     Blur,
+    Save,
     Advance(u16),
     Deliver(bool),
     Cut,
@@ -1165,6 +1174,7 @@ fn reload_steps() -> impl Strategy<Value = Vec<Step>> {
     let step = prop_oneof![
         5 => (0..TEXTS.len()).prop_map(Step::Type),
         2 => Just(Step::Blur),
+        2 => Just(Step::Save),
         3 => (0u16..3000).prop_map(Step::Advance),
         4 => any::<bool>().prop_map(Step::Deliver),
         1 => Just(Step::Cut),
@@ -1184,6 +1194,7 @@ fn crash_steps() -> impl Strategy<Value = Vec<Step>> {
     let step = prop_oneof![
         5 => (0..TEXTS.len()).prop_map(Step::Type),
         2 => Just(Step::Blur),
+        2 => Just(Step::Save),
         3 => (0u16..3000).prop_map(Step::Advance),
         4 => any::<bool>().prop_map(Step::Deliver),
         1 => Just(Step::Cut),
@@ -1205,6 +1216,7 @@ async fn play_world(mut w: World, steps: Vec<Step>) {
         match step {
             Step::Type(i) => w.type_text(TEXTS[i]).await,
             Step::Blur => w.blur().await,
+            Step::Save => w.save().await,
             Step::Advance(ms) => w.advance(f64::from(ms)).await,
             Step::Deliver(keep) => {
                 if let Delivered::Ended = w.deliver(keep).await {

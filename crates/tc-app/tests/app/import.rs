@@ -735,11 +735,11 @@ async fn an_import_keeps_x_ref() {
     );
 }
 
-/// A Door43 repository of unfoldingWord with one published release per tag, each holding
+/// A Door43 repository of `owner` with one published release per tag, each holding
 /// `fixture`'s files.
-async fn add_releases(fake: &FakeDoor43, name: &str, fixture: &str, tags: &[&str]) {
+async fn add_releases(fake: &FakeDoor43, owner: &str, name: &str, fixture: &str, tags: &[&str]) {
     fake.add_repo(RepoSeed {
-        owner: "unfoldingWord".into(),
+        owner: owner.into(),
         name: name.into(),
         subject: name.into(),
         language: "en".into(),
@@ -749,7 +749,7 @@ async fn add_releases(fake: &FakeDoor43, name: &str, fixture: &str, tags: &[&str
             .iter()
             .map(|tag| CommitSeed {
                 message: format!("Release {tag}"),
-                files: super::upgrades::export(fixture, &format!("unfoldingWord/{name}")),
+                files: super::upgrades::export(fixture, &format!("{owner}/{name}")),
                 tag: Some((*tag).to_owned()),
                 release: Some(ReleaseKind::Published),
             })
@@ -900,10 +900,17 @@ fn pinned(t: &TestApp, at: &Scope, group: PinGroup, slot: &str) -> serde_json::V
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_version_lookup_answers_from_a_fake_door43() {
     let fake = FakeDoor43::start().await.unwrap();
-    add_releases(&fake, "en_tn", "en_tn@v91", &["v87"]).await;
-    add_releases(&fake, "el-x-koine_ugnt", "en_ult@v89", &["v0.35"]).await;
-    add_releases(&fake, "en_twl", "en_twl@v86", &["v86"]).await;
-    add_releases(&fake, "en_tw", "en_tw@v87", &["v87"]).await;
+    add_releases(&fake, "unfoldingWord", "en_tn", "en_tn@v91", &["v87"]).await;
+    add_releases(
+        &fake,
+        "unfoldingWord",
+        "el-x-koine_ugnt",
+        "en_ult@v89",
+        &["v0.35"],
+    )
+    .await;
+    add_releases(&fake, "unfoldingWord", "en_twl", "en_twl@v86", &["v86"]).await;
+    add_releases(&fake, "unfoldingWord", "en_tw", "en_tw@v87", &["v87"]).await;
     let sha = |name: &'static str, tag: &'static str| {
         let fake = &fake;
         async move { fake.resolve("unfoldingWord", name, tag).await.unwrap() }
@@ -953,8 +960,15 @@ async fn the_version_lookup_answers_from_a_fake_door43() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_import_pins_the_versions_found_on_door43() {
     let fake = FakeDoor43::start().await.unwrap();
-    add_releases(&fake, "en_tn", "en_tn@v91", &["v87"]).await;
-    add_releases(&fake, "el-x-koine_ugnt", "en_ult@v89", &["v0.34"]).await;
+    add_releases(&fake, "unfoldingWord", "en_tn", "en_tn@v91", &["v87"]).await;
+    add_releases(
+        &fake,
+        "unfoldingWord",
+        "el-x-koine_ugnt",
+        "en_ult@v89",
+        &["v0.34"],
+    )
+    .await;
     let tn = fake.resolve("unfoldingWord", "en_tn", "v87").await.unwrap();
     let ugnt = fake
         .resolve("unfoldingWord", "el-x-koine_ugnt", "v0.34")
@@ -992,6 +1006,221 @@ async fn an_import_pins_the_versions_found_on_door43() {
             "{id} stays on the version it was made against"
         );
     }
+}
+
+const BCS: &str = "translationCore-Create-BCS";
+
+/// The Titus project as a tC3 project checked in `gateway` (`toolsSelectedGLs` and
+/// `toolsSelectedOwners` for the tool `tool`, or neither key when `None`), with its notes
+/// version `notes` and, with a words decision (a bookmark on `admonish`), its words version
+/// `words`.
+fn titus_in(
+    gateway: Option<(&'static str, &'static str)>,
+    tool: &'static str,
+    notes: &'static str,
+    words: Option<&'static str>,
+) -> Vec<u8> {
+    titus_edited(&move |name, json| {
+        if name == "manifest.json" {
+            let manifest = json.as_object_mut().unwrap();
+            manifest.remove("toolsSelectedGLs");
+            manifest.remove("toolsSelectedOwners");
+            if let Some((language, owner)) = gateway {
+                manifest.insert(
+                    "toolsSelectedGLs".into(),
+                    serde_json::json!({tool: language}),
+                );
+                manifest.insert(
+                    "toolsSelectedOwners".into(),
+                    serde_json::json!({tool: owner}),
+                );
+            }
+            json["externalResources"]["tNotesGateway"] = notes.into();
+            if let Some(words) = words {
+                json["externalResources"]["tWordsGateway"] = words.into();
+            }
+        } else if words.is_some()
+            && name == "apps/translationCore/index/translationWords/tit/admonish.json"
+        {
+            json[0]["reminders"] = true.into();
+        }
+    })
+}
+
+const HI_TN: &str = "https://git.door43.org/translationCore-Create-BCS/hi_tn/archive/v3.zip";
+const EN_TN: &str = "https://git.door43.org/unfoldingWord/en_tn/archive/v87.zip";
+
+/// The gateway of the project's primary set, as `(languageId, owner)`.
+fn gateway(t: &TestApp, at: &Scope) -> (String, String) {
+    let set = pinned(t, at, PinGroup::Primary, "gatewayLanguage");
+    (
+        set["languageId"].as_str().unwrap().to_owned(),
+        set["owner"].as_str().unwrap().to_owned(),
+    )
+}
+
+fn named(language: &str, owner: &str) -> (String, String) {
+    (language.to_owned(), owner.to_owned())
+}
+
+/// tC4 `applyVersions` (`tc3.ts:311-312`, `:484-485`): a project tC3 checked against Hindi
+/// notes, whose notes version Door43 has, takes the Hindi gateway, pins those notes for the
+/// book, and keeps every decision on them, valid (#1146).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tc3_import_takes_the_gateway_its_found_notes_were_checked_in() {
+    let fake = FakeDoor43::start().await.unwrap();
+    add_releases(&fake, BCS, "hi_tn", "en_tn@v91", &["v3"]).await;
+    let tn = fake.resolve(BCS, "hi_tn", "v3").await.unwrap();
+    let (dir, t, _world) = app_with(Some(&fake)).await;
+    let file = upload(
+        dir.path(),
+        1,
+        TC3_TITUS,
+        &titus_in(Some(("hi", BCS)), "translationNotes", HI_TN, None),
+    );
+    let view = looked_up(&t, &file).await;
+    let at = imported(&t, &file, view.found).await;
+
+    assert_eq!(
+        gateway(&t, &at),
+        named("hi", BCS),
+        "the gateway tC3 checked in"
+    );
+    let notes = pinned(&t, &at, PinGroup::Primary, "translationNotes");
+    assert_eq!(
+        (
+            notes["repoPath"].as_str(),
+            notes["version"].as_str(),
+            notes["sha"].as_str()
+        ),
+        (
+            Some("git.door43.org/translationCore-Create-BCS/hi_tn"),
+            Some("v3"),
+            Some(tn.as_str())
+        ),
+        "the project pins the Hindi notes tC3 checked against"
+    );
+    assert_eq!(notes["books"], serde_json::json!(["TIT"]));
+    let decided = decisions(&t, &at, ToolId::TranslationNotes);
+    assert_eq!(decided.len(), 5);
+    for (id, decision) in &decided {
+        assert_eq!(
+            (decision.resource.sha.to_hex(), decision.imported_invalid),
+            (tn.clone(), false),
+            "{id} stays on the Hindi notes, valid"
+        );
+    }
+}
+
+/// With the Hindi notes not on Door43, the project stays on English and its decisions move to
+/// the installed notes (tC4 `carryOverDecisions`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tc3_import_whose_notes_are_not_found_stays_on_english() {
+    let fake = FakeDoor43::start().await.unwrap();
+    let (dir, t, _world) = app_with(Some(&fake)).await;
+    let file = upload(
+        dir.path(),
+        1,
+        TC3_TITUS,
+        &titus_in(Some(("hi", BCS)), "translationNotes", HI_TN, None),
+    );
+    let view = looked_up(&t, &file).await;
+    assert_eq!(view.found, Vec::new(), "Door43 has no hi_tn v3");
+    let at = imported(&t, &file, view.found).await;
+
+    assert_eq!(gateway(&t, &at), named("en", "unfoldingWord"));
+    let installed = tc_resources::suite::english_helps()
+        .pin(tc_resources::SetSlot::TranslationNotes)
+        .unwrap()
+        .resource();
+    let decided = decisions(&t, &at, ToolId::TranslationNotes);
+    assert_eq!(decided.len(), 5);
+    for (id, decision) in &decided {
+        assert_eq!(
+            decision.resource, installed,
+            "{id} is on the installed notes"
+        );
+    }
+}
+
+/// A tC3 project that names no gateway was checked in English (`tc3.rs` default). A new
+/// project starts on English too, so this fails only if the default names another gateway.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tc3_import_with_no_gateway_named_takes_english() {
+    let fake = FakeDoor43::start().await.unwrap();
+    add_releases(&fake, "unfoldingWord", "en_tn", "en_tn@v91", &["v87"]).await;
+    let (dir, t, _world) = app_with(Some(&fake)).await;
+    let file = upload(
+        dir.path(),
+        1,
+        TC3_TITUS,
+        &titus_in(None, "translationNotes", EN_TN, None),
+    );
+    let view = looked_up(&t, &file).await;
+    assert_eq!(
+        view.found.len(),
+        1,
+        "the notes are found, so the gateway is set"
+    );
+    let at = imported(&t, &file, view.found).await;
+    assert_eq!(gateway(&t, &at), named("en", "unfoldingWord"));
+}
+
+/// A project that names its gateway only for translationWords takes it when its words version
+/// is found.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tc3_import_takes_the_gateway_named_for_its_found_words() {
+    let fake = FakeDoor43::start().await.unwrap();
+    add_releases(&fake, BCS, "hi_tw", "en_tw@v87", &["v3"]).await;
+    add_releases(&fake, BCS, "hi_twl", "en_twl@v86", &["v3"]).await;
+    let (dir, t, _world) = app_with(Some(&fake)).await;
+    let file = upload(
+        dir.path(),
+        1,
+        TC3_TITUS,
+        &titus_in(
+            Some(("hi", BCS)),
+            "translationWords",
+            // Door43 has no hi_tn here, so only the words are found.
+            HI_TN,
+            Some("https://git.door43.org/translationCore-Create-BCS/hi_tw/archive/v3.zip"),
+        ),
+    );
+    let view = looked_up(&t, &file).await;
+    assert_eq!(
+        view.found.iter().map(|f| f.slot).collect::<Vec<_>>(),
+        [
+            VersionSlot::TranslationWords,
+            VersionSlot::TranslationWordsLinks
+        ],
+        "only the words are found"
+    );
+    let at = imported(&t, &file, view.found).await;
+    assert_eq!(gateway(&t, &at), named("hi", BCS));
+}
+
+/// An owner that does not read as a Door43 owner leaves the default gateway, and the import
+/// still succeeds.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tc3_import_with_an_unreadable_gateway_owner_keeps_english() {
+    let fake = FakeDoor43::start().await.unwrap();
+    add_releases(&fake, BCS, "hi_tn", "en_tn@v91", &["v3"]).await;
+    let (dir, t, _world) = app_with(Some(&fake)).await;
+    let file = upload(
+        dir.path(),
+        1,
+        TC3_TITUS,
+        &titus_in(Some(("hi", "")), "translationNotes", HI_TN, None),
+    );
+    let view = looked_up(&t, &file).await;
+    assert_eq!(
+        view.found.len(),
+        1,
+        "the notes are found, so the gateway would be set"
+    );
+    let at = imported(&t, &file, view.found).await;
+    assert_eq!(gateway(&t, &at), named("en", "unfoldingWord"));
+    assert_eq!(decisions(&t, &at, ToolId::TranslationNotes).len(), 5);
 }
 
 /// tC4 `carryOverDecisions`: with no version found, the decisions move to the installed notes,

@@ -1,6 +1,6 @@
 //! The detail column of a tool's session (tC4 `CheckDetail`, `CompareCard`, `OrigPane`,
 //! `UltPane`, `StoryPane`, `TargetWords`, `CheckMarks`, `CheckSessionNotices`, `AcademyDrawer`;
-//! units B5b and C4): the check's place with `Edit in Draft`, its counter, quote, "What to
+//! units B5b and C4): the check's place with `Edit in Translate`, its counter, quote, "What to
 //! check", the Academy link, the compare card with Bookmark and Comment controls in the
 //! "Your translation" header (and comment preview/editor at its footer), and the split action
 //! bar (triage + History on inline-start, Previous + Next on inline-end). The compare card is
@@ -29,7 +29,7 @@ use super::rail::category_name;
 use crate::app::check::{draft_target, place_parts};
 use crate::app::check_item::{self, MarkFailure, WordKey, WordNav, WordStep};
 use crate::app::save::Source;
-use crate::app::understand::{bible_name, simplified_label};
+use crate::app::understand::{TextLook, bible_name, simplified_label};
 use crate::app::web::check::{Academy, Detail, Marking};
 use crate::app::web::{Actions, AppState, WriteCap};
 use crate::attrs::Attrs;
@@ -38,6 +38,7 @@ use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, Drawer, Overline, OverlineTone, Size,
 };
 use crate::i18n::{Key, TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t};
+use crate::tokens::Script;
 use crate::views::helps_panel::{
     block_text, expandable_note, list_indent, number_mark, quoted, with_tables,
 };
@@ -197,16 +198,24 @@ fn original_pane(original: &OriginalView) -> AnyView {
     .into_any()
 }
 
-/// A gateway text's verse with the quote's words lit.
+/// A gateway text's verse with the quote's words lit, in the text's own direction, language and
+/// face (#1139).
 fn gateway_verse(
     tokens: &[String],
     lit: &[u32],
+    dir: TextDir,
+    lang: Option<&str>,
     testid: &'static str,
     lit_testid: &'static str,
 ) -> AnyView {
+    let sample = tokens
+        .iter()
+        .find(|t| t.chars().any(char::is_alphabetic))
+        .map_or("", String::as_str);
+    let look = TextLook::of(dir, lang, sample);
     let mut style = verse_text_style();
-    style.set("font-family", "var(--font-scripture)");
-    view! { <p data-testid=testid dir="auto" style=style.to_style()>{marked(tokens, lit, lit_testid)}</p> }
+    style.extend(&look.face());
+    view! { <p data-testid=testid dir=look.dir_attr() lang=look.lang.clone() style=style.to_style()>{marked(tokens, lit, lit_testid)}</p> }
         .into_any()
 }
 
@@ -225,10 +234,17 @@ fn gateway_pane(gateway: &GatewayView) -> AnyView {
     let body = match gateway {
         GatewayView::NoPane => pane_absent(t(keys::check::NO_GATEWAY, &[])),
         GatewayView::CrossFrame { .. } => pane_absent(t(keys::check::CROSS_FRAME, &[])),
-        GatewayView::Pane { text, .. } => match text {
-            GatewayText::Verse { tokens, lit } => {
-                gateway_verse(tokens, lit, "ult-pane-text", "ult-hl")
-            }
+        GatewayView::Pane {
+            text, dir, lang, ..
+        } => match text {
+            GatewayText::Verse { tokens, lit } => gateway_verse(
+                tokens,
+                lit,
+                *dir,
+                lang.as_deref(),
+                "ult-pane-text",
+                "ult-hl",
+            ),
             GatewayText::Absent => pane_absent(t(keys::check::PANE_ABSENT, &[])),
             GatewayText::NotInstalled => pane_absent(t(keys::source::NOT_INSTALLED, &[])),
             GatewayText::Missing => pane_absent(t(keys::source::UNAVAILABLE, &[])),
@@ -254,7 +270,14 @@ fn simplified_pane(simplified: &SimplifiedPane) -> AnyView {
     view! {
         <div data-testid="simplified-pane" style=source_card().to_style()>
             <Overline tone=OverlineTone::Muted>{name}</Overline>
-            {gateway_verse(&simplified.tokens, &simplified.lit, "simplified-pane-text", "simplified-hl")}
+            {gateway_verse(
+                &simplified.tokens,
+                &simplified.lit,
+                simplified.dir,
+                simplified.lang.as_deref(),
+                "simplified-pane-text",
+                "simplified-hl",
+            )}
         </div>
     }
     .into_any()
@@ -675,6 +698,17 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             })
         }
     });
+    // The heading's words are the gateway Bible's, else the original's: their language is the
+    // server's, their face that of their script (#1139).
+    let quote_lang = Memo::new({
+        let detail = detail.clone();
+        move |_| {
+            detail.with(|d| match d {
+                Some(Detail::Ready(view)) => view.title_lang.clone(),
+                _ => None,
+            })
+        }
+    });
     let history_reference = Memo::new(move |_| format!("{} · {}", reference.get(), quote.get()));
     let pending = {
         let actions = send_wrapper::SendWrapper::new(actions.clone());
@@ -786,19 +820,26 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             "color": "var(--text-heading)",
             "margin": "0 0 14px",
         };
-        view! { <h1 data-testid="check-quote" data-check-index=move || index.get() style=style.to_style()>{move || crate::quotation::quoted(&quote.get()).inline()}</h1> }
+        let heading = move || {
+            let phrase = quote.get();
+            let face = Script::of_text(&phrase).face().to_style();
+            crate::quotation::quoted(&phrase).inline_in(quote_lang.get(), face)
+        };
+        view! { <h1 data-testid="check-quote" data-check-index=move || index.get() style=style.to_style()>{heading}</h1> }
     };
     let note = Memo::new({
         let detail = detail.clone();
         move |_| {
             detail.with(|d| match d {
-                Some(Detail::Ready(view)) => (view.note.clone(), view.helps_dir),
-                _ => (Vec::new(), None),
+                Some(Detail::Ready(view)) => {
+                    (view.note.clone(), view.helps_dir, view.helps_lang.clone())
+                }
+                _ => (Vec::new(), None, None),
             })
         }
     });
     let note = move || {
-        let (note, helps_dir) = note.get();
+        let (note, helps_dir, helps_lang) = note.get();
         (!note.is_empty()).then(|| {
         let boxed = crate::css! {
             "font-size": "var(--fs-title-sm)",
@@ -822,7 +863,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
         view! {
             <div data-testid="check-note" style=boxed.to_style()>
                 <Overline style=overline>{t(keys::check::WHAT_TO_CHECK, &[])}</Overline>
-                <div dir=helps_dir.map(dir_attr) data-testid="check-note-text" style=text.to_style()>
+                <div dir=helps_dir.map(dir_attr) lang=helps_lang data-testid="check-note-text" style=text.to_style()>
                     {expandable_note(note)}
                 </div>
             </div>
@@ -914,7 +955,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                     } => view! {
                         {original_pane(original)}
                         {gateway_pane(gateway)}
-                        {simplified.as_ref().map(simplified_pane)}
+                        {simplified.as_deref().map(simplified_pane)}
                     }
                     .into_any(),
                     CheckSources::Story { pane } => super::story::story_pane(pane),
@@ -1680,7 +1721,7 @@ fn comment_editor(
 }
 
 /// The Academy drawer (tC4's `AcademyDrawer` and `ArticleBody`): the article behind the check,
-/// in the direction of its gateway package (#650).
+/// in the direction and language of the package it came from (#650, #1145).
 pub fn academy_drawer(s: &AppState, actions: &Actions) -> impl IntoView + use<> {
     let academy = s.c.academy.clone();
     let detail = s.c.detail.clone();
@@ -1764,7 +1805,11 @@ fn article_body(state: &Academy) -> AnyView {
         }
         .into_any(),
         Academy::Read(ArticleView::Found {
-            blocks, path, dir, ..
+            blocks,
+            path,
+            dir,
+            lang,
+            ..
         }) => {
             let paras = with_tables(blocks, |b| {
                 use tc_api::model::BlockKind;
@@ -1804,7 +1849,7 @@ fn article_body(state: &Academy) -> AnyView {
                 "margin": "10px 0 0",
             };
             view! {
-                <div data-testid="article-panel" dir=dir_attr(*dir)>
+                <div data-testid="article-panel" dir=dir_attr(*dir) lang=lang.clone()>
                     {paras}
                     {(!path.is_empty()).then(|| view! { <p style=footer.to_style()>{path.clone()}</p> })}
                 </div>

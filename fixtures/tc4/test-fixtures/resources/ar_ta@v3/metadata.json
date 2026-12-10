@@ -1,0 +1,5174 @@
+{
+  "format": "scripture burrito",
+  "meta": {
+    "version": "1.0.0",
+    "category": "source",
+    "generator": {
+      "softwareName": "go-rc2sb",
+      "softwareVersion": "v0.9.1",
+      "userName": ""
+    },
+    "defaultLocale": "en",
+    "dateCreated": "2025-04-08T13:37:48.000Z",
+    "normalization": "NFC"
+  },
+  "idAuthorities": {
+    "dcs": {
+      "id": "https://git.door43.org",
+      "name": {
+        "en": "Door43 Content Service"
+      }
+    }
+  },
+  "identification": {
+    "primary": {
+      "dcs": {
+        "BSOJ/ar_ta": {
+          "revision": "a25e9ac3d19bdef1923a758cbcf86154e809d28e",
+          "timestamp": "2025-04-08T13:37:48.000Z"
+        }
+      }
+    },
+    "name": {
+      "en": "مقدِّمة إلى أكاديميَّة الترجمة unfoldingWord®"
+    },
+    "description": {
+      "en": "مقدِّمة إلى أكاديميَّة الترجمة unfoldingWord®"
+    },
+    "abbreviation": {
+      "en": "TA"
+    }
+  },
+  "languages": [
+    {
+      "tag": "ar",
+      "name": {
+        "en": "العربية"
+      },
+      "scriptDirection": "rtl"
+    }
+  ],
+  "type": {
+    "flavorType": {
+      "name": "peripheral",
+      "flavor": {
+        "name": "x-peripheralArticles"
+      }
+    }
+  },
+  "confidential": false,
+  "ingredients": {
+    "ingredients/LICENSE.md": {
+      "checksum": {
+        "md5": "5d68180169ded21a9b2bb5bd9ac55019"
+      },
+      "mimeType": "text/markdown",
+      "size": 1315
+    },
+    "ingredients/checking/acceptable/01.md": {
+      "checksum": {
+        "md5": "d069b3222afd030c8a497d2d9025a6b2"
+      },
+      "mimeType": "text/markdown",
+      "size": 1884
+    },
+    "ingredients/checking/acceptable/sub-title.md": {
+      "checksum": {
+        "md5": "4e577642cff4650a23d3cc1e55b1496e"
+      },
+      "mimeType": "text/markdown",
+      "size": 73
+    },
+    "ingredients/checking/acceptable/title.md": {
+      "checksum": {
+        "md5": "6a70a71156938984d2d87cbdc7748aac"
+      },
+      "mimeType": "text/markdown",
+      "size": 21
+    },
+    "ingredients/checking/accuracy-check/01.md": {
+      "checksum": {
+        "md5": "119f0e6dfca70293ae7cd4e185854333"
+      },
+      "mimeType": "text/markdown",
+      "size": 11801
+    },
+    "ingredients/checking/accuracy-check/sub-title.md": {
+      "checksum": {
+        "md5": "a790ce1d699a93fa5bc068831547816d"
+      },
+      "mimeType": "text/markdown",
+      "size": 69
+    },
+    "ingredients/checking/accuracy-check/title.md": {
+      "checksum": {
+        "md5": "6fb0a9bb8c9a8eeb61a63a7e2d139808"
+      },
+      "mimeType": "text/markdown",
+      "size": 47
+    },
+    "ingredients/checking/alignment-tool/01.md": {
+      "checksum": {
+        "md5": "31590a4d744de9e3c6df74d63fc7c790"
+      },
+      "mimeType": "text/markdown",
+      "size": 13823
+    },
+    "ingredients/checking/alignment-tool/sub-title.md": {
+      "checksum": {
+        "md5": "9c6646932d0b6e2c37d0cdf96de5594e"
+      },
+      "mimeType": "text/markdown",
+      "size": 157
+    },
+    "ingredients/checking/alignment-tool/title.md": {
+      "checksum": {
+        "md5": "c7fb31317fce2b1cad8cae38999369c5"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/checking/alphabet/01.md": {
+      "checksum": {
+        "md5": "f94aefc7d97574dd5a3f3a94d530d12c"
+      },
+      "mimeType": "text/markdown",
+      "size": 1624
+    },
+    "ingredients/checking/alphabet/sub-title.md": {
+      "checksum": {
+        "md5": "b95134c63f1ec032c8e8db6545c3a2c5"
+      },
+      "mimeType": "text/markdown",
+      "size": 64
+    },
+    "ingredients/checking/alphabet/title.md": {
+      "checksum": {
+        "md5": "2db60458cce245938ed5d78235c2f4e6"
+      },
+      "mimeType": "text/markdown",
+      "size": 37
+    },
+    "ingredients/checking/authority-process/01.md": {
+      "checksum": {
+        "md5": "ef13570dfd72a43995102c4642487e44"
+      },
+      "mimeType": "text/markdown",
+      "size": 3339
+    },
+    "ingredients/checking/authority-process/sub-title.md": {
+      "checksum": {
+        "md5": "dc489cc865afd84726ad8a982ea6fe0d"
+      },
+      "mimeType": "text/markdown",
+      "size": 127
+    },
+    "ingredients/checking/authority-process/title.md": {
+      "checksum": {
+        "md5": "2fe9f50fa5f05051baaebf0ae9f05502"
+      },
+      "mimeType": "text/markdown",
+      "size": 46
+    },
+    "ingredients/checking/church-leader-check/01.md": {
+      "checksum": {
+        "md5": "f899b0ff3b0a6368cc115f154c05815a"
+      },
+      "mimeType": "text/markdown",
+      "size": 2904
+    },
+    "ingredients/checking/church-leader-check/sub-title.md": {
+      "checksum": {
+        "md5": "adb819d159f0b1275b300062b88f6513"
+      },
+      "mimeType": "text/markdown",
+      "size": 91
+    },
+    "ingredients/checking/church-leader-check/title.md": {
+      "checksum": {
+        "md5": "13c49269bb11fcbf94f3094274a92a43"
+      },
+      "mimeType": "text/markdown",
+      "size": 67
+    },
+    "ingredients/checking/clear/01.md": {
+      "checksum": {
+        "md5": "544d4c8f72b7aef046cde8640301f512"
+      },
+      "mimeType": "text/markdown",
+      "size": 2905
+    },
+    "ingredients/checking/clear/sub-title.md": {
+      "checksum": {
+        "md5": "528e7853ca1c7f9a60d124569283570a"
+      },
+      "mimeType": "text/markdown",
+      "size": 79
+    },
+    "ingredients/checking/clear/title.md": {
+      "checksum": {
+        "md5": "7d7fbdb05b0bfbddaf17752e591703b9"
+      },
+      "mimeType": "text/markdown",
+      "size": 21
+    },
+    "ingredients/checking/community-evaluation/01.md": {
+      "checksum": {
+        "md5": "b439c2e04cf635572013bd818828d2cc"
+      },
+      "mimeType": "text/markdown",
+      "size": 2688
+    },
+    "ingredients/checking/community-evaluation/sub-title.md": {
+      "checksum": {
+        "md5": "6c48ad4968d4fe988003309dcc6420d4"
+      },
+      "mimeType": "text/markdown",
+      "size": 80
+    },
+    "ingredients/checking/community-evaluation/title.md": {
+      "checksum": {
+        "md5": "1c418e47dba1b4bf1ce369baa9df5b54"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/checking/complete/01.md": {
+      "checksum": {
+        "md5": "bd98fbc1b818c15715a06d7cd4deaa55"
+      },
+      "mimeType": "text/markdown",
+      "size": 1984
+    },
+    "ingredients/checking/complete/sub-title.md": {
+      "checksum": {
+        "md5": "41e05e7565c2b5a863c01f99f8c7ba34"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/checking/complete/title.md": {
+      "checksum": {
+        "md5": "8d8e8e38449c34f65995d90757966610"
+      },
+      "mimeType": "text/markdown",
+      "size": 23
+    },
+    "ingredients/checking/config.yaml": {
+      "checksum": {
+        "md5": "309b3898457ba059de5150112b07d264"
+      },
+      "mimeType": "text/yaml",
+      "size": 4606
+    },
+    "ingredients/checking/formatting/01.md": {
+      "checksum": {
+        "md5": "5b12c772def3f4241a0e7e3909efc272"
+      },
+      "mimeType": "text/markdown",
+      "size": 2263
+    },
+    "ingredients/checking/formatting/sub-title.md": {
+      "checksum": {
+        "md5": "63c65589f3e8cf703613fb5e5e6ba321"
+      },
+      "mimeType": "text/markdown",
+      "size": 81
+    },
+    "ingredients/checking/formatting/title.md": {
+      "checksum": {
+        "md5": "a24b82bf6abc85f89729686bfb5ab0d7"
+      },
+      "mimeType": "text/markdown",
+      "size": 66
+    },
+    "ingredients/checking/goal-checking/01.md": {
+      "checksum": {
+        "md5": "a57e5ded79d1ce117da1f481cd4cc8a4"
+      },
+      "mimeType": "text/markdown",
+      "size": 3515
+    },
+    "ingredients/checking/goal-checking/sub-title.md": {
+      "checksum": {
+        "md5": "9442fc0753f72a5de76ce42ed82a2e38"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/checking/goal-checking/title.md": {
+      "checksum": {
+        "md5": "921d9150347f5964589996b848a1df29"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/checking/good/01.md": {
+      "checksum": {
+        "md5": "860716b508b8a2f2d5d5bd8e5b7f0033"
+      },
+      "mimeType": "text/markdown",
+      "size": 1120
+    },
+    "ingredients/checking/good/sub-title.md": {
+      "checksum": {
+        "md5": "ada91efe323085341ef7eb9a81acf250"
+      },
+      "mimeType": "text/markdown",
+      "size": 142
+    },
+    "ingredients/checking/good/title.md": {
+      "checksum": {
+        "md5": "ad3f89ac861b7dab5add72e7701f5554"
+      },
+      "mimeType": "text/markdown",
+      "size": 57
+    },
+    "ingredients/checking/headings/01.md": {
+      "checksum": {
+        "md5": "de4c8070dc124957770549bbe13458e0"
+      },
+      "mimeType": "text/markdown",
+      "size": 5038
+    },
+    "ingredients/checking/headings/sub-title.md": {
+      "checksum": {
+        "md5": "aeccaf43ad74d7489c97dbdae1e98afc"
+      },
+      "mimeType": "text/markdown",
+      "size": 79
+    },
+    "ingredients/checking/headings/title.md": {
+      "checksum": {
+        "md5": "5d2ce5bf9049927dcc466d5e20ebbdd4"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/checking/important-term-check/01.md": {
+      "checksum": {
+        "md5": "4746f2fe51f32f9ec40f200a582a8daa"
+      },
+      "mimeType": "text/markdown",
+      "size": 4670
+    },
+    "ingredients/checking/important-term-check/sub-title.md": {
+      "checksum": {
+        "md5": "52256e0f3dcf2f555914786d97e43064"
+      },
+      "mimeType": "text/markdown",
+      "size": 104
+    },
+    "ingredients/checking/important-term-check/title.md": {
+      "checksum": {
+        "md5": "589146a793a6695f338c11eef0f39ca4"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/checking/intro-check/01.md": {
+      "checksum": {
+        "md5": "3f18bd39cd9053543a68a4822362199d"
+      },
+      "mimeType": "text/markdown",
+      "size": 4010
+    },
+    "ingredients/checking/intro-check/sub-title.md": {
+      "checksum": {
+        "md5": "bae0dda22c16e8f3d54deacf95206939"
+      },
+      "mimeType": "text/markdown",
+      "size": 35
+    },
+    "ingredients/checking/intro-check/title.md": {
+      "checksum": {
+        "md5": "fa5f0c3d7ccfccc1cec549e7a0cfd930"
+      },
+      "mimeType": "text/markdown",
+      "size": 45
+    },
+    "ingredients/checking/intro-checking/01.md": {
+      "checksum": {
+        "md5": "28d6cd5279059f89f4e038716a653cd0"
+      },
+      "mimeType": "text/markdown",
+      "size": 4297
+    },
+    "ingredients/checking/intro-checking/sub-title.md": {
+      "checksum": {
+        "md5": "d97f12f56e37f0a588653e70935c35c3"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/checking/intro-checking/title.md": {
+      "checksum": {
+        "md5": "a8f0e1425286d6cc2fe430ab6e8a456c"
+      },
+      "mimeType": "text/markdown",
+      "size": 47
+    },
+    "ingredients/checking/language-community-check/01.md": {
+      "checksum": {
+        "md5": "b1c0c2041cc2573f4b301b6179a2fbfe"
+      },
+      "mimeType": "text/markdown",
+      "size": 8955
+    },
+    "ingredients/checking/language-community-check/sub-title.md": {
+      "checksum": {
+        "md5": "ccfd4071e20c72fdab6c895d96cae10c"
+      },
+      "mimeType": "text/markdown",
+      "size": 84
+    },
+    "ingredients/checking/language-community-check/title.md": {
+      "checksum": {
+        "md5": "72113b7760cc2fc64a2d80f557b7b408"
+      },
+      "mimeType": "text/markdown",
+      "size": 66
+    },
+    "ingredients/checking/level3-approval/01.md": {
+      "checksum": {
+        "md5": "78776f1b2c0beabf102b9a250f068df1"
+      },
+      "mimeType": "text/markdown",
+      "size": 1396
+    },
+    "ingredients/checking/level3-approval/sub-title.md": {
+      "checksum": {
+        "md5": "346c0270b19f86442d2dea0e6ad75d56"
+      },
+      "mimeType": "text/markdown",
+      "size": 74
+    },
+    "ingredients/checking/level3-approval/title.md": {
+      "checksum": {
+        "md5": "03c0e260c46d1b3b7d78223f8b0d15c7"
+      },
+      "mimeType": "text/markdown",
+      "size": 47
+    },
+    "ingredients/checking/level3-questions/01.md": {
+      "checksum": {
+        "md5": "7b2ae9f95955aefd865a375d349d4646"
+      },
+      "mimeType": "text/markdown",
+      "size": 7711
+    },
+    "ingredients/checking/level3-questions/sub-title.md": {
+      "checksum": {
+        "md5": "11c3381e4e492f56685758c4e89b1edc"
+      },
+      "mimeType": "text/markdown",
+      "size": 108
+    },
+    "ingredients/checking/level3-questions/title.md": {
+      "checksum": {
+        "md5": "1e4259cb76f3c2db92211aebb28c0edd"
+      },
+      "mimeType": "text/markdown",
+      "size": 40
+    },
+    "ingredients/checking/natural/01.md": {
+      "checksum": {
+        "md5": "f9707d8bb276b900c40d2061f3b277b2"
+      },
+      "mimeType": "text/markdown",
+      "size": 2855
+    },
+    "ingredients/checking/natural/sub-title.md": {
+      "checksum": {
+        "md5": "f6f89f06492ef6f2c3bc3c3b76eac5ad"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/checking/natural/title.md": {
+      "checksum": {
+        "md5": "e0d5bc7884dee2aa66384ddfa9b843dc"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/checking/other-methods/01.md": {
+      "checksum": {
+        "md5": "8bc343e18abde15749ba10b355877a47"
+      },
+      "mimeType": "text/markdown",
+      "size": 4075
+    },
+    "ingredients/checking/other-methods/sub-title.md": {
+      "checksum": {
+        "md5": "782e46c6aefe23284815cc168d9bf7f7"
+      },
+      "mimeType": "text/markdown",
+      "size": 171
+    },
+    "ingredients/checking/other-methods/title.md": {
+      "checksum": {
+        "md5": "34e8718cc8f73338e62970e0d8ede6ac"
+      },
+      "mimeType": "text/markdown",
+      "size": 15
+    },
+    "ingredients/checking/peer-check/01.md": {
+      "checksum": {
+        "md5": "fcf486d48580d4c3ab3b5f351f3a456b"
+      },
+      "mimeType": "text/markdown",
+      "size": 3729
+    },
+    "ingredients/checking/peer-check/sub-title.md": {
+      "checksum": {
+        "md5": "ef4113b51585a2b167234285798faee9"
+      },
+      "mimeType": "text/markdown",
+      "size": 72
+    },
+    "ingredients/checking/peer-check/title.md": {
+      "checksum": {
+        "md5": "e0fe34b0f802443b5e12f02d3c124555"
+      },
+      "mimeType": "text/markdown",
+      "size": 40
+    },
+    "ingredients/checking/publishing/01.md": {
+      "checksum": {
+        "md5": "fef124a1441a657cce0d0998a9ee7792"
+      },
+      "mimeType": "text/markdown",
+      "size": 4924
+    },
+    "ingredients/checking/publishing/sub-title.md": {
+      "checksum": {
+        "md5": "97d1a462233a67d71c394c23973af37e"
+      },
+      "mimeType": "text/markdown",
+      "size": 96
+    },
+    "ingredients/checking/publishing/title.md": {
+      "checksum": {
+        "md5": "efa0275ef80ca69e301ef7e335c673cf"
+      },
+      "mimeType": "text/markdown",
+      "size": 10
+    },
+    "ingredients/checking/punctuation/01.md": {
+      "checksum": {
+        "md5": "16d5bf7f373a0c7a77f42afb9e7f6b7a"
+      },
+      "mimeType": "text/markdown",
+      "size": 2334
+    },
+    "ingredients/checking/punctuation/sub-title.md": {
+      "checksum": {
+        "md5": "5a54a3cdecdf6e3a16eff82ccb25ae4e"
+      },
+      "mimeType": "text/markdown",
+      "size": 73
+    },
+    "ingredients/checking/punctuation/title.md": {
+      "checksum": {
+        "md5": "df0c96e2ecd29e8b98af99a62c47b777"
+      },
+      "mimeType": "text/markdown",
+      "size": 31
+    },
+    "ingredients/checking/self-assessment/01.md": {
+      "checksum": {
+        "md5": "36c8b53bbb05d3b15329dfb5e1033943"
+      },
+      "mimeType": "text/markdown",
+      "size": 12005
+    },
+    "ingredients/checking/self-assessment/sub-title.md": {
+      "checksum": {
+        "md5": "597b88bbe280c234d8dd2d525bb94f37"
+      },
+      "mimeType": "text/markdown",
+      "size": 77
+    },
+    "ingredients/checking/self-assessment/title.md": {
+      "checksum": {
+        "md5": "c5d2cad197cadd991725a0f04a9c1090"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/checking/spelling/01.md": {
+      "checksum": {
+        "md5": "826b55c33d50bfbe1586eda8f6daa632"
+      },
+      "mimeType": "text/markdown",
+      "size": 3152
+    },
+    "ingredients/checking/spelling/sub-title.md": {
+      "checksum": {
+        "md5": "7c0863719faf0def19f857108471962f"
+      },
+      "mimeType": "text/markdown",
+      "size": 76
+    },
+    "ingredients/checking/spelling/title.md": {
+      "checksum": {
+        "md5": "d174e6f5d15f3f69047e9b4b319c414d"
+      },
+      "mimeType": "text/markdown",
+      "size": 31
+    },
+    "ingredients/checking/team-oral-chunk-check/01.md": {
+      "checksum": {
+        "md5": "f5c0974e2abf9b217b86c52b5c8c049a"
+      },
+      "mimeType": "text/markdown",
+      "size": 3012
+    },
+    "ingredients/checking/team-oral-chunk-check/sub-title.md": {
+      "checksum": {
+        "md5": "f6b1afb8ae1aa4cbcde0a70bbd30bef2"
+      },
+      "mimeType": "text/markdown",
+      "size": 58
+    },
+    "ingredients/checking/team-oral-chunk-check/title.md": {
+      "checksum": {
+        "md5": "e0d60f2f7cff006b8c72efcb9c9063c0"
+      },
+      "mimeType": "text/markdown",
+      "size": 53
+    },
+    "ingredients/checking/toc.yaml": {
+      "checksum": {
+        "md5": "20b6aafb610cdaa663c658f5ace6dde5"
+      },
+      "mimeType": "text/yaml",
+      "size": 4006
+    },
+    "ingredients/checking/trans-note-check/01.md": {
+      "checksum": {
+        "md5": "5f56db3d40f7026ef8caae05dcbfeabd"
+      },
+      "mimeType": "text/markdown",
+      "size": 5343
+    },
+    "ingredients/checking/trans-note-check/sub-title.md": {
+      "checksum": {
+        "md5": "7ef2ff04af8607b17ee2b11b0a3da548"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/checking/trans-note-check/title.md": {
+      "checksum": {
+        "md5": "770fc08fffa24a28f6ff27eec3d46b04"
+      },
+      "mimeType": "text/markdown",
+      "size": 74
+    },
+    "ingredients/checking/verses/01.md": {
+      "checksum": {
+        "md5": "231c9f3c2ac23e504d2a1f8696c81882"
+      },
+      "mimeType": "text/markdown",
+      "size": 3545
+    },
+    "ingredients/checking/verses/sub-title.md": {
+      "checksum": {
+        "md5": "4b4ea2c31c2045d9bd0c8069dccc8602"
+      },
+      "mimeType": "text/markdown",
+      "size": 66
+    },
+    "ingredients/checking/verses/title.md": {
+      "checksum": {
+        "md5": "34d2240aa63449d89341e8b48f2603de"
+      },
+      "mimeType": "text/markdown",
+      "size": 63
+    },
+    "ingredients/checking/vol2-backtranslation-guidelines/01.md": {
+      "checksum": {
+        "md5": "949d8a856f7665871d32327b1052a59f"
+      },
+      "mimeType": "text/markdown",
+      "size": 7528
+    },
+    "ingredients/checking/vol2-backtranslation-guidelines/sub-title.md": {
+      "checksum": {
+        "md5": "9095c4c4d9cfa4776103943031aa924d"
+      },
+      "mimeType": "text/markdown",
+      "size": 76
+    },
+    "ingredients/checking/vol2-backtranslation-guidelines/title.md": {
+      "checksum": {
+        "md5": "13bf66ebc9d40258f07d89d1b557c818"
+      },
+      "mimeType": "text/markdown",
+      "size": 64
+    },
+    "ingredients/checking/vol2-backtranslation-kinds/01.md": {
+      "checksum": {
+        "md5": "cfdf30343653eecf7fb5e9bde356d41d"
+      },
+      "mimeType": "text/markdown",
+      "size": 7116
+    },
+    "ingredients/checking/vol2-backtranslation-kinds/sub-title.md": {
+      "checksum": {
+        "md5": "f0cb42ed4e1aa7723169a4ad36bc1232"
+      },
+      "mimeType": "text/markdown",
+      "size": 68
+    },
+    "ingredients/checking/vol2-backtranslation-kinds/title.md": {
+      "checksum": {
+        "md5": "999871f63196dc432bdd04369926f0b1"
+      },
+      "mimeType": "text/markdown",
+      "size": 46
+    },
+    "ingredients/checking/vol2-backtranslation-purpose/01.md": {
+      "checksum": {
+        "md5": "374b1960381a47de6868dbdd4a166835"
+      },
+      "mimeType": "text/markdown",
+      "size": 3536
+    },
+    "ingredients/checking/vol2-backtranslation-purpose/sub-title.md": {
+      "checksum": {
+        "md5": "7436f1a084b6fbb2c66a871ab22dccf3"
+      },
+      "mimeType": "text/markdown",
+      "size": 76
+    },
+    "ingredients/checking/vol2-backtranslation-purpose/title.md": {
+      "checksum": {
+        "md5": "f7fded0852f1eea65ca2d3ed7f820626"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/checking/vol2-backtranslation-who/01.md": {
+      "checksum": {
+        "md5": "b194bc5479c088641389e571af8a6ba0"
+      },
+      "mimeType": "text/markdown",
+      "size": 2059
+    },
+    "ingredients/checking/vol2-backtranslation-who/sub-title.md": {
+      "checksum": {
+        "md5": "85841a54d1e7f2900687a00155710178"
+      },
+      "mimeType": "text/markdown",
+      "size": 76
+    },
+    "ingredients/checking/vol2-backtranslation-who/title.md": {
+      "checksum": {
+        "md5": "d1b6077e6f44b4315fa9ade44acd710f"
+      },
+      "mimeType": "text/markdown",
+      "size": 31
+    },
+    "ingredients/checking/vol2-backtranslation-written/01.md": {
+      "checksum": {
+        "md5": "d8ed3f7c45af8512fbf8a76bab3067f6"
+      },
+      "mimeType": "text/markdown",
+      "size": 3379
+    },
+    "ingredients/checking/vol2-backtranslation-written/sub-title.md": {
+      "checksum": {
+        "md5": "d3bd4c90092d8dabf6604612da3537f8"
+      },
+      "mimeType": "text/markdown",
+      "size": 85
+    },
+    "ingredients/checking/vol2-backtranslation-written/title.md": {
+      "checksum": {
+        "md5": "28e1d23e920634c3a922d26fba5feaf1"
+      },
+      "mimeType": "text/markdown",
+      "size": 63
+    },
+    "ingredients/checking/vol2-backtranslation/01.md": {
+      "checksum": {
+        "md5": "72840957926dd9d4f6afbbb0c56ef3ae"
+      },
+      "mimeType": "text/markdown",
+      "size": 1376
+    },
+    "ingredients/checking/vol2-backtranslation/sub-title.md": {
+      "checksum": {
+        "md5": "7bcf3431e52c6ac128be66517edfcb31"
+      },
+      "mimeType": "text/markdown",
+      "size": 45
+    },
+    "ingredients/checking/vol2-backtranslation/title.md": {
+      "checksum": {
+        "md5": "265477e07125fb02668ef37e3863e4b1"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/checking/vol2-steps/01.md": {
+      "checksum": {
+        "md5": "0615f797da86c5c300a92c951f9bcc88"
+      },
+      "mimeType": "text/markdown",
+      "size": 14133
+    },
+    "ingredients/checking/vol2-steps/sub-title.md": {
+      "checksum": {
+        "md5": "2d6a94c42e02385dcc8397f96013e76d"
+      },
+      "mimeType": "text/markdown",
+      "size": 125
+    },
+    "ingredients/checking/vol2-steps/title.md": {
+      "checksum": {
+        "md5": "7f9e2c6441b76b8bca3b656eb7d1ec93"
+      },
+      "mimeType": "text/markdown",
+      "size": 51
+    },
+    "ingredients/checking/vol2-things-to-check/01.md": {
+      "checksum": {
+        "md5": "5259058999dd7ac489a1397b7cbef7be"
+      },
+      "mimeType": "text/markdown",
+      "size": 5040
+    },
+    "ingredients/checking/vol2-things-to-check/sub-title.md": {
+      "checksum": {
+        "md5": "8f76de6df52255abaee3b689eda82952"
+      },
+      "mimeType": "text/markdown",
+      "size": 62
+    },
+    "ingredients/checking/vol2-things-to-check/title.md": {
+      "checksum": {
+        "md5": "bfa582489a9cd7505ac4175f3b0979a9"
+      },
+      "mimeType": "text/markdown",
+      "size": 56
+    },
+    "ingredients/intro/config.yaml": {
+      "checksum": {
+        "md5": "184b375a90871d21146331d6d3c621f1"
+      },
+      "mimeType": "text/yaml",
+      "size": 966
+    },
+    "ingredients/intro/finding-answers/01.md": {
+      "checksum": {
+        "md5": "40bbf579e471ec1c47f43232b5a3e184"
+      },
+      "mimeType": "text/markdown",
+      "size": 1896
+    },
+    "ingredients/intro/finding-answers/sub-title.md": {
+      "checksum": {
+        "md5": "b57d6f7abd9336080355a212ffc951f9"
+      },
+      "mimeType": "text/markdown",
+      "size": 72
+    },
+    "ingredients/intro/finding-answers/title.md": {
+      "checksum": {
+        "md5": "584b3880dca9aaa812c69ec54482380e"
+      },
+      "mimeType": "text/markdown",
+      "size": 32
+    },
+    "ingredients/intro/gl-strategy/01.md": {
+      "checksum": {
+        "md5": "789bf6d482e5547d4ea3b99073ba4879"
+      },
+      "mimeType": "text/markdown",
+      "size": 3484
+    },
+    "ingredients/intro/gl-strategy/sub-title.md": {
+      "checksum": {
+        "md5": "5aedb127d2e955809fc0a798fda32342"
+      },
+      "mimeType": "text/markdown",
+      "size": 53
+    },
+    "ingredients/intro/gl-strategy/title.md": {
+      "checksum": {
+        "md5": "61c9b628d04fcef608a901a06e43160b"
+      },
+      "mimeType": "text/markdown",
+      "size": 52
+    },
+    "ingredients/intro/open-license/01.md": {
+      "checksum": {
+        "md5": "909bae7f3177c0ad2a4bb3c8471c95d3"
+      },
+      "mimeType": "text/markdown",
+      "size": 7943
+    },
+    "ingredients/intro/open-license/sub-title.md": {
+      "checksum": {
+        "md5": "1218f6da12707cdc947c754eb7f02128"
+      },
+      "mimeType": "text/markdown",
+      "size": 102
+    },
+    "ingredients/intro/open-license/title.md": {
+      "checksum": {
+        "md5": "a32a3d93dae7b34dc89bd4d68581f8a6"
+      },
+      "mimeType": "text/markdown",
+      "size": 21
+    },
+    "ingredients/intro/statement-of-faith/01.md": {
+      "checksum": {
+        "md5": "ce3cf62f819d8daead7fb826148a4321"
+      },
+      "mimeType": "text/markdown",
+      "size": 4372
+    },
+    "ingredients/intro/statement-of-faith/sub-title.md": {
+      "checksum": {
+        "md5": "956f46b6514758814438f265899aae86"
+      },
+      "mimeType": "text/markdown",
+      "size": 21
+    },
+    "ingredients/intro/statement-of-faith/title.md": {
+      "checksum": {
+        "md5": "4be5cf6da0d20d47f3dddb76ac2dd2db"
+      },
+      "mimeType": "text/markdown",
+      "size": 23
+    },
+    "ingredients/intro/ta-intro/01.md": {
+      "checksum": {
+        "md5": "68783ea8f52cb87a3c30679fbe8438e6"
+      },
+      "mimeType": "text/markdown",
+      "size": 2411
+    },
+    "ingredients/intro/ta-intro/sub-title.md": {
+      "checksum": {
+        "md5": "f91c267f2517687d10c1ad1d110d5a85"
+      },
+      "mimeType": "text/markdown",
+      "size": 69
+    },
+    "ingredients/intro/ta-intro/title.md": {
+      "checksum": {
+        "md5": "b5c4cf81cb0f7b45b2952c586d398714"
+      },
+      "mimeType": "text/markdown",
+      "size": 57
+    },
+    "ingredients/intro/toc.yaml": {
+      "checksum": {
+        "md5": "45781cd009c58d13b66100a108ef7849"
+      },
+      "mimeType": "text/yaml",
+      "size": 672
+    },
+    "ingredients/intro/translate-why/01.md": {
+      "checksum": {
+        "md5": "652b71c4571bc29be95a81c1a7404601"
+      },
+      "mimeType": "text/markdown",
+      "size": 3108
+    },
+    "ingredients/intro/translate-why/sub-title.md": {
+      "checksum": {
+        "md5": "30cd22861cfc0cc95c6db88cbe28dd26"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/intro/translate-why/title.md": {
+      "checksum": {
+        "md5": "d5e50f915f5ddf247540ceea0bcdf4b8"
+      },
+      "mimeType": "text/markdown",
+      "size": 53
+    },
+    "ingredients/intro/translation-guidelines/01.md": {
+      "checksum": {
+        "md5": "ef05eb76e90be6221bd10474b0ae3990"
+      },
+      "mimeType": "text/markdown",
+      "size": 7187
+    },
+    "ingredients/intro/translation-guidelines/sub-title.md": {
+      "checksum": {
+        "md5": "8b3c6ca1fa23a675b8d6bf61556afac5"
+      },
+      "mimeType": "text/markdown",
+      "size": 72
+    },
+    "ingredients/intro/translation-guidelines/title.md": {
+      "checksum": {
+        "md5": "a029df254ccba6765808640517421390"
+      },
+      "mimeType": "text/markdown",
+      "size": 29
+    },
+    "ingredients/intro/uw-intro/01.md": {
+      "checksum": {
+        "md5": "6c6763d44816e51d2d08566bd1c8c4b3"
+      },
+      "mimeType": "text/markdown",
+      "size": 7802
+    },
+    "ingredients/intro/uw-intro/sub-title.md": {
+      "checksum": {
+        "md5": "20c60ab07ec456623aa2196f3f6035be"
+      },
+      "mimeType": "text/markdown",
+      "size": 35
+    },
+    "ingredients/intro/uw-intro/title.md": {
+      "checksum": {
+        "md5": "a133def4b5c44f938e2e10549ab8001d"
+      },
+      "mimeType": "text/markdown",
+      "size": 28
+    },
+    "ingredients/process/config.yaml": {
+      "checksum": {
+        "md5": "eba3dbc3541e283bc555aa22867beb45"
+      },
+      "mimeType": "text/yaml",
+      "size": 1281
+    },
+    "ingredients/process/intro-publishing/01.md": {
+      "checksum": {
+        "md5": "a7a03807762bdcc79f07cbcd3a2e87f1"
+      },
+      "mimeType": "text/markdown",
+      "size": 1600
+    },
+    "ingredients/process/intro-publishing/sub-title.md": {
+      "checksum": {
+        "md5": "d505ffb4c3cac589879cbf4e0928f029"
+      },
+      "mimeType": "text/markdown",
+      "size": 22
+    },
+    "ingredients/process/intro-publishing/title.md": {
+      "checksum": {
+        "md5": "2f526b2917d38a5863cbb96718af353a"
+      },
+      "mimeType": "text/markdown",
+      "size": 32
+    },
+    "ingredients/process/intro-share/01.md": {
+      "checksum": {
+        "md5": "93d5998f1da9b3dee7b1bcb2ce8d5365"
+      },
+      "mimeType": "text/markdown",
+      "size": 1606
+    },
+    "ingredients/process/intro-share/sub-title.md": {
+      "checksum": {
+        "md5": "e7a7a8703303d8e106fc0896d93c7398"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/process/intro-share/title.md": {
+      "checksum": {
+        "md5": "52dc54fca83caa80b18e33c14f97a99d"
+      },
+      "mimeType": "text/markdown",
+      "size": 47
+    },
+    "ingredients/process/platforms/01.md": {
+      "checksum": {
+        "md5": "6d89752721ee49843a860c4d8ca30fd2"
+      },
+      "mimeType": "text/markdown",
+      "size": 1860
+    },
+    "ingredients/process/platforms/sub-title.md": {
+      "checksum": {
+        "md5": "7c266f33562d95bc97d21ee8665eb8cb"
+      },
+      "mimeType": "text/markdown",
+      "size": 76
+    },
+    "ingredients/process/platforms/title.md": {
+      "checksum": {
+        "md5": "bdd01ed6a6188db0b122a05c91196563"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/process/prechecking-training/01.md": {
+      "checksum": {
+        "md5": "fbdd419c4222691a69718600a96e542c"
+      },
+      "mimeType": "text/markdown",
+      "size": 840
+    },
+    "ingredients/process/prechecking-training/sub-title.md": {
+      "checksum": {
+        "md5": "b24042c53fff551df22b3deb55f12ba1"
+      },
+      "mimeType": "text/markdown",
+      "size": 72
+    },
+    "ingredients/process/prechecking-training/title.md": {
+      "checksum": {
+        "md5": "98060ac05d9f7816482cf41d80207ba5"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/process/pretranslation-training/01.md": {
+      "checksum": {
+        "md5": "e64e04056e8e2a0478d9802edbce616c"
+      },
+      "mimeType": "text/markdown",
+      "size": 2391
+    },
+    "ingredients/process/pretranslation-training/sub-title.md": {
+      "checksum": {
+        "md5": "e5639f65130787b69976673cac981473"
+      },
+      "mimeType": "text/markdown",
+      "size": 72
+    },
+    "ingredients/process/pretranslation-training/title.md": {
+      "checksum": {
+        "md5": "ac602ac549fbed1ed510a955d604f3c9"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/process/process-manual/01.md": {
+      "checksum": {
+        "md5": "52fe2c1410c7a9f9446f0d7f68dede58"
+      },
+      "mimeType": "text/markdown",
+      "size": 1470
+    },
+    "ingredients/process/process-manual/sub-title.md": {
+      "checksum": {
+        "md5": "978cac9365bbe60fcfaaf1bf3783b95b"
+      },
+      "mimeType": "text/markdown",
+      "size": 41
+    },
+    "ingredients/process/process-manual/title.md": {
+      "checksum": {
+        "md5": "369a24d4742ab00393352f277271592c"
+      },
+      "mimeType": "text/markdown",
+      "size": 51
+    },
+    "ingredients/process/setup-tc/01.md": {
+      "checksum": {
+        "md5": "2563cf584c0ac9f6153f4d7b2e8ea572"
+      },
+      "mimeType": "text/markdown",
+      "size": 3382
+    },
+    "ingredients/process/setup-tc/sub-title.md": {
+      "checksum": {
+        "md5": "4ceb7d8874f367d448a654c868f0f843"
+      },
+      "mimeType": "text/markdown",
+      "size": 52
+    },
+    "ingredients/process/setup-tc/title.md": {
+      "checksum": {
+        "md5": "40209673e41e4af1df9e404a40788857"
+      },
+      "mimeType": "text/markdown",
+      "size": 41
+    },
+    "ingredients/process/setup-team/01.md": {
+      "checksum": {
+        "md5": "e9f4be0b5a9b643a25ddc77f8a76a245"
+      },
+      "mimeType": "text/markdown",
+      "size": 3935
+    },
+    "ingredients/process/setup-team/sub-title.md": {
+      "checksum": {
+        "md5": "dedb93a458a24683b5a275b85d10c5ff"
+      },
+      "mimeType": "text/markdown",
+      "size": 54
+    },
+    "ingredients/process/setup-team/title.md": {
+      "checksum": {
+        "md5": "0e6d0243bb19abc4f4575b6a0e4557f4"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/process/setup-ts/01.md": {
+      "checksum": {
+        "md5": "ab201376832fd07804f5b9189f6047d1"
+      },
+      "mimeType": "text/markdown",
+      "size": 4891
+    },
+    "ingredients/process/setup-ts/sub-title.md": {
+      "checksum": {
+        "md5": "3faa8c621a5c5e20edf50ab834f35807"
+      },
+      "mimeType": "text/markdown",
+      "size": 82
+    },
+    "ingredients/process/setup-ts/title.md": {
+      "checksum": {
+        "md5": "dd76ebefde08f3a002bd17e952c4ca8c"
+      },
+      "mimeType": "text/markdown",
+      "size": 71
+    },
+    "ingredients/process/share-content/01.md": {
+      "checksum": {
+        "md5": "9fdb7c30dcbce675a2980dae86a60c2e"
+      },
+      "mimeType": "text/markdown",
+      "size": 2109
+    },
+    "ingredients/process/share-content/sub-title.md": {
+      "checksum": {
+        "md5": "662e257330a7527d3ce8e8f505b79451"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/process/share-content/title.md": {
+      "checksum": {
+        "md5": "52b9bf04bbc28e44dd76f73f9d68e26e"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/process/toc.yaml": {
+      "checksum": {
+        "md5": "18464c9900e081ced9f20993b6e253e9"
+      },
+      "mimeType": "text/yaml",
+      "size": 1390
+    },
+    "ingredients/process/translation-overview/01.md": {
+      "checksum": {
+        "md5": "f0e15b55729ba83a84e788ba7f41b716"
+      },
+      "mimeType": "text/markdown",
+      "size": 4322
+    },
+    "ingredients/process/translation-overview/sub-title.md": {
+      "checksum": {
+        "md5": "92eb4e7c05bfb4dfdef2885b09a8f2bb"
+      },
+      "mimeType": "text/markdown",
+      "size": 89
+    },
+    "ingredients/process/translation-overview/title.md": {
+      "checksum": {
+        "md5": "6d39cf7f39312d42178b5a195f349a81"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/biblicalimageryta/01.md": {
+      "checksum": {
+        "md5": "213e1c794665803037dd5d7d5ac7e74a"
+      },
+      "mimeType": "text/markdown",
+      "size": 11546
+    },
+    "ingredients/translate/biblicalimageryta/sub-title.md": {
+      "checksum": {
+        "md5": "b01261fffa88dca48886a8300715d1f4"
+      },
+      "mimeType": "text/markdown",
+      "size": 120
+    },
+    "ingredients/translate/biblicalimageryta/title.md": {
+      "checksum": {
+        "md5": "e5d61097c178176866849b18d93213b1"
+      },
+      "mimeType": "text/markdown",
+      "size": 66
+    },
+    "ingredients/translate/bita-animals/01.md": {
+      "checksum": {
+        "md5": "570210792ad0fcb7b9cae8f33d124d8c"
+      },
+      "mimeType": "text/markdown",
+      "size": 7220
+    },
+    "ingredients/translate/bita-animals/sub-title.md": {
+      "checksum": {
+        "md5": "b921d4e78e7a2e7a2df7a831f8262573"
+      },
+      "mimeType": "text/markdown",
+      "size": 163
+    },
+    "ingredients/translate/bita-animals/title.md": {
+      "checksum": {
+        "md5": "621758809f35dba2b3f6d83a6acfdc06"
+      },
+      "mimeType": "text/markdown",
+      "size": 86
+    },
+    "ingredients/translate/bita-farming/01.md": {
+      "checksum": {
+        "md5": "b8e7c74fb1ff3cbf156ef214de3d5bda"
+      },
+      "mimeType": "text/markdown",
+      "size": 7958
+    },
+    "ingredients/translate/bita-farming/sub-title.md": {
+      "checksum": {
+        "md5": "dcf180326dc447070e10796d293d1da1"
+      },
+      "mimeType": "text/markdown",
+      "size": 154
+    },
+    "ingredients/translate/bita-farming/title.md": {
+      "checksum": {
+        "md5": "f6eb9385cc67a00e66b2daaa86a868c5"
+      },
+      "mimeType": "text/markdown",
+      "size": 82
+    },
+    "ingredients/translate/bita-hq/01.md": {
+      "checksum": {
+        "md5": "34fbea7e521d34b47946e038ff567bec"
+      },
+      "mimeType": "text/markdown",
+      "size": 15480
+    },
+    "ingredients/translate/bita-hq/sub-title.md": {
+      "checksum": {
+        "md5": "bf3b9f0c68a99f469be8bacbd507128b"
+      },
+      "mimeType": "text/markdown",
+      "size": 176
+    },
+    "ingredients/translate/bita-hq/title.md": {
+      "checksum": {
+        "md5": "76b66d593f94f5395a7c55992edf6cbf"
+      },
+      "mimeType": "text/markdown",
+      "size": 127
+    },
+    "ingredients/translate/bita-humanbehavior/01.md": {
+      "checksum": {
+        "md5": "b3b07505b3261464ec79c87bc239474e"
+      },
+      "mimeType": "text/markdown",
+      "size": 22320
+    },
+    "ingredients/translate/bita-humanbehavior/sub-title.md": {
+      "checksum": {
+        "md5": "ee4b39bc1cc7709d990efaf7401ad1bd"
+      },
+      "mimeType": "text/markdown",
+      "size": 156
+    },
+    "ingredients/translate/bita-humanbehavior/title.md": {
+      "checksum": {
+        "md5": "1c36b96b93df1d7dc8679bec46713214"
+      },
+      "mimeType": "text/markdown",
+      "size": 95
+    },
+    "ingredients/translate/bita-manmade/01.md": {
+      "checksum": {
+        "md5": "b547616d60544a46c0c38483f392b5a5"
+      },
+      "mimeType": "text/markdown",
+      "size": 6262
+    },
+    "ingredients/translate/bita-manmade/sub-title.md": {
+      "checksum": {
+        "md5": "d6982544bcd5b724de3ef9422f4ea952"
+      },
+      "mimeType": "text/markdown",
+      "size": 154
+    },
+    "ingredients/translate/bita-manmade/title.md": {
+      "checksum": {
+        "md5": "1ff02bbe27e0a3074dee7deaa1fc6ef5"
+      },
+      "mimeType": "text/markdown",
+      "size": 111
+    },
+    "ingredients/translate/bita-part1/01.md": {
+      "checksum": {
+        "md5": "c2381431f153537eb701edf8c4da5404"
+      },
+      "mimeType": "text/markdown",
+      "size": 8761
+    },
+    "ingredients/translate/bita-part1/sub-title.md": {
+      "checksum": {
+        "md5": "585ac767340e452c61983fe6f17c5c1c"
+      },
+      "mimeType": "text/markdown",
+      "size": 135
+    },
+    "ingredients/translate/bita-part1/title.md": {
+      "checksum": {
+        "md5": "bc5cc8b04664e778cf58ef7875f62518"
+      },
+      "mimeType": "text/markdown",
+      "size": 97
+    },
+    "ingredients/translate/bita-part2/01.md": {
+      "checksum": {
+        "md5": "135d086d559674e93010691a10ac3773"
+      },
+      "mimeType": "text/markdown",
+      "size": 5272
+    },
+    "ingredients/translate/bita-part2/sub-title.md": {
+      "checksum": {
+        "md5": "461c9fa5654254981494b1ba6eba86c1"
+      },
+      "mimeType": "text/markdown",
+      "size": 103
+    },
+    "ingredients/translate/bita-part2/title.md": {
+      "checksum": {
+        "md5": "02f63683904ba54ec430ceb45b6f8a82"
+      },
+      "mimeType": "text/markdown",
+      "size": 103
+    },
+    "ingredients/translate/bita-part3/01.md": {
+      "checksum": {
+        "md5": "ab121ed1d21ceaf153e30cee1de33519"
+      },
+      "mimeType": "text/markdown",
+      "size": 14534
+    },
+    "ingredients/translate/bita-part3/sub-title.md": {
+      "checksum": {
+        "md5": "8629d7a4590bfb822373b1f963ad53bd"
+      },
+      "mimeType": "text/markdown",
+      "size": 152
+    },
+    "ingredients/translate/bita-part3/title.md": {
+      "checksum": {
+        "md5": "3a1874e44561e8f279e71d997d596127"
+      },
+      "mimeType": "text/markdown",
+      "size": 103
+    },
+    "ingredients/translate/bita-phenom/01.md": {
+      "checksum": {
+        "md5": "09c116bc5444f7e0b5c56e4151211f20"
+      },
+      "mimeType": "text/markdown",
+      "size": 10457
+    },
+    "ingredients/translate/bita-phenom/sub-title.md": {
+      "checksum": {
+        "md5": "6b4a5a39ac93f88da5dd86f5ae2f8b14"
+      },
+      "mimeType": "text/markdown",
+      "size": 135
+    },
+    "ingredients/translate/bita-phenom/title.md": {
+      "checksum": {
+        "md5": "9cf4babe00d6ea5baadc074a6e1e2504"
+      },
+      "mimeType": "text/markdown",
+      "size": 103
+    },
+    "ingredients/translate/bita-plants/01.md": {
+      "checksum": {
+        "md5": "e17d04a3af0f04c2b33a1497789b22fc"
+      },
+      "mimeType": "text/markdown",
+      "size": 3757
+    },
+    "ingredients/translate/bita-plants/sub-title.md": {
+      "checksum": {
+        "md5": "a1fcdcc808f449410fab5885fe146089"
+      },
+      "mimeType": "text/markdown",
+      "size": 136
+    },
+    "ingredients/translate/bita-plants/title.md": {
+      "checksum": {
+        "md5": "c4a031239bda0e41ee52fab2a8111399"
+      },
+      "mimeType": "text/markdown",
+      "size": 84
+    },
+    "ingredients/translate/choose-style/01.md": {
+      "checksum": {
+        "md5": "47c4be3ea8dab9bb4b26b023254a0609"
+      },
+      "mimeType": "text/markdown",
+      "size": 7426
+    },
+    "ingredients/translate/choose-style/sub-title.md": {
+      "checksum": {
+        "md5": "90767de19aeb0167eba5beb1683d0a91"
+      },
+      "mimeType": "text/markdown",
+      "size": 114
+    },
+    "ingredients/translate/choose-style/title.md": {
+      "checksum": {
+        "md5": "98d2ae6c7aa14261343fbfa2d9fdd5ee"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/translate/choose-team/01.md": {
+      "checksum": {
+        "md5": "d4b436edc0c34ef069ed91ece15379f2"
+      },
+      "mimeType": "text/markdown",
+      "size": 11260
+    },
+    "ingredients/translate/choose-team/sub-title.md": {
+      "checksum": {
+        "md5": "ed43cd019861e991b2cef3ebf5020657"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/choose-team/title.md": {
+      "checksum": {
+        "md5": "c97ba1e754f82ca63cacd73bdd131fe9"
+      },
+      "mimeType": "text/markdown",
+      "size": 36
+    },
+    "ingredients/translate/config.yaml": {
+      "checksum": {
+        "md5": "a078c53abce2767fabb97b4da168bb50"
+      },
+      "mimeType": "text/yaml",
+      "size": 20168
+    },
+    "ingredients/translate/figs-123person/01.md": {
+      "checksum": {
+        "md5": "f3857f53904359181beafcad937353f7"
+      },
+      "mimeType": "text/markdown",
+      "size": 5646
+    },
+    "ingredients/translate/figs-123person/sub-title.md": {
+      "checksum": {
+        "md5": "f3f9ac61c9800c8317c5d95605e325d5"
+      },
+      "mimeType": "text/markdown",
+      "size": 159
+    },
+    "ingredients/translate/figs-123person/title.md": {
+      "checksum": {
+        "md5": "be180135bfa08527ce618052e2e40bf8"
+      },
+      "mimeType": "text/markdown",
+      "size": 63
+    },
+    "ingredients/translate/figs-abstractnouns/01.md": {
+      "checksum": {
+        "md5": "6c09a8a59286858d58748ec8d49006ad"
+      },
+      "mimeType": "text/markdown",
+      "size": 7611
+    },
+    "ingredients/translate/figs-abstractnouns/sub-title.md": {
+      "checksum": {
+        "md5": "a9fab4cbab5c52a8393c02957804db5d"
+      },
+      "mimeType": "text/markdown",
+      "size": 93
+    },
+    "ingredients/translate/figs-abstractnouns/title.md": {
+      "checksum": {
+        "md5": "8c19b49dddc0daa3f206793d1eb4f689"
+      },
+      "mimeType": "text/markdown",
+      "size": 33
+    },
+    "ingredients/translate/figs-activepassive/01.md": {
+      "checksum": {
+        "md5": "131c6cdb7d93d256e20f3fa1c83bf5bb"
+      },
+      "mimeType": "text/markdown",
+      "size": 7956
+    },
+    "ingredients/translate/figs-activepassive/sub-title.md": {
+      "checksum": {
+        "md5": "b0486bf55cbeecebd991283435d8ee41"
+      },
+      "mimeType": "text/markdown",
+      "size": 152
+    },
+    "ingredients/translate/figs-activepassive/title.md": {
+      "checksum": {
+        "md5": "2cb355a01ce47405debc32472ff2e1eb"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/translate/figs-apostrophe/01.md": {
+      "checksum": {
+        "md5": "9e973c35727e03602e8c1805933b0f10"
+      },
+      "mimeType": "text/markdown",
+      "size": 3880
+    },
+    "ingredients/translate/figs-apostrophe/sub-title.md": {
+      "checksum": {
+        "md5": "9bbc9125dc6281169a6fca37c5ad3248"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/figs-apostrophe/title.md": {
+      "checksum": {
+        "md5": "1f70b0fb9a88a1785dca5331dc9ef41c"
+      },
+      "mimeType": "text/markdown",
+      "size": 16
+    },
+    "ingredients/translate/figs-aside/01.md": {
+      "checksum": {
+        "md5": "3800e96c431b734d611b20d76b8ad2e5"
+      },
+      "mimeType": "text/markdown",
+      "size": 4226
+    },
+    "ingredients/translate/figs-aside/sub-title.md": {
+      "checksum": {
+        "md5": "9504f60a21ae4782ecb252f828b03021"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/translate/figs-aside/title.md": {
+      "checksum": {
+        "md5": "f8006d2dfd4d992ffd61fe303f2bac54"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/figs-cometaphor/01.md": {
+      "checksum": {
+        "md5": "00b8e4abb130daf91bd50256fdefb32d"
+      },
+      "mimeType": "text/markdown",
+      "size": 11774
+    },
+    "ingredients/translate/figs-cometaphor/sub-title.md": {
+      "checksum": {
+        "md5": "fbfe1f47f459776870d68652c02b7954"
+      },
+      "mimeType": "text/markdown",
+      "size": 44
+    },
+    "ingredients/translate/figs-cometaphor/title.md": {
+      "checksum": {
+        "md5": "9f6ea73f00c668f0884a3ff5ef2fc1e0"
+      },
+      "mimeType": "text/markdown",
+      "size": 37
+    },
+    "ingredients/translate/figs-crowd/01.md": {
+      "checksum": {
+        "md5": "957706cebf3c020db02cd559d80d1b4f"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/figs-crowd/sub-title.md": {
+      "checksum": {
+        "md5": "4f295882bd7e08dc00fa72372f058184"
+      },
+      "mimeType": "text/markdown",
+      "size": 81
+    },
+    "ingredients/translate/figs-crowd/title.md": {
+      "checksum": {
+        "md5": "a69215310800efdc66ea85030650424e"
+      },
+      "mimeType": "text/markdown",
+      "size": 16
+    },
+    "ingredients/translate/figs-declarative/01.md": {
+      "checksum": {
+        "md5": "7a4123116d7169e09ca3357892e4b176"
+      },
+      "mimeType": "text/markdown",
+      "size": 6714
+    },
+    "ingredients/translate/figs-declarative/sub-title.md": {
+      "checksum": {
+        "md5": "0de063f3f49b29981ca0f6a85dcbddcd"
+      },
+      "mimeType": "text/markdown",
+      "size": 74
+    },
+    "ingredients/translate/figs-declarative/title.md": {
+      "checksum": {
+        "md5": "13146f0df479378ddd77db1ee43cffd1"
+      },
+      "mimeType": "text/markdown",
+      "size": 72
+    },
+    "ingredients/translate/figs-distinguish/01.md": {
+      "checksum": {
+        "md5": "31f4a72d0477b683c1759445b109ff9e"
+      },
+      "mimeType": "text/markdown",
+      "size": 7918
+    },
+    "ingredients/translate/figs-distinguish/sub-title.md": {
+      "checksum": {
+        "md5": "ef844c5801f8f07db80a279c2e686ad5"
+      },
+      "mimeType": "text/markdown",
+      "size": 226
+    },
+    "ingredients/translate/figs-distinguish/title.md": {
+      "checksum": {
+        "md5": "374686488e18d6a87ceddf0a66f50872"
+      },
+      "mimeType": "text/markdown",
+      "size": 88
+    },
+    "ingredients/translate/figs-doublenegatives/01.md": {
+      "checksum": {
+        "md5": "b0ffe68bcdb5fc4b84103ea76b9e68db"
+      },
+      "mimeType": "text/markdown",
+      "size": 7476
+    },
+    "ingredients/translate/figs-doublenegatives/sub-title.md": {
+      "checksum": {
+        "md5": "5d8ac5eea4cc72059f42bfc5f149e79e"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/figs-doublenegatives/title.md": {
+      "checksum": {
+        "md5": "584d76b157450c73438fa6c870b6fc6c"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/figs-doublet/01.md": {
+      "checksum": {
+        "md5": "a808fc632fc6f82fe2e2b65b1f3d6b8c"
+      },
+      "mimeType": "text/markdown",
+      "size": 6253
+    },
+    "ingredients/translate/figs-doublet/sub-title.md": {
+      "checksum": {
+        "md5": "17a0fa82cf719e3208e53196c71c452e"
+      },
+      "mimeType": "text/markdown",
+      "size": 118
+    },
+    "ingredients/translate/figs-doublet/title.md": {
+      "checksum": {
+        "md5": "70237c78ab34ea0f91b04ed14772e8c3"
+      },
+      "mimeType": "text/markdown",
+      "size": 33
+    },
+    "ingredients/translate/figs-ellipsis/01.md": {
+      "checksum": {
+        "md5": "558a79adf717f449ceb4ca6b4cf2226f"
+      },
+      "mimeType": "text/markdown",
+      "size": 7906
+    },
+    "ingredients/translate/figs-ellipsis/sub-title.md": {
+      "checksum": {
+        "md5": "a6bc97546c11e9fd6bbc538d8b4c48cd"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/figs-ellipsis/title.md": {
+      "checksum": {
+        "md5": "ba91c507f4a92fcf7b3978d42199a3d0"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/translate/figs-euphemism/01.md": {
+      "checksum": {
+        "md5": "be828dc332b7bc593805618bc770896b"
+      },
+      "mimeType": "text/markdown",
+      "size": 3880
+    },
+    "ingredients/translate/figs-euphemism/sub-title.md": {
+      "checksum": {
+        "md5": "350ae10b8ec6eebaec4b0e698691fabd"
+      },
+      "mimeType": "text/markdown",
+      "size": 32
+    },
+    "ingredients/translate/figs-euphemism/title.md": {
+      "checksum": {
+        "md5": "7e3c5e8d6ae210276a086e63b007345e"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/figs-events/01.md": {
+      "checksum": {
+        "md5": "6f27a759ad47f9315f4a2e061e966841"
+      },
+      "mimeType": "text/markdown",
+      "size": 6022
+    },
+    "ingredients/translate/figs-events/sub-title.md": {
+      "checksum": {
+        "md5": "e3391b4f17386b9dde2ff9e064c3f9b2"
+      },
+      "mimeType": "text/markdown",
+      "size": 133
+    },
+    "ingredients/translate/figs-events/title.md": {
+      "checksum": {
+        "md5": "e995ba1aa334235ffca82d1844b5183b"
+      },
+      "mimeType": "text/markdown",
+      "size": 29
+    },
+    "ingredients/translate/figs-exclamations/01.md": {
+      "checksum": {
+        "md5": "03047e0d9458e06774d1bb68326263f2"
+      },
+      "mimeType": "text/markdown",
+      "size": 7107
+    },
+    "ingredients/translate/figs-exclamations/sub-title.md": {
+      "checksum": {
+        "md5": "bfafc9cfe235941822e86c6422cab371"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/translate/figs-exclamations/title.md": {
+      "checksum": {
+        "md5": "20f26683c586ce7076f26c8f0759e222"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/figs-exclusive/01.md": {
+      "checksum": {
+        "md5": "e426f0c40536d7498400f3b030893d4a"
+      },
+      "mimeType": "text/markdown",
+      "size": 5201
+    },
+    "ingredients/translate/figs-exclusive/sub-title.md": {
+      "checksum": {
+        "md5": "4704c84746774654821b2be4c5f0d86d"
+      },
+      "mimeType": "text/markdown",
+      "size": 88
+    },
+    "ingredients/translate/figs-exclusive/title.md": {
+      "checksum": {
+        "md5": "291b014ad31f3ade61d2a59b5adfea92"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/translate/figs-exmetaphor/01.md": {
+      "checksum": {
+        "md5": "f6de7f5fa224d6a24488f6cd39b09e01"
+      },
+      "mimeType": "text/markdown",
+      "size": 10964
+    },
+    "ingredients/translate/figs-exmetaphor/sub-title.md": {
+      "checksum": {
+        "md5": "f29b1299067c56faa7bb7cc29967f81d"
+      },
+      "mimeType": "text/markdown",
+      "size": 53
+    },
+    "ingredients/translate/figs-exmetaphor/title.md": {
+      "checksum": {
+        "md5": "cd538c125976479d000cd8958d51e963"
+      },
+      "mimeType": "text/markdown",
+      "size": 107
+    },
+    "ingredients/translate/figs-explicit/01.md": {
+      "checksum": {
+        "md5": "dba36ebd47ad20381a6dd47545dc3c97"
+      },
+      "mimeType": "text/markdown",
+      "size": 15120
+    },
+    "ingredients/translate/figs-explicit/sub-title.md": {
+      "checksum": {
+        "md5": "386675240a523bdc28f428b2fa6fa28a"
+      },
+      "mimeType": "text/markdown",
+      "size": 250
+    },
+    "ingredients/translate/figs-explicit/title.md": {
+      "checksum": {
+        "md5": "1de97ef4d23813625d69ca9f27409323"
+      },
+      "mimeType": "text/markdown",
+      "size": 73
+    },
+    "ingredients/translate/figs-explicitinfo/01.md": {
+      "checksum": {
+        "md5": "7ed4f418d6c1e4dba07f25400df6dbc9"
+      },
+      "mimeType": "text/markdown",
+      "size": 9473
+    },
+    "ingredients/translate/figs-explicitinfo/sub-title.md": {
+      "checksum": {
+        "md5": "518d7d1fae92bdd860480e5095cbd55e"
+      },
+      "mimeType": "text/markdown",
+      "size": 181
+    },
+    "ingredients/translate/figs-explicitinfo/title.md": {
+      "checksum": {
+        "md5": "aabbc90f79a9df5206b38b9c3fc1b018"
+      },
+      "mimeType": "text/markdown",
+      "size": 90
+    },
+    "ingredients/translate/figs-extrainfo/01.md": {
+      "checksum": {
+        "md5": "823ea6bd24df3930d567222a22726a82"
+      },
+      "mimeType": "text/markdown",
+      "size": 4560
+    },
+    "ingredients/translate/figs-extrainfo/sub-title.md": {
+      "checksum": {
+        "md5": "db475a0201f6d7cc9c9aa56abfc0af4d"
+      },
+      "mimeType": "text/markdown",
+      "size": 77
+    },
+    "ingredients/translate/figs-extrainfo/title.md": {
+      "checksum": {
+        "md5": "ed27d7cad32b7e952d4549d2295f6c1c"
+      },
+      "mimeType": "text/markdown",
+      "size": 67
+    },
+    "ingredients/translate/figs-gendernotations/01.md": {
+      "checksum": {
+        "md5": "98c4b9b1320238d91025cdac7dfa0faa"
+      },
+      "mimeType": "text/markdown",
+      "size": 6585
+    },
+    "ingredients/translate/figs-gendernotations/sub-title.md": {
+      "checksum": {
+        "md5": "2ac1494560f9ca538eecdc7e590c9e44"
+      },
+      "mimeType": "text/markdown",
+      "size": 127
+    },
+    "ingredients/translate/figs-gendernotations/title.md": {
+      "checksum": {
+        "md5": "124e996d643fa1d602857f218a1acb60"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/translate/figs-genericnoun/01.md": {
+      "checksum": {
+        "md5": "39b2991f8b52609fffc75f8d6174b11b"
+      },
+      "mimeType": "text/markdown",
+      "size": 5166
+    },
+    "ingredients/translate/figs-genericnoun/sub-title.md": {
+      "checksum": {
+        "md5": "8f4f568f7c63112e27bf2ac14a0ef633"
+      },
+      "mimeType": "text/markdown",
+      "size": 98
+    },
+    "ingredients/translate/figs-genericnoun/title.md": {
+      "checksum": {
+        "md5": "b5d66d19191b19571162dd513d968e0b"
+      },
+      "mimeType": "text/markdown",
+      "size": 50
+    },
+    "ingredients/translate/figs-go/01.md": {
+      "checksum": {
+        "md5": "a22c1dc3ae52be2ce9d16f0ce42d7662"
+      },
+      "mimeType": "text/markdown",
+      "size": 6208
+    },
+    "ingredients/translate/figs-go/sub-title.md": {
+      "checksum": {
+        "md5": "7dafae251c9650ad9ce975ed887ae04e"
+      },
+      "mimeType": "text/markdown",
+      "size": 124
+    },
+    "ingredients/translate/figs-go/title.md": {
+      "checksum": {
+        "md5": "c436cc9badda68360f65e91a0313e370"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/translate/figs-grammar/01.md": {
+      "checksum": {
+        "md5": "67447191b7f0a3d3282ba63816ab246a"
+      },
+      "mimeType": "text/markdown",
+      "size": 2815
+    },
+    "ingredients/translate/figs-grammar/sub-title.md": {
+      "checksum": {
+        "md5": "f4d212f304051fb26cb50b5bc59308f3"
+      },
+      "mimeType": "text/markdown",
+      "size": 80
+    },
+    "ingredients/translate/figs-grammar/title.md": {
+      "checksum": {
+        "md5": "37e481647ab8f1ab16d5a680a23c3d98"
+      },
+      "mimeType": "text/markdown",
+      "size": 35
+    },
+    "ingredients/translate/figs-hendiadys/01.md": {
+      "checksum": {
+        "md5": "9bed38175ea0196d2045a03a2198966d"
+      },
+      "mimeType": "text/markdown",
+      "size": 7106
+    },
+    "ingredients/translate/figs-hendiadys/sub-title.md": {
+      "checksum": {
+        "md5": "2280d6d93aa8c2ed0d3eea9cdf537e8f"
+      },
+      "mimeType": "text/markdown",
+      "size": 149
+    },
+    "ingredients/translate/figs-hendiadys/title.md": {
+      "checksum": {
+        "md5": "bacd2b4079a692e2dc32e80ffeb6b6ee"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/figs-hyperbole/01.md": {
+      "checksum": {
+        "md5": "37af094c090bf9c326433ba44ab2815e"
+      },
+      "mimeType": "text/markdown",
+      "size": 13032
+    },
+    "ingredients/translate/figs-hyperbole/sub-title.md": {
+      "checksum": {
+        "md5": "4ced6245126ef87be45fdd79dc1d5c06"
+      },
+      "mimeType": "text/markdown",
+      "size": 116
+    },
+    "ingredients/translate/figs-hyperbole/title.md": {
+      "checksum": {
+        "md5": "5f99439c799097292f072d1303b6bd9e"
+      },
+      "mimeType": "text/markdown",
+      "size": 16
+    },
+    "ingredients/translate/figs-hypo/01.md": {
+      "checksum": {
+        "md5": "fdd9b02fbad6c15c1696860b43f4bf86"
+      },
+      "mimeType": "text/markdown",
+      "size": 9394
+    },
+    "ingredients/translate/figs-hypo/sub-title.md": {
+      "checksum": {
+        "md5": "24047f349102e2e5a86fab76798f1d45"
+      },
+      "mimeType": "text/markdown",
+      "size": 57
+    },
+    "ingredients/translate/figs-hypo/title.md": {
+      "checksum": {
+        "md5": "54ef5a9883f486d49994ca143e41539c"
+      },
+      "mimeType": "text/markdown",
+      "size": 39
+    },
+    "ingredients/translate/figs-idiom/01.md": {
+      "checksum": {
+        "md5": "df7b527f66cb03614b95723e77a124f2"
+      },
+      "mimeType": "text/markdown",
+      "size": 6784
+    },
+    "ingredients/translate/figs-idiom/sub-title.md": {
+      "checksum": {
+        "md5": "b68a1c2112235973df6d974cc8395121"
+      },
+      "mimeType": "text/markdown",
+      "size": 79
+    },
+    "ingredients/translate/figs-idiom/title.md": {
+      "checksum": {
+        "md5": "b38a8dd557ee05cc1c8663ef38274690"
+      },
+      "mimeType": "text/markdown",
+      "size": 35
+    },
+    "ingredients/translate/figs-imperative/01.md": {
+      "checksum": {
+        "md5": "8d6edf0eddf8b133e45f6ab81ec88f53"
+      },
+      "mimeType": "text/markdown",
+      "size": 8260
+    },
+    "ingredients/translate/figs-imperative/sub-title.md": {
+      "checksum": {
+        "md5": "10d6aca0a0027da085dc1b37debb8464"
+      },
+      "mimeType": "text/markdown",
+      "size": 101
+    },
+    "ingredients/translate/figs-imperative/title.md": {
+      "checksum": {
+        "md5": "3fb2efc7ad3e3c1681b0df54f6fa53d7"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/figs-imperative3p/01.md": {
+      "checksum": {
+        "md5": "957706cebf3c020db02cd559d80d1b4f"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/figs-imperative3p/sub-title.md": {
+      "checksum": {
+        "md5": "d69507bae1d7a3111851fefa02df6d63"
+      },
+      "mimeType": "text/markdown",
+      "size": 71
+    },
+    "ingredients/translate/figs-imperative3p/title.md": {
+      "checksum": {
+        "md5": "1fde01dca78d7134bd869a7d37f648ed"
+      },
+      "mimeType": "text/markdown",
+      "size": 31
+    },
+    "ingredients/translate/figs-infostructure/01.md": {
+      "checksum": {
+        "md5": "84de6ba41f622c7d641eea6c395a025d"
+      },
+      "mimeType": "text/markdown",
+      "size": 8320
+    },
+    "ingredients/translate/figs-infostructure/sub-title.md": {
+      "checksum": {
+        "md5": "68d44992eebf0951182419dd792fb2f1"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/figs-infostructure/title.md": {
+      "checksum": {
+        "md5": "3b7a3255bf03180bb00e0d5da4b5f515"
+      },
+      "mimeType": "text/markdown",
+      "size": 31
+    },
+    "ingredients/translate/figs-intro/01.md": {
+      "checksum": {
+        "md5": "00e44c04fa42e28cf2a29539b3bc0c3b"
+      },
+      "mimeType": "text/markdown",
+      "size": 7295
+    },
+    "ingredients/translate/figs-intro/sub-title.md": {
+      "checksum": {
+        "md5": "2bb7492f853ff6f03760ea19e53a4def"
+      },
+      "mimeType": "text/markdown",
+      "size": 55
+    },
+    "ingredients/translate/figs-intro/title.md": {
+      "checksum": {
+        "md5": "4fa01e53b6c895c66c9258c32c8a3cb8"
+      },
+      "mimeType": "text/markdown",
+      "size": 37
+    },
+    "ingredients/translate/figs-irony/01.md": {
+      "checksum": {
+        "md5": "d62b348ca8441e3044253ebe1c80d26c"
+      },
+      "mimeType": "text/markdown",
+      "size": 9516
+    },
+    "ingredients/translate/figs-irony/sub-title.md": {
+      "checksum": {
+        "md5": "e949242a96863df16641ef6017efa96d"
+      },
+      "mimeType": "text/markdown",
+      "size": 88
+    },
+    "ingredients/translate/figs-irony/title.md": {
+      "checksum": {
+        "md5": "737e9cd693e0ead52241ade4f67facf8"
+      },
+      "mimeType": "text/markdown",
+      "size": 33
+    },
+    "ingredients/translate/figs-litany/01.md": {
+      "checksum": {
+        "md5": "fe5669726eb23a1f31b5bcb3f9d7095a"
+      },
+      "mimeType": "text/markdown",
+      "size": 9052
+    },
+    "ingredients/translate/figs-litany/sub-title.md": {
+      "checksum": {
+        "md5": "6fdf91ec4b86cc3b3eb30c9fc0c0bc14"
+      },
+      "mimeType": "text/markdown",
+      "size": 79
+    },
+    "ingredients/translate/figs-litany/title.md": {
+      "checksum": {
+        "md5": "8a2704c78b2dd698502edb0958ec684f"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/figs-litotes/01.md": {
+      "checksum": {
+        "md5": "2e4cbaa7de5e6c7e120fc047fae3c2b9"
+      },
+      "mimeType": "text/markdown",
+      "size": 4559
+    },
+    "ingredients/translate/figs-litotes/sub-title.md": {
+      "checksum": {
+        "md5": "bc36e4e05b0ec70900774cb0180226b5"
+      },
+      "mimeType": "text/markdown",
+      "size": 33
+    },
+    "ingredients/translate/figs-litotes/title.md": {
+      "checksum": {
+        "md5": "1ef25b5c401eb6c5106e5f2feb317bd9"
+      },
+      "mimeType": "text/markdown",
+      "size": 19
+    },
+    "ingredients/translate/figs-merism/01.md": {
+      "checksum": {
+        "md5": "690534ac622f96c128f27858c304ea91"
+      },
+      "mimeType": "text/markdown",
+      "size": 4357
+    },
+    "ingredients/translate/figs-merism/sub-title.md": {
+      "checksum": {
+        "md5": "457471d214df89d706eb1e9c6fe89868"
+      },
+      "mimeType": "text/markdown",
+      "size": 142
+    },
+    "ingredients/translate/figs-merism/title.md": {
+      "checksum": {
+        "md5": "d92ca5b193042c687e0650207caf5d36"
+      },
+      "mimeType": "text/markdown",
+      "size": 16
+    },
+    "ingredients/translate/figs-metaphor/01.md": {
+      "checksum": {
+        "md5": "6609645272fa9746ba3f564e6ddb3f74"
+      },
+      "mimeType": "text/markdown",
+      "size": 26871
+    },
+    "ingredients/translate/figs-metaphor/sub-title.md": {
+      "checksum": {
+        "md5": "10846116a35b92c7d725d561aa05670e"
+      },
+      "mimeType": "text/markdown",
+      "size": 110
+    },
+    "ingredients/translate/figs-metaphor/title.md": {
+      "checksum": {
+        "md5": "503227a27acdccae9d724518a024fe8a"
+      },
+      "mimeType": "text/markdown",
+      "size": 18
+    },
+    "ingredients/translate/figs-metonymy/01.md": {
+      "checksum": {
+        "md5": "2f49af470a9ba77615a50e436721ba72"
+      },
+      "mimeType": "text/markdown",
+      "size": 5397
+    },
+    "ingredients/translate/figs-metonymy/sub-title.md": {
+      "checksum": {
+        "md5": "e7ddd9b50f081df0f7f1e02215458ddb"
+      },
+      "mimeType": "text/markdown",
+      "size": 32
+    },
+    "ingredients/translate/figs-metonymy/title.md": {
+      "checksum": {
+        "md5": "a6393b006c62b7df0bbfff898e134721"
+      },
+      "mimeType": "text/markdown",
+      "size": 16
+    },
+    "ingredients/translate/figs-nominaladj/01.md": {
+      "checksum": {
+        "md5": "d21344e6012f6fa36e6360fd0b7f57ef"
+      },
+      "mimeType": "text/markdown",
+      "size": 3580
+    },
+    "ingredients/translate/figs-nominaladj/sub-title.md": {
+      "checksum": {
+        "md5": "c35b37faa46433d4fabe92c050d0a59e"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/translate/figs-nominaladj/title.md": {
+      "checksum": {
+        "md5": "239a0374d5d8c7b2a42b3c024a45889a"
+      },
+      "mimeType": "text/markdown",
+      "size": 31
+    },
+    "ingredients/translate/figs-order/01.md": {
+      "checksum": {
+        "md5": "733ad43cedb7cec7453a6625edbf5d53"
+      },
+      "mimeType": "text/markdown",
+      "size": 4935
+    },
+    "ingredients/translate/figs-order/sub-title.md": {
+      "checksum": {
+        "md5": "039b03490c43ba0b7c4fa44b651215f8"
+      },
+      "mimeType": "text/markdown",
+      "size": 45
+    },
+    "ingredients/translate/figs-order/title.md": {
+      "checksum": {
+        "md5": "64c37447e6feccdb987caf3e023432f3"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/figs-orderGrk/01.md": {
+      "checksum": {
+        "md5": "a71c52c6f5979fa7efd19a22b0cd7e46"
+      },
+      "mimeType": "text/markdown",
+      "size": 1470
+    },
+    "ingredients/translate/figs-orderGrk/sub-title.md": {
+      "checksum": {
+        "md5": "76e49533f462c6b93b3d3ffad493fee1"
+      },
+      "mimeType": "text/markdown",
+      "size": 124
+    },
+    "ingredients/translate/figs-orderGrk/title.md": {
+      "checksum": {
+        "md5": "a9a8f0697190f79131706ec3daa3300a"
+      },
+      "mimeType": "text/markdown",
+      "size": 61
+    },
+    "ingredients/translate/figs-orderHeb/01.md": {
+      "checksum": {
+        "md5": "61e1fdf5569f4664f6a1c9627281aaea"
+      },
+      "mimeType": "text/markdown",
+      "size": 4117
+    },
+    "ingredients/translate/figs-orderHeb/sub-title.md": {
+      "checksum": {
+        "md5": "ced798fe9cfb2e6e946ccff4b553728d"
+      },
+      "mimeType": "text/markdown",
+      "size": 88
+    },
+    "ingredients/translate/figs-orderHeb/title.md": {
+      "checksum": {
+        "md5": "6b4ed604180b030b24b4862868a8d0af"
+      },
+      "mimeType": "text/markdown",
+      "size": 57
+    },
+    "ingredients/translate/figs-parables/01.md": {
+      "checksum": {
+        "md5": "afc54d701f0552f37aecc0c10fa24f3d"
+      },
+      "mimeType": "text/markdown",
+      "size": 8203
+    },
+    "ingredients/translate/figs-parables/sub-title.md": {
+      "checksum": {
+        "md5": "7d9bd57274f3966852dc5daa14d40189"
+      },
+      "mimeType": "text/markdown",
+      "size": 28
+    },
+    "ingredients/translate/figs-parables/title.md": {
+      "checksum": {
+        "md5": "a27cad1ea6d94da292a120707de8e7d4"
+      },
+      "mimeType": "text/markdown",
+      "size": 23
+    },
+    "ingredients/translate/figs-parallelism/01.md": {
+      "checksum": {
+        "md5": "f9d17a9e5f3a1b6ae073ef4716c0c8d9"
+      },
+      "mimeType": "text/markdown",
+      "size": 9818
+    },
+    "ingredients/translate/figs-parallelism/sub-title.md": {
+      "checksum": {
+        "md5": "68e1f4f1318bad1a00e218406da40b0f"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/translate/figs-parallelism/title.md": {
+      "checksum": {
+        "md5": "9cb1285a30e2a1c68101248aa3350c05"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/figs-partsofspeech/01.md": {
+      "checksum": {
+        "md5": "b2d2031932bf0d12095b27122373d34d"
+      },
+      "mimeType": "text/markdown",
+      "size": 6135
+    },
+    "ingredients/translate/figs-partsofspeech/sub-title.md": {
+      "checksum": {
+        "md5": "8727df151451806d3347e2b14027240e"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/translate/figs-partsofspeech/title.md": {
+      "checksum": {
+        "md5": "ac944bb2790ff7221a863e03f60ba7b1"
+      },
+      "mimeType": "text/markdown",
+      "size": 23
+    },
+    "ingredients/translate/figs-pastforfuture/01.md": {
+      "checksum": {
+        "md5": "c636edcae491a9aaade3f94e681266ad"
+      },
+      "mimeType": "text/markdown",
+      "size": 4950
+    },
+    "ingredients/translate/figs-pastforfuture/sub-title.md": {
+      "checksum": {
+        "md5": "31fdba749d274929b162911f052ad3a8"
+      },
+      "mimeType": "text/markdown",
+      "size": 67
+    },
+    "ingredients/translate/figs-pastforfuture/title.md": {
+      "checksum": {
+        "md5": "fd3d776becd5d948eb3b33f996e84119"
+      },
+      "mimeType": "text/markdown",
+      "size": 51
+    },
+    "ingredients/translate/figs-personification/01.md": {
+      "checksum": {
+        "md5": "dc41bfc5e9bc3d95723fcb4722e69a8f"
+      },
+      "mimeType": "text/markdown",
+      "size": 5702
+    },
+    "ingredients/translate/figs-personification/sub-title.md": {
+      "checksum": {
+        "md5": "0168c8063233a95d31db54e42ac8c449"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/translate/figs-personification/title.md": {
+      "checksum": {
+        "md5": "4a3817abc472b05cbb80b28cc344c563"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/figs-possession/01.md": {
+      "checksum": {
+        "md5": "8e8a6a9f4f279b82bc04464693fb6694"
+      },
+      "mimeType": "text/markdown",
+      "size": 11800
+    },
+    "ingredients/translate/figs-possession/sub-title.md": {
+      "checksum": {
+        "md5": "d088edaf57914d7992d534ff0d42cea8"
+      },
+      "mimeType": "text/markdown",
+      "size": 117
+    },
+    "ingredients/translate/figs-possession/title.md": {
+      "checksum": {
+        "md5": "088114d44f75666c0d9845d5a71ced1d"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/translate/figs-pronouns/01.md": {
+      "checksum": {
+        "md5": "5c3e11145ec43b242207ec790cc241c2"
+      },
+      "mimeType": "text/markdown",
+      "size": 5587
+    },
+    "ingredients/translate/figs-pronouns/sub-title.md": {
+      "checksum": {
+        "md5": "7a841fdc024b3e295d69a37014bf7e25"
+      },
+      "mimeType": "text/markdown",
+      "size": 79
+    },
+    "ingredients/translate/figs-pronouns/title.md": {
+      "checksum": {
+        "md5": "cac04893f3621f8b92590827292dfe63"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/figs-quotations/01.md": {
+      "checksum": {
+        "md5": "c4c5443c6d6e8a63bb9bd7851e24281e"
+      },
+      "mimeType": "text/markdown",
+      "size": 5507
+    },
+    "ingredients/translate/figs-quotations/sub-title.md": {
+      "checksum": {
+        "md5": "46115224a9c7876ebd23d5aa02702007"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/translate/figs-quotations/title.md": {
+      "checksum": {
+        "md5": "2e344d680ae80a41d84c2978f637eaae"
+      },
+      "mimeType": "text/markdown",
+      "size": 55
+    },
+    "ingredients/translate/figs-quotemarks/01.md": {
+      "checksum": {
+        "md5": "90e7ea35624388b615e8fb3cda1d269f"
+      },
+      "mimeType": "text/markdown",
+      "size": 11138
+    },
+    "ingredients/translate/figs-quotemarks/sub-title.md": {
+      "checksum": {
+        "md5": "507c4a1cf53ed5c8f9b20f842686a51a"
+      },
+      "mimeType": "text/markdown",
+      "size": 151
+    },
+    "ingredients/translate/figs-quotemarks/title.md": {
+      "checksum": {
+        "md5": "39fec7a3f169c7aa72998d4ba94816c5"
+      },
+      "mimeType": "text/markdown",
+      "size": 46
+    },
+    "ingredients/translate/figs-quotesinquotes/01.md": {
+      "checksum": {
+        "md5": "55a1d24b94578b37037f9f079b5ae6ac"
+      },
+      "mimeType": "text/markdown",
+      "size": 9187
+    },
+    "ingredients/translate/figs-quotesinquotes/sub-title.md": {
+      "checksum": {
+        "md5": "43c929ba7c7b144ba0a29e269e1b5e99"
+      },
+      "mimeType": "text/markdown",
+      "size": 144
+    },
+    "ingredients/translate/figs-quotesinquotes/title.md": {
+      "checksum": {
+        "md5": "fb3b122f31aa20f8eb2a41fce9a71037"
+      },
+      "mimeType": "text/markdown",
+      "size": 48
+    },
+    "ingredients/translate/figs-reduplication/01.md": {
+      "checksum": {
+        "md5": "957706cebf3c020db02cd559d80d1b4f"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/figs-reduplication/sub-title.md": {
+      "checksum": {
+        "md5": "8977841c4fc922f0f548541415f2f894"
+      },
+      "mimeType": "text/markdown",
+      "size": 37
+    },
+    "ingredients/translate/figs-reduplication/title.md": {
+      "checksum": {
+        "md5": "4fad282ba3545ec8894fc1b2809ddd5f"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/figs-rpronouns/01.md": {
+      "checksum": {
+        "md5": "357565a2c0662c18783389dc313800f6"
+      },
+      "mimeType": "text/markdown",
+      "size": 5896
+    },
+    "ingredients/translate/figs-rpronouns/sub-title.md": {
+      "checksum": {
+        "md5": "4d89c6028b09d688e0223e83be70a6af"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/translate/figs-rpronouns/title.md": {
+      "checksum": {
+        "md5": "bf5769cad37ee0313dacf6f9c2a2e0d9"
+      },
+      "mimeType": "text/markdown",
+      "size": 63
+    },
+    "ingredients/translate/figs-rquestion/01.md": {
+      "checksum": {
+        "md5": "c8711ce553b15e6075807a0a3554bd90"
+      },
+      "mimeType": "text/markdown",
+      "size": 11511
+    },
+    "ingredients/translate/figs-rquestion/sub-title.md": {
+      "checksum": {
+        "md5": "157066126810b806c48668d99860f0ad"
+      },
+      "mimeType": "text/markdown",
+      "size": 81
+    },
+    "ingredients/translate/figs-rquestion/title.md": {
+      "checksum": {
+        "md5": "ff832c17e0401a8c026a74c2a53254a9"
+      },
+      "mimeType": "text/markdown",
+      "size": 29
+    },
+    "ingredients/translate/figs-sentences/01.md": {
+      "checksum": {
+        "md5": "c5c110fa8740ad286106c1545483f8e3"
+      },
+      "mimeType": "text/markdown",
+      "size": 5248
+    },
+    "ingredients/translate/figs-sentences/sub-title.md": {
+      "checksum": {
+        "md5": "7e7e38a29002f1ce0541b62e8c7e8432"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/translate/figs-sentences/title.md": {
+      "checksum": {
+        "md5": "4e2e5708bad7c8cdb0cd7ce60d66abba"
+      },
+      "mimeType": "text/markdown",
+      "size": 23
+    },
+    "ingredients/translate/figs-sentencetypes/01.md": {
+      "checksum": {
+        "md5": "5041efcf869e08d50f9c752f98470908"
+      },
+      "mimeType": "text/markdown",
+      "size": 8657
+    },
+    "ingredients/translate/figs-sentencetypes/sub-title.md": {
+      "checksum": {
+        "md5": "25e78511dd8e8f43bb3ccf047365aaf5"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/translate/figs-sentencetypes/title.md": {
+      "checksum": {
+        "md5": "fb9a3f54982334f5e8882a6e72efd500"
+      },
+      "mimeType": "text/markdown",
+      "size": 21
+    },
+    "ingredients/translate/figs-simetaphor/01.md": {
+      "checksum": {
+        "md5": "c4a97c4d08198efac1b45f9c13d3176c"
+      },
+      "mimeType": "text/markdown",
+      "size": 7141
+    },
+    "ingredients/translate/figs-simetaphor/sub-title.md": {
+      "checksum": {
+        "md5": "5ba6c2cda2d1be6d8ac5c4fc81aa5473"
+      },
+      "mimeType": "text/markdown",
+      "size": 40
+    },
+    "ingredients/translate/figs-simetaphor/title.md": {
+      "checksum": {
+        "md5": "bd9577067c1865b2000947d62a80f33f"
+      },
+      "mimeType": "text/markdown",
+      "size": 33
+    },
+    "ingredients/translate/figs-simile/01.md": {
+      "checksum": {
+        "md5": "338cf8c58f6af77fde6c252a8418a9a8"
+      },
+      "mimeType": "text/markdown",
+      "size": 8316
+    },
+    "ingredients/translate/figs-simile/sub-title.md": {
+      "checksum": {
+        "md5": "bc1df387d4c1ca30e6a7ca5a12d4346f"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/translate/figs-simile/title.md": {
+      "checksum": {
+        "md5": "67c8753fd4d1e11357d91eb33714e4eb"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/figs-synecdoche/01.md": {
+      "checksum": {
+        "md5": "8db1d4fc0bbfb9568ca9dfc1ab82f2e9"
+      },
+      "mimeType": "text/markdown",
+      "size": 3260
+    },
+    "ingredients/translate/figs-synecdoche/sub-title.md": {
+      "checksum": {
+        "md5": "23784205d1c2064647a624378c746755"
+      },
+      "mimeType": "text/markdown",
+      "size": 99
+    },
+    "ingredients/translate/figs-synecdoche/title.md": {
+      "checksum": {
+        "md5": "cda95895c643fcec6a8925a3712452d9"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/translate/figs-verbs/01.md": {
+      "checksum": {
+        "md5": "511a37d0b8fba6bf5459a804e2aa5d9f"
+      },
+      "mimeType": "text/markdown",
+      "size": 6740
+    },
+    "ingredients/translate/figs-verbs/sub-title.md": {
+      "checksum": {
+        "md5": "c193f29abfad49d10342755833cd8f71"
+      },
+      "mimeType": "text/markdown",
+      "size": 67
+    },
+    "ingredients/translate/figs-verbs/title.md": {
+      "checksum": {
+        "md5": "edeba632c1c1cb073637d2fb242a5bb7"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/figs-you/01.md": {
+      "checksum": {
+        "md5": "363171e5f84c75da9b98d5c825396409"
+      },
+      "mimeType": "text/markdown",
+      "size": 2159
+    },
+    "ingredients/translate/figs-you/sub-title.md": {
+      "checksum": {
+        "md5": "88471ec09f621cadf273cbd025fb8251"
+      },
+      "mimeType": "text/markdown",
+      "size": 64
+    },
+    "ingredients/translate/figs-you/title.md": {
+      "checksum": {
+        "md5": "4f594f9334d4a040da06dd5834159d7e"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/figs-youcrowd/01.md": {
+      "checksum": {
+        "md5": "a7b7e309f735e403a021d354a4b61505"
+      },
+      "mimeType": "text/markdown",
+      "size": 7297
+    },
+    "ingredients/translate/figs-youcrowd/sub-title.md": {
+      "checksum": {
+        "md5": "ff5c23ac7ff368d25be84803617575bc"
+      },
+      "mimeType": "text/markdown",
+      "size": 104
+    },
+    "ingredients/translate/figs-youcrowd/title.md": {
+      "checksum": {
+        "md5": "30886afac1e7de080fa6bf611afd6c8d"
+      },
+      "mimeType": "text/markdown",
+      "size": 68
+    },
+    "ingredients/translate/figs-youdual/01.md": {
+      "checksum": {
+        "md5": "ddfa4022d09b0639f2aeff4e419c57a1"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/figs-youdual/sub-title.md": {
+      "checksum": {
+        "md5": "ddfa4022d09b0639f2aeff4e419c57a1"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/figs-youdual/title.md": {
+      "checksum": {
+        "md5": "e5d0c46b97c7112fb4ecabbde7d0710f"
+      },
+      "mimeType": "text/markdown",
+      "size": 64
+    },
+    "ingredients/translate/figs-youformal/01.md": {
+      "checksum": {
+        "md5": "bc4eec4400506bab297f11091af5a0ea"
+      },
+      "mimeType": "text/markdown",
+      "size": 6884
+    },
+    "ingredients/translate/figs-youformal/sub-title.md": {
+      "checksum": {
+        "md5": "468dc7b03038d6f896162067ce781443"
+      },
+      "mimeType": "text/markdown",
+      "size": 80
+    },
+    "ingredients/translate/figs-youformal/title.md": {
+      "checksum": {
+        "md5": "269937da7cfcddafb5b203429754fb8f"
+      },
+      "mimeType": "text/markdown",
+      "size": 77
+    },
+    "ingredients/translate/figs-yousingular/01.md": {
+      "checksum": {
+        "md5": "a60e7d2128268f3128c341d2cad7dd7c"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/figs-yousingular/sub-title.md": {
+      "checksum": {
+        "md5": "ddfa4022d09b0639f2aeff4e419c57a1"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/figs-yousingular/title.md": {
+      "checksum": {
+        "md5": "a289876c03030378696f30506e89239c"
+      },
+      "mimeType": "text/markdown",
+      "size": 16
+    },
+    "ingredients/translate/file-formats/01.md": {
+      "checksum": {
+        "md5": "d022904401481ecece6b78fd24c52f5f"
+      },
+      "mimeType": "text/markdown",
+      "size": 8209
+    },
+    "ingredients/translate/file-formats/sub-title.md": {
+      "checksum": {
+        "md5": "bc3c17d7214dbc632ae22b71b3deaa1a"
+      },
+      "mimeType": "text/markdown",
+      "size": 54
+    },
+    "ingredients/translate/file-formats/title.md": {
+      "checksum": {
+        "md5": "290764eda827a4c8237502cdc06e6ca8"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/first-draft/01.md": {
+      "checksum": {
+        "md5": "91feb8ce836a746b2189392c0325700d"
+      },
+      "mimeType": "text/markdown",
+      "size": 10798
+    },
+    "ingredients/translate/first-draft/sub-title.md": {
+      "checksum": {
+        "md5": "d3fd5a388c23ef95a487a2b23b8dfd08"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/first-draft/title.md": {
+      "checksum": {
+        "md5": "de74c2d953f48563de9a9930fcf04ba0"
+      },
+      "mimeType": "text/markdown",
+      "size": 23
+    },
+    "ingredients/translate/grammar-collectivenouns/01.md": {
+      "checksum": {
+        "md5": "e2cbdde9a4589c28dceb405e9018d809"
+      },
+      "mimeType": "text/markdown",
+      "size": 8916
+    },
+    "ingredients/translate/grammar-collectivenouns/sub-title.md": {
+      "checksum": {
+        "md5": "d314b80574dd5ddb3977ff17e9470bc8"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/translate/grammar-collectivenouns/title.md": {
+      "checksum": {
+        "md5": "c89fbd49cd8b9d4a54b1092c46652bbc"
+      },
+      "mimeType": "text/markdown",
+      "size": 21
+    },
+    "ingredients/translate/grammar-connect-condition-contrary/01.md": {
+      "checksum": {
+        "md5": "39873ee26a5c6e29997a24105108574c"
+      },
+      "mimeType": "text/markdown",
+      "size": 11378
+    },
+    "ingredients/translate/grammar-connect-condition-contrary/sub-title.md": {
+      "checksum": {
+        "md5": "7e8ddea29576e2b6743501b4ea374395"
+      },
+      "mimeType": "text/markdown",
+      "size": 96
+    },
+    "ingredients/translate/grammar-connect-condition-contrary/title.md": {
+      "checksum": {
+        "md5": "f1cdd87b0fe145454c5af2a42bc84af5"
+      },
+      "mimeType": "text/markdown",
+      "size": 86
+    },
+    "ingredients/translate/grammar-connect-condition-fact/01.md": {
+      "checksum": {
+        "md5": "910d1c0778cf4f98df7a9d3b25e531e1"
+      },
+      "mimeType": "text/markdown",
+      "size": 6668
+    },
+    "ingredients/translate/grammar-connect-condition-fact/sub-title.md": {
+      "checksum": {
+        "md5": "611bf2df895b7d5974156a5fe7cad58a"
+      },
+      "mimeType": "text/markdown",
+      "size": 66
+    },
+    "ingredients/translate/grammar-connect-condition-fact/title.md": {
+      "checksum": {
+        "md5": "b612e69ea72b1d506ebc45bcda4959b6"
+      },
+      "mimeType": "text/markdown",
+      "size": 56
+    },
+    "ingredients/translate/grammar-connect-condition-hypothetical/01.md": {
+      "checksum": {
+        "md5": "39095c323a197cc6222d84b5b3becc5d"
+      },
+      "mimeType": "text/markdown",
+      "size": 6091
+    },
+    "ingredients/translate/grammar-connect-condition-hypothetical/sub-title.md": {
+      "checksum": {
+        "md5": "04344e9f3c7c01207fae28e02d1b409f"
+      },
+      "mimeType": "text/markdown",
+      "size": 77
+    },
+    "ingredients/translate/grammar-connect-condition-hypothetical/title.md": {
+      "checksum": {
+        "md5": "59999ef5093e08a0cebdbb6cdde7b69a"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/translate/grammar-connect-exceptions/01.md": {
+      "checksum": {
+        "md5": "20862b987cbef2a56e7685066ca7a165"
+      },
+      "mimeType": "text/markdown",
+      "size": 5822
+    },
+    "ingredients/translate/grammar-connect-exceptions/sub-title.md": {
+      "checksum": {
+        "md5": "5ad92bee27b67a300723594475e4cc3d"
+      },
+      "mimeType": "text/markdown",
+      "size": 58
+    },
+    "ingredients/translate/grammar-connect-exceptions/title.md": {
+      "checksum": {
+        "md5": "c93069f1b74ad1e395db087eb601a021"
+      },
+      "mimeType": "text/markdown",
+      "size": 48
+    },
+    "ingredients/translate/grammar-connect-logic-contrast/01.md": {
+      "checksum": {
+        "md5": "6c91925fabd5497c784aba8196d6c34a"
+      },
+      "mimeType": "text/markdown",
+      "size": 6444
+    },
+    "ingredients/translate/grammar-connect-logic-contrast/sub-title.md": {
+      "checksum": {
+        "md5": "f26d6c0a4fc162ed552037893d655b13"
+      },
+      "mimeType": "text/markdown",
+      "size": 79
+    },
+    "ingredients/translate/grammar-connect-logic-contrast/title.md": {
+      "checksum": {
+        "md5": "bc683ae3ebefe1b032fe52a9891bc386"
+      },
+      "mimeType": "text/markdown",
+      "size": 67
+    },
+    "ingredients/translate/grammar-connect-logic-goal/01.md": {
+      "checksum": {
+        "md5": "815515f1f802464d6615880e1e4f7b6d"
+      },
+      "mimeType": "text/markdown",
+      "size": 8789
+    },
+    "ingredients/translate/grammar-connect-logic-goal/sub-title.md": {
+      "checksum": {
+        "md5": "c15d2acc46c692f01bde4ec925723cf9"
+      },
+      "mimeType": "text/markdown",
+      "size": 69
+    },
+    "ingredients/translate/grammar-connect-logic-goal/title.md": {
+      "checksum": {
+        "md5": "80d5a9eec141076bf1224e8f0156b326"
+      },
+      "mimeType": "text/markdown",
+      "size": 59
+    },
+    "ingredients/translate/grammar-connect-logic-result/01.md": {
+      "checksum": {
+        "md5": "6067a0b7a415103084694b3d1a035926"
+      },
+      "mimeType": "text/markdown",
+      "size": 8114
+    },
+    "ingredients/translate/grammar-connect-logic-result/sub-title.md": {
+      "checksum": {
+        "md5": "25e248ac22d55aa3a3e9c07eda5f2b60"
+      },
+      "mimeType": "text/markdown",
+      "size": 71
+    },
+    "ingredients/translate/grammar-connect-logic-result/title.md": {
+      "checksum": {
+        "md5": "5f113db67a106051d515a8f120724560"
+      },
+      "mimeType": "text/markdown",
+      "size": 61
+    },
+    "ingredients/translate/grammar-connect-time-background/01.md": {
+      "checksum": {
+        "md5": "dcc16219b3d92a4ff21bef25dfd3df91"
+      },
+      "mimeType": "text/markdown",
+      "size": 11717
+    },
+    "ingredients/translate/grammar-connect-time-background/sub-title.md": {
+      "checksum": {
+        "md5": "ceeaf2e6e7c93aae017890b5968c0275"
+      },
+      "mimeType": "text/markdown",
+      "size": 116
+    },
+    "ingredients/translate/grammar-connect-time-background/title.md": {
+      "checksum": {
+        "md5": "a183c12719c3c4db45e79a843c2d9784"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/translate/grammar-connect-time-sequential/01.md": {
+      "checksum": {
+        "md5": "4b04adfa1a6252ff3661a0beea53fb53"
+      },
+      "mimeType": "text/markdown",
+      "size": 7164
+    },
+    "ingredients/translate/grammar-connect-time-sequential/sub-title.md": {
+      "checksum": {
+        "md5": "734c5f1474b36e2aba6b519f49196079"
+      },
+      "mimeType": "text/markdown",
+      "size": 99
+    },
+    "ingredients/translate/grammar-connect-time-sequential/title.md": {
+      "checksum": {
+        "md5": "9a2741cfdd753f7f091d6daeafcdf39a"
+      },
+      "mimeType": "text/markdown",
+      "size": 75
+    },
+    "ingredients/translate/grammar-connect-time-simultaneous/01.md": {
+      "checksum": {
+        "md5": "5201e153d515c3fd0b7e1b9583716903"
+      },
+      "mimeType": "text/markdown",
+      "size": 6252
+    },
+    "ingredients/translate/grammar-connect-time-simultaneous/sub-title.md": {
+      "checksum": {
+        "md5": "888356d5b3650d4e859153b2af42e103"
+      },
+      "mimeType": "text/markdown",
+      "size": 117
+    },
+    "ingredients/translate/grammar-connect-time-simultaneous/title.md": {
+      "checksum": {
+        "md5": "fc96c74b1177feeea4b25ee263fb78c5"
+      },
+      "mimeType": "text/markdown",
+      "size": 63
+    },
+    "ingredients/translate/grammar-connect-words-phrases/01.md": {
+      "checksum": {
+        "md5": "7692a36b80d863340b4ca64941f2fdc3"
+      },
+      "mimeType": "text/markdown",
+      "size": 15591
+    },
+    "ingredients/translate/grammar-connect-words-phrases/sub-title.md": {
+      "checksum": {
+        "md5": "f73e5d81b44b1824d423788eb5d0c2df"
+      },
+      "mimeType": "text/markdown",
+      "size": 113
+    },
+    "ingredients/translate/grammar-connect-words-phrases/title.md": {
+      "checksum": {
+        "md5": "f24964982a06c3f408a8ae2fdf8a8f5b"
+      },
+      "mimeType": "text/markdown",
+      "size": 40
+    },
+    "ingredients/translate/grammar-honorifics/01.md": {
+      "checksum": {
+        "md5": "957706cebf3c020db02cd559d80d1b4f"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/grammar-honorifics/sub-title.md": {
+      "checksum": {
+        "md5": "c7950982ca0b8dc6f4bcbd321816c045"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/translate/grammar-honorifics/title.md": {
+      "checksum": {
+        "md5": "0f2995d5e49a4d893095998fb5d27bdb"
+      },
+      "mimeType": "text/markdown",
+      "size": 29
+    },
+    "ingredients/translate/guidelines-accurate/01.md": {
+      "checksum": {
+        "md5": "abd54b7508156fa415375babbf5ee784"
+      },
+      "mimeType": "text/markdown",
+      "size": 4986
+    },
+    "ingredients/translate/guidelines-accurate/sub-title.md": {
+      "checksum": {
+        "md5": "d944aa377ea31c8e06e3d0f9e7e6afbd"
+      },
+      "mimeType": "text/markdown",
+      "size": 58
+    },
+    "ingredients/translate/guidelines-accurate/title.md": {
+      "checksum": {
+        "md5": "74a7cd031a1fcc65b393472f78c5e174"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/guidelines-authoritative/01.md": {
+      "checksum": {
+        "md5": "8a0126be995641adbe0fc3b7e400302f"
+      },
+      "mimeType": "text/markdown",
+      "size": 3735
+    },
+    "ingredients/translate/guidelines-authoritative/sub-title.md": {
+      "checksum": {
+        "md5": "8be20efbf25aebf532b592d97aa4b411"
+      },
+      "mimeType": "text/markdown",
+      "size": 40
+    },
+    "ingredients/translate/guidelines-authoritative/title.md": {
+      "checksum": {
+        "md5": "f4cfc39cb0e8fdaf8e67c0a6580238bf"
+      },
+      "mimeType": "text/markdown",
+      "size": 36
+    },
+    "ingredients/translate/guidelines-church-approved/01.md": {
+      "checksum": {
+        "md5": "1efa50b56711bbd903d2f3af377266e8"
+      },
+      "mimeType": "text/markdown",
+      "size": 4134
+    },
+    "ingredients/translate/guidelines-church-approved/sub-title.md": {
+      "checksum": {
+        "md5": "ef1f5e5705c1e083d5dafe5da802acb3"
+      },
+      "mimeType": "text/markdown",
+      "size": 82
+    },
+    "ingredients/translate/guidelines-church-approved/title.md": {
+      "checksum": {
+        "md5": "11dc4234ef228f9c2104fc4b6d43e062"
+      },
+      "mimeType": "text/markdown",
+      "size": 58
+    },
+    "ingredients/translate/guidelines-clear/01.md": {
+      "checksum": {
+        "md5": "09bb40c49aa3f3f5edb0fbb85f60efaa"
+      },
+      "mimeType": "text/markdown",
+      "size": 8850
+    },
+    "ingredients/translate/guidelines-clear/sub-title.md": {
+      "checksum": {
+        "md5": "fb0fefebc87f499fef322a652f88fb84"
+      },
+      "mimeType": "text/markdown",
+      "size": 54
+    },
+    "ingredients/translate/guidelines-clear/title.md": {
+      "checksum": {
+        "md5": "f1c8c09b498398d70af27258e2dad7e3"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/guidelines-collaborative/01.md": {
+      "checksum": {
+        "md5": "83be9571c54ea15c397b38b269756f43"
+      },
+      "mimeType": "text/markdown",
+      "size": 2074
+    },
+    "ingredients/translate/guidelines-collaborative/sub-title.md": {
+      "checksum": {
+        "md5": "becc96f74d5605bc68d0632902702020"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/guidelines-collaborative/title.md": {
+      "checksum": {
+        "md5": "a984ad3317a2ff85b9a0a4d4d27cc3a2"
+      },
+      "mimeType": "text/markdown",
+      "size": 36
+    },
+    "ingredients/translate/guidelines-equal/01.md": {
+      "checksum": {
+        "md5": "0bec96b3e77919ea6045a6af354367f3"
+      },
+      "mimeType": "text/markdown",
+      "size": 9678
+    },
+    "ingredients/translate/guidelines-equal/sub-title.md": {
+      "checksum": {
+        "md5": "9e4b4fde28fb4bfa0e07434a33de4856"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/guidelines-equal/title.md": {
+      "checksum": {
+        "md5": "c39d0da2f5b7bbe9121bd1a65419c6b2"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/translate/guidelines-faithful/01.md": {
+      "checksum": {
+        "md5": "1b121476bf31f0e4560b0c3626a079a7"
+      },
+      "mimeType": "text/markdown",
+      "size": 6426
+    },
+    "ingredients/translate/guidelines-faithful/sub-title.md": {
+      "checksum": {
+        "md5": "6ed11b3b0a68c957ba6239a20cfac189"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/translate/guidelines-faithful/title.md": {
+      "checksum": {
+        "md5": "173e23ad8b6c5c51f96a4370f524ebe4"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/guidelines-historical/01.md": {
+      "checksum": {
+        "md5": "f3fe007d6e46ab4d9ff5381aaf2b0d01"
+      },
+      "mimeType": "text/markdown",
+      "size": 6625
+    },
+    "ingredients/translate/guidelines-historical/sub-title.md": {
+      "checksum": {
+        "md5": "a6d60f367a32d466be56e2de7f49ac84"
+      },
+      "mimeType": "text/markdown",
+      "size": 46
+    },
+    "ingredients/translate/guidelines-historical/title.md": {
+      "checksum": {
+        "md5": "bc918c68e5536083345f0373ce68262e"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/guidelines-intro/01.md": {
+      "checksum": {
+        "md5": "c49f15514633587ca7ad43bb02c91c04"
+      },
+      "mimeType": "text/markdown",
+      "size": 4137
+    },
+    "ingredients/translate/guidelines-intro/sub-title.md": {
+      "checksum": {
+        "md5": "1b208db962d4d3964de411dcfd08789f"
+      },
+      "mimeType": "text/markdown",
+      "size": 53
+    },
+    "ingredients/translate/guidelines-intro/title.md": {
+      "checksum": {
+        "md5": "c1cca6c2361d116db593d177fcd46182"
+      },
+      "mimeType": "text/markdown",
+      "size": 46
+    },
+    "ingredients/translate/guidelines-natural/01.md": {
+      "checksum": {
+        "md5": "b4ed34e76e880631c5dabf548f0c7b07"
+      },
+      "mimeType": "text/markdown",
+      "size": 6809
+    },
+    "ingredients/translate/guidelines-natural/sub-title.md": {
+      "checksum": {
+        "md5": "1bf971fc835afb39f88caf45fa7ee764"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/guidelines-natural/title.md": {
+      "checksum": {
+        "md5": "fc95353bf30cff98f0814bc44e811141"
+      },
+      "mimeType": "text/markdown",
+      "size": 40
+    },
+    "ingredients/translate/guidelines-ongoing/01.md": {
+      "checksum": {
+        "md5": "2de67ce718577b9089250235f649b9bf"
+      },
+      "mimeType": "text/markdown",
+      "size": 2127
+    },
+    "ingredients/translate/guidelines-ongoing/sub-title.md": {
+      "checksum": {
+        "md5": "fd7c83fe5fe4753384350d80b0a1ef08"
+      },
+      "mimeType": "text/markdown",
+      "size": 44
+    },
+    "ingredients/translate/guidelines-ongoing/title.md": {
+      "checksum": {
+        "md5": "82f7ef87de512f4483014bfe50884e59"
+      },
+      "mimeType": "text/markdown",
+      "size": 40
+    },
+    "ingredients/translate/guidelines-sonofgod/01.md": {
+      "checksum": {
+        "md5": "0f721a9c22c40c0122eb3914bb477630"
+      },
+      "mimeType": "text/markdown",
+      "size": 5044
+    },
+    "ingredients/translate/guidelines-sonofgod/sub-title.md": {
+      "checksum": {
+        "md5": "179fd52329c25b723ee76e27f2a164bd"
+      },
+      "mimeType": "text/markdown",
+      "size": 53
+    },
+    "ingredients/translate/guidelines-sonofgod/title.md": {
+      "checksum": {
+        "md5": "28d8f32b1ff8f372d208b4d358b358e8"
+      },
+      "mimeType": "text/markdown",
+      "size": 35
+    },
+    "ingredients/translate/guidelines-sonofgodprinciples/01.md": {
+      "checksum": {
+        "md5": "73b64cf26af22f26d70f387d9f9a63f5"
+      },
+      "mimeType": "text/markdown",
+      "size": 6533
+    },
+    "ingredients/translate/guidelines-sonofgodprinciples/sub-title.md": {
+      "checksum": {
+        "md5": "ec97036fc5ad38db416fc1e0c0d89800"
+      },
+      "mimeType": "text/markdown",
+      "size": 102
+    },
+    "ingredients/translate/guidelines-sonofgodprinciples/title.md": {
+      "checksum": {
+        "md5": "4871908e6b50c23f366f6ad425d989f4"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/translate/qualifications/01.md": {
+      "checksum": {
+        "md5": "4db297c9e1e9f0147629a9c659d5ae63"
+      },
+      "mimeType": "text/markdown",
+      "size": 3694
+    },
+    "ingredients/translate/qualifications/sub-title.md": {
+      "checksum": {
+        "md5": "e813946603fdd5e04469ea91781a6411"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/qualifications/title.md": {
+      "checksum": {
+        "md5": "2149302c130852c7417defb4196f1a4c"
+      },
+      "mimeType": "text/markdown",
+      "size": 31
+    },
+    "ingredients/translate/resources-alter/01.md": {
+      "checksum": {
+        "md5": "7f3bdebda11515bec6fe582f4af42322"
+      },
+      "mimeType": "text/markdown",
+      "size": 4116
+    },
+    "ingredients/translate/resources-alter/sub-title.md": {
+      "checksum": {
+        "md5": "4de0531961a79dd83d1a16d3c040d8d6"
+      },
+      "mimeType": "text/markdown",
+      "size": 150
+    },
+    "ingredients/translate/resources-alter/title.md": {
+      "checksum": {
+        "md5": "f18a3cce65ee950a2259f8f0fa9f80e3"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/resources-alterm/01.md": {
+      "checksum": {
+        "md5": "31c52cc2e6cdf4af72b7867d33a4155d"
+      },
+      "mimeType": "text/markdown",
+      "size": 3378
+    },
+    "ingredients/translate/resources-alterm/sub-title.md": {
+      "checksum": {
+        "md5": "3919132597a22d75f1e94dff1e88ef64"
+      },
+      "mimeType": "text/markdown",
+      "size": 110
+    },
+    "ingredients/translate/resources-alterm/title.md": {
+      "checksum": {
+        "md5": "693a215bdeb019a28d2e9ef6dd779a47"
+      },
+      "mimeType": "text/markdown",
+      "size": 54
+    },
+    "ingredients/translate/resources-clarify/01.md": {
+      "checksum": {
+        "md5": "b2001c15ae39e7273da303fd14795acb"
+      },
+      "mimeType": "text/markdown",
+      "size": 2073
+    },
+    "ingredients/translate/resources-clarify/sub-title.md": {
+      "checksum": {
+        "md5": "dac29d9254003e647c90afde09dcb11d"
+      },
+      "mimeType": "text/markdown",
+      "size": 119
+    },
+    "ingredients/translate/resources-clarify/title.md": {
+      "checksum": {
+        "md5": "868a5b337403e4c7ef200fae85010267"
+      },
+      "mimeType": "text/markdown",
+      "size": 68
+    },
+    "ingredients/translate/resources-connect/01.md": {
+      "checksum": {
+        "md5": "eb5a6190d5a04db34685ad4d8132ab92"
+      },
+      "mimeType": "text/markdown",
+      "size": 7056
+    },
+    "ingredients/translate/resources-connect/sub-title.md": {
+      "checksum": {
+        "md5": "347dd6102c62957084782a19f4072dfd"
+      },
+      "mimeType": "text/markdown",
+      "size": 145
+    },
+    "ingredients/translate/resources-connect/title.md": {
+      "checksum": {
+        "md5": "a6f69a804abded46d2d621a18e7e817e"
+      },
+      "mimeType": "text/markdown",
+      "size": 83
+    },
+    "ingredients/translate/resources-def/01.md": {
+      "checksum": {
+        "md5": "6925c985b020d4724b1d1a2bbd56f43f"
+      },
+      "mimeType": "text/markdown",
+      "size": 1789
+    },
+    "ingredients/translate/resources-def/sub-title.md": {
+      "checksum": {
+        "md5": "5c11edf8c2f6d9f34179ccacf74fed25"
+      },
+      "mimeType": "text/markdown",
+      "size": 128
+    },
+    "ingredients/translate/resources-def/title.md": {
+      "checksum": {
+        "md5": "2cd771a42e1330378c865ef30d5d921c"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/resources-eplain/01.md": {
+      "checksum": {
+        "md5": "d7194097999f396261399fb556daca70"
+      },
+      "mimeType": "text/markdown",
+      "size": 3025
+    },
+    "ingredients/translate/resources-eplain/sub-title.md": {
+      "checksum": {
+        "md5": "dcf092beea5e5087eb94ef0437295add"
+      },
+      "mimeType": "text/markdown",
+      "size": 128
+    },
+    "ingredients/translate/resources-eplain/title.md": {
+      "checksum": {
+        "md5": "6cac664673dfa35ab0e682b99edb7f91"
+      },
+      "mimeType": "text/markdown",
+      "size": 33
+    },
+    "ingredients/translate/resources-fofs/01.md": {
+      "checksum": {
+        "md5": "70994f6208ce7f347efb132acefef521"
+      },
+      "mimeType": "text/markdown",
+      "size": 4212
+    },
+    "ingredients/translate/resources-fofs/sub-title.md": {
+      "checksum": {
+        "md5": "349d33d23438209165a9d3dd7bd104ed"
+      },
+      "mimeType": "text/markdown",
+      "size": 116
+    },
+    "ingredients/translate/resources-fofs/title.md": {
+      "checksum": {
+        "md5": "ba7342d1e62cebeba8fd149bd1914ccd"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/translate/resources-iordquote/01.md": {
+      "checksum": {
+        "md5": "10a3dec8ba071a32a4d344ddae054de9"
+      },
+      "mimeType": "text/markdown",
+      "size": 3884
+    },
+    "ingredients/translate/resources-iordquote/sub-title.md": {
+      "checksum": {
+        "md5": "af7529feead9c5c6a526fa862708c77e"
+      },
+      "mimeType": "text/markdown",
+      "size": 135
+    },
+    "ingredients/translate/resources-iordquote/title.md": {
+      "checksum": {
+        "md5": "2ef6ac1b09753a78acf505f1e012cfdc"
+      },
+      "mimeType": "text/markdown",
+      "size": 91
+    },
+    "ingredients/translate/resources-links/01.md": {
+      "checksum": {
+        "md5": "df16cb6e5583ea79d80019a00171f3ab"
+      },
+      "mimeType": "text/markdown",
+      "size": 4797
+    },
+    "ingredients/translate/resources-links/sub-title.md": {
+      "checksum": {
+        "md5": "3fc166903fe9ee5628eaacaa666746dd"
+      },
+      "mimeType": "text/markdown",
+      "size": 108
+    },
+    "ingredients/translate/resources-links/title.md": {
+      "checksum": {
+        "md5": "9f936e14760c0a4f68469fbe6d981218"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/translate/resources-long/01.md": {
+      "checksum": {
+        "md5": "35235d86571a83a68c26a5a88af2c6e4"
+      },
+      "mimeType": "text/markdown",
+      "size": 1374
+    },
+    "ingredients/translate/resources-long/sub-title.md": {
+      "checksum": {
+        "md5": "3b0d7e064b3c8657821ab04bada4a78c"
+      },
+      "mimeType": "text/markdown",
+      "size": 114
+    },
+    "ingredients/translate/resources-long/title.md": {
+      "checksum": {
+        "md5": "fc139306f0ae6ea544fab0cd8ac2ee96"
+      },
+      "mimeType": "text/markdown",
+      "size": 74
+    },
+    "ingredients/translate/resources-porp/01.md": {
+      "checksum": {
+        "md5": "b0613b0f1db8ae94bacb80a26ad0dc56"
+      },
+      "mimeType": "text/markdown",
+      "size": 2542
+    },
+    "ingredients/translate/resources-porp/sub-title.md": {
+      "checksum": {
+        "md5": "087e25821e7ac6da0ebc546bb0ddd82a"
+      },
+      "mimeType": "text/markdown",
+      "size": 139
+    },
+    "ingredients/translate/resources-porp/title.md": {
+      "checksum": {
+        "md5": "4fcad452b7349a6fc8d7a95e816624bf"
+      },
+      "mimeType": "text/markdown",
+      "size": 67
+    },
+    "ingredients/translate/resources-questions/01.md": {
+      "checksum": {
+        "md5": "e0f189b1dadf61f5da2ebe43d9c33dde"
+      },
+      "mimeType": "text/markdown",
+      "size": 4127
+    },
+    "ingredients/translate/resources-questions/sub-title.md": {
+      "checksum": {
+        "md5": "523be6133a7f0b2cdf0afec743a7e59b"
+      },
+      "mimeType": "text/markdown",
+      "size": 99
+    },
+    "ingredients/translate/resources-questions/title.md": {
+      "checksum": {
+        "md5": "05d256b9c2d38a68abff3182d2cd2123"
+      },
+      "mimeType": "text/markdown",
+      "size": 56
+    },
+    "ingredients/translate/resources-synequi/01.md": {
+      "checksum": {
+        "md5": "d30b7404b270df6f20fc26e2eab2ed9b"
+      },
+      "mimeType": "text/markdown",
+      "size": 1980
+    },
+    "ingredients/translate/resources-synequi/sub-title.md": {
+      "checksum": {
+        "md5": "5c52e6ba561740b1c44e26094397c4f2"
+      },
+      "mimeType": "text/markdown",
+      "size": 172
+    },
+    "ingredients/translate/resources-synequi/title.md": {
+      "checksum": {
+        "md5": "c757d0952786bf9d5c18c36fc500eb4a"
+      },
+      "mimeType": "text/markdown",
+      "size": 62
+    },
+    "ingredients/translate/resources-types/01.md": {
+      "checksum": {
+        "md5": "2fa1e44c370a9a9f0c586b5f09dece4c"
+      },
+      "mimeType": "text/markdown",
+      "size": 8322
+    },
+    "ingredients/translate/resources-types/sub-title.md": {
+      "checksum": {
+        "md5": "33b9faf7de02d6e011cde4c498e31676"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/translate/resources-types/title.md": {
+      "checksum": {
+        "md5": "b974dcc2d415f38933761961fd03c253"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/resources-words/01.md": {
+      "checksum": {
+        "md5": "2dcb6654850890e494529dbd34453076"
+      },
+      "mimeType": "text/markdown",
+      "size": 5825
+    },
+    "ingredients/translate/resources-words/sub-title.md": {
+      "checksum": {
+        "md5": "b47bffe64b99af970f4db2bde5aeb083"
+      },
+      "mimeType": "text/markdown",
+      "size": 115
+    },
+    "ingredients/translate/resources-words/title.md": {
+      "checksum": {
+        "md5": "67d4f84270b42ed5118ceaaa55762220"
+      },
+      "mimeType": "text/markdown",
+      "size": 56
+    },
+    "ingredients/translate/toc.yaml": {
+      "checksum": {
+        "md5": "d8b6e19b4afa2b42bd98a32549871d69"
+      },
+      "mimeType": "text/yaml",
+      "size": 20167
+    },
+    "ingredients/translate/translate-aim/01.md": {
+      "checksum": {
+        "md5": "4cc39040382e8843d2bc14c885384e64"
+      },
+      "mimeType": "text/markdown",
+      "size": 8610
+    },
+    "ingredients/translate/translate-aim/sub-title.md": {
+      "checksum": {
+        "md5": "fe40407a03ada380faf3d080c1787124"
+      },
+      "mimeType": "text/markdown",
+      "size": 90
+    },
+    "ingredients/translate/translate-aim/title.md": {
+      "checksum": {
+        "md5": "43420037ef7a1fc90b31908a8cbc353d"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/translate/translate-alphabet/01.md": {
+      "checksum": {
+        "md5": "044feaae38580ef1a036d7599fa832eb"
+      },
+      "mimeType": "text/markdown",
+      "size": 5791
+    },
+    "ingredients/translate/translate-alphabet/sub-title.md": {
+      "checksum": {
+        "md5": "687f4f55ba000f2b9dac01537235eea1"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/translate-alphabet/title.md": {
+      "checksum": {
+        "md5": "721ecee3917089aa950e2de64ef4eed2"
+      },
+      "mimeType": "text/markdown",
+      "size": 53
+    },
+    "ingredients/translate/translate-alphabet2/01.md": {
+      "checksum": {
+        "md5": "ddfa4022d09b0639f2aeff4e419c57a1"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/translate-alphabet2/sub-title.md": {
+      "checksum": {
+        "md5": "ddfa4022d09b0639f2aeff4e419c57a1"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/translate-alphabet2/title.md": {
+      "checksum": {
+        "md5": "9e4e60b52626987c0433344e4a8bcf2a"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/translate/translate-bdistance/01.md": {
+      "checksum": {
+        "md5": "164c3fe18f880cc0b8aef627a21a1b47"
+      },
+      "mimeType": "text/markdown",
+      "size": 9158
+    },
+    "ingredients/translate/translate-bdistance/sub-title.md": {
+      "checksum": {
+        "md5": "ef9632fa3d73ac27fa968a38699e167e"
+      },
+      "mimeType": "text/markdown",
+      "size": 118
+    },
+    "ingredients/translate/translate-bdistance/title.md": {
+      "checksum": {
+        "md5": "86f0f8972b4f331a562dec30a29b51d6"
+      },
+      "mimeType": "text/markdown",
+      "size": 68
+    },
+    "ingredients/translate/translate-bibleorg/01.md": {
+      "checksum": {
+        "md5": "a079f2051f6d272575b403bc5eed5441"
+      },
+      "mimeType": "text/markdown",
+      "size": 2293
+    },
+    "ingredients/translate/translate-bibleorg/sub-title.md": {
+      "checksum": {
+        "md5": "7242e68b4b9d0cf25c9eb87ef47ba1d2"
+      },
+      "mimeType": "text/markdown",
+      "size": 51
+    },
+    "ingredients/translate/translate-bibleorg/title.md": {
+      "checksum": {
+        "md5": "e82a143e2f42fdf4b860df79ab8d7865"
+      },
+      "mimeType": "text/markdown",
+      "size": 46
+    },
+    "ingredients/translate/translate-blessing/01.md": {
+      "checksum": {
+        "md5": "80f6fc80ed182ee0bda6a88ac1b425b9"
+      },
+      "mimeType": "text/markdown",
+      "size": 7104
+    },
+    "ingredients/translate/translate-blessing/sub-title.md": {
+      "checksum": {
+        "md5": "921ae743404307164113fb5a99132618"
+      },
+      "mimeType": "text/markdown",
+      "size": 69
+    },
+    "ingredients/translate/translate-blessing/title.md": {
+      "checksum": {
+        "md5": "3c6eb479c6644aaf3edcebade4573b62"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/translate-bmoney/01.md": {
+      "checksum": {
+        "md5": "6864892d082a4c099f87d4bf989be9e0"
+      },
+      "mimeType": "text/markdown",
+      "size": 5963
+    },
+    "ingredients/translate/translate-bmoney/sub-title.md": {
+      "checksum": {
+        "md5": "6b0de7d7c8b79b66f30d7a655c4ddd77"
+      },
+      "mimeType": "text/markdown",
+      "size": 91
+    },
+    "ingredients/translate/translate-bmoney/title.md": {
+      "checksum": {
+        "md5": "7f210c211f74ebb4b85110e0cbd6fd5b"
+      },
+      "mimeType": "text/markdown",
+      "size": 47
+    },
+    "ingredients/translate/translate-bvolume/01.md": {
+      "checksum": {
+        "md5": "636fbfa0558f54b5668764ef78f83f31"
+      },
+      "mimeType": "text/markdown",
+      "size": 11697
+    },
+    "ingredients/translate/translate-bvolume/sub-title.md": {
+      "checksum": {
+        "md5": "b7590f989ddd2afb2ae45d8125aa4bae"
+      },
+      "mimeType": "text/markdown",
+      "size": 106
+    },
+    "ingredients/translate/translate-bvolume/title.md": {
+      "checksum": {
+        "md5": "f38b478a90039ec87328843270aec783"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/translate/translate-bweight/01.md": {
+      "checksum": {
+        "md5": "efb034470c5b2e3289013ae2ca2bd227"
+      },
+      "mimeType": "text/markdown",
+      "size": 8127
+    },
+    "ingredients/translate/translate-bweight/sub-title.md": {
+      "checksum": {
+        "md5": "bad396a1107e5d71361701394da46e09"
+      },
+      "mimeType": "text/markdown",
+      "size": 93
+    },
+    "ingredients/translate/translate-bweight/title.md": {
+      "checksum": {
+        "md5": "3b5bfbe1bde77bb1a8b33992ab676fa4"
+      },
+      "mimeType": "text/markdown",
+      "size": 49
+    },
+    "ingredients/translate/translate-chapverse/01.md": {
+      "checksum": {
+        "md5": "8aa94edd47a0a9c8d1e83f24815660ea"
+      },
+      "mimeType": "text/markdown",
+      "size": 6628
+    },
+    "ingredients/translate/translate-chapverse/sub-title.md": {
+      "checksum": {
+        "md5": "1c8e80b1c8df6316b926013ad0d9e4c2"
+      },
+      "mimeType": "text/markdown",
+      "size": 158
+    },
+    "ingredients/translate/translate-chapverse/title.md": {
+      "checksum": {
+        "md5": "a0d5f7ba8cc64688c203742ed95017e8"
+      },
+      "mimeType": "text/markdown",
+      "size": 46
+    },
+    "ingredients/translate/translate-discover/01.md": {
+      "checksum": {
+        "md5": "053e5753941893482b748df07a3f49d7"
+      },
+      "mimeType": "text/markdown",
+      "size": 2123
+    },
+    "ingredients/translate/translate-discover/sub-title.md": {
+      "checksum": {
+        "md5": "b355b6e8c3a4e7ae859987281edd44a2"
+      },
+      "mimeType": "text/markdown",
+      "size": 52
+    },
+    "ingredients/translate/translate-discover/title.md": {
+      "checksum": {
+        "md5": "3af069dbd8156e436287a6012468308d"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/translate/translate-dynamic/01.md": {
+      "checksum": {
+        "md5": "91963414834fa40f5fd562dc347c6523"
+      },
+      "mimeType": "text/markdown",
+      "size": 5752
+    },
+    "ingredients/translate/translate-dynamic/sub-title.md": {
+      "checksum": {
+        "md5": "3683bc5f36f3104c51880d5801660b44"
+      },
+      "mimeType": "text/markdown",
+      "size": 74
+    },
+    "ingredients/translate/translate-dynamic/title.md": {
+      "checksum": {
+        "md5": "bd0b80a18fd21759054d3500faf74a14"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/translate-fandm/01.md": {
+      "checksum": {
+        "md5": "c699e4ebe2475cb876d6de0486cd298e"
+      },
+      "mimeType": "text/markdown",
+      "size": 3665
+    },
+    "ingredients/translate/translate-fandm/sub-title.md": {
+      "checksum": {
+        "md5": "222a10a2bc6f86a93a8b971cc027e182"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/translate-fandm/title.md": {
+      "checksum": {
+        "md5": "7a91a3bfb97592b2fc4290e4a51d4231"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/translate/translate-form/01.md": {
+      "checksum": {
+        "md5": "9ff51cd0ec54a331a790063c5bbbbd3e"
+      },
+      "mimeType": "text/markdown",
+      "size": 5540
+    },
+    "ingredients/translate/translate-form/sub-title.md": {
+      "checksum": {
+        "md5": "8c260c6b5d81979e4b61dfd8cb0e9980"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/translate-form/title.md": {
+      "checksum": {
+        "md5": "d616084ecb41e37367062fc62ce1cd77"
+      },
+      "mimeType": "text/markdown",
+      "size": 29
+    },
+    "ingredients/translate/translate-formatsignals/01.md": {
+      "checksum": {
+        "md5": "a15ada47395dc7de7c9bdd57253231ac"
+      },
+      "mimeType": "text/markdown",
+      "size": 5836
+    },
+    "ingredients/translate/translate-formatsignals/sub-title.md": {
+      "checksum": {
+        "md5": "fe294bfc56b1009d957c6b1c561f13fd"
+      },
+      "mimeType": "text/markdown",
+      "size": 161
+    },
+    "ingredients/translate/translate-formatsignals/title.md": {
+      "checksum": {
+        "md5": "79220e24e1719095100d4a304dcbab5c"
+      },
+      "mimeType": "text/markdown",
+      "size": 117
+    },
+    "ingredients/translate/translate-fraction/01.md": {
+      "checksum": {
+        "md5": "c96b8fd3bde95f6fcfaf20a2ba5751d1"
+      },
+      "mimeType": "text/markdown",
+      "size": 6482
+    },
+    "ingredients/translate/translate-fraction/sub-title.md": {
+      "checksum": {
+        "md5": "a789fa4c2bfe42b13b2bbba3aafc192c"
+      },
+      "mimeType": "text/markdown",
+      "size": 58
+    },
+    "ingredients/translate/translate-fraction/title.md": {
+      "checksum": {
+        "md5": "18aa2ed7ba76733a9efd2405fe7e5fbd"
+      },
+      "mimeType": "text/markdown",
+      "size": 12
+    },
+    "ingredients/translate/translate-hebrewmonths/01.md": {
+      "checksum": {
+        "md5": "421e7b21b201a4c674260368783e3d40"
+      },
+      "mimeType": "text/markdown",
+      "size": 10267
+    },
+    "ingredients/translate/translate-hebrewmonths/sub-title.md": {
+      "checksum": {
+        "md5": "ebfccd1d42fde33b87bc944b1d758447"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/translate/translate-hebrewmonths/title.md": {
+      "checksum": {
+        "md5": "fd835e965e3cf7958bf39b412a361e95"
+      },
+      "mimeType": "text/markdown",
+      "size": 31
+    },
+    "ingredients/translate/translate-help/01.md": {
+      "checksum": {
+        "md5": "31f339cea75cf0e1f42d82c075e534bb"
+      },
+      "mimeType": "text/markdown",
+      "size": 2683
+    },
+    "ingredients/translate/translate-help/sub-title.md": {
+      "checksum": {
+        "md5": "24c2c4c54be9ebbb7480ef66f701bb8f"
+      },
+      "mimeType": "text/markdown",
+      "size": 52
+    },
+    "ingredients/translate/translate-help/title.md": {
+      "checksum": {
+        "md5": "2c1122b1984cf02b2519b5b3f903a824"
+      },
+      "mimeType": "text/markdown",
+      "size": 36
+    },
+    "ingredients/translate/translate-key-terms/01.md": {
+      "checksum": {
+        "md5": "26f97976a12719d46e8cbbbad1e9a49c"
+      },
+      "mimeType": "text/markdown",
+      "size": 3376
+    },
+    "ingredients/translate/translate-key-terms/sub-title.md": {
+      "checksum": {
+        "md5": "9a32c53fb58ecb18d2edd3c093f0c666"
+      },
+      "mimeType": "text/markdown",
+      "size": 81
+    },
+    "ingredients/translate/translate-key-terms/title.md": {
+      "checksum": {
+        "md5": "6a74e8f2d01c91e16f5cd2cd0564e6bb"
+      },
+      "mimeType": "text/markdown",
+      "size": 73
+    },
+    "ingredients/translate/translate-kinship/01.md": {
+      "checksum": {
+        "md5": "cecf423633c66312537bbca07181b2f3"
+      },
+      "mimeType": "text/markdown",
+      "size": 9226
+    },
+    "ingredients/translate/translate-kinship/sub-title.md": {
+      "checksum": {
+        "md5": "20b1d7fc850599d11fe49ac0788b969a"
+      },
+      "mimeType": "text/markdown",
+      "size": 75
+    },
+    "ingredients/translate/translate-kinship/title.md": {
+      "checksum": {
+        "md5": "9f4fef33ce2df9519e53cf4a16002406"
+      },
+      "mimeType": "text/markdown",
+      "size": 21
+    },
+    "ingredients/translate/translate-levels/01.md": {
+      "checksum": {
+        "md5": "e1e67b4d74ec8fd1d58b608c5815b5f0"
+      },
+      "mimeType": "text/markdown",
+      "size": 2317
+    },
+    "ingredients/translate/translate-levels/sub-title.md": {
+      "checksum": {
+        "md5": "8410a44f3bafec6bb9bec565c3af5a47"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/translate-levels/title.md": {
+      "checksum": {
+        "md5": "62878688dedef6690b607bd5df950579"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/translate/translate-literal/01.md": {
+      "checksum": {
+        "md5": "2c21c6a326131cb19ac0ebcc6484f18f"
+      },
+      "mimeType": "text/markdown",
+      "size": 3837
+    },
+    "ingredients/translate/translate-literal/sub-title.md": {
+      "checksum": {
+        "md5": "7d3124de8564257c18fc1894d0de1f06"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/translate-literal/title.md": {
+      "checksum": {
+        "md5": "2e4c1a94bdd78589a292d105a5d62b97"
+      },
+      "mimeType": "text/markdown",
+      "size": 33
+    },
+    "ingredients/translate/translate-manual/01.md": {
+      "checksum": {
+        "md5": "f67d9b68db4074a796c6421f7ac1a73a"
+      },
+      "mimeType": "text/markdown",
+      "size": 1529
+    },
+    "ingredients/translate/translate-manual/sub-title.md": {
+      "checksum": {
+        "md5": "48dc627d101b7c1f77c17d5217f7600d"
+      },
+      "mimeType": "text/markdown",
+      "size": 41
+    },
+    "ingredients/translate/translate-manual/title.md": {
+      "checksum": {
+        "md5": "b80471686dcb8618b822b201d59a273a"
+      },
+      "mimeType": "text/markdown",
+      "size": 45
+    },
+    "ingredients/translate/translate-manuscripts/01.md": {
+      "checksum": {
+        "md5": "7846abcc17cde3ffc860e39d90f70d43"
+      },
+      "mimeType": "text/markdown",
+      "size": 2438
+    },
+    "ingredients/translate/translate-manuscripts/sub-title.md": {
+      "checksum": {
+        "md5": "413cbac218a2296ce22a4469d075e2a0"
+      },
+      "mimeType": "text/markdown",
+      "size": 96
+    },
+    "ingredients/translate/translate-manuscripts/title.md": {
+      "checksum": {
+        "md5": "cc28a9100ac5ee08879542cc38e86046"
+      },
+      "mimeType": "text/markdown",
+      "size": 37
+    },
+    "ingredients/translate/translate-more/01.md": {
+      "checksum": {
+        "md5": "11eb101b1155e110588bf7bfdde33001"
+      },
+      "mimeType": "text/markdown",
+      "size": 4962
+    },
+    "ingredients/translate/translate-more/sub-title.md": {
+      "checksum": {
+        "md5": "b66f521f93b185b00788fe8dda34edd5"
+      },
+      "mimeType": "text/markdown",
+      "size": 62
+    },
+    "ingredients/translate/translate-more/title.md": {
+      "checksum": {
+        "md5": "046f31fbbff41388cd4934e3174834c7"
+      },
+      "mimeType": "text/markdown",
+      "size": 43
+    },
+    "ingredients/translate/translate-names/01.md": {
+      "checksum": {
+        "md5": "8f6bf71e213eedc18782a7d9541d3d45"
+      },
+      "mimeType": "text/markdown",
+      "size": 13520
+    },
+    "ingredients/translate/translate-names/sub-title.md": {
+      "checksum": {
+        "md5": "eaa4487c51baa2d863b8dcf64b2fc871"
+      },
+      "mimeType": "text/markdown",
+      "size": 82
+    },
+    "ingredients/translate/translate-names/title.md": {
+      "checksum": {
+        "md5": "028096f558f3723feb6d2aa8abaa75dc"
+      },
+      "mimeType": "text/markdown",
+      "size": 40
+    },
+    "ingredients/translate/translate-numbers/01.md": {
+      "checksum": {
+        "md5": "253891890e04a40566d1cf41e43f08bb"
+      },
+      "mimeType": "text/markdown",
+      "size": 7763
+    },
+    "ingredients/translate/translate-numbers/sub-title.md": {
+      "checksum": {
+        "md5": "933869bb5724ddcb1585e3698e0ebb6a"
+      },
+      "mimeType": "text/markdown",
+      "size": 34
+    },
+    "ingredients/translate/translate-numbers/title.md": {
+      "checksum": {
+        "md5": "c7a4874d13c0f7a6f0d71a6b0c86566b"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/translate-ordinal/01.md": {
+      "checksum": {
+        "md5": "558f590e02246a4d8ef33e3a23017f15"
+      },
+      "mimeType": "text/markdown",
+      "size": 7792
+    },
+    "ingredients/translate/translate-ordinal/sub-title.md": {
+      "checksum": {
+        "md5": "29a62a95eba0fb7543b6570673cc0e4d"
+      },
+      "mimeType": "text/markdown",
+      "size": 83
+    },
+    "ingredients/translate/translate-ordinal/title.md": {
+      "checksum": {
+        "md5": "5a6cab6c7ca85b6771f09667f87100db"
+      },
+      "mimeType": "text/markdown",
+      "size": 37
+    },
+    "ingredients/translate/translate-original/01.md": {
+      "checksum": {
+        "md5": "be54168ae6c2f39517bbb56109f3237f"
+      },
+      "mimeType": "text/markdown",
+      "size": 4381
+    },
+    "ingredients/translate/translate-original/sub-title.md": {
+      "checksum": {
+        "md5": "603270acf0a9e3f5878dd2f113f4306d"
+      },
+      "mimeType": "text/markdown",
+      "size": 76
+    },
+    "ingredients/translate/translate-original/title.md": {
+      "checksum": {
+        "md5": "36faeeb93493e41e006f175866a4414c"
+      },
+      "mimeType": "text/markdown",
+      "size": 51
+    },
+    "ingredients/translate/translate-problem/01.md": {
+      "checksum": {
+        "md5": "b2a41434a84d3651caa8b3246ab208a0"
+      },
+      "mimeType": "text/markdown",
+      "size": 4635
+    },
+    "ingredients/translate/translate-problem/sub-title.md": {
+      "checksum": {
+        "md5": "6d655f1a2b7fed589ca5e06e99b188a3"
+      },
+      "mimeType": "text/markdown",
+      "size": 55
+    },
+    "ingredients/translate/translate-problem/title.md": {
+      "checksum": {
+        "md5": "f6b0663cb18d1f7de1e3bff4660ea8c0"
+      },
+      "mimeType": "text/markdown",
+      "size": 48
+    },
+    "ingredients/translate/translate-process/01.md": {
+      "checksum": {
+        "md5": "4e881288568aff5c5d875415ccb33417"
+      },
+      "mimeType": "text/markdown",
+      "size": 784
+    },
+    "ingredients/translate/translate-process/sub-title.md": {
+      "checksum": {
+        "md5": "a930cb31602a7c075255bc3231144401"
+      },
+      "mimeType": "text/markdown",
+      "size": 98
+    },
+    "ingredients/translate/translate-process/title.md": {
+      "checksum": {
+        "md5": "ed92b88e0a6af73d88a51f4d696bdb0f"
+      },
+      "mimeType": "text/markdown",
+      "size": 29
+    },
+    "ingredients/translate/translate-retell/01.md": {
+      "checksum": {
+        "md5": "eafc00e19b22ad705b5884b813a90e87"
+      },
+      "mimeType": "text/markdown",
+      "size": 2657
+    },
+    "ingredients/translate/translate-retell/sub-title.md": {
+      "checksum": {
+        "md5": "97eaf4c9705e1f3800ded0fc1da15eb4"
+      },
+      "mimeType": "text/markdown",
+      "size": 52
+    },
+    "ingredients/translate/translate-retell/title.md": {
+      "checksum": {
+        "md5": "c70d96fcd9dc54f9f613d33983605502"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/translate/translate-source-licensing/01.md": {
+      "checksum": {
+        "md5": "d9ff12bc5df0784a6004577811a70678"
+      },
+      "mimeType": "text/markdown",
+      "size": 4080
+    },
+    "ingredients/translate/translate-source-licensing/sub-title.md": {
+      "checksum": {
+        "md5": "ef5767b4e981d4adf7120c9ef15b04a5"
+      },
+      "mimeType": "text/markdown",
+      "size": 157
+    },
+    "ingredients/translate/translate-source-licensing/title.md": {
+      "checksum": {
+        "md5": "e32855aca7226a0a8f96cace634b6f58"
+      },
+      "mimeType": "text/markdown",
+      "size": 78
+    },
+    "ingredients/translate/translate-source-text/01.md": {
+      "checksum": {
+        "md5": "d2d26025b2493441fe5ea5a9d736e535"
+      },
+      "mimeType": "text/markdown",
+      "size": 2883
+    },
+    "ingredients/translate/translate-source-text/sub-title.md": {
+      "checksum": {
+        "md5": "56999f9319e0e795cfe921a85380bbff"
+      },
+      "mimeType": "text/markdown",
+      "size": 97
+    },
+    "ingredients/translate/translate-source-text/title.md": {
+      "checksum": {
+        "md5": "3cebd501f2e55ba5f069f58bc354c597"
+      },
+      "mimeType": "text/markdown",
+      "size": 38
+    },
+    "ingredients/translate/translate-source-version/01.md": {
+      "checksum": {
+        "md5": "ca102aaf8788a688f0cac14d96ad87c9"
+      },
+      "mimeType": "text/markdown",
+      "size": 3050
+    },
+    "ingredients/translate/translate-source-version/sub-title.md": {
+      "checksum": {
+        "md5": "b93d5047b4fbe914d5a1bbdac04bad05"
+      },
+      "mimeType": "text/markdown",
+      "size": 113
+    },
+    "ingredients/translate/translate-source-version/title.md": {
+      "checksum": {
+        "md5": "a2a78b1af861f8b6a412d6021a8c3d1d"
+      },
+      "mimeType": "text/markdown",
+      "size": 57
+    },
+    "ingredients/translate/translate-symaction/01.md": {
+      "checksum": {
+        "md5": "0316bbca4c11e26e0f0b9400a154d3e8"
+      },
+      "mimeType": "text/markdown",
+      "size": 5882
+    },
+    "ingredients/translate/translate-symaction/sub-title.md": {
+      "checksum": {
+        "md5": "6321864076ce2be19a9e2a7dc2307e49"
+      },
+      "mimeType": "text/markdown",
+      "size": 58
+    },
+    "ingredients/translate/translate-symaction/title.md": {
+      "checksum": {
+        "md5": "345edd305657df044407f57add0a254e"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/translate-tense/01.md": {
+      "checksum": {
+        "md5": "760e26c6d2f625c9bcf86e76ac3dd840"
+      },
+      "mimeType": "text/markdown",
+      "size": 8126
+    },
+    "ingredients/translate/translate-tense/sub-title.md": {
+      "checksum": {
+        "md5": "7b9905efaec801f403a32d724c9bf1cb"
+      },
+      "mimeType": "text/markdown",
+      "size": 46
+    },
+    "ingredients/translate/translate-tense/title.md": {
+      "checksum": {
+        "md5": "63083dabea6d8856b3710f98b336ab9f"
+      },
+      "mimeType": "text/markdown",
+      "size": 23
+    },
+    "ingredients/translate/translate-terms/01.md": {
+      "checksum": {
+        "md5": "4b80914183ae63c4464017c80a36053a"
+      },
+      "mimeType": "text/markdown",
+      "size": 9790
+    },
+    "ingredients/translate/translate-terms/sub-title.md": {
+      "checksum": {
+        "md5": "edd60f55a37c321cf0876005ef7c0f6b"
+      },
+      "mimeType": "text/markdown",
+      "size": 59
+    },
+    "ingredients/translate/translate-terms/title.md": {
+      "checksum": {
+        "md5": "d4def4aebd93ed74efecef065b7e53c5"
+      },
+      "mimeType": "text/markdown",
+      "size": 36
+    },
+    "ingredients/translate/translate-textvariants/01.md": {
+      "checksum": {
+        "md5": "b3f42dcf414aa9d3e1fd752036a5bef5"
+      },
+      "mimeType": "text/markdown",
+      "size": 7321
+    },
+    "ingredients/translate/translate-textvariants/sub-title.md": {
+      "checksum": {
+        "md5": "492de69c5a83cf3694f4704b8b269e91"
+      },
+      "mimeType": "text/markdown",
+      "size": 168
+    },
+    "ingredients/translate/translate-textvariants/title.md": {
+      "checksum": {
+        "md5": "a267374eff265845d0106a6ab8fb2e5f"
+      },
+      "mimeType": "text/markdown",
+      "size": 41
+    },
+    "ingredients/translate/translate-tform/01.md": {
+      "checksum": {
+        "md5": "55dec73c6bca3a3a892acb46595efeaa"
+      },
+      "mimeType": "text/markdown",
+      "size": 2390
+    },
+    "ingredients/translate/translate-tform/sub-title.md": {
+      "checksum": {
+        "md5": "e7c245427ac47bcc3d915b3a96e13f28"
+      },
+      "mimeType": "text/markdown",
+      "size": 48
+    },
+    "ingredients/translate/translate-tform/title.md": {
+      "checksum": {
+        "md5": "85417320bd8309cef4c3ce7b5268b97b"
+      },
+      "mimeType": "text/markdown",
+      "size": 23
+    },
+    "ingredients/translate/translate-transliterate/01.md": {
+      "checksum": {
+        "md5": "de0118abbd30d3dd8826ac3991cd437c"
+      },
+      "mimeType": "text/markdown",
+      "size": 5287
+    },
+    "ingredients/translate/translate-transliterate/sub-title.md": {
+      "checksum": {
+        "md5": "2df6cb4de51a34fc1249d6e7a02be96a"
+      },
+      "mimeType": "text/markdown",
+      "size": 115
+    },
+    "ingredients/translate/translate-transliterate/title.md": {
+      "checksum": {
+        "md5": "5f65eec874f3b38039dfb4a88e548cca"
+      },
+      "mimeType": "text/markdown",
+      "size": 45
+    },
+    "ingredients/translate/translate-unknown/01.md": {
+      "checksum": {
+        "md5": "d97cc9c63d741897bb2125b7ef1644bc"
+      },
+      "mimeType": "text/markdown",
+      "size": 9771
+    },
+    "ingredients/translate/translate-unknown/sub-title.md": {
+      "checksum": {
+        "md5": "b539335276569137426aaa106abfca8d"
+      },
+      "mimeType": "text/markdown",
+      "size": 89
+    },
+    "ingredients/translate/translate-unknown/title.md": {
+      "checksum": {
+        "md5": "5e2ba01e4af33434adfa3bf251929e4f"
+      },
+      "mimeType": "text/markdown",
+      "size": 42
+    },
+    "ingredients/translate/translate-useultust/01.md": {
+      "checksum": {
+        "md5": "4ccbfcdf75b47f6fdda0d234ba9f6735"
+      },
+      "mimeType": "text/markdown",
+      "size": 15790
+    },
+    "ingredients/translate/translate-useultust/sub-title.md": {
+      "checksum": {
+        "md5": "515af2b535495e7f5bd566c7a3600230"
+      },
+      "mimeType": "text/markdown",
+      "size": 156
+    },
+    "ingredients/translate/translate-useultust/title.md": {
+      "checksum": {
+        "md5": "18815e86a8274d106737f89442987966"
+      },
+      "mimeType": "text/markdown",
+      "size": 135
+    },
+    "ingredients/translate/translate-versebridge/01.md": {
+      "checksum": {
+        "md5": "179ffd2a59805e8776627f9857d1f136"
+      },
+      "mimeType": "text/markdown",
+      "size": 5576
+    },
+    "ingredients/translate/translate-versebridge/sub-title.md": {
+      "checksum": {
+        "md5": "66653763336e6f487a9c710d7324003d"
+      },
+      "mimeType": "text/markdown",
+      "size": 145
+    },
+    "ingredients/translate/translate-versebridge/title.md": {
+      "checksum": {
+        "md5": "53cacee3f24d9d6cec262cc2fa618a95"
+      },
+      "mimeType": "text/markdown",
+      "size": 56
+    },
+    "ingredients/translate/translate-wforw/01.md": {
+      "checksum": {
+        "md5": "1fbb7f761df8070a78369815981c08d9"
+      },
+      "mimeType": "text/markdown",
+      "size": 5706
+    },
+    "ingredients/translate/translate-wforw/sub-title.md": {
+      "checksum": {
+        "md5": "eed782841629f1331c2d8e15b5c8351f"
+      },
+      "mimeType": "text/markdown",
+      "size": 50
+    },
+    "ingredients/translate/translate-wforw/title.md": {
+      "checksum": {
+        "md5": "6b43069d1f6105587a3f78b8d1379ac2"
+      },
+      "mimeType": "text/markdown",
+      "size": 30
+    },
+    "ingredients/translate/translate-whatis/01.md": {
+      "checksum": {
+        "md5": "1403b12f34cb766207c0310c747865e2"
+      },
+      "mimeType": "text/markdown",
+      "size": 2936
+    },
+    "ingredients/translate/translate-whatis/sub-title.md": {
+      "checksum": {
+        "md5": "3b7baed864ca3534e69d1f5bf143e18b"
+      },
+      "mimeType": "text/markdown",
+      "size": 26
+    },
+    "ingredients/translate/translate-whatis/title.md": {
+      "checksum": {
+        "md5": "8839a9bf15b56fe4be5a3a6d06208252"
+      },
+      "mimeType": "text/markdown",
+      "size": 24
+    },
+    "ingredients/translate/translation-difficulty/01.md": {
+      "checksum": {
+        "md5": "90f30892dcb603b487ba53004f9a4b81"
+      },
+      "mimeType": "text/markdown",
+      "size": 8936
+    },
+    "ingredients/translate/translation-difficulty/sub-title.md": {
+      "checksum": {
+        "md5": "24b4a40dc64911f2cadb68a1a83ffd00"
+      },
+      "mimeType": "text/markdown",
+      "size": 54
+    },
+    "ingredients/translate/translation-difficulty/title.md": {
+      "checksum": {
+        "md5": "bb0abb2224370932f03410330da83421"
+      },
+      "mimeType": "text/markdown",
+      "size": 37
+    },
+    "ingredients/translate/writing-apocalyptic/01.md": {
+      "checksum": {
+        "md5": "3a824605151381d60c32aa79e86b3443"
+      },
+      "mimeType": "text/markdown",
+      "size": 11622
+    },
+    "ingredients/translate/writing-apocalyptic/sub-title.md": {
+      "checksum": {
+        "md5": "2a7eca3ccd3d31db123d6e1da65e86be"
+      },
+      "mimeType": "text/markdown",
+      "size": 70
+    },
+    "ingredients/translate/writing-apocalyptic/title.md": {
+      "checksum": {
+        "md5": "49a1b5ad0be81720803bd5f95bb95637"
+      },
+      "mimeType": "text/markdown",
+      "size": 37
+    },
+    "ingredients/translate/writing-background/01.md": {
+      "checksum": {
+        "md5": "22010491b8109c78f315b2c8da063548"
+      },
+      "mimeType": "text/markdown",
+      "size": 11785
+    },
+    "ingredients/translate/writing-background/sub-title.md": {
+      "checksum": {
+        "md5": "9354b1085d5ed9682f66fb5d1413053b"
+      },
+      "mimeType": "text/markdown",
+      "size": 147
+    },
+    "ingredients/translate/writing-background/title.md": {
+      "checksum": {
+        "md5": "9f204d7f0944f8c2003f95ccaad4313a"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/writing-decisions/01.md": {
+      "checksum": {
+        "md5": "00fefcd471bf34190f895a74549e27dc"
+      },
+      "mimeType": "text/markdown",
+      "size": 2066
+    },
+    "ingredients/translate/writing-decisions/sub-title.md": {
+      "checksum": {
+        "md5": "0526d3aab2a05ff491757efb1f78458a"
+      },
+      "mimeType": "text/markdown",
+      "size": 105
+    },
+    "ingredients/translate/writing-decisions/title.md": {
+      "checksum": {
+        "md5": "e6cd08cd359af8a7fca02c94761dafdf"
+      },
+      "mimeType": "text/markdown",
+      "size": 39
+    },
+    "ingredients/translate/writing-endofstory/01.md": {
+      "checksum": {
+        "md5": "70286b0d2411dc1298fcc9e65687be2f"
+      },
+      "mimeType": "text/markdown",
+      "size": 5377
+    },
+    "ingredients/translate/writing-endofstory/sub-title.md": {
+      "checksum": {
+        "md5": "850665aa026184abcf2985777217e1f3"
+      },
+      "mimeType": "text/markdown",
+      "size": 89
+    },
+    "ingredients/translate/writing-endofstory/title.md": {
+      "checksum": {
+        "md5": "e4425a129c09a33064cc683f2021e704"
+      },
+      "mimeType": "text/markdown",
+      "size": 25
+    },
+    "ingredients/translate/writing-intro/01.md": {
+      "checksum": {
+        "md5": "ea8e091e1da3f6cf057facc65f0a48a0"
+      },
+      "mimeType": "text/markdown",
+      "size": 6292
+    },
+    "ingredients/translate/writing-intro/sub-title.md": {
+      "checksum": {
+        "md5": "d232f861f977f542f705433cfdf6b44b"
+      },
+      "mimeType": "text/markdown",
+      "size": 96
+    },
+    "ingredients/translate/writing-intro/title.md": {
+      "checksum": {
+        "md5": "1d8805c30f089779a37afbd4cc83afae"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/translate/writing-newevent/01.md": {
+      "checksum": {
+        "md5": "01e56e7b7045f7cc5436236452b0e39a"
+      },
+      "mimeType": "text/markdown",
+      "size": 12592
+    },
+    "ingredients/translate/writing-newevent/sub-title.md": {
+      "checksum": {
+        "md5": "416a7e2d4e29bb02d536860c05d794f8"
+      },
+      "mimeType": "text/markdown",
+      "size": 65
+    },
+    "ingredients/translate/writing-newevent/title.md": {
+      "checksum": {
+        "md5": "2d4a236b83c8ccb0222ac589bcd8e3c2"
+      },
+      "mimeType": "text/markdown",
+      "size": 26
+    },
+    "ingredients/translate/writing-oathformula/01.md": {
+      "checksum": {
+        "md5": "1f5a87026dee56f896313f65498a84cb"
+      },
+      "mimeType": "text/markdown",
+      "size": 312
+    },
+    "ingredients/translate/writing-oathformula/sub-title.md": {
+      "checksum": {
+        "md5": "ae83ae47438496a07ca3aaf9acbd008d"
+      },
+      "mimeType": "text/markdown",
+      "size": 50
+    },
+    "ingredients/translate/writing-oathformula/title.md": {
+      "checksum": {
+        "md5": "c53183165b1d967d76520c0c52b8930e"
+      },
+      "mimeType": "text/markdown",
+      "size": 13
+    },
+    "ingredients/translate/writing-participants/01.md": {
+      "checksum": {
+        "md5": "5e6958fdf1c71e9082c15f18c92f12ac"
+      },
+      "mimeType": "text/markdown",
+      "size": 9143
+    },
+    "ingredients/translate/writing-participants/sub-title.md": {
+      "checksum": {
+        "md5": "1649c820b7ba2bb948768bccf11376d1"
+      },
+      "mimeType": "text/markdown",
+      "size": 113
+    },
+    "ingredients/translate/writing-participants/title.md": {
+      "checksum": {
+        "md5": "6b760d34c8016a298888c649f6d19c0d"
+      },
+      "mimeType": "text/markdown",
+      "size": 47
+    },
+    "ingredients/translate/writing-poetry/01.md": {
+      "checksum": {
+        "md5": "7c0c6d32e87c5c2324be42d92bea7758"
+      },
+      "mimeType": "text/markdown",
+      "size": 10382
+    },
+    "ingredients/translate/writing-poetry/sub-title.md": {
+      "checksum": {
+        "md5": "3e44e55bb65fc8fd9285e73a024c0e12"
+      },
+      "mimeType": "text/markdown",
+      "size": 66
+    },
+    "ingredients/translate/writing-poetry/title.md": {
+      "checksum": {
+        "md5": "7a8a8c3c03c117b760858724220cec1d"
+      },
+      "mimeType": "text/markdown",
+      "size": 14
+    },
+    "ingredients/translate/writing-politeness/01.md": {
+      "checksum": {
+        "md5": "52ce17802c883e3b47c4b36f1d4084de"
+      },
+      "mimeType": "text/markdown",
+      "size": 309
+    },
+    "ingredients/translate/writing-politeness/sub-title.md": {
+      "checksum": {
+        "md5": "50ac2cd54ffe1a384b22df25384841cc"
+      },
+      "mimeType": "text/markdown",
+      "size": 47
+    },
+    "ingredients/translate/writing-politeness/title.md": {
+      "checksum": {
+        "md5": "da774bd3ea4900969eb6b08fa55188cc"
+      },
+      "mimeType": "text/markdown",
+      "size": 10
+    },
+    "ingredients/translate/writing-pronouns/01.md": {
+      "checksum": {
+        "md5": "6f4de4341a5f0a0b9ed51f0c5881be3d"
+      },
+      "mimeType": "text/markdown",
+      "size": 6166
+    },
+    "ingredients/translate/writing-pronouns/sub-title.md": {
+      "checksum": {
+        "md5": "18f11da4b5446db5a6c1b71ed35af346"
+      },
+      "mimeType": "text/markdown",
+      "size": 77
+    },
+    "ingredients/translate/writing-pronouns/title.md": {
+      "checksum": {
+        "md5": "3a14efd801aee17aa5b0bfe6e1e3b627"
+      },
+      "mimeType": "text/markdown",
+      "size": 41
+    },
+    "ingredients/translate/writing-proverbs/01.md": {
+      "checksum": {
+        "md5": "e152c7e640a0f53f8fdca5b6fbdea4ae"
+      },
+      "mimeType": "text/markdown",
+      "size": 6537
+    },
+    "ingredients/translate/writing-proverbs/sub-title.md": {
+      "checksum": {
+        "md5": "bebfa05b7b84c95356a8bbd62d42e228"
+      },
+      "mimeType": "text/markdown",
+      "size": 60
+    },
+    "ingredients/translate/writing-proverbs/title.md": {
+      "checksum": {
+        "md5": "5012d1e0fef7a9862429bd425b1c8295"
+      },
+      "mimeType": "text/markdown",
+      "size": 27
+    },
+    "ingredients/translate/writing-quotations/01.md": {
+      "checksum": {
+        "md5": "0dce41a259ff913697b633b804d80e10"
+      },
+      "mimeType": "text/markdown",
+      "size": 5167
+    },
+    "ingredients/translate/writing-quotations/sub-title.md": {
+      "checksum": {
+        "md5": "7971f362a1ef14c55cb149977fdd219c"
+      },
+      "mimeType": "text/markdown",
+      "size": 69
+    },
+    "ingredients/translate/writing-quotations/title.md": {
+      "checksum": {
+        "md5": "8b25e05965355e19974eba2dafaf7182"
+      },
+      "mimeType": "text/markdown",
+      "size": 50
+    },
+    "ingredients/translate/writing-symlanguage/01.md": {
+      "checksum": {
+        "md5": "4c3cc2ecaa4392f147687e519f331a18"
+      },
+      "mimeType": "text/markdown",
+      "size": 8051
+    },
+    "ingredients/translate/writing-symlanguage/sub-title.md": {
+      "checksum": {
+        "md5": "54e172996afcf7eb2742c6689b2fd347"
+      },
+      "mimeType": "text/markdown",
+      "size": 62
+    },
+    "ingredients/translate/writing-symlanguage/title.md": {
+      "checksum": {
+        "md5": "fd43627baaba5a36711dbd52b4d62d0a"
+      },
+      "mimeType": "text/markdown",
+      "size": 29
+    }
+  },
+  "copyright": {
+    "shortStatements": [
+      {
+        "statement": "© BSOJ 2025, CC BY-SA 4.0",
+        "mimetype": "text/plain",
+        "lang": "en"
+      }
+    ]
+  }
+}

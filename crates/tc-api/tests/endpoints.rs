@@ -150,6 +150,10 @@ const PHASE_0: &[&str] = &[
     "import/versions",
     "import/run",
     "import/updateBook",
+    // J31: the app update.
+    "app/updateStatus",
+    "app/checkUpdate",
+    "app/downloadUpdate",
     "test/quiet",
     "test/echo",
     "test/crash",
@@ -228,6 +232,22 @@ fn the_list_and_the_impls_agree() {
     );
     assert_eq!(<tc_api::import::Review as Endpoint>::KIND, Kind::Query);
     assert_eq!(<tc_api::app::Hello as Endpoint>::KIND, Kind::Query);
+    assert_eq!(
+        <tc_api::app_update::CheckUpdate as Endpoint>::NET,
+        Some(NetKind::AppUpdate)
+    );
+    assert_eq!(
+        <tc_api::app_update::DownloadUpdate as Endpoint>::NET,
+        Some(NetKind::AppUpdate)
+    );
+    assert_eq!(
+        <tc_api::app_update::DownloadUpdate as Endpoint>::KIND,
+        Kind::StartJob
+    );
+    assert_eq!(
+        <tc_api::app_update::UpdateStatusQuery as Endpoint>::NET,
+        None
+    );
     for endpoint in ALL {
         let asks = endpoint.net.is_some();
         let expected = matches!(
@@ -247,6 +267,8 @@ fn the_list_and_the_impls_agree() {
                 | "resources/planUpgrade"
                 | "resources/fixFetch"
                 | "import/versions"
+                | "app/checkUpdate"
+                | "app/downloadUpdate"
         );
         assert_eq!(
             asks, expected,

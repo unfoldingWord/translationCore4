@@ -10,8 +10,7 @@ reference version (`docs/rulings/2026-10-27-p7-review.md`). That comparison is r
 below is a place where the app chose otherwise than tC4, so a person who knows tC4 can find what
 changed and why.
 
-This file is a record. A change adds no entry here
-(`docs/rulings/2026-12-01-no-differences-list.md`).
+This file is a record. A change adds no entry here (owner, 2026-12-01, #1091).
 
 ## The reference version
 
@@ -24,6 +23,10 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
 
 ## Where the rebuild differs from tC4 4.0 on purpose
 
+- Bible Translate's verse editor stays open until Save or Cancel (#1061, Birch's answer in
+  #1060, 2026-11-18). Blur, Escape and idle preserve a draft without storing the verse; a reload
+  reopens its card. tC4 4.0 (`d25b7871:src/views/Draft.jsx`) saves and closes on blur.
+
 - Inside an open project, `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd+1`, `Cmd+2` and `Cmd+3` on macOS)
   switch between Understand, Translate and Check through the same navigation path as clicking the
   header tabs (honoring the editing lock and the Check unsaved-words prompt, returning to All
@@ -33,6 +36,11 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
 
 - Desktop zoom shortcuts use the character from the active keyboard layout. Unshifted
   plus and numeric keypad signs work alongside the existing menu commands (#976).
+
+- When a source Bible marks no translator's sections (`\ts\*`) in a chapter and the
+  translation marks none either, Translate and Understand fall back to the pinned English
+  ULT's `\ts\*` section starts for that chapter when English ULT is installed and the project
+  uses the same versification. tC4 4.0 keeps the whole chapter as one section (#1050).
 
 - A gateway package can name its simplified Bible as well as its literal Bible. BSOJ names
   `ar_arst` beside `ar_avd`, and `ru_gl` names `ru_rlob` and `ru_rsob`, chosen before `_ult`/
@@ -259,13 +267,44 @@ Under the same rule, tC4 4.0 bugs the rebuild fixes on purpose (FIX-R, 2026-10-2
   placed words read backwards (#830).
 - Each note, word and question text reads in its own direction under its pane's layout, so
   an English question in an Arabic set is not laid out right to left (#836).
+- A gateway Bible reads in its own direction and language wherever its verses are shown:
+  Understand's passage, Translate's source column, Align's gateway lens and the gateway words
+  over its cards, the helps panel's simplified Bible, and Check's literal and simplified cards
+  and the check's heading (#1139). A heading that shows the original quote is in the
+  original's language and face (Greek or Hebrew). The direction is the one its metadata
+  states, else its package's (the helps' rule); a book that falls back to the English Bible
+  reads as English. Its text is set in the design system's face for the script it is written
+  in (Amiri for Arabic, `--font-arabic`). tC4 sets the passage, the source column and Align's
+  lens left to right in Charis SIL, which has no Arabic (`d25b7871:src/views/Draft.jsx`,
+  `src/views/Understand.jsx`, `src/views/Align.jsx`), so an Arabic Bible starts each line at
+  the left and ends a verse's full stop at the right (#1137). It gives the helps' simplified
+  Bible the package's direction and Check's literal card `dir="auto"`, but sets both, and the
+  heading, in Charis SIL with no language of their own (`src/views/HelpsPanel.jsx`,
+  `src/views/Check.jsx`), so the browser draws their Arabic in a face of the computer's
+  (#1139). A gateway Bible in an Indic script reads in its script's Noto Serif face, which the
+  app bundles: Devanagari (`hi`, `mr`, `ne`, `ur-deva`), Bengali, Gujarati, Oriya, Telugu,
+  Kannada and Malayalam, each in a `--font-<script>` token, at the step's own size, with no
+  `font-size-adjust` (Birch, 2026-12-08). tC4 sets it in Charis SIL, which has no Indic letters,
+  so the browser draws it in a face of the computer's, or in none (#1147).
+  The helps read by the same rule (#1145): the helps panel's notes, words and questions cards,
+  its translationWords and translationAcademy articles, and Check's note and Academy drawer each
+  take the direction and language of the package whose text they show: its metadata's, else
+  its gateway's in the registry, else left to right; a card with neither takes the page's, as
+  an Aquifer card does. They keep the interface's face (`--font-ui`); only `dir` and `lang`
+  change, so the browser shapes and selects Arabic helps as Arabic. tC4 takes the helps'
+  direction from its registry alone and gives them no language (`src/views/scriptStyle.js`
+  `helpsDir`, `src/data/gateways.ts` `languageSetDir`), so a package the registry does not list
+  reads left to right whatever its metadata says.
 - The quotation marks around a check's phrase (in its heading and on its row of the Check
   list), around the phrase of a note card and around the reference on Align are the interface
   language's, as its catalog has them in `check.next`: «…» in Arabic, « … » in French, “…” in
   English. A mark is before the first word of the phrase and the other after its last word,
   on one line and on two, whichever way the phrase and the interface read; a French mark stays
   with its word. Around a right-to-left phrase, “…” keeps “ at the left end and ” at the right
-  end. tC4 types “ and ” in the four places for every language
+  end. The tool picker's "Next:" line also isolates the phrase and its marks in the phrase's
+  direction. tC4 inserts the phrase into `check.next` without isolation
+  (`d25b7871:src/views/Check.jsx`); the surrounding translated sentence stays the same (#1086).
+  tC4 types “ and ” in the four places for every language
   (`d25b7871:src/views/Check.jsx`, `src/views/Align.jsx`,
   `src/ds/components/surfaces/HelpCard.jsx`), so an Arabic interface shows them at the wrong
   ends (#1075).
@@ -683,7 +722,7 @@ for Comment rather than a pencil), a saved comment shows a one-line clickable pr
 bottom of Your translation where the inline comment editor also opens without shifting the
 target words, and one split action bar holds the three decision buttons and History on
 inline-start with Previous and Next grouped together on inline-end. The rail omits the footer
-"← Back to translating" link; instead, "Edit in Draft" beside the check's place opens Draft at
+"← Back to translating" link; instead, "Edit in Translate" beside the check's place opens Translate at
 that chapter or story frame (when the check sits in a numbered chapter or story frame) while
 keeping the checking tool session open. tC4 4.0 keeps
 Previous and Next flanking the decision buttons, draws Bookmark and Comment in a separate row
