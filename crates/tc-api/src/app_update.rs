@@ -200,6 +200,37 @@ impl ReleaseVersion {
         Self::parse(tag.strip_prefix('v')?).ok()
     }
 
+    /// Whether this is the version of a release tag cut from `package`, Cargo.toml's
+    /// `[workspace.package] version`: that version itself, or it with `-preview` or `-previewN`
+    /// (N a whole number from 2, no leading zero), and no build metadata (docs/RELEASE.md
+    /// "Cutting a release", #1127). The release's tag check and the updater both read tags
+    /// through this type, so they cannot disagree on what a release is.
+    pub fn is_release_of(&self, package: &str) -> bool {
+        let Ok(package) = Self::parse(package) else {
+            return false;
+        };
+        let plain = |v: &Self| !v.is_prerelease() && !v.text.contains('+');
+        if !plain(&package)
+            || self.text.contains('+')
+            || (self.major, self.minor, self.patch) != (package.major, package.minor, package.patch)
+        {
+            return false;
+        }
+        match &self.pre[..] {
+            [] => true,
+            [PreId::Alnum(id)] => match id.strip_prefix("preview") {
+                Some("") => true,
+                Some(n) => {
+                    !n.starts_with('0')
+                        && n.bytes().all(|b| b.is_ascii_digit())
+                        && n.parse::<u64>().is_ok_and(|n| n >= 2)
+                }
+                None => false,
+            },
+            _ => false,
+        }
+    }
+
     /// Whether it has a pre-release part ("4.1.0-preview2").
     pub fn is_prerelease(&self) -> bool {
         !self.pre.is_empty()
