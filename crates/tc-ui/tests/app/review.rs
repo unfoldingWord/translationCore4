@@ -956,3 +956,68 @@ fn an_edit_whose_version_a_sync_replaced_has_no_card_and_draws_on_its_own() {
     let shifted = vec![entries[1].clone(), replaced.clone()];
     assert_eq!(state.shown(&shifted), Some(1));
 }
+
+/// #1014 (review round 6): a Keep's reply that comes back after the review was left and opened
+/// again answers nothing in the new review: an edit typed there keeps its text and the tokens it
+/// opened with. The new review's own replies still clear the pick or mark the edit stale.
+#[test]
+fn a_keep_reply_from_an_earlier_review_leaves_a_newer_edit_alone() {
+    use tc_ui::app::review::{AfterKeep, ReviewPick, SeenTokens, VersionEdit};
+
+    let entries = three();
+    let typed = VersionEdit {
+        conflict: entries[1].conflict.clone(),
+        record: entries[1].record.clone(),
+        version: entries[1].versions[0].clone(),
+        reference: "Titus 1:2".into(),
+        tokens: SeenTokens::AtOpen(Vec::new()),
+        initial: "Esperanza".into(),
+        text: "Esperanza, mi texto".into(),
+    };
+    let (mut mint, _) = minter();
+    // A Keep sent from the earlier review, still in flight when the review was left.
+    let mut earlier = ReviewState::at(ReviewTab::Text, Some(entries[0].conflict.clone()));
+    let old = earlier
+        .keep
+        .press(&press_keep('1', 'a'), &mut mint)
+        .unwrap();
+    // Review opened again on another conflict, with an edit typed there.
+    let mut now = ReviewState::at(ReviewTab::Text, Some(entries[1].conflict.clone()));
+    now.start_edit(typed.clone());
+
+    now.answer(
+        old,
+        KeepReply::Kept { disk_warning: None },
+        AfterKeep::ClearPick,
+    );
+    assert_eq!(now.editing(), Some(&typed), "an old success clears nothing");
+    now.answer(
+        old,
+        KeepReply::Refused("look again".into()),
+        AfterKeep::MarkEditStale,
+    );
+    assert_eq!(
+        now.editing(),
+        Some(&typed),
+        "an old LookAgain marks nothing"
+    );
+
+    // The new review's own press: its LookAgain marks the edit, keeping the typed text.
+    let own = now.keep.press(&press_keep('2', 'b'), &mut mint).unwrap();
+    now.answer(
+        own,
+        KeepReply::Refused("look again".into()),
+        AfterKeep::MarkEditStale,
+    );
+    let edit = now.editing().unwrap();
+    assert!(matches!(edit.tokens, SeenTokens::NeedsRefresh(_)));
+    assert_eq!(edit.text, typed.text);
+    // And its success clears the pick.
+    let again = now.keep.press(&press_keep('2', 'b'), &mut mint).unwrap();
+    now.answer(
+        again,
+        KeepReply::Kept { disk_warning: None },
+        AfterKeep::ClearPick,
+    );
+    assert_eq!(now.pick, ReviewPick::None);
+}

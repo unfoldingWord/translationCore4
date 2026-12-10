@@ -18,7 +18,8 @@ use super::js;
 use super::question::{self, Question};
 use crate::app::client::CallError;
 use crate::app::review::{
-    KeepReply, Press, ReviewState, SeenTokens, VersionEdit, keep_reply, picks_of, place_label,
+    AfterKeep, KeepReply, Press, ReviewState, SeenTokens, VersionEdit, keep_reply, picks_of,
+    place_label,
 };
 use crate::app::shell::Editing;
 
@@ -251,14 +252,14 @@ impl Actions {
                 Err(CallError::Api(ApiError::NotSaved(NotSaved::LookAgain)))
             );
             let reply = keep_reply(answer.into(), reply);
-            this.update_review(|r| {
-                r.keep.reply(request, reply);
-                if kept_it {
-                    r.clear_pick();
-                } else if look_again {
-                    r.mark_edit_stale();
-                }
-            });
+            let after = if kept_it {
+                AfterKeep::ClearPick
+            } else if look_again {
+                AfterKeep::MarkEditStale
+            } else {
+                AfterKeep::LeavePick
+            };
+            this.update_review(|r| r.answer(request, reply, after));
         });
     }
 

@@ -120,6 +120,15 @@ impl VersionEdit {
     }
 }
 
+/// What a Keep's answer does to the pick: it was kept, so nothing is picked; another version
+/// was kept first (`LookAgain`), so an open edit sends the refreshed tokens next; or neither.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AfterKeep {
+    ClearPick,
+    MarkEditStale,
+    LeavePick,
+}
+
 /// The review as it stands: tC4's `s.conflictReview` and the view's own state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReviewState {
@@ -230,12 +239,13 @@ impl KeepPhase {
     /// The reply to `request`, the press in flight. A reply to another request (a press made
     /// before the review was left and opened again) answers nothing here, and in any other
     /// state there is nothing it answers.
-    pub fn reply(&mut self, request: RequestId, reply: KeepReply) {
+    /// `true` when it answered the press in flight.
+    pub fn reply(&mut self, request: RequestId, reply: KeepReply) -> bool {
         let Self::InFlight(sent) = self else {
-            return;
+            return false;
         };
         if sent.request != request {
-            return;
+            return false;
         }
         let sent = sent.clone();
         *self = match reply {
@@ -260,6 +270,7 @@ impl KeepPhase {
             },
             KeepReply::Lost(error) => Self::ReplyLost { sent, error },
         };
+        true
     }
 
     /// Another conflict shows: an answer is no longer about it. A lost reply stays, so the
@@ -518,6 +529,20 @@ impl ReviewState {
     pub fn set_edit_text(&mut self, text: String) {
         if let ReviewPick::Editing(edit) = &mut self.pick {
             edit.text = text;
+        }
+    }
+
+    /// The reply to the press `request`, and then `after` on the pick. A reply to a press of an
+    /// earlier review (left and opened again while the press was in flight) answers nothing,
+    /// and leaves the pick as it is: an edit opened since keeps its text and its tokens.
+    pub fn answer(&mut self, request: RequestId, reply: KeepReply, after: AfterKeep) {
+        if !self.keep.reply(request, reply) {
+            return;
+        }
+        match after {
+            AfterKeep::ClearPick => self.clear_pick(),
+            AfterKeep::MarkEditStale => self.mark_edit_stale(),
+            AfterKeep::LeavePick => {}
         }
     }
 
