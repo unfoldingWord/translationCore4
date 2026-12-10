@@ -1622,7 +1622,7 @@ async fn editing_a_conflict_version_invalidates_alignments_and_check_decisions_w
     )
     .await
     .unwrap();
-    app.sessions().settled(&folder("sample_burrito")).await;
+    super::sync::closed(app, &folder("sample_burrito")).await;
     internet_on(app).await;
     sign_in(app).await;
     script(app, 1, TWO_TEAMMATES()).await;
@@ -1734,7 +1734,7 @@ async fn editing_a_replaced_candidate_refuses_stale_tokens_then_resolves_against
         )
         .await
         .unwrap();
-        app.sessions().settled(&folder("sample_burrito")).await;
+        super::sync::closed(app, &folder("sample_burrito")).await;
         script(
             app,
             req_script,
