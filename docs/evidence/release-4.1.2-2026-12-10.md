@@ -33,7 +33,8 @@ comment of 2026-12-10 01:35 UTC on #1154).
 Test counts from the job logs: `test` 1/2 ran 1681 tests, all passed; `test` 2/2 ran 1617, all
 passed; `test-app` app-1, app-2, crash and op-counts ran 464, 440, 176 and 48, all passed;
 `journeys` 1/2 and 2/2 ran 216 and 202, none failed or skipped; `e2e-linux`, `e2e-windows` and
-`e2e-macos` ran 69, 19 and 16, none failed or skipped; the shell's `unit` ran 18, all passed.
+`e2e-macos` ran 19, 18 and 16, none failed or skipped; the shell's `unit` ran 69, none failed or
+skipped.
 `parity-baseline` ran 537 subtests: 119 passed, 418 skipped, 0 failed. The skipped ones are the
 journey specs, which skip there without a built `tc4` ("set TC4_BIN") and run in `journeys`.
 
