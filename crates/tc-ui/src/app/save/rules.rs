@@ -6,7 +6,7 @@ use tc_api::buffer::FieldKind;
 /// When a field saves by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveRule {
-    /// On blur, or `idle_ms` after the last input: a verse, layout text, an OBS frame, title or
+    /// On blur, or `idle_ms` after the last input: layout text, an OBS frame, title or
     /// reference, and the test fields (`tC4:src/data/saveScheduler.ts`, 2000 ms).
     BlurOrIdle { idle_ms: u32 },
     /// On blur only, never on a pause: a user comment, which STORAGE keeps append-only, so a
@@ -14,8 +14,8 @@ pub enum SaveRule {
     OnBlur,
     /// On Done, and on leaving the item while its editor is open: a check comment (A-10).
     OnLeave,
-    /// Only by the Save button: the section editor, whose save is a passage batch that can join,
-    /// split or renumber verses (A-1). Nothing else saves it, the navigation gate included.
+    /// Only by the Save button: verse and section editors (#1061, A-1).
+    /// Nothing else saves them, the navigation gate included.
     OnSaveOnly,
 }
 
@@ -25,7 +25,7 @@ pub enum DraftRule {
     /// At most once per `gap_ms` while the field is dirty, and only when its text changed since
     /// the last draft (STORAGE:1752; R22, A-20).
     Throttled { gap_ms: u32 },
-    /// On blur, and `idle_ms` after the last input: the section editor (A-1).
+    /// On blur, and `idle_ms` after the last input: verse and section editors (#1061, A-1).
     OnBlurAndIdle { idle_ms: u32 },
 }
 
@@ -47,8 +47,7 @@ pub fn rules(kind: FieldKind) -> FieldRules {
         gap_ms: DRAFT_GAP_MS,
     };
     match kind {
-        FieldKind::Verse
-        | FieldKind::Layout
+        FieldKind::Layout
         | FieldKind::Frame
         | FieldKind::StoryTitle
         | FieldKind::StoryRef
@@ -56,7 +55,7 @@ pub fn rules(kind: FieldKind) -> FieldRules {
             save: SaveRule::BlurOrIdle { idle_ms: IDLE_MS },
             draft: throttled,
         },
-        FieldKind::Section => FieldRules {
+        FieldKind::Verse | FieldKind::Section => FieldRules {
             save: SaveRule::OnSaveOnly,
             draft: DraftRule::OnBlurAndIdle { idle_ms: IDLE_MS },
         },

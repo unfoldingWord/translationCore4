@@ -58,6 +58,7 @@ fn refresh_under_open_clean_editor_swaps_value_and_token_together() {
     page.focus(&k);
     page.type_text(&k, "Paul, a servant of God");
     page.blur(&k);
+    page.save(&k);
     assert_eq!(
         page.sends()[0].1,
         vec![tok(2)],
@@ -94,6 +95,7 @@ fn typing_before_blur_keeps_the_text_and_base_and_shows_the_notice() {
     assert_eq!(page.m.notice(&k), Some(&Notice { by: juan() }));
     let commands = page.blur(&k);
     assert!(!commands.iter().any(|c| matches!(c, Command::Show { .. })));
+    page.save(&k);
     assert_eq!(page.sends()[0].0.text, "Paul, an apostle");
     assert_eq!(
         page.sends()[0].1,
@@ -116,6 +118,7 @@ fn refresh_under_typed_editor_keeps_text_and_token() {
         "it names the teammate"
     );
     page.blur(&k);
+    page.save(&k);
     assert_eq!(page.sends()[0].1, vec![tok(1)]);
 }
 
@@ -125,6 +128,7 @@ fn own_save_event_before_ack_shows_no_notice() {
     page.focus(&k);
     page.type_text(&k, "Paul, a servant");
     page.blur(&k);
+    page.save(&k);
     let flight = page.inflight.pop_front().unwrap();
     // The save's own Changed comes first, then the refetch it causes, then the Ack.
     page.m.local_change(flight.sent.request, view(11));
@@ -144,6 +148,7 @@ fn own_save_event_before_ack_shows_no_notice_without_its_changed_frame() {
     page.type_text(&k, "Paul, a servant");
     page.type_text(&k, "Paul, a servant of");
     page.blur(&k);
+    page.save(&k);
     let flight = page.inflight.pop_front().unwrap();
     refresh(&mut page, &k, "Paul, a servant of", 2, 11);
     page.answer(&flight, Answered::Acked(ack("Paul, a servant of", 2, 11)));
@@ -156,6 +161,7 @@ fn own_save_event_after_ack_shows_no_notice() {
     page.focus(&k);
     page.type_text(&k, "Paul, a servant");
     page.blur(&k);
+    page.save(&k);
     let flight = page.inflight.pop_front().unwrap();
     page.answer(&flight, Answered::Acked(ack("Paul, a servant", 2, 11)));
     page.m.local_change(flight.sent.request, view(11));
@@ -189,6 +195,7 @@ fn a_refresh_older_than_the_ack_is_ignored() {
     page.focus(&k);
     page.type_text(&k, "Paul, a servant");
     page.blur(&k);
+    page.save(&k);
     page.deliver(Answered::Acked(ack("Paul, a servant", 3, 12)));
     let commands = refresh(&mut page, &k, "Paul, older", 2, 11);
     assert!(commands.is_empty());
@@ -202,6 +209,7 @@ fn a_clean_field_after_its_ack_takes_a_refresh_again() {
     page.focus(&k);
     page.type_text(&k, "Paul, a servant");
     page.blur(&k);
+    page.save(&k);
     page.deliver(Answered::Acked(ack("Paul, a servant", 3, 12)));
     // A teammate's later change: nothing unsaved remains, so no "while you were typing".
     let commands = refresh(&mut page, &k, "Paul, a servant of God", 4, 13);
@@ -222,6 +230,7 @@ fn a_teammate_change_during_a_save_is_judged_after_the_ack() {
     page.focus(&k);
     page.type_text(&k, "Paul, a servant");
     page.blur(&k);
+    page.save(&k);
     let flight = page.inflight.pop_front().unwrap();
     refresh(&mut page, &k, "Juan's text", 5, 14);
     assert!(
@@ -280,6 +289,7 @@ fn a_composition_is_never_written_into() {
     page.type_text(&k, "Paul \u{643}\u{64e}\u{62a}\u{64e}\u{628}\u{64e}");
     assert_eq!(page.m.notice(&k), Some(&Notice { by: juan() }));
     page.blur(&k);
+    page.save(&k);
     assert!(page.shows().is_empty());
     assert_eq!(page.sends()[0].1, vec![tok(1)]);
 }
@@ -324,11 +334,9 @@ fn an_editor_closed_mid_save_shows_a_teammates_text_after_a_reopen() {
         let (mut page, k) = opened_at_epoch_1();
         page.focus(&k);
         page.type_text(&k, "Paul, a servant");
+        page.save(&k);
         page.close(&k);
-        let flight = page
-            .inflight
-            .pop_front()
-            .expect("leaving the field saves it");
+        let flight = page.inflight.pop_front().expect("Save sends the verse");
         page.answer(&flight, Answered::Acked(ack("Paul, a servant", 5, 41)));
         if heard_of_home {
             sessions(&mut page, &[]);

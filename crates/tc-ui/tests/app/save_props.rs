@@ -250,7 +250,7 @@ struct World {
     settled: BTreeSet<RequestId>,
     /// Ids made before the last restart.
     old_run: BTreeSet<RequestId>,
-    /// Section fields whose Save or Retry was pressed and not yet followed by a clean state.
+    /// Verse and section fields whose Save or Retry was pressed and not yet followed by a clean state.
     save_pressed: BTreeSet<BufferKey>,
     /// The last text the person typed per field, and texts that went to the next open's offer.
     last_typed: BTreeMap<BufferKey, String>,
@@ -340,10 +340,10 @@ impl World {
                     })
                     .count();
                 prop_assert!(open_ids == 0, "two saves of {:?} in flight", k.field.place);
-                if k.field.kind == FieldKind::Section {
+                if matches!(k.field.kind, FieldKind::Section | FieldKind::Verse) {
                     prop_assert!(
                         self.save_pressed.contains(&k),
-                        "a section saved without Save"
+                        "INV-VERSE-SAVE-ONLY: a verse or section saved without Save"
                     );
                 }
                 self.bodies.insert(sent.request, body);
@@ -745,6 +745,7 @@ proptest! {
         page.focus(&k);
         page.type_text(&k, "Paul, a servant");
         page.blur(&k);
+        page.save(&k);
         let flight = page.inflight.pop_front().unwrap();
         let own_view = 11;
         let own_token = 2;
@@ -789,6 +790,7 @@ proptest! {
         page.focused.remove(&k);
         let commands = page.m.blur(&k, page.now);
         page.run(commands);
+        page.save(&k);
         // Every save after the Ack names the Ack's token or a newer one.
         let own_or_newer: Vec<ShownToken> = (0..=teammate_views).map(|n| if n == 0 { tok(own_token) } else { tok(100 + n) }).collect();
         for (sent, base, _) in page.sends().into_iter().skip(1) {
