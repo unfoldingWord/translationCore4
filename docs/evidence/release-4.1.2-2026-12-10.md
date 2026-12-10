@@ -99,8 +99,9 @@ All on 2026-12-10, with the published files.
   installed over it opened the project, drafted 1:2, marked a Translation Notes item valid,
   placed one word in Align, and saved an exchange file ("saved and checked"). After a restart
   the verses, the decision and the link were there. The folder picker is a native window the
-  test session cannot click, so for that run the shell's picker answered a test folder. Not done:
-  send one Feedback, which goes to the real help desk.
+  test session cannot click, so for that run the shell's picker answered a test folder. With the
+  owner's yes, one Feedback marked as a release test was sent from the installed 4.1.2; the app
+  said "Your report was sent to the help desk."
 - **Uninstall, then v4.1.1 over the kept folders, on Windows:** app data and the project were
   kept; v4.1.1 opened the project with no read-only notice (same format, 1.0), the work was
   there, and v4.1.1 saved a new draft to it.
@@ -119,4 +120,4 @@ All on 2026-12-10, with the published files.
    are the release managers.
 2. Settled 2026-12-10: `docs/RELEASE.md` "Signing" names the admin bypass on "release branches"
    (9269d0f3), and the live rulesets match it.
-3. Still open: the macOS check, and one Feedback sent from the app.
+3. Still open: the macOS check.
