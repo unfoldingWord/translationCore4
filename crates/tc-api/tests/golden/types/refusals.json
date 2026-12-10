@@ -154,6 +154,21 @@
     "wire": {
       "type": "create",
       "value": {
+        "type": "metadataNotHeld",
+        "value": {
+          "reason": "copyright statement must not be empty"
+        }
+      }
+    },
+    "code": null,
+    "key": "newBible.metadataNotHeld",
+    "vars": {},
+    "detail": "copyright statement must not be empty"
+  },
+  {
+    "wire": {
+      "type": "create",
+      "value": {
         "type": "failed",
         "value": {
           "reason": "No space left on device (os error 28)"
@@ -1695,6 +1710,144 @@
     "vars": {
       "reason": "No space left on device (os error 28)"
     },
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "unreachable"
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.unreachable",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "rateLimited"
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.rateLimited",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "server"
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.server",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "noInstaller",
+        "value": {
+          "version": "4.2.0"
+        }
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.noInstaller",
+    "vars": {
+      "version": "4.2.0"
+    },
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "noDigest",
+        "value": {
+          "version": "4.2.0"
+        }
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.noDigest",
+    "vars": {
+      "version": "4.2.0"
+    },
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "notOffered",
+        "value": {
+          "version": "4.2.0"
+        }
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.notOffered",
+    "vars": {
+      "version": "4.2.0"
+    },
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "mismatch"
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.mismatch",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "interrupted"
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.interrupted",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "disk",
+        "value": {
+          "reason": "/home/ana/.local/share/translationCore4/updates: No space left on device (os error 28)"
+        }
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.disk",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "appUpdate",
+      "value": {
+        "type": "versionUnknown"
+      }
+    },
+    "code": null,
+    "key": "appUpdate.error.versionUnknown",
+    "vars": {},
     "detail": null
   }
 ]

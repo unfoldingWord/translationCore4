@@ -48,6 +48,8 @@ pub enum JobKind {
     Train,
     /// First-launch seeding of the bundled resources.
     Seed,
+    /// Downloading the installer of a newer translationCore (J31).
+    AppUpdate,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +120,9 @@ pub enum Phase {
     Export,
     /// Reading the files of an import, or writing what they hold.
     Import,
+    /// Downloading the installer of a newer translationCore (J31): `done` and `total` count
+    /// bytes, `total` is the size GitHub lists, and `item` is the installer's file name.
+    AppUpdate,
 }
 
 /// The phases of an open (STORAGE §6.1, "Progress"); tc-store reports them (AD8).
@@ -209,6 +214,8 @@ pub enum JobOutcome {
     BookUpdated(crate::import::UpdateReport),
     /// A source-text download that ended with no failure.
     Downloaded(crate::resources::Downloaded),
+    /// An app installer downloaded and checked against GitHub's listing (J31).
+    UpdateReady(crate::app_update::ReadyUpdate),
 }
 
 /// What a completed sync brought and left (tC4's `report.facts` of an ok sync, which its toast
@@ -422,5 +429,8 @@ starts_job! {
     }
     crate::export::RunExport => crate::export::Exported {
         JobOutcome::ExportReady(done) => done, done => JobOutcome::ExportReady(done)
+    }
+    crate::app_update::DownloadUpdate => crate::app_update::ReadyUpdate {
+        JobOutcome::UpdateReady(ready) => ready, ready => JobOutcome::UpdateReady(ready)
     }
 }

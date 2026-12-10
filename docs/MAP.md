@@ -22,9 +22,8 @@ exist. A new document gets its row in the same pull request.
 | Document | Layer | Kind | Holds |
 |---|---|---|---|
 | `docs/VISION.md` | vision | rule | What tC4 is, for whom, commitments V1–V8, how to choose |
-| `docs/JOURNEYS.md` | journeys | rule | J1–J30: steps, end states, "must not" lines, differences from tC4 |
+| `docs/JOURNEYS.md` | journeys | rule | J1–J31: steps, end states, "must not" lines, differences from tC4 |
 | `docs/PLAN.md` | promises | rule | The promises P1–P10 every change keeps, and how a new feature enters the documents |
-| `docs/DIFFERENCES.md` | journeys | rule | The reference tC4 version, and every place the app differs from tC4 4.0 on purpose |
 | `docs/P-LEDGER.md` | checks | rule | For each of P1–P10, the CI job and the tests that show it (checked by `scripts/tools/claims.test.mjs`) |
 | `docs/ARCHITECTURE.md` | design | rule | Processes, the local server's security, the internet switch, the crates and their rules, UI, PDF |
 | `docs/STORAGE.md` | design | rule | Normative: the journal, the fold, the store, merge, sync, exchange, import, crash safety, format versions |
@@ -64,6 +63,7 @@ Evidence of a moment. Read them for the reasons behind a rule; never update them
 | `docs/TC4-DELTA-2026-10-23.md` | evidence | record | tC4's changes in the next range |
 | `docs/TC4-REQUEST-MOVED-NOTICE.md` | evidence | record | A proposal sent to the tC4 team |
 | `docs/rebuild.tsv` | rulings | record | The decision log before 2026-10-21, with the owner's early rulings |
+| `docs/DIFFERENCES.md` | journeys | record | The reference tC4 version, and the places the app chose otherwise than tC4 4.0 while the list was kept |
 
 ## Outside this repository's main line
 

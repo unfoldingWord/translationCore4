@@ -10,6 +10,7 @@
 
 mod app {
     mod account;
+    mod app_update;
     mod buffer;
     mod cache;
     mod check_words;

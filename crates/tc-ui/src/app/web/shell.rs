@@ -11,8 +11,8 @@ use super::{ViewError, js, panic};
 use crate::app::account::SignInFlow;
 use crate::app::save::indicator::{Indicator, IndicatorStatus, Retry};
 use crate::app::shell::{
-    CurrentProject, NAV_KEY, NavSnapshot, Screen, View, boundary_key, in_project, project_initials,
-    screen,
+    CurrentProject, DialogLayer, NAV_KEY, NavSnapshot, Screen, ShortcutModifier, View,
+    boundary_key, in_project, project_initials, screen, view_shortcut, view_tab_disabled,
 };
 use crate::attrs::Attrs;
 use crate::ds::{
@@ -25,6 +25,7 @@ use crate::views::check::Check;
 use crate::views::home::Home;
 use crate::views::modals::add_book::AddBook;
 use crate::views::modals::add_project::AddProject;
+use crate::views::modals::app_update::AppUpdateDialog;
 use crate::views::modals::changed_books::ChangedBooks;
 use crate::views::modals::exchange::{ReceiveWork, SaveForTeammate};
 use crate::views::modals::feedback::Feedback;
@@ -130,6 +131,8 @@ pub fn App() -> impl IntoView {
             {move || save_open.get().then(|| view! { <SaveForTeammate /> })}
             {move || receive_open.get().then(|| view! { <ReceiveWork /> })}
             {move || feedback_open.get().then(|| view! { <Feedback /> })}
+            // J31: before the internet question, which shows over it.
+            <AppUpdateDialog />
             <InternetDialog />
             <ChangedBooks />
             <OpenProgress />
@@ -317,6 +320,17 @@ fn TopBar() -> impl IntoView {
     .into_any()
 }
 
+fn shortcut_modifier(e: &web_sys::KeyboardEvent) -> ShortcutModifier {
+    if e.alt_key() || e.shift_key() {
+        return ShortcutModifier::Other;
+    }
+    match (e.ctrl_key(), e.meta_key()) {
+        (true, false) => ShortcutModifier::Ctrl,
+        (false, true) => ShortcutModifier::Meta,
+        _ => ShortcutModifier::Other,
+    }
+}
+
 /// The mode switch, while a project's screens show (`tC4:src/App.jsx:105-119`). Publish is
 /// Check's Community Checking tool, so it shows Check (D63). An open editing card turns
 /// Understand and Check off, and a press on an off tab keeps the focus in the card.
@@ -329,12 +343,48 @@ fn mode_switch(s: &AppState, actions: &Actions) -> impl IntoView + use<> {
         let view = view.clone();
         Memo::new(move |_| project.with(|p| in_project(view.get(), p.as_ref())))
     };
+    let platform = js::shortcut_platform();
+    {
+        let editing = editing.clone();
+        let actions = actions.clone();
+        Effect::new(move |_| {
+            if !shown.get() {
+                return;
+            }
+            let editing = editing.clone();
+            let actions = actions.clone();
+            let handle = window_event_listener(ev::keydown, move |e: web_sys::KeyboardEvent| {
+                if e.default_prevented() || e.is_composing() {
+                    return;
+                }
+                let dialog = if crate::ds::modal_open() {
+                    DialogLayer::Open
+                } else {
+                    DialogLayer::None
+                };
+                let Some(target) = editing.with_untracked(|ed| {
+                    view_shortcut(&e.code(), shortcut_modifier(&e), platform, ed, dialog)
+                }) else {
+                    return;
+                };
+                e.prevent_default();
+                if !e.repeat() {
+                    actions.go(target);
+                }
+            });
+            on_cleanup(move || handle.remove());
+        });
+    }
     move || {
         if !shown.get() {
             return None;
         }
-        let editing_now = editing.clone();
-        let off = Signal::derive(move || editing_now.with(|e| e.is_open()));
+        let editing_read = editing.clone();
+        let read_off =
+            Signal::derive(move || editing_read.with(|e| view_tab_disabled(View::Read, e)));
+        let editing_check = editing.clone();
+        let check_off =
+            Signal::derive(move || editing_check.with(|e| view_tab_disabled(View::Check, e)));
         let value = {
             let view = view.clone();
             Signal::derive(move || {
@@ -347,17 +397,21 @@ fn mode_switch(s: &AppState, actions: &Actions) -> impl IntoView + use<> {
                 )
             })
         };
+        let option = |tab: View, label: String, disabled: Option<Signal<bool>>| {
+            let mut opt = SwitcherOption::new(tab.as_str(), label);
+            if let Some(disabled) = disabled {
+                opt = opt.disabled(disabled);
+            }
+            if let Some(shortcuts) = platform.view_key_shortcut(tab) {
+                opt = opt.key_shortcuts(shortcuts);
+            }
+            opt
+        };
         // The tabs' words follow the shown language; the switch is drawn again when it changes.
         let options = vec![
-            SwitcherOption {
-                disabled: off,
-                ..SwitcherOption::new("read", t(keys::nav::UNDERSTAND, &[]))
-            },
-            SwitcherOption::new("draft", t(keys::nav::DRAFT, &[])),
-            SwitcherOption {
-                disabled: off,
-                ..SwitcherOption::new("check", t(keys::nav::CHECK, &[]))
-            },
+            option(View::Read, t(keys::nav::UNDERSTAND, &[]), Some(read_off)),
+            option(View::Draft, t(keys::nav::DRAFT, &[]), None),
+            option(View::Check, t(keys::nav::CHECK, &[]), Some(check_off)),
         ];
         let actions = actions.clone();
         let on_change = Callback::new(move |value: String| {

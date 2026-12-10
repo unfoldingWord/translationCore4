@@ -16,7 +16,7 @@ use js_sys::{Function, Promise};
 use leptos::prelude::*;
 use tc_api::ApiError;
 use tc_api::align::{
-    AlignEdit, AlignPlace, AlignSave, AlignerView, Blocked, Close, Edit, Flush, Index, IndexItem,
+    AlignEdit, AlignPlace, AlignSave, AlignerView, Close, Edit, Flush, Index, IndexItem,
     KeepReflow, Open, OpenVerse, Opened, RailState, RailStatus,
 };
 use tc_api::prefs::SetAlignSuggestions;
@@ -29,6 +29,7 @@ use super::app_ctx::Actions;
 use super::js;
 use super::question::{self, Question};
 use super::saves::{GateHookId, WriteCap};
+pub use crate::app::align::Screen;
 use crate::app::align::{
     Closed, EditFailure, EditQueue, LeaveWait, Lens, RailFilter, SentEdit, closed, refresh_for,
     same_verse,
@@ -36,20 +37,6 @@ use crate::app::align::{
 use crate::app::check::CheckView;
 use crate::app::client::CallError;
 use crate::app::latest::Latest;
-
-/// The aligner of the screen (tC4 `s.alignSession`).
-#[derive(Debug, Clone, PartialEq)]
-pub enum Screen {
-    /// "Opening the alignment…".
-    Loading,
-    /// Saving and closing the verse before returning to the tools list (#854).
-    Closing,
-    Ready(Box<AlignerView>),
-    /// There is nothing to align here; the screen says why (tC4's `unavailable`).
-    Blocked(Blocked),
-    /// The open failed: its reason, with a Retry (tC4's `error`).
-    Failed(String),
-}
 
 /// The rail's verses (tC4 `s.alignIndex`): their texts and places once, and the state of each
 /// verse as a signal of its own, so an edit changes the one row it belongs to and not the
@@ -274,7 +261,7 @@ impl Actions {
             };
             let view = match this.s().a.screen.get_untracked() {
                 Screen::Closing => return,
-                Screen::Ready(view) => Some(view),
+                Screen::Ready(view) | Screen::Switching(view) => Some(view),
                 Screen::Loading | Screen::Blocked(_) | Screen::Failed(_) => None,
             };
             if let Some(mut view) = view {
@@ -348,25 +335,60 @@ impl Actions {
         a.verse.try_set(None);
     }
 
+    fn remember_align_verse(&self, place: AlignPlace) {
+        if let Some((_, book)) = self.align_scope() {
+            self.s().a.remembered.try_update(|r| {
+                r.retain(|(b, _)| *b != book);
+                r.push((book, place));
+            });
+        }
+    }
+
+    fn begin_align_switch(&self) {
+        let a = &self.s().a;
+        let next = a
+            .screen
+            .with_untracked(|s| matches!(s, Screen::Ready(_)).then(|| s.clone().begin_switch()));
+        if let Some(screen) = next {
+            a.screen.try_set(screen);
+        }
+    }
+
+    fn cancel_align_switch(&self) {
+        let a = &self.s().a;
+        let restored = a
+            .screen
+            .with_untracked(|s| s.is_switching().then(|| s.clone().cancel_switch()));
+        if let Some((screen, place)) = restored {
+            if let Some(place) = place {
+                if a.verse.get_untracked() != Some(place) {
+                    a.verse.try_set(Some(place));
+                }
+                self.remember_align_verse(place);
+            }
+            a.screen.try_set(screen);
+        }
+    }
+
     /// The rail picks a verse, or a marking row button moves to a neighbour (tC4
     /// `setAlignVerse`). The server saves the verse that is left before the next one opens.
     pub fn set_align_verse(&self, place: AlignPlace) {
         let a = &self.s().a;
+        if a.screen.with_untracked(|s| matches!(s, Screen::Closing)) || edit_failure().is_some() {
+            return;
+        }
         if a.verse
             .get_untracked()
             .is_some_and(|v| same_verse(v, place))
         {
             return;
         }
-        if let Some((_, book)) = self.align_scope() {
-            a.remembered.try_update(|r| {
-                r.retain(|(b, _)| *b != book);
-                r.push((book, place));
-            });
-        }
+        self.remember_align_verse(place);
+        a.clear_ask.try_set(None);
         a.history_open.try_set(false);
         a.restore_failed.try_set(false);
         a.verse.try_set(Some(place));
+        self.begin_align_switch();
         self.open_align(Some(place));
     }
 
@@ -376,8 +398,14 @@ impl Actions {
         let navigation = NAVIGATIONS.with(Latest::begin);
         let this = self.clone();
         spawn_local(async move {
-            if this.drain_align_edits().await && NAVIGATIONS.with(|l| l.is_current(navigation)) {
+            let drained = this.drain_align_edits().await;
+            if !NAVIGATIONS.with(|l| l.is_current(navigation)) {
+                return;
+            }
+            if drained {
                 this.open_align_after_edits(place);
+            } else {
+                this.cancel_align_switch();
             }
         });
     }
@@ -388,8 +416,12 @@ impl Actions {
         };
         let attempt = OPENS.with(Latest::begin);
         // Every page edit has reached this verse before the server is asked to leave it.
+        self.begin_align_switch();
         let a = self.s().a.clone();
-        a.screen.try_set(Screen::Loading);
+        // With no verse to keep on screen (a failure, a blocked verse), say that one is opening.
+        if a.screen.with_untracked(|s| s.view().is_none()) {
+            a.screen.try_set(Screen::Loading);
+        }
         let this = self.clone();
         spawn_local(async move {
             let open = Open {
@@ -559,35 +591,50 @@ impl Actions {
         });
     }
 
-    /// A view of the open aligner came: it is the screen's, its save state is the indicator's,
-    /// and its row is the rail's.
-    fn align_view(&self, view: AlignerView) {
+    fn record_align_view(&self, view: &AlignerView) {
         let a = &self.s().a;
         if let Some((at, _)) = self.align_scope() {
             a.open.try_set(Some((at, view.aligner, view.place)));
         }
         self.runtime().align_save(view.aligner, view.save.clone());
-        // Only a change is announced: every row of the rail reads the open verse.
-        if a.verse.get_untracked() != Some(view.place) {
-            a.verse.try_set(Some(view.place));
-        }
         a.rail.with_untracked(|rail| {
             if let Rail::Ready(rows) = rail {
                 rows.patch(view.place, view.status);
             }
         });
+    }
+
+    /// A view of the open aligner came: it is the screen's, its save state is the indicator's,
+    /// and its row is the rail's.
+    fn align_view(&self, view: AlignerView) {
+        self.record_align_view(&view);
+        self.remember_align_verse(view.place);
+        let a = &self.s().a;
+        // Only a change is announced: every row of the rail reads the open verse.
+        if a.verse.get_untracked() != Some(view.place) {
+            a.verse.try_set(Some(view.place));
+        }
         a.screen.try_set(Screen::Ready(Box::new(view)));
+    }
+
+    /// Updates the retained aligner view after an edit, preserving `Screen::Switching` and the
+    /// requested `a.verse` while a verse switch is draining.
+    fn align_edit_view(&self, view: AlignerView) {
+        self.record_align_view(&view);
+        let a = &self.s().a;
+        if !a.screen.with_untracked(Screen::is_switching)
+            && a.verse.get_untracked() != Some(view.place)
+        {
+            a.verse.try_set(Some(view.place));
+        }
+        let next = a.screen.with_untracked(|s| s.clone().apply_edit(view));
+        a.screen.try_set(next);
     }
 
     /// A click, a drop or a button (tC4 `applyAlignEdit`): queued, and sent when the reply to
     /// the one before has come.
     pub fn align_edit(&self, _cap: WriteCap, edit: AlignEdit) {
-        if !self
-            .s()
-            .a
-            .screen
-            .with_untracked(|s| matches!(s, Screen::Ready(_)))
-        {
+        if !self.s().a.screen.with_untracked(Screen::can_edit) {
             return;
         }
         let next = QUEUE.with(|q| q.borrow_mut().push(edit));
@@ -693,10 +740,12 @@ impl Actions {
         let Some((at, _)) = self.align_scope() else {
             return;
         };
-        let Some((aligner, seq)) = self.s().a.screen.with_untracked(|s| match s {
-            Screen::Ready(view) => Some((view.aligner, view.seq)),
-            _ => None,
-        }) else {
+        let Some((aligner, seq)) = self
+            .s()
+            .a
+            .screen
+            .with_untracked(|s| s.view().map(|view| (view.aligner, view.seq)))
+        else {
             return;
         };
         let sent = SentEdit {
@@ -750,7 +799,7 @@ impl Actions {
             }
             match result {
                 Ok(view) => {
-                    this.align_view(view);
+                    this.align_edit_view(view);
                     let next = QUEUE.with(|q| q.borrow_mut().replied());
                     this.align_edits_changed();
                     if let Some(next) = next {
@@ -776,12 +825,15 @@ impl Actions {
         let Some((at, _)) = self.align_scope() else {
             return;
         };
-        let Some((aligner, seq)) = self.s().a.screen.with_untracked(|s| match s {
-            Screen::Ready(view) => Some((view.aligner, view.seq)),
-            _ => None,
-        }) else {
+        let Some((aligner, seq)) = self
+            .s()
+            .a
+            .screen
+            .with_untracked(|s| s.view().map(|view| (view.aligner, view.seq)))
+        else {
             return;
         };
+        let attempt = OPENS.with(Latest::current);
         let this = self.clone();
         spawn_local(async move {
             let request = KeepReflow {
@@ -790,8 +842,10 @@ impl Actions {
                 aligner,
                 seq,
             };
-            if let Ok(view) = this.runtime().api().call(&request).await {
-                this.align_view(view);
+            if let Ok(view) = this.runtime().api().call(&request).await
+                && OPENS.with(|l| l.is_current(attempt))
+            {
+                this.align_edit_view(view);
             }
         });
     }
@@ -808,6 +862,9 @@ impl Actions {
     /// The suggestions switch (tC4 `setAlignSuggestions`): the project's, kept on this computer;
     /// the aligner's view carries it, so the view is read again.
     pub fn set_align_suggestions(&self, on: bool) {
+        if self.s().a.screen.with_untracked(Screen::is_switching) {
+            return;
+        }
         let Some((at, _)) = self.align_scope() else {
             return;
         };
@@ -863,7 +920,7 @@ impl Actions {
                 return;
             }
             if let Ok(view) = result {
-                this.align_view(view);
+                this.align_edit_view(view);
             }
         });
     }
@@ -871,6 +928,7 @@ impl Actions {
     /// "Retry" on a verse that could not open.
     pub fn retry_align(&self) {
         let place = self.s().a.verse.get_untracked();
+        self.s().a.screen.try_set(Screen::Loading);
         self.open_align(place);
     }
 
@@ -892,7 +950,7 @@ impl Actions {
                     let rows = RailRows::new(view.items);
                     // The open verse's row is the aligner's own (a read may be older).
                     a.screen.with_untracked(|s| {
-                        if let Screen::Ready(open) = s {
+                        if let Some(open) = s.view() {
                             rows.patch(open.place, open.status);
                         }
                     });

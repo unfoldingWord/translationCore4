@@ -413,12 +413,12 @@ const DECLARED: &[(&str, &str, &str)] = &[
     ("hidden-ts 1:1", "siervode", "siervo de"),
     ("aligned-notes 1:1", "onetwo", "one two"),
     (
-        "bundle/en/en_ult_v91.sb.zip en_ult/ingredients/2SA.usfm 23:8",
+        "bundle/en/en_ult_v92.sb.zip en_ult/ingredients/2SA.usfm 23:8",
         "spearagainst",
         "spear against",
     ),
     (
-        "bundle/en/en_ust_v91.sb.zip en_ust/ingredients/EXO.usfm 15:21",
+        "bundle/en/en_ust_v92.sb.zip en_ust/ingredients/EXO.usfm 15:21",
         "song:\nSing",
         "song:\n“Sing",
     ),
@@ -491,7 +491,7 @@ fn check_vectors(file: &serde_json::Value) -> (usize, usize) {
 /// What tC4 shows of every verse in `fixtures/usfm/shown-text-vectors.json`, made by
 /// `tools/gen-shown-text-vectors.mjs` with tC4's own `verseText` at PR #800's head 5dcd147:
 /// tC4's aligned fixtures, drafts with notes and other markers between words, and the md5 of
-/// every verse of the ULT and UST v91 Genesis and Psalms. The codec finds the verses usfm-js
+/// every verse of the ULT and UST v92 Genesis and Psalms. The codec finds the verses usfm-js
 /// finds. The differences are the declared ones ([`DECLARED`]). `main`, tC4 main's text where
 /// it differs, holds exactly the drafts where PR #800's space is the only change.
 #[test]
@@ -528,7 +528,7 @@ fn the_shown_text_is_what_tc4_reads() {
     );
 }
 
-/// The long parity run: every verse of every book of the ULT v91 and UST v91 (47,723 verses),
+/// The long parity run: every verse of every book of the ULT v92 and UST v92 (50,730 verses),
 /// against a dump of tC4's text made by `tools/dump-shown-text.mjs` and named by
 /// `TC_USFM_SHOWN_TEXT_DUMP` (about 12 MB, so not committed).
 #[test]
@@ -541,15 +541,15 @@ fn the_shown_text_is_what_tc4_reads_on_a_dump() {
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let (texts, digests) = check_vectors(&file);
     eprintln!("{texts} verses as tC4 {} shows them", file["tc4"]);
-    assert_eq!((texts, digests), (47_723, 0));
+    assert_eq!((texts, digests), (50_730, 0));
 }
 
 const ARCHIVES: &[(&str, &str)] = &[
-    ("bundle/en/en_ult_v91.sb.zip", "en_ult"),
-    ("bundle/en/en_ust_v91.sb.zip", "en_ust"),
+    ("bundle/en/en_ult_v92.sb.zip", "en_ult"),
+    ("bundle/en/en_ust_v92.sb.zip", "en_ust"),
 ];
 
-/// Every verse of the ULT v91 and UST v91 Genesis and Psalms, with its alignment markup
+/// Every verse of the ULT v92 and UST v92 Genesis and Psalms, with its alignment markup
 /// inline as a tC4 4.0 book added from aligned USFM holds it, keeps every word:
 ///
 /// 1. the `\w` words of the file appear in its shown words in order (tC4's `holdsInOrder`);

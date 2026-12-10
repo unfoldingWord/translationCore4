@@ -1,17 +1,17 @@
-// Generates what tC4's own derivation makes of the v91 helps the app ships in bundle/en:
+// Generates what tC4's own derivation makes of the v92 helps the app ships in bundle/en:
 //
 // - fixtures/check/psalms-vectors.json: `deriveForProject` (src/data/derive.ts) on the
-//   Psalms rows of en_tn v91 and en_twl v91, the tW rows gated by the en_tw v91 articles as
+//   Psalms rows of en_tn v92 and en_twl v92, the tW rows gated by the en_tw v92 articles as
 //   tC4's Check screen gates them, for a whole-book `eng` project, for partial scopes, and
 //   for an `org` project (a cross-frame conversion). Each case lists the derived checks in
 //   order with their identity, and the rows the conversion could not place.
-// - the same file's `books`: for every book of en_tn and en_twl v91, the checks of a
+// - the same file's `books`: for every book of en_tn and en_twl v92, the checks of a
 //   whole-book `eng` project: their number and the md5 of their identities in order, one
 //   `checkId|chapter|verse|occurrence|groupId` line each, joined by "\n", leaving out the
 //   checks on every occurrence (Occurrence -1), which `every` lists as
 //   [checkId, chapter, verse] in order. tc-check reports those rows instead of deriving
 //   them, because a check key's occurrence is a u32 (STORAGE.md §2.2).
-// - fixtures/helps/v91-tsv-rows.json: for every TSV of en_tn, en_twl and en_tq v91, the
+// - fixtures/helps/v92-tsv-rows.json: for every TSV of en_tn, en_twl and en_tq v92, the
 //   number of rows tC4's TSV reader returns, the md5 of their identities in order (one
 //   `checkId|chapter|verse|occurrence` line each, joined by "\n"), and the lines it skips.
 // - fixtures/check/reference-forms-vectors.json: Psalms tN, TWL and tQ tables written here,
@@ -78,10 +78,10 @@ const md5 = (text) => crypto.createHash("md5").update(text, "utf8").digest("hex"
 
 // The exports the app ships, as bundle/en/README.md lists them.
 const exportsUsed = {
-  en_tn: "bundle/en/en_tn_v91.sb.zip",
-  en_twl: "bundle/en/en_twl_v91.sb.zip",
-  en_tq: "bundle/en/en_tq_v91.sb.zip",
-  en_tw: "bundle/en/en_tw_v91.sb.zip",
+  en_tn: "bundle/en/en_tn_v92.sb.zip",
+  en_twl: "bundle/en/en_twl_v92.sb.zip",
+  en_tq: "bundle/en/en_tq_v92.sb.zip",
+  en_tw: "bundle/en/en_tw_v92.sb.zip",
 };
 const inputs = {};
 const tsvFiles = {};
@@ -300,7 +300,7 @@ const main = async () => {
     fs.writeFileSync(file, text.replace(/\[\n\s+([^\[\]{}]*?)\n\s+\]/g, (_, inner) => `[${inner.replace(/,\n\s+/g, ",")}]`) + "\n");
   };
   write("fixtures/check/psalms-vectors.json", {
-    note: "deriveForProject on the Psalms rows; twArticles from en_tw v91 metadata.json for translationWords; schemes from fixtures/tc4/test-fixtures/vrs",
+    note: "deriveForProject on the Psalms rows; twArticles from en_tw v92 metadata.json for translationWords; schemes from fixtures/tc4/test-fixtures/vrs",
     cases,
     books,
   });
@@ -319,7 +319,7 @@ const main = async () => {
     },
     false,
   );
-  write("fixtures/helps/v91-tsv-rows.json", {
+  write("fixtures/helps/v92-tsv-rows.json", {
     note: "rows: the length of deriveTnItems(keepPlain) / deriveTwlItems / deriveTqItems; md5: of their identities in order, one checkId|chapter|verse|occurrence line each, joined by a newline; skipped: the lines (from 1 at the header) tsvRows drops",
     rows,
   });

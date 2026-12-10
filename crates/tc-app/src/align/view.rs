@@ -16,6 +16,9 @@ use tc_journal::record::{SourceWord, TargetWord};
 #[derive(Debug, Clone)]
 pub(super) struct Gateway {
     pub verse: AlignedVerse,
+    /// The direction and language tag of the pane's text (#1137).
+    pub dir: Direction,
+    pub lang: Option<String>,
 }
 
 impl Gateway {
@@ -194,7 +197,11 @@ pub(super) fn build(aligner: &Aligner, facts: &Facts, now: &Moment) -> AlignerVi
         target_dir: facts.target_dir,
         orig_dir: facts.orig_dir,
         original: facts.original.clone(),
-        gateway: lens.map(|g| GatewayLens { text: g.text() }),
+        gateway: lens.map(|g| GatewayLens {
+            text: g.text(),
+            dir: g.dir,
+            lang: g.lang.clone(),
+        }),
         gateway_pane: facts.gateway_pane.clone(),
         gateway_abbreviation: facts.gateway_abbreviation.clone(),
         bank: shown.iter().map(word).collect(),
@@ -269,6 +276,8 @@ mod tests {
         let model = pane.chapters.get(&1).unwrap().verses.first().unwrap();
         let gateway = Gateway {
             verse: model.aligned.clone(),
+            dir: Direction::Ltr,
+            lang: Some("en".to_owned()),
         };
         assert!(gateway.has_alignment());
         let hebrew = SourceBook::parse(&fixture("hbo_uhb/GEN-1-1.usfm"));

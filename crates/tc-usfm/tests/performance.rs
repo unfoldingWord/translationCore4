@@ -87,8 +87,8 @@ fn a_psalms_sized_book_parses_quickly() {
     }
 }
 
-/// Reading the ULT Psalms (`fixtures/scale/psa/en_ult/19-PSA.usfm`, the ULT v91 Psalms,
-/// 5,146,082 bytes): cutting the book into verses and taking every verse apart into plain
+/// Reading the ULT Psalms (`fixtures/scale/psa/en_ult/19-PSA.usfm`, the ULT v92 Psalms,
+/// 5,146,121 bytes): cutting the book into verses and taking every verse apart into plain
 /// text, words and alignment groups, superscriptions included, within 300 ms by the median
 /// of 20 runs in a release build. `docs/PERFORMANCE.md` gives 300 ms to loading all of a
 /// book's resources, so the time printed here is the ULT's share of that budget.

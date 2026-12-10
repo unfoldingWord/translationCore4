@@ -20,9 +20,20 @@
 //!   `refused`, as in tC4 (`tC4:src/state.jsx:4155-4161`).
 //! - `onDownloadDone(fn)`: the shell calls `fn({state, filename})` when a download's save dialog
 //!   closes (`completed`, `interrupted`, `cancelled`) and answers a remover.
+//! - `setSaveTitle(title)`: the title of a download's Save dialog, in the app language (#1098).
+//!   Fire and forget; the shell keeps the last one, and "Save file" before the first and in
+//!   place of an empty one.
 //! - `printPdf(url): Promise<{ok: true, file} | {ok: false, reason: 'cancelled' | 'failed' |
 //!   'refused'}>`: the shell prints the app's own `/print/<job>` page at `url` to a PDF, names it
 //!   from the page's `<title>` and saves it; it never rejects.
+//! - `installUpdate({path, sha256, size, version}): Promise<{ok: true, action: 'quitting'} |
+//!   {ok: true, action: 'saved', file} | {ok: false, reason: 'refused' | 'mismatch' | 'unsaved' |
+//!   'failed' | 'busy'}>` (J31): the app update's "Close and install" or "Save to Downloads". The
+//!   shell asks tc4 itself which installer is ready, checks the file again, and then starts it
+//!   after the close flow (Windows, macOS) or copies it to Downloads (Linux). It never rejects; a
+//!   throw or an answer it does not describe is `failed`.
+//! - `onCheckForUpdates(fn)`: the shell calls `fn()` when the person chooses the macOS app menu's
+//!   "Check for Updates…", and answers a remover.
 
 use js_sys::{Array, Function, Object, Promise, Reflect};
 use tc_api::refusal::FeedbackRefusal;
@@ -30,6 +41,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 
 use super::js;
+use crate::app::app_update::InstallAnswer;
 use crate::app::feedback::ShellReport;
 use crate::app::print::{DownloadDone, PdfAnswer};
 
@@ -50,6 +62,15 @@ fn method(name: &str) -> Option<(JsValue, Function)> {
 
 pub(super) fn has_bridge() -> bool {
     shell().is_some()
+}
+
+/// The desktop shell's `process.platform` (`"darwin"`, `"win32"`, `"linux"`), when running inside
+/// Electronite.
+pub(super) fn platform() -> Option<String> {
+    Reflect::get(&shell()?, &JsValue::from_str("platform"))
+        .ok()?
+        .as_string()
+        .filter(|s| !s.is_empty())
 }
 
 pub(super) fn buffer_changed(line: &str) {
@@ -216,6 +237,13 @@ pub(crate) fn on_download_done(listener: impl Fn(DownloadDone) + 'static) {
     }
 }
 
+/// Gives the shell the title of a download's Save dialog. Without the shell, nothing.
+pub(super) fn set_save_title(title: &str) {
+    if let Some((shell, function)) = method("setSaveTitle") {
+        let _ = function.call1(&shell, &JsValue::from_str(title));
+    }
+}
+
 /// Whether the shell can send a Feedback report.
 pub(crate) fn has_feedback_send() -> bool {
     method("feedbackSend").is_some()
@@ -260,4 +288,65 @@ pub(crate) async fn feedback_send(report: &ShellReport) -> Option<Result<(), Fee
         .as_deref()
         .and_then(FeedbackRefusal::from_shell_reason)
         .unwrap_or(FeedbackRefusal::Refused)))
+}
+
+/// Whether the shell can hand over a downloaded installer (J31). Without it the app update's
+/// Ready offers the download page.
+pub(crate) fn has_install_update() -> bool {
+    method("installUpdate").is_some()
+}
+
+/// Hands the verified installer to the shell: its four values are a claim the shell checks
+/// against tc4's own `app/updateStatus`. Without the shell, or when the call throws or answers
+/// something the contract does not describe, `failed`.
+pub(crate) async fn install_update(ready: &tc_api::app_update::ReadyUpdate) -> InstallAnswer {
+    let failed = InstallAnswer::Refused(crate::app::app_update::InstallRefusal::Failed);
+    let Some((shell, function)) = method("installUpdate") else {
+        return failed;
+    };
+    // The number is exact: tc4 refuses an asset over 1 GiB, far below 2^53 bytes.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "an installer's size is below 2^53"
+    )]
+    let size = ready.size as f64;
+    let body = Object::new();
+    for (name, value) in [
+        ("path", JsValue::from_str(&ready.path)),
+        ("sha256", JsValue::from_str(ready.sha256.as_str())),
+        ("size", JsValue::from_f64(size)),
+        ("version", JsValue::from_str(ready.version.as_str())),
+    ] {
+        let _ = Reflect::set(&body, &JsValue::from_str(name), &value);
+    }
+    let Ok(answer) = function.call1(&shell, &body) else {
+        return failed;
+    };
+    let answer = match answer.dyn_into::<Promise>() {
+        Ok(promise) => match JsFuture::from(promise).await {
+            Ok(answer) => answer,
+            Err(_) => return failed,
+        },
+        Err(value) => value,
+    };
+    let field = |name: &str| Reflect::get(&answer, &JsValue::from_str(name)).ok();
+    let text = |name: &str| field(name).and_then(|value| value.as_string());
+    InstallAnswer::of_shell(
+        field("ok").and_then(|ok| ok.as_bool()),
+        text("action").as_deref(),
+        text("file"),
+        text("reason").as_deref(),
+    )
+}
+
+/// Registers `listener` for the macOS app menu's "Check for Updates…". The closure lives as long
+/// as the page, as the close guard's does. Without the shell, or on a shell without the member,
+/// nothing: the account menu's row is the way in there.
+pub(super) fn on_check_for_updates(listener: impl Fn() + 'static) {
+    let Some((shell, function)) = method("onCheckForUpdates") else {
+        return;
+    };
+    let closure = Closure::<dyn Fn()>::new(listener);
+    let _ = function.call1(&shell, closure.as_ref());
+    closure.forget();
 }

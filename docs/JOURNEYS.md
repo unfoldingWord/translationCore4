@@ -20,7 +20,8 @@ feature enters").
 - Each journey serves one or more commitments of `docs/VISION.md` (V1 to V8).
 - "Must not" lines are part of the end state. A journey that passes while breaking one fails.
 - Where an entry says **Differs from tC4**, the app chose the translator's need over what tC4
-  did. The full list of differences, with reasons, is `docs/DIFFERENCES.md`.
+  did. `docs/DIFFERENCES.md` keeps those choices, with reasons, as a record. A change needs no
+  such line and no entry there (owner, 2026-12-01, #1091).
 - **Proof.** The tests that prove each journey are listed under its id in
   `parity/app/journeys/coverage.json`: tC4's journeys under `journeys`, the rebuild's under
   `rebuildJourneys`. `parity/app/journeys/coverage.test.mjs` fails when a listed test is missing,
@@ -67,6 +68,7 @@ Check, Exchange, Deliver.
 | J28 | translator | Exchange | See what a newer version replaced, and restore the older one | V1, V3 | rebuild |
 | J29 | translator | Translate | Take in a book another program changed | V1 | rebuild |
 | J30 | translator | Understand | Read helps from Aquifer | V4 | rebuild |
+| J31 | translator | Start | Update translationCore itself | V2, V1 | rebuild |
 
 Retired: J9b (x-tcore import: no data exists), J10 (right to left is an axis of J2, J4, J5 and
 J7, not a journey), J14 (project isolation is a "must not" of J1 and J2), J15 (a slow open is a
@@ -104,8 +106,12 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   outside the edited verses is byte for byte the same. When a span was made or broken, the
   alignments and decisions on those verses are marked invalid and kept. "Saved" shows only when
   the save is on disk.
-- Must not: write to another project; save a section before Save; rewrite or drop an alignment or
+- Must not: write to another project; save a verse or section before Save; rewrite or drop an alignment or
   decision.
+- Verse editor (#1061): only Save stores the verse; Cancel discards its draft. A click outside,
+  Escape, or a click on another verse keeps the card open. The editing lock keeps exits off.
+  Blur and idle preserve a draft, and a reload reopens it. A pending or failed Save keeps the
+  text visible until it is stored. OBS, layout and comments keep their own timing.
 - Differs from tC4: a section draft not yet saved survives a reload; its card opens again with
   the typed text. The section card fills the row its source sets (#915). A click on a section's
   translation filters the helps to it, and after Save they stay on that section, or on the verse
@@ -115,13 +121,21 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   Choosing BSOJ with `ar_arst` installed or `ru_gl` with `ru_rlob` and `ru_rsob` installed
   shows those Bibles in the source panes, and a pane whose Bible lacks the open book shows
   the pinned English ULT or UST (`ULT`/`UST`) without changing the pane's pin (#1048,
+  DIFFERENCES). When the open source pane marks no `\ts\*` sections in a chapter and the
+  translation marks none either, the sections fall back to the pinned English ULT's `\ts\*`
+  starts for that chapter when English ULT is installed and the versification matches (#1050,
   DIFFERENCES). A source Bible's tab and name show the abbreviation in its metadata (`TPL`,
   `AVD`) where tC4 shows GLT or GST, the name under the tabs is the full name in its metadata
   ("Texto Puente Literal"), and the helps' simplified tab shows its own (#1045, DIFFERENCES).
   The helps tabs wrap at narrow panel widths so they do not push the panel sideways (#993,
   DIFFERENCES). A note card's phrase has the interface language's quotation marks, as in J16
   (#1075, DIFFERENCES). The heading, the book rail and each verse's reference name the book in
-  the interface language, with Western digits (#1043, DIFFERENCES).
+  the interface language, with Western digits (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and
+  `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check (#569, DIFFERENCES).
+  A gateway Bible in the source column reads in its own direction and language, in its script's
+  face (Amiri for Arabic, Noto Serif Devanagari for Hindi), where tC4 sets every gateway Bible
+  left to right in Charis (#1137, #1147, DIFFERENCES). The helps beside the passage read in the
+  direction and language of their package, as in J16 (#1145, DIFFERENCES).
 
 ### J3 Get pinned resources
 
@@ -153,14 +167,23 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   card is named after its Bible alone, by the abbreviation in its metadata (`ULT`, `TPL`),
   with no "Gateway ·" (#1045, `docs/DIFFERENCES.md`). The quotation marks around a check's
   phrase, in its heading and on its row of the list, are the interface language's, at the two
-  ends of the phrase whichever way it reads (#1075, `docs/DIFFERENCES.md`). "← All checking tools"
+  ends of the phrase whichever way it reads (#1075, `docs/DIFFERENCES.md`). The tool picker's
+  "Next:" line uses the same marks and phrase direction (#1086, `docs/DIFFERENCES.md`). "← All checking tools"
   is a bordered button in every checking tool, and the Check tab inside an open tool returns to
   the tools list through the same close path (#854, `docs/DIFFERENCES.md`). Bookmark and
   Comment sit as icon controls in the Your translation header with the saved-comment preview and
   editor at the card's bottom, one split action bar holds decisions and History opposite
-  Previous and Next, and "Edit in Draft" beside the check's place replaces the rail's "← Back
+  Previous and Next, and "Edit in Translate" beside the check's place replaces the rail's "← Back
   to translating" footer (`docs/DIFFERENCES.md`). The tool picker
   and a check's header name the book in the interface language (#1043, `docs/DIFFERENCES.md`).
+  `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check
+  (#569, `docs/DIFFERENCES.md`). The literal and simplified cards and the check's heading read in
+  their Bible's direction and language, in its script's face (Amiri for Arabic, Noto Serif
+  Devanagari for Hindi), and a heading that shows the original quote in the original's, where
+  tC4 sets them in Charis with no language and the literal card in `dir="auto"` (#1139, #1147,
+  `docs/DIFFERENCES.md`). The note card and the Academy drawer read in the direction and language
+  of their helps package (its metadata's, else its gateway's), where tC4 takes the registry's
+  direction and sets no language (#1145, `docs/DIFFERENCES.md`).
 - Must not: store a check comment anywhere but its decision; count a bookmarked or commented check
   differently from a plain one.
 
@@ -181,7 +204,9 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   quotation marks (#1075, `docs/DIFFERENCES.md`). "← All checking tools" is a bordered button,
   and the Check tab inside Align saves the verse's links and returns to the tools list (#854,
   `docs/DIFFERENCES.md`). A verse's reference names the book in the interface language (#1043,
-  `docs/DIFFERENCES.md`).
+  `docs/DIFFERENCES.md`). The gateway lens's verse and the gateway words over its cards read in
+  the literal Bible's direction and language, in its script's face (Noto Serif Devanagari for
+  Hindi), where tC4 sets them left to right in Charis (#1137, #1147, `docs/DIFFERENCES.md`).
 
 ### J6 Edit a checked verse
 
@@ -239,12 +264,12 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - J9d steps: New Bible · From a Scripture Burrito · pick the `.zip`; it is opened and checked
   before anything is written (work for a project goes to Receive work; a tC4 project with a
   journal or another flavor is refused in words) · the New Bible fields, filled from its
-  `metadata.json`, with its books and other files listed and its own versification kept (no
+  `metadata.json` (including abbreviation, copyright and carried license files, #951), with its
+  books and other files listed and its own versification kept (no
   choice, H13; without `vrs.json` the one its books fit) · a name in use is flagged and Create
   stays off · Create, which makes the project, books, sidecars, metadata and files in one write ·
   Add a book, as after a blank project.
-- **Differs from tC4:** a Burrito starts in New Bible rather than in Import, and its
-  abbreviation, copyright and license are kept as written, not shown as fields (#845,
+- **Differs from tC4:** a Burrito starts in New Bible rather than in Import (#845, #951,
   `docs/DIFFERENCES.md`). The books a file or a Burrito holds, and the import's review, are
   listed by their names in the interface language (#1043, `docs/DIFFERENCES.md`).
 
@@ -316,7 +341,18 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   tabs wrap at narrow panel widths so they do not push the panel sideways (#993, DIFFERENCES).
   A note card's phrase has the interface language's quotation marks, at its two ends whichever
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
-  interface language (#1043, DIFFERENCES).
+  interface language (#1043, DIFFERENCES). When the open source pane marks no `\ts\*` sections in
+  a chapter and the translation marks none either, Section view falls back to the pinned English
+  ULT's `\ts\*` starts for that chapter when English ULT is installed and the versification
+  matches (#1050, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd` on macOS) switch
+  between Understand, Translate and Check (#569, DIFFERENCES). The passage reads in its Bible's
+  own direction and language, in its script's face (Amiri for Arabic, Noto Serif Devanagari for
+  Hindi), where tC4 sets it left to right in Charis (#1137, #1147, DIFFERENCES). The helps
+  panel's simplified Bible is in its language and face too, where tC4 sets it in Charis (#1139,
+  DIFFERENCES). The notes, words and questions cards and the translationWords and
+  translationAcademy articles read in the direction and language of their helps package (its
+  metadata's, else its gateway's), where tC4 takes the registry's direction and sets no language
+  (#1145, DIFFERENCES).
 
 ### J17 Open a shared project on another computer
 
@@ -398,7 +434,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   and keeps them; the story file is unchanged.
 - Must not: offer an Align tool; write a PDF (that is J23).
 - Differs from tC4: the quotation marks around a check's phrase are the interface language's,
-  as in J4 (#1075, DIFFERENCES).
+  as in J4 (#1075, DIFFERENCES). The tool picker's "Next:" line uses the phrase's direction,
+  also as in J4 (#1086, DIFFERENCES).
 
 ### J23 Export an OBS project as Markdown and PDF
 
@@ -503,3 +540,26 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - Must not: need the internet once the set is installed.
 - Work: epic #711 (the pilot is #716). No end-to-end test yet; `coverage.json` marks it pending
   on the retired card AQ1, which the coverage check can read offline.
+
+### J31 Update translationCore itself
+
+- Actor: translator. Activity: Start. Serves V2 (the app reaches out only when the person asks
+  and answers Yes) and V1 (closing for the install saves everything first, or refuses).
+- Before: an installed translationCore; the internet switch off.
+- Steps:
+  1. Account menu → "Check for a new version of translationCore" (on a Mac also the app menu's
+     "Check for Updates…").
+  2. The internet question for GitHub; Yes.
+  3. Either "This is the newest version", or the offer with "Read what is new".
+  4. "Download and install": progress, with Cancel. (In a browser, without the app's shell, the
+     offer shows "Open the download page" instead, and nothing is downloaded.)
+  5. Windows, macOS: "Close and install"; the work is saved, the installer starts and the app
+     closes. Linux: "Save to Downloads"; the zip is copied to Downloads, shown in the file
+     manager, with the steps to finish.
+- End state: the new version's installer is running (Windows, macOS) or saved (Linux); every
+  project is as it was; nothing was installed that did not match GitHub's size and digest.
+- Must not: ask GitHub before the person chose the row and answered Yes; install or save
+  without the person's "Close and install" or "Save to Downloads"; run or save a file whose size
+  or SHA-256 differ from the listing; close while work is unsaved; offer a draft, a withdrawn
+  release, or a preview to a stable build; touch a project.
+- Not the source texts' "Check for updates" (J12), which is about resources, not the app.

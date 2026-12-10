@@ -34,6 +34,7 @@ use super::leave::LeaveTo;
 
 use super::{Runtime, ServerState, bridge, js};
 use crate::app::account::{SignInFlow, SignInForm, SignInNext};
+use crate::app::app_update::AppUpdateEvent;
 use crate::app::client::CallError;
 use crate::app::feedback::{self, Attachment, FeedbackForm, HelpRequest, Opened};
 use crate::app::fix::Fix;
@@ -257,6 +258,8 @@ pub struct AppState {
     /// The change of checking language and its confirmation (tC4 `gatewayBusy`,
     /// `gatewayPreview`, `gatewayError`, C8).
     pub gw: ArcRwSignal<crate::app::upgrades::GatewayState>,
+    /// The app update's dialog (J31).
+    pub app_update: ArcRwSignal<crate::app::app_update::AppUpdateFlow>,
     /// A refused open, on Home (tC4 `bookError`; B3 sets it).
     pub book_error: ArcRwSignal<Option<HomeBanner>>,
     /// The person closed Home's word on work this launch's start removed (`StartNotice`).
@@ -506,6 +509,7 @@ impl AppState {
             rx_last: ArcRwSignal::new(None),
             up: ArcRwSignal::new(crate::app::upgrades::UpgradeState::default()),
             gw: ArcRwSignal::new(crate::app::upgrades::GatewayState::default()),
+            app_update: ArcRwSignal::new(crate::app::app_update::AppUpdateFlow::Closed),
             book_error: ArcRwSignal::new(None),
             start_notice_closed: ArcRwSignal::new(false),
             syncing: ArcRwSignal::new(None),
@@ -814,6 +818,8 @@ impl Actions {
             Pending::UpgradeText(repo) => self.upgrade_text_now(repo),
             Pending::Fix(id) => self.fix_fetch_now(id),
             Pending::ImportVersions => self.import_versions_now(),
+            Pending::AppUpdateCheck(check) => self.app_update_check_now(check),
+            Pending::AppUpdateDownload(version) => self.app_update_download_now(version),
         }
     }
 
@@ -835,6 +841,11 @@ impl Actions {
             Pending::Catalog => self.catalog_dropped(),
             Pending::Download => self.download_dropped(),
             Pending::ImportVersions => self.patch_im(|im| im.versions_not_looked_up()),
+            // Not now closes the app update's dialog: nothing was sent.
+            Pending::AppUpdateCheck(check) => {
+                self.app_update(AppUpdateEvent::CheckDeclined { check });
+            }
+            Pending::AppUpdateDownload(_) => self.app_update(AppUpdateEvent::DownloadDeclined),
             // The sign-in step stays open and sends nothing (tC4: "Not now keeps the dialog").
             // Not now: the guided fix is as it was.
             Pending::Fix(_)
@@ -899,7 +910,15 @@ impl Actions {
         pending: Pending,
         request: &E,
     ) -> NetEnd<E::Ok> {
-        match self.0.runtime.api().call(request).await {
+        let reply = self.0.runtime.api().call(request).await;
+        self.net_end(pending, reply)
+    }
+
+    /// How a call that may need the internet or a sign-in ended, its two refusals handled by
+    /// [`Self::net_refusal`]. For a caller that first checks its step still stands, so a step
+    /// dropped while the call was out asks nothing again.
+    pub(super) fn net_end<T>(&self, pending: Pending, reply: Result<T, CallError>) -> NetEnd<T> {
+        match reply {
             Ok(ok) => NetEnd::Ok(ok),
             Err(CallError::Api(error)) => match self.net_refusal(pending, error) {
                 None => NetEnd::Asked,

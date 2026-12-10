@@ -13,7 +13,7 @@ const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.cjs'), 'utf8
 const ORIGIN = 'http://127.0.0.1:4100';
 
 test('bridge_methods_equal_the_contract', () => {
-  assert.equal(contract.version, 1);
+  assert.equal(contract.version, 3);
   assert.deepEqual(Object.keys(bridge.BRIDGE).sort(), [...contract.methods].sort());
   // The members preload.cjs exposes, and the channel each uses, are the table's.
   const exposed = preload.slice(preload.indexOf("exposeInMainWorld('tc4Shell'"));
@@ -26,6 +26,9 @@ test('bridge_methods_equal_the_contract', () => {
     if (entry.kind === 'invoke') assert.match(exposed, new RegExp(`${name}: invoke\\('${channel}'\\)`), name);
     if (entry.kind === 'send') assert.match(exposed, new RegExp(`${name}: send\\('${channel}'\\)`), name);
   }
+  // The page's macOS-menu listener relays on its channel and answers a remover, as
+  // onDownloadDone does; it needs no registration with the main process.
+  assert.match(exposed, /onCheckForUpdates: \(fn\) => \{\n\s+const relay = \(\) => fn\(\);\n\s+ipcRenderer\.on\('shell:checkForUpdates', relay\);\n\s+return \(\) => ipcRenderer\.removeListener\('shell:checkForUpdates', relay\);/);
 });
 
 // The shell's state and Electron's modules, faked; `calls` records what the handlers did.
@@ -100,6 +103,17 @@ test('export_save_dialog_has_a_readable_title', async () => {
   assert.deepEqual(ctx.calls.find(([what]) => what === 'write'), ['write', '/home/p/Book.pdf', 4]);
   assert.equal(bridge.pdfName(''), 'translationCore4.pdf');
   assert.equal(bridge.pdfName('a/b:c'), 'a b c.pdf');
+});
+
+test('set_save_title_gives_the_shell_a_title_and_never_an_empty_one', () => {
+  const titles = [];
+  const ctx = fakeCtx({ setSaveTitle: (title) => titles.push(title) });
+  for (const sent of ['Enregistrer le fichier', ' حفظ الملف ', '', '   ', null, 7]) call('setSaveTitle', ctx, sent);
+  assert.deepEqual(
+    titles,
+    ['Enregistrer le fichier', 'حفظ الملف', 'Save file', 'Save file', 'Save file', 'Save file'],
+    'INV-SAVE-TITLE-FOLLOWS-THE-APP-LANGUAGE: the page\'s words, else English, never empty',
+  );
 });
 
 test('print_pdf_refuses_another_origin_and_a_cancelled_dialog_writes_nothing', async () => {
@@ -218,6 +232,41 @@ test('only_the_app_page_may_call_the_bridge', () => {
   bridge.register(ipc, ctx);
   assert.equal(handled['shell:openExternal']({ senderFrame: { url: 'https://evil.example/' } }, 'https://door43.org/'), undefined);
   assert.deepEqual(ctx.calls, []);
+});
+
+test('install_update_goes_to_the_shells_installer_and_only_from_the_app_page', async () => {
+  const seen = [];
+  const ctx = fakeCtx({ installUpdate: async (request) => (seen.push(request), { ok: false, reason: 'busy' }) });
+  const request = { path: '/data/updates/x.zip', sha256: 'a'.repeat(64), size: 3, version: '4.2.0' };
+  assert.deepEqual(await call('installUpdate', ctx, request), { ok: false, reason: 'busy' });
+  assert.deepEqual(seen, [request]);
+  const handled = {};
+  const ipc = { handle: (c, f) => (handled[c] = f), on: (c, f) => (handled[c] = f) };
+  bridge.register(ipc, ctx);
+  assert.equal(handled['shell:installUpdate']({ senderFrame: { url: 'https://evil.example/' } }, request), undefined);
+  assert.equal(seen.length, 1, 'another origin never reaches the installer');
+  assert.equal(typeof handled['shell:checkForUpdates:register'], 'function');
+});
+
+test('the_macos_app_menu_checks_for_updates_and_no_other_menu_does', () => {
+  const app = lib.menuTemplate('darwin')[0];
+  assert.equal(app.label, 'translationCore4');
+  assert.deepEqual(app.submenu.slice(0, 3), [
+    { label: 'Check for Updates…', action: 'checkForUpdates' },
+    { type: 'separator' },
+    { role: 'hide' },
+  ]);
+  for (const platform of ['win32', 'linux']) {
+    const items = lib.menuTemplate(platform).flatMap((m) => m.submenu);
+    assert.ok(!items.some((i) => i.action === 'checkForUpdates'), `${platform}: the header menu is the way in`);
+    assert.deepEqual(lib.menuTemplate(platform).map((m) => m.label), ['Edit', 'View', 'Window'], platform);
+  }
+  // main.cjs runs every menu action, and sends this one to the main window, not the focused one.
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8');
+  for (const action of lib.menuTemplate('darwin').flatMap((m) => m.submenu).map((i) => i.action).filter(Boolean)) {
+    assert.match(main, new RegExp(`\\b${action}: \\(`), action);
+  }
+  assert.match(main, /checkForUpdates: \(\) => \{\n\s+if \(win && !win\.isDestroyed\(\)\) win\.webContents\.send\('shell:checkForUpdates'\);/);
 });
 
 test('window_preferences_isolate_the_renderer', () => {

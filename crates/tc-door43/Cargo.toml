@@ -21,6 +21,8 @@ reqwest = { workspace = true, features = ["rustls", "socks", "system-proxy"] }
 serde.workspace = true
 serde_json.workspace = true
 sha1.workspace = true
+# The app update hashes an installer as it streams (src/github.rs).
+sha2.workspace = true
 thiserror.workspace = true
 # Already built for reqwest: the download's stop checks wait with `time`, and its zip is
 # checked on the blocking pool (`rt`).

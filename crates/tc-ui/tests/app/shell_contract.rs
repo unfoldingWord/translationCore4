@@ -1,11 +1,13 @@
-//! The shell contract (`docs/contracts/SHELL.md` v1): the page and the Electronite shell reduce
+//! The shell contract (`docs/contracts/SHELL.md` v3): the page and the Electronite shell reduce
 //! `drafts-buffer.log` by the same rules, and the page calls only bridge members the contract
-//! names. The shell's own tests read the same vectors file.
+//! names, and the shell names the installer kinds as tc-api serializes them. The shell's own
+//! tests read the same vectors file.
 
 use std::collections::BTreeSet;
 
 use regex::Regex;
 use serde_json::Value;
+use tc_api::app_update::InstallerKind;
 use tc_ui::app::buffer::current_lines;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -74,7 +76,7 @@ fn names_in(path: &str, pattern: &str) -> BTreeSet<String> {
 #[test]
 fn the_bridge_members_the_page_uses_match_the_shell_contract() {
     let file = read_json(&format!("{ROOT}/docs/contracts/shell-bridge.json"));
-    assert_eq!(file["version"], 1, "INT-7: the bridge names are version 1");
+    assert_eq!(file["version"], 3, "INT-7: the bridge names are version 3");
     let methods: BTreeSet<String> = strings(&file["methods"]).into_iter().collect();
     let called: BTreeSet<String> = strings(&file["calledByThePage"]).into_iter().collect();
 
@@ -106,4 +108,52 @@ fn the_bridge_members_the_page_uses_match_the_shell_contract() {
         missing.is_empty(),
         "INV-SHELL-CONTRACT-PINNED: docs/contracts/SHELL.md does not name {missing:?}"
     );
+}
+
+/// The platform whose shell installs from `kind` (SHELL.md item 12). A new kind fails to
+/// compile here until the shell knows it.
+fn platform_of(kind: InstallerKind) -> &'static str {
+    match kind {
+        InstallerKind::WindowsExe => "win32",
+        InstallerKind::MacosPkg => "darwin",
+        InstallerKind::LinuxZip => "linux",
+    }
+}
+
+/// SHELL.md item 12: `shell/lib.cjs` `INSTALLERS` names each platform's installer as tc-api
+/// serializes [`InstallerKind`], so `readyMatches` reads tc4's `app/updateStatus` reply. The
+/// shell's `the_ready_status_the_shell_reads_is_tc4s_golden_reply` reads the rest of that reply
+/// from tc-api's golden file.
+#[test]
+fn the_shell_installers_are_tc4s_installer_kinds() {
+    let shell = pairs_in(
+        "shell/lib.cjs",
+        r"(?m)^\s*(\w+): \{ installer: '([A-Za-z]+)', kind: '[a-z]+' \},$",
+    );
+    let tc4: BTreeSet<(String, String)> = [
+        InstallerKind::WindowsExe,
+        InstallerKind::MacosPkg,
+        InstallerKind::LinuxZip,
+    ]
+    .into_iter()
+    .map(|kind| {
+        let Value::String(name) = serde_json::to_value(kind).unwrap() else {
+            panic!("{kind:?} serializes as a string");
+        };
+        (platform_of(kind).to_owned(), name)
+    })
+    .collect();
+    assert_eq!(
+        shell, tc4,
+        "INV-SHELL-CONTRACT-PINNED: shell/lib.cjs INSTALLERS is {shell:?}, tc-api's InstallerKind serializes as {tc4:?}"
+    );
+}
+
+fn pairs_in(path: &str, pattern: &str) -> BTreeSet<(String, String)> {
+    let text = std::fs::read_to_string(format!("{ROOT}/{path}")).unwrap();
+    Regex::new(pattern)
+        .unwrap()
+        .captures_iter(&text)
+        .map(|c| (c[1].to_owned(), c[2].to_owned()))
+        .collect()
 }

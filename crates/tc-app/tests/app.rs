@@ -19,9 +19,13 @@ mod store_world;
 
 mod app {
     mod account;
+    mod account_machine;
     mod align;
     mod app_data;
     mod app_start;
+    // The installers it downloads are the Linux x64 ones (the file's own note).
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    mod app_update;
     mod check;
     mod check_item;
     mod check_story;
@@ -42,6 +46,7 @@ mod app {
     mod folders;
     mod gateway_span;
     mod hello;
+    mod helps_language;
     mod home;
     mod hooks;
     mod import;

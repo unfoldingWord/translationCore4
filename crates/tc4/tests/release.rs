@@ -23,7 +23,7 @@ use tempfile::TempDir;
 /// guard the release binary as well as `release_build_resolves_no_fixture_backend_and_no_test_hook`.
 /// Since J9d New Bible from a Burrito reads the same seed in every build (#971): the seed names
 /// its batches by the tag its caller passes, and only the fixture backend's tag is a hook.
-const HOOK_TEXT: [&str; 17] = [
+const HOOK_TEXT: [&str; 18] = [
     "test/crash",
     "test/fieldStore",
     "test/fieldLog",
@@ -38,6 +38,7 @@ const HOOK_TEXT: [&str; 17] = [
     "test/script",
     "test/validate",
     "--test-seed-pace",
+    "--test-github",
     "--scenario",
     "--backend",
     "tc4-seed-batch",

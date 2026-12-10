@@ -130,7 +130,7 @@ fn resources_v1_migration_matches_burrito_spec_5_3() {
     let set = json!({
         "gatewayLanguage": {"languageId": "en", "owner": "unfoldingWord"},
         "translationNotes": {"repoPath": "git.door43.org/unfoldingWord/en_tn", "version": "v91", "sha": "e586762e330f482a60c52aedd1c7b3a2f155df8a", "flavor": "parascriptural/x-bcvnotes"},
-        "translationWordsLinks": {"repoPath": "git.door43.org/unfoldingWord/en_twl", "version": "v91", "sha": "7cbb3419f79780ce84b92ad7d42bd476cc5d8a64", "flavor": "parascriptural/x-bcvarticles"},
+        "translationWordsLinks": {"repoPath": "git.door43.org/unfoldingWord/en_twl", "version": "v92", "sha": "68117105d1c155d97e648ccdcdd8a70e9280bf11", "flavor": "parascriptural/x-bcvarticles"},
         "translationWords": {"repoPath": "git.door43.org/unfoldingWord/en_tw", "version": "v91", "sha": "ff5b3852c27c3a0d01b109e482eb26047dcd20e2", "flavor": "parascriptural/x-bcvarticles"},
         "translationAcademy": {"repoPath": "git.door43.org/unfoldingWord/en_ta", "version": "v91", "sha": "ce9a1bb9431317ca888e8c1f9620caa7f5fe45fd", "flavor": "peripheral/x-peripheralArticles"}
     });

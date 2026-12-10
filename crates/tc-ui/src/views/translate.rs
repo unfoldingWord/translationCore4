@@ -35,16 +35,17 @@ use super::draft_chrome::{
 };
 use super::helps_panel::{HelpsPanel, HelpsToggleButton};
 use super::panel_icons::rail_icon;
-use super::section_editor::SectionEditor;
+use super::section_editor::{ExplicitCard, SectionEditor, explicit_card};
 use super::source_verse::source_verse;
 use crate::app::save::{FieldScope, Pair, Source, View};
+use crate::app::section::CancelState;
 use crate::app::shell::Editing;
 use crate::app::translate::{
     PickedUnit, SourcePlace, box_text, changed_while_typing, editing_focus, editing_section,
     editing_verse, range_span, sections, shown_words, source_place, source_unit, target_paragraphs,
 };
 use crate::app::understand::{
-    HelpFocus, UnitMode, bible_long_name, bible_name, literal_pane, shown_source_tab,
+    HelpFocus, TextLook, UnitMode, bible_long_name, bible_name, literal_pane, shown_source_tab,
 };
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
@@ -197,7 +198,7 @@ fn screen(
     // While a card is open its exits are off; a press on one keeps the focus in the card. An
     // off control takes no pointer event (`[data-i][disabled]` has `pointer-events: none`), so
     // the press lands on what is under it: it is stopped on its way down when it falls on an
-    // off button there. A press anywhere else leaves the card, which saves it, as in tC4.
+    // off button there. A press elsewhere can move focus while the card stays open.
     let editing = s.editing.clone();
     let keep_focus = move |e: web_sys::PointerEvent| {
         if editing.with_untracked(Editing::is_open) && press_on_off_button(&e) {
@@ -297,6 +298,15 @@ fn chapter_view(
                 .map(|pane| pane.text.clone())
         })
     });
+    let pane_look = Memo::new(move |_| {
+        let id = chosen.get();
+        panes.with(|p| {
+            p.as_ref()
+                .and_then(|v| id.as_deref().and_then(|id| chosen_pane(v, id)))
+                .map(TextLook::of_pane)
+                .unwrap_or_default()
+        })
+    });
     let frame = Memo::new(move |_| {
         panes.with(|p| p.as_ref().map_or(SourceFrame::Same, |v| v.frame.clone()))
     });
@@ -307,7 +317,7 @@ fn chapter_view(
                 .and_then(|v| v.chapters.iter().find(|c| c.chapter == chapter).cloned())
         })
     });
-    // A section draft a reload restored, with no card open: its card opens over the same
+    // A draft a reload restored, with no card open: its card opens over the same
     // verses, so the draft is on the page for Save (FIX-HIDE2).
     {
         let actions = SendWrapper::new(actions.clone());
@@ -324,7 +334,7 @@ fn chapter_view(
                 })
             });
             if !keys.is_empty() {
-                actions.reopen_unsaved_section(book_id, chapter, &keys);
+                actions.reopen_unsaved_editor(book_id, chapter, &keys);
             }
         });
     }
@@ -343,10 +353,14 @@ fn chapter_view(
             Some(PaneText::Ready(c)) => Some(c.clone()),
             _ => None,
         });
+        let fallback = panes.with(|p| {
+            p.as_ref()
+                .map_or_else(Vec::new, |v| v.fallback_sections.clone())
+        });
         let cross = cross_frame.get();
         chapter_text.with(|c| {
             c.as_ref()
-                .map(|c| sections(ready.as_ref(), c, cross))
+                .map(|c| sections(ready.as_ref(), c, &fallback, cross))
                 .unwrap_or_default()
         })
     });
@@ -355,11 +369,6 @@ fn chapter_view(
         let editing = editing.clone();
         Signal::derive(move || editing.with(Editing::is_open))
     };
-    // A press outside a verse card closes it before the click lands (its blur), so a click on
-    // the source asks whether a card was open when its press began (#1057, owner 2026-11-18),
-    // or is open still: a click with no press of its own, such as a script's, reads a stale press.
-    let open_at_press = StoredValue::new(false);
-    let note_press = move |_: web_sys::PointerEvent| open_at_press.set_value(off.get_untracked());
     // #991: the helps follow the open card, and once it closes, the unit it was opened on or the
     // unit clicked last, until another is picked or the person leaves the chapter.
     let picked: RwSignal<Option<PickedUnit>> = RwSignal::new(None);
@@ -442,7 +451,7 @@ fn chapter_view(
                             Callback::new(move |verse: Option<String>| {
                                 let unit = PickedUnit::clicked(
                                     mode.get_untracked(),
-                                    open_at_press.get_value() || off.get_untracked(),
+                                    off.get_untracked(),
                                     &keys,
                                     verse.as_deref(),
                                 );
@@ -460,7 +469,7 @@ fn chapter_view(
                                     _ => SourcePlace::Same,
                                 });
                                 pane_text.with(|text| {
-                                    source_cell(book_id, &pane, text.as_ref(), &keys, &label, &place, pane_focus, pick)
+                                    source_cell(book_id, &pane, &pane_look.get(), text.as_ref(), &keys, &label, &place, pane_focus, pick)
                                 })
                             }
                         };
@@ -492,7 +501,7 @@ fn chapter_view(
     };
     let dropped = dropped_links(runtime.saves().dropped(), open.at.clone());
     view! {
-        <main style=main.to_style() on:pointerdown=note_press>
+        <main style=main.to_style()>
             <div style=bar.to_style()>
                 <IconButton title=t(keys::draft::TOGGLE_RAIL, &[]) on_click=toggle>{rail_icon()}</IconButton>
                 <h2 style=h2.to_style()>{move || book_name(book_id)}" "{chapter}</h2>
@@ -764,6 +773,7 @@ fn target_head(
 fn source_cell(
     book: BookId,
     pane: &str,
+    look: &TextLook,
     text: Option<&PaneText>,
     keys: &[String],
     label: &str,
@@ -822,16 +832,21 @@ fn source_cell(
         }
         .into_any(),
         Some(PaneText::Ready(chapter)) => {
-            source_paragraphs(book, pane, chapter, keys, number.as_deref(), focus, pick)
+            source_paragraphs(book, pane, look, chapter, keys, number.as_deref(), focus, pick)
         }
         None => ().into_any(),
     };
     view! { <div style=style.to_style()>{overline}{body}</div> }.into_any()
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a view's inputs: the state, handles and signals it reads"
+)]
 fn source_paragraphs(
     book: BookId,
     pane: &str,
+    look: &TextLook,
     chapter: &PaneChapter,
     keys: &[String],
     number: Option<&str>,
@@ -841,21 +856,24 @@ fn source_paragraphs(
     let number = number.map(str::to_owned);
     let orig = pane == "orig";
     let ot = book.testament() == Testament::Old;
-    let (dir, lang, family) = match (orig, ot) {
-        (true, true) => (Some("rtl"), Some("hbo"), "var(--font-hebrew)"),
-        (true, false) => (Some("ltr"), Some("el"), "var(--font-greek)"),
-        _ => (None, None, "var(--font-scripture)"),
+    // The original keeps tC4's faces; a gateway Bible is set in its script's (#1137).
+    let face = match (orig, ot) {
+        (true, true) => crate::css! { "font-family": "var(--font-hebrew)" },
+        (true, false) => crate::css! { "font-family": "var(--font-greek)" },
+        _ => look.face(),
     };
-    let style = crate::css! {
-        "direction": dir.unwrap_or("ltr"),
+    let lang = look.lang.clone();
+    let dir = look.dir_attr();
+    let mut style = crate::css! {
+        "direction": dir,
         "text-align": "start",
-        "font-family": family,
         "font-size": "var(--fs-verse-lg)",
         "line-height": "var(--lh-verse-lg)",
         "color": "var(--text-scripture)",
         "margin": "0 0 10px",
-    }
-    .to_style();
+    };
+    style.extend(&face);
+    let style = style.to_style();
     let waiting = crate::css! {
         "font-size": "var(--fs-ui-sm)",
         "color": "var(--uw-haze)",
@@ -900,7 +918,7 @@ fn source_paragraphs(
                 })
                 .collect_view();
             let on_click = move |e: web_sys::MouseEvent| pick.run(clicked_verse(&e));
-            view! { <p data-testid="draft-source-text" dir=dir lang=lang style=style.clone() on:click=on_click>{body}</p> }
+            view! { <p data-testid="draft-source-text" dir=dir lang=lang.clone() style=style.clone() on:click=on_click>{body}</p> }
         })
         .collect_view()
         .into_any()
@@ -1135,6 +1153,9 @@ fn target_verse(
     let start = {
         let (actions, key) = (actions.clone(), key.clone());
         move || {
+            if off.get_untracked() {
+                return;
+            }
             picked.set(Some(PickedUnit::Verse(key.clone())));
             actions.start_verse(chapter, &key);
         }
@@ -1277,8 +1298,8 @@ fn row_of(
 }
 
 /// tC4's `VerseEditor`: the editing card of one verse. Its text is the verse's whole words
-/// (#786); it saves on blur or 2 s after the last keystroke, Save closes it as a blur does,
-/// and Cancel puts back the text it opened with.
+/// (#786). Save stores it and then closes the card; Cancel durably discards its draft.
+/// Blur and idle preserve the draft without committing the verse (#1061).
 #[component]
 fn VerseEditor(
     key: BufferKey,
@@ -1383,17 +1404,30 @@ fn VerseEditor(
     };
     let close = {
         let actions = actions.clone();
-        move || actions.close_verse()
+        Callback::new(move |()| actions.close_verse())
     };
+    let ExplicitCard {
+        save,
+        cancel,
+        saving,
+        cancel_state,
+    } = explicit_card(&saves, &key, close);
     let on_key = {
         let saves = SendWrapper::new(saves.clone());
         let key = SendWrapper::new(key.clone());
         move |event: leptos::ev::KeyboardEvent| {
-            // Tab indents here (tC4 #829), so Escape is the keyboard's way out: it leaves the
-            // field as tC4's Tab did, which saves and closes the card (a declared difference).
             if event.key() == "Escape" && !event.is_composing() {
-                if let Some(el) = area.get_untracked() {
-                    let _ = el.blur();
+                if let Some(button) = area
+                    .get_untracked()
+                    .and_then(|el| el.owner_document())
+                    .and_then(|doc| {
+                        doc.query_selector("[data-testid='verse-save']")
+                            .ok()
+                            .flatten()
+                    })
+                    .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok())
+                {
+                    let _ = button.focus();
                 }
                 return;
             }
@@ -1407,20 +1441,11 @@ fn VerseEditor(
         }
     };
     let on_blur = {
-        let close = close.clone();
-        move |_: leptos::ev::FocusEvent| close()
-    };
-    // tC4's field holds its text as its default value: the text the card opened with.
-    let initial = before.clone();
-    let cancel = {
         let saves = SendWrapper::new(saves.clone());
         let key = SendWrapper::new(key.clone());
-        let close = close.clone();
-        move |_: web_sys::MouseEvent| {
-            saves.typed(&key, &before, Source::Program);
-            close();
-        }
+        move |_: leptos::ev::FocusEvent| saves.blur(&key)
     };
+    let initial = before;
     let n = row.key.as_str().to_owned();
     let mut field = crate::css! {
         "width": "100%",
@@ -1473,8 +1498,15 @@ fn VerseEditor(
         "letter-spacing": "var(--track-12)",
     };
     let footer = view! {
-        <Button size=Size::Sm on_click=Callback::new(move |_| close())>{t(keys::draft::SAVE_VERSE, &[])}</Button>
-        <Button variant=ButtonVariant::Ghost style=cancel_style on_click=Callback::new(cancel)>{t(keys::draft::CANCEL_VERSE, &[])}</Button>
+        <Button size=Size::Sm disabled=saving attrs=Attrs::from([("data-testid", "verse-save")]) on_click=Callback::new(move |_| save.run(()))>{t(keys::draft::SAVE_VERSE, &[])}</Button>
+        <Button variant=ButtonVariant::Ghost style=cancel_style disabled=saving on_click=cancel>{move || {
+            if cancel_state.with(|state| matches!(state, CancelState::Error(_))) { t(keys::app::RETRY, &[]) }
+            else { t(keys::draft::CANCEL_VERSE, &[]) }
+        }}</Button>
+        {move || cancel_state.with(|state| match state {
+            CancelState::Error(error) => Some(view! { <span role="alert" data-testid="verse-cancel-error">{error.message()}</span> }),
+            CancelState::Idle | CancelState::Pending => None,
+        })}
     }
     .into_any();
     editing_card(

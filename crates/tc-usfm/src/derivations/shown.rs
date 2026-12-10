@@ -35,7 +35,7 @@
 //!   of a paragraph marker it does not know as `content`: the items of a `\li1` list, a
 //!   `\qm1` line, a table cell `\tc1`; and of any marker it does not know, which USFM reads as
 //!   a character marker: a typo such as `\pp` or `\qq`, a custom `\zx` (`a \zx b\zx* c` gives
-//!   `{tag: "zx", content: "b"}`, then `{tag: "zx*", content: "c"}`). On the ULT and UST v91
+//!   `{tag: "zx", content: "b"}`, then `{tag: "zx*", content: "c"}`). On the ULT and UST v92
 //!   rule 5 changes one verse from tC4's text: UST EXO 15:21 as written, whose `\qm1` holds
 //!   the "“" that opens its song.
 //!
@@ -73,7 +73,7 @@
 //!
 //! A joined word cannot be checked, and the export splits words at every marker, so both
 //! additions beyond PR #800 are a declared difference (`docs/DIFFERENCES.md`). On the ULT and UST
-//! v91 they change one verse from tC4's text:
+//! v92 they change one verse from tC4's text:
 //! ULT 2SA 23:8 as written, where usfm-js makes an object of an unbalanced `\zaln-e\*` that
 //! keeps the line break after it, and tC4 shows "spearagainst". Words still join where usfm-js
 //! misreads alignment markup in other ways (UST 2SA 23:8 and 1KI 10:12), as in tC4.

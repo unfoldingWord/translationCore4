@@ -913,8 +913,10 @@ mod tests {
             check_id: "abcd".into(),
             place: "TIT 1:1".parse().unwrap(),
             title: "faith".into(),
+            title_lang: None,
             note: Vec::new(),
             helps_dir: None,
+            helps_lang: None,
             article: CheckArticle {
                 link: ArticleLink::Academy {
                     slug: "figs-abstractnouns".into(),

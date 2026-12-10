@@ -13,7 +13,10 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use tc_api::create::{BurritoFound, Details};
+use tc_api::create::{
+    BurritoCopyright, BurritoFound, BurritoLicenseFile, BurritoMeta, CopyrightLicense,
+    CopyrightStatement, Details,
+};
 use tc_api::refusal::CreateRefusal;
 use tc_api::shown::Direction;
 use tc_journal::keys::{MetaField, SettingKey};
@@ -145,6 +148,7 @@ pub(crate) fn read(bytes: &[u8], file_name: &str) -> Result<Burrito, CreateRefus
     });
     let found = BurritoFound {
         details: details(&doc, setting_text(&records, "textFont")),
+        meta: meta(&doc, &carried),
         guess,
         books: texts.iter().map(|text| text.book).collect(),
         carried: carried.iter().map(|(path, _)| path.clone()).collect(),
@@ -162,8 +166,23 @@ impl Burrito {
     /// when the person changed that field, as for USFM files (ruling H23); every other record
     /// is the Burrito's as written (P9). `base` (the records the fields make,
     /// `create::project_records`) fills what the Burrito does not hold.
-    pub(crate) fn records(&self, chosen: &Details, base: Vec<Record>) -> Vec<Record> {
-        let edited = edited_records(&self.found.details, chosen);
+    pub(crate) fn records(
+        &self,
+        chosen: &Details,
+        chosen_meta: &BurritoMeta,
+        base: Vec<Record>,
+    ) -> Result<Vec<Record>, CreateRefusal> {
+        let mut edited = edited_records(&self.found.details, chosen);
+        let abbr_key = RecordKey::ProjectMeta(MetaField::Abbreviation);
+        let abbr_edited = chosen_meta.abbreviation.trim() != self.found.meta.abbreviation.trim();
+        let copyright_key = RecordKey::ProjectMeta(MetaField::Copyright);
+        let copyright_edited = chosen_meta.copyright != self.found.meta.copyright;
+        if abbr_edited {
+            edited.push(abbr_key.clone());
+        }
+        if copyright_edited {
+            edited.push(copyright_key.clone());
+        }
         let mut out: BTreeMap<RecordKey, Record> = base
             .into_iter()
             .map(|record| (record.key(), record))
@@ -174,7 +193,85 @@ impl Burrito {
                 out.insert(key, record.clone());
             }
         }
-        out.into_values().collect()
+        if !abbr_edited && !self.records.iter().any(|r| r.key() == abbr_key) {
+            out.remove(&abbr_key);
+        }
+        if abbr_edited {
+            let trimmed = chosen_meta.abbreviation.trim();
+            if trimmed.is_empty() {
+                out.remove(&abbr_key);
+            } else {
+                let value = serde_json::json!({ "en": trimmed });
+                let record = validated_meta_record(
+                    MetaField::Abbreviation,
+                    "identification.abbreviation",
+                    &value,
+                )?;
+                out.insert(abbr_key, record);
+            }
+        }
+        if copyright_edited {
+            let value = copyright_value(&chosen_meta.copyright)?;
+            // The validator checks the files `ingredients` lists, not the targets of
+            // `copyright.licenses`, so an edited license must name a file the project carries.
+            if let BurritoCopyright::Licenses(licenses) = &chosen_meta.copyright {
+                for license in licenses {
+                    if let CopyrightLicense::Ingredient(path) = license
+                        && !self.carried.iter().any(|(held, _)| held == path.trim())
+                    {
+                        return Err(CreateRefusal::MetadataNotHeld {
+                            reason: format!("license file {} is not in the Burrito", path.trim()),
+                        });
+                    }
+                }
+            }
+            let record = validated_meta_record(MetaField::Copyright, "copyright", &value)?;
+            out.insert(copyright_key, record);
+        }
+        Ok(out.into_values().collect())
+    }
+
+    pub(crate) fn carried_with_edits(
+        &self,
+        chosen_meta: &BurritoMeta,
+    ) -> Result<Vec<(String, Vec<u8>)>, tc_api::ApiError> {
+        let orig_by_path: BTreeMap<&str, &str> = self
+            .found
+            .meta
+            .license_files
+            .iter()
+            .map(|file| (file.path.as_str(), file.text.as_str()))
+            .collect();
+        let mut edited_by_path: BTreeMap<&str, &str> = BTreeMap::new();
+        for file in &chosen_meta.license_files {
+            if !orig_by_path.contains_key(file.path.as_str()) {
+                return Err(tc_api::ApiError::BadRequest {
+                    field: "burrito.meta.licenseFiles".to_owned(),
+                    reason: format!("unknown license file: {}", file.path),
+                });
+            }
+            if edited_by_path
+                .insert(file.path.as_str(), file.text.as_str())
+                .is_some()
+            {
+                return Err(tc_api::ApiError::BadRequest {
+                    field: "burrito.meta.licenseFiles".to_owned(),
+                    reason: format!("duplicate license file: {}", file.path),
+                });
+            }
+        }
+        Ok(self
+            .carried
+            .iter()
+            .map(|(path, bytes)| {
+                let updated = orig_by_path
+                    .get(path.as_str())
+                    .zip(edited_by_path.get(path.as_str()))
+                    .filter(|(orig, edited)| edited != orig)
+                    .map(|(_, edited)| edited.as_bytes().to_vec());
+                (path.clone(), updated.unwrap_or_else(|| bytes.clone()))
+            })
+            .collect())
     }
 }
 
@@ -304,23 +401,24 @@ fn books_at_their_places(
     Ok(files)
 }
 
+fn localized(locale: &str, value: &Value) -> String {
+    value
+        .get(locale)
+        .or_else(|| value.get("en"))
+        .or_else(|| value.as_object()?.values().next())
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
 /// The fields as `metadata.json` fills them: the name and the first language in the
 /// Burrito's own locale (else English, else the first), the language's tag and direction.
 fn details(doc: &Value, font: Option<String>) -> Details {
     let locale = doc["meta"]["defaultLocale"].as_str().unwrap_or("en");
-    let localized = |value: &Value| {
-        value
-            .get(locale)
-            .or_else(|| value.get("en"))
-            .or_else(|| value.as_object()?.values().next())
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned()
-    };
     let language = &doc["languages"][0];
     Details {
-        name: localized(&doc["identification"]["name"]),
-        language_name: localized(&language["name"]),
+        name: localized(locale, &doc["identification"]["name"]),
+        language_name: localized(locale, &language["name"]),
         code: language["tag"].as_str().unwrap_or_default().to_owned(),
         door43_code: None,
         direction: if language["scriptDirection"] == "rtl" {
@@ -329,6 +427,161 @@ fn details(doc: &Value, font: Option<String>) -> Details {
             Direction::Ltr
         },
         font: font.unwrap_or_else(|| DEFAULT_FONT.to_owned()),
+    }
+}
+
+/// The abbreviation, copyright and carried UTF-8 license files read from the Burrito.
+fn meta(doc: &Value, carried: &[(String, Vec<u8>)]) -> BurritoMeta {
+    let locale = doc["meta"]["defaultLocale"].as_str().unwrap_or("en");
+    let abbreviation = localized(locale, &doc["identification"]["abbreviation"]);
+    let copyright = read_copyright(&doc["copyright"]);
+    let license_files = carried
+        .iter()
+        .filter(|(path, _)| is_license_file(doc, &copyright, path))
+        .filter_map(|(path, bytes)| {
+            std::str::from_utf8(bytes)
+                .ok()
+                .map(|text| BurritoLicenseFile {
+                    path: path.clone(),
+                    text: text.to_owned(),
+                })
+        })
+        .collect();
+    BurritoMeta {
+        abbreviation,
+        copyright,
+        license_files,
+    }
+}
+
+fn read_copyright(value: &Value) -> BurritoCopyright {
+    if value["publicDomain"] == Value::Bool(true) {
+        return BurritoCopyright::PublicDomain;
+    }
+    if let Some(items) = value["shortStatements"].as_array() {
+        let statements = items
+            .iter()
+            .filter_map(|item| {
+                let statement = item.get("statement")?.as_str()?.to_owned();
+                let lang = item.get("lang").and_then(Value::as_str).map(str::to_owned);
+                let mimetype = item
+                    .get("mimetype")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                Some(CopyrightStatement {
+                    statement,
+                    lang,
+                    mimetype,
+                })
+            })
+            .collect();
+        return BurritoCopyright::ShortStatements(statements);
+    }
+    if let Some(items) = value["licenses"].as_array() {
+        let licenses = items
+            .iter()
+            .filter_map(|item| {
+                if let Some(url) = item.get("url").and_then(Value::as_str) {
+                    Some(CopyrightLicense::Url(url.to_owned()))
+                } else {
+                    item.get("ingredient")
+                        .and_then(Value::as_str)
+                        .map(|path| CopyrightLicense::Ingredient(path.to_owned()))
+                }
+            })
+            .collect();
+        return BurritoCopyright::Licenses(licenses);
+    }
+    BurritoCopyright::PublicDomain
+}
+
+fn is_license_file(doc: &Value, copyright: &BurritoCopyright, path: &str) -> bool {
+    let referenced = matches!(
+        copyright,
+        BurritoCopyright::Licenses(items)
+            if items.iter().any(|item| matches!(item, CopyrightLicense::Ingredient(p) if p == path))
+    );
+    let role_is_copyright = doc["ingredients"][path]["role"].as_str() == Some("copyrightStatement");
+    let named_license = path.rsplit('/').next().is_some_and(|name| {
+        let lower = name.to_ascii_lowercase();
+        lower == "license" || lower.starts_with("license.")
+    });
+    referenced || role_is_copyright || named_license
+}
+
+fn validated_meta_record(
+    field: MetaField,
+    path: &str,
+    value: &Value,
+) -> Result<Record, CreateRefusal> {
+    tc_burrito::check_field(tc_burrito::ProjectKind::BibleText, path, value)
+        .map_err(|reason| CreateRefusal::MetadataNotHeld { reason })?;
+    let json =
+        tc_journal::Json::try_from(value).map_err(|error| CreateRefusal::MetadataNotHeld {
+            reason: error.to_string(),
+        })?;
+    Ok(Record::ProjectMeta {
+        field,
+        value: Some(json),
+    })
+}
+
+fn copyright_value(copyright: &BurritoCopyright) -> Result<Value, CreateRefusal> {
+    match copyright {
+        BurritoCopyright::PublicDomain => Ok(serde_json::json!({ "publicDomain": true })),
+        BurritoCopyright::ShortStatements(statements) => {
+            if statements.is_empty() {
+                return Err(CreateRefusal::MetadataNotHeld {
+                    reason: "at least one copyright statement is required".to_owned(),
+                });
+            }
+            let mut list = Vec::with_capacity(statements.len());
+            for item in statements {
+                let text = item.statement.trim();
+                if text.is_empty() {
+                    return Err(CreateRefusal::MetadataNotHeld {
+                        reason: "copyright statement must not be empty".to_owned(),
+                    });
+                }
+                let mut obj = serde_json::Map::new();
+                obj.insert("statement".into(), Value::String(text.to_owned()));
+                if let Some(lang) = &item.lang {
+                    obj.insert("lang".into(), Value::String(lang.clone()));
+                }
+                if let Some(mimetype) = &item.mimetype {
+                    obj.insert("mimetype".into(), Value::String(mimetype.clone()));
+                }
+                list.push(Value::Object(obj));
+            }
+            Ok(serde_json::json!({ "shortStatements": list }))
+        }
+        BurritoCopyright::Licenses(licenses) => {
+            if licenses.is_empty() {
+                return Err(CreateRefusal::MetadataNotHeld {
+                    reason: "at least one license is required".to_owned(),
+                });
+            }
+            let mut list = Vec::with_capacity(licenses.len());
+            for license in licenses {
+                let mut obj = serde_json::Map::new();
+                match license {
+                    CopyrightLicense::Url(url) => {
+                        obj.insert("url".into(), Value::String(url.trim().to_owned()));
+                    }
+                    CopyrightLicense::Ingredient(path) => {
+                        let trimmed = path.trim();
+                        tc_burrito::IngredientPath::parse(trimmed).map_err(|error| {
+                            CreateRefusal::MetadataNotHeld {
+                                reason: error.to_string(),
+                            }
+                        })?;
+                        obj.insert("ingredient".into(), Value::String(trimmed.to_owned()));
+                    }
+                }
+                list.push(Value::Object(obj));
+            }
+            Ok(serde_json::json!({ "licenses": list }))
+        }
     }
 }
 

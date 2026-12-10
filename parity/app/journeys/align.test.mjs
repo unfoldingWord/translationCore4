@@ -229,6 +229,35 @@ browserTest('align_by_keyboard_only', async () => {
   });
 });
 
+// #1137: the gateway lens of a Bible that reads right to left reads so, under its own language
+// and in the Arabic face: the verse over the cards and the gateway words that head them. The
+// sample's Bible is English, so the reply is the server's for an Arabic literal Bible; the bank
+// keeps the translation's.
+browserTest('an_arabic_gateway_lens_reads_right_to_left_in_align', async () => {
+  await withApp(async ({ page }) => {
+    const arabic = (value) => {
+      if (!value || typeof value !== 'object') return;
+      if (value.gateway && typeof value.gateway.text === 'string') Object.assign(value.gateway, { dir: 'rtl', lang: 'ar', text: 'بولس عبد الله' });
+      for (const v of Object.values(value)) arabic(v);
+    };
+    await page.route('**/api/v1/align/open', async (route) => {
+      const reply = await (await route.fetch()).json();
+      arabic(reply);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await openAlign(page);
+    const text = page.getByTestId('align-ref-text').locator('p');
+    await until('the gateway lens', async () => (await text.getAttribute('lang')) === 'ar');
+    assert.equal(await text.evaluate((el) => getComputedStyle(el).direction), 'rtl', 'the lens verse');
+    assert.match(await text.evaluate((el) => getComputedStyle(el).fontFamily), /Amiri/, 'the lens verse is in the Arabic face');
+    const heads = page.locator('[data-testid^="align-card-"] span[lang="ar"]');
+    assert.ok((await heads.count()) > 0, 'the cards are headed by gateway words');
+    assert.equal(await heads.first().evaluate((el) => getComputedStyle(el).direction), 'rtl', 'a gateway word');
+    assert.match(await heads.first().evaluate((el) => getComputedStyle(el).fontFamily), /Amiri/, 'a gateway word is in the Arabic face');
+    assert.equal(await page.getByTestId('align-bank').evaluate((el) => getComputedStyle(el).direction), 'ltr', 'the translation keeps its own');
+  });
+});
+
 /** The painted round trip of a click on a bank word: from the click to the paint of the frame
  * that holds the reply. */
 browserTest('align_click_round_trip_p95', async () => {
@@ -927,6 +956,331 @@ browserTest('j5_the_check_tab_in_align_saves_links_first_and_shows_all_checking_
     await savedClose;
     await page.getByTestId('open-align').waitFor({ timeout: 5_000 });
     assert.equal(await page.getByTestId('align-workspace').count(), 0);
+    await expectTwoStoredLinks(page, env);
+  });
+});
+
+const SWITCH_NODE_IDS = [
+  'align-session',
+  'align-item-counter',
+  'align-ref-text',
+  'align-bank',
+  'align-prev',
+  'align-next',
+  'align-mark-valid',
+  'align-clear',
+];
+
+async function watchSwitchNodes(page, ids = SWITCH_NODE_IDS) {
+  await page.evaluate((watchIds) => {
+    const nodes = watchIds.map((id) => document.querySelector(`[data-testid="${id}"]`));
+    if (nodes.some((node) => !node)) {
+      const missing = watchIds.filter((_, i) => !nodes[i]);
+      throw new Error(`INV-ALIGN-SWITCH-NO-FLICKER: the initial align workspace is missing ${missing.join(', ')}`);
+    }
+    const removed = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.removedNodes) {
+          nodes.forEach((original, i) => {
+            if (node === original || node.contains(original)) removed.push(watchIds[i]);
+          });
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.alignSwitch = { nodes, removed, observer };
+  }, ids);
+
+  return async () => {
+    const actual = await page.evaluate((watchIds) => ({
+      removed: window.alignSwitch.removed,
+      same: watchIds.map((id, i) => window.alignSwitch.nodes[i] === document.querySelector(`[data-testid="${id}"]`)),
+    }), ids);
+    assert.deepEqual(
+      actual,
+      { removed: [], same: ids.map(() => true) },
+      'INV-ALIGN-SWITCH-NO-FLICKER: align workspace nodes must stay mounted',
+    );
+  };
+}
+
+const activeTestId = (page) => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null);
+
+/** #1066: switching verses keeps the preceding workspace mounted until the next verse arrives,
+ * preserves keyboard focus on navigation controls, and lets the newest rapid open win. */
+browserTest('switching_align_verses_updates_in_place_without_unmounting', async () => {
+  await withApp(async ({ page }) => {
+    await openAlign(page);
+    const stable = await watchSwitchNodes(page);
+
+    for (const [expectedCounter, activate, focus] of [
+      ['Item 2 of 5', () => page.getByTestId('align-next').press('Enter'), 'align-next'],
+      ['Item 3 of 5', () => page.getByTestId('align-next').press('Space'), 'align-next'],
+      ['Item 2 of 5', () => page.getByTestId('align-prev').press('Enter'), 'align-prev'],
+      ['Item 4 of 5', () => page.locator('[data-testid="align-verse-list"] [data-ref="1:4"]').click()],
+      ['Item 1 of 5', () => page.locator('[data-testid="align-verse-list"] [data-ref="1:1"]').click()],
+    ]) {
+      let release;
+      let requested;
+      let done = false;
+      const pending = new Promise((resolve) => { requested = resolve; });
+      const held = new Promise((resolve) => { release = resolve; });
+      let replyView;
+      await page.route('**/api/v1/align/open', async (route) => {
+        requested(route.request().postDataJSON().verse);
+        await held;
+        if (done) return route.abort().catch(() => {});
+        const response = await route.fetch();
+        const body = await response.json();
+        replyView = body.value?.value;
+        await route.fulfill({ response, json: body });
+      });
+      const beforeCounter = await page.getByTestId('align-item-counter').textContent();
+      const beforeRef = await page.getByTestId('align-ref-text').textContent();
+      const beforeProgress = await placed(page);
+      try {
+        await activate();
+        await pending;
+        await stable();
+        assert.equal(
+          await page.getByTestId('align-item-counter').textContent(),
+          beforeCounter,
+          'INV-ALIGN-SWITCH-NO-FLICKER: keep the previous counter until the open lands',
+        );
+        assert.equal(
+          await page.getByTestId('align-ref-text').textContent(),
+          beforeRef,
+          'INV-ALIGN-SWITCH-NO-FLICKER: keep the previous reference text while reading',
+        );
+        assert.equal(
+          await placed(page),
+          beforeProgress,
+          'INV-ALIGN-SWITCH-NO-FLICKER: keep the previous placement progress while reading',
+        );
+        assert.equal(await page.getByTestId('align-mark-valid').isDisabled(), true);
+        assert.equal(await bank(page).first().isDisabled(), true);
+        assert.equal(await page.getByTestId('align-suggest-switch').isDisabled(), true);
+        assert.equal(await page.getByTestId('align-mode-orig').isEnabled(), true);
+        assert.equal(await page.getByTestId('align-how').isEnabled(), true);
+        if (focus) assert.equal(await activeTestId(page), focus);
+
+        release();
+        await until(
+          `switch lands at ${expectedCounter}`,
+          async () => (await page.getByTestId('align-item-counter').textContent()) === expectedCounter
+            && await page.getByTestId('align-mark-valid').isEnabled(),
+        );
+        await stable();
+        assert.ok(replyView, 'captured real align/open response');
+        const expectedRefText = replyView.gateway?.text ?? replyView.original;
+        assert.ok((await page.getByTestId('align-ref-text').textContent()).includes(expectedRefText));
+        assert.equal(await placed(page), `${replyView.placed} of ${replyView.total} words placed`);
+        assert.equal(await bank(page).first().isEnabled(), true);
+        if (focus) assert.equal(await activeTestId(page), focus);
+      } finally {
+        done = true;
+        release();
+        await page.unroute('**/api/v1/align/open');
+      }
+    }
+
+    // Rapid navigation with reversed response order: 1:1 -> 1:2 -> 1:3, where 1:3 lands first.
+    let req1;
+    let req2;
+    let release1;
+    let release2;
+    let done1;
+    const entered1 = new Promise((resolve) => { req1 = resolve; });
+    const entered2 = new Promise((resolve) => { req2 = resolve; });
+    const held1 = new Promise((resolve) => { release1 = resolve; });
+    const held2 = new Promise((resolve) => { release2 = resolve; });
+    const finished1 = new Promise((resolve) => { done1 = resolve; });
+    let count = 0;
+    await page.route('**/api/v1/align/open', async (route) => {
+      count += 1;
+      const verse = route.request().postDataJSON().verse;
+      if (count === 1) {
+        req1(verse);
+        await held1;
+        await route.continue();
+        done1();
+      } else if (count === 2) {
+        req2(verse);
+        await held2;
+        await route.continue();
+      } else {
+        await route.continue();
+      }
+    });
+    try {
+      await page.getByTestId('align-next').focus();
+      await page.getByTestId('align-next').press('Enter');
+      assert.deepEqual(await entered1, { chapter: 1, verse: 2 });
+      await page.getByTestId('align-next').press('Space');
+      assert.deepEqual(await entered2, { chapter: 1, verse: 3 });
+      await stable();
+      assert.equal(await page.getByTestId('align-item-counter').textContent(), 'Item 1 of 5');
+      assert.equal(await activeTestId(page), 'align-next');
+
+      release2();
+      await until(
+        'newer verse 1:3 lands first',
+        async () => (await page.getByTestId('align-item-counter').textContent()) === 'Item 3 of 5'
+          && await page.getByTestId('align-mark-valid').isEnabled(),
+      );
+      await stable();
+      assert.equal(await activeTestId(page), 'align-next');
+
+      release1();
+      await finished1;
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await page.getByTestId('align-item-counter').textContent(), 'Item 3 of 5');
+      assert.equal(await page.getByTestId('align-session').getAttribute('data-verse'), '1:3');
+      assert.equal(await page.getByTestId('align-mark-valid').isEnabled(), true);
+      await stable();
+    } finally {
+      release1();
+      release2();
+      await page.unroute('**/api/v1/align/open');
+    }
+  });
+});
+
+/** #1066: queued edits save before switching verses, no click reaches the wrong verse, and a
+ * refused open keeps the retained workspace mounted through the reopen. */
+browserTest('switching_align_verses_saves_queued_edits_and_survives_refused_open', async () => {
+  await withApp(async ({ page, env }) => {
+    await openAlign(page);
+    const stable = await watchSwitchNodes(page);
+    const requests = recordRequests(page);
+    const editHold = await queueTwoLinks(page);
+
+    let enteredOpen12;
+    let releaseOpen12;
+    const open12Reached = new Promise((resolve) => { enteredOpen12 = resolve; });
+    const heldOpen12 = new Promise((resolve) => { releaseOpen12 = resolve; });
+    let openCalls = 0;
+    await page.route('**/api/v1/align/open', async (route) => {
+      openCalls += 1;
+      enteredOpen12(route.request().postDataJSON().verse);
+      await heldOpen12;
+      await route.continue();
+    });
+
+    try {
+      await page.locator('[data-testid="align-verse-list"] [data-ref="1:2"]').click();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(openCalls, 0, 'align/open waits for queued edits to drain');
+      await stable();
+      assert.equal(await page.getByTestId('align-mark-valid').isDisabled(), true);
+      assert.equal(await bank(page).first().isDisabled(), true);
+
+      // Even synthetic DOM clicks on disabled editing controls must queue nothing while switching.
+      const beforeSynthetic = requests.mark();
+      await page.evaluate(() => {
+        document.querySelector('[data-testid="align-bank"] > button')?.click();
+        document.querySelector('[data-testid="align-mark-valid"]')?.click();
+      });
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(requests.api(beforeSynthetic).filter((p) => p === '/api/v1/align/edit').length, 0);
+
+      editHold.release();
+      assert.deepEqual(await open12Reached, { chapter: 1, verse: 2 });
+      await stable();
+      assert.equal(await placed(page), '8 of 27 words placed', 'queued edits landed on retained 1:1 view');
+      assert.equal(
+        await page.getByTestId('align-verse-list').locator('[data-selected="true"]').getAttribute('data-ref'),
+        '1:2',
+        'rail selection stays on requested verse 1:2 while draining',
+      );
+      assert.equal(await page.getByTestId('align-item-counter').textContent(), 'Item 1 of 5');
+      assert.equal(await page.getByTestId('align-mark-valid').isDisabled(), true);
+
+      releaseOpen12();
+      await until(
+        'verse 1:2 opens after drain',
+        async () => (await page.getByTestId('align-item-counter').textContent()) === 'Item 2 of 5'
+          && await page.getByTestId('align-mark-valid').isEnabled(),
+      );
+      await stable();
+      assert.match(await placed(page), /^0 of \d+ words placed$/);
+    } finally {
+      editHold.release();
+      releaseOpen12();
+      await page.unroute('**/api/v1/align/open');
+      await page.unroute('**/api/v1/align/edit');
+    }
+
+    // Return to 1:1 and verify the queued links survived.
+    await page.locator('[data-testid="align-verse-list"] [data-ref="1:1"]').click();
+    await until(
+      'returned to 1:1',
+      async () => (await page.getByTestId('align-item-counter').textContent()) === 'Item 1 of 5'
+        && await page.getByTestId('align-mark-valid').isEnabled(),
+    );
+    await expectTwoLinks(page);
+    await stable();
+
+    // Refused open (NotSaved) keeps the workspace mounted through the refusal and the reopen of 1:1.
+    let enteredRefused;
+    let releaseRefused;
+    let enteredReopen;
+    let releaseReopen;
+    const refusedReached = new Promise((resolve) => { enteredRefused = resolve; });
+    const heldRefused = new Promise((resolve) => { releaseRefused = resolve; });
+    const reopenReached = new Promise((resolve) => { enteredReopen = resolve; });
+    const heldReopen = new Promise((resolve) => { releaseReopen = resolve; });
+    let phase = 0;
+    await page.route('**/api/v1/align/open', async (route) => {
+      phase += 1;
+      const verse = route.request().postDataJSON().verse;
+      if (phase === 1) {
+        enteredRefused(verse);
+        await heldRefused;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: '{"type":"err","value":{"type":"notSaved","value":{"type":"disk","value":"full"}}}',
+        });
+      }
+      if (phase === 2) {
+        enteredReopen(verse);
+        await heldReopen;
+      }
+      return route.continue();
+    });
+    try {
+      await page.getByTestId('align-next').focus();
+      await page.getByTestId('align-next').press('Enter');
+      assert.deepEqual(await refusedReached, { chapter: 1, verse: 2 });
+      await stable();
+      assert.equal(await activeTestId(page), 'align-next');
+
+      releaseRefused();
+      assert.deepEqual(await reopenReached, { chapter: 1, verse: 1 });
+      await stable();
+      assert.equal(await page.getByTestId('align-item-counter').textContent(), 'Item 1 of 5');
+      assert.equal(await page.getByTestId('align-mark-valid').isDisabled(), true);
+      assert.equal(await activeTestId(page), 'align-next');
+
+      releaseReopen();
+      await until(
+        'reopened 1:1 becomes ready',
+        async () => (await page.getByTestId('align-verse-list').locator('[data-selected="true"]').getAttribute('data-ref')) === '1:1'
+          && await page.getByTestId('align-mark-valid').isEnabled(),
+      );
+      await stable();
+      assert.equal(await page.getByTestId('align-error').count(), 0);
+      assert.equal(await page.getByTestId('align-item-counter').textContent(), 'Item 1 of 5');
+      assert.equal(await placed(page), '8 of 27 words placed');
+      assert.equal(await activeTestId(page), 'align-next');
+    } finally {
+      releaseRefused();
+      releaseReopen();
+      await page.unroute('**/api/v1/align/open');
+    }
+
     await expectTwoStoredLinks(page, env);
   });
 });

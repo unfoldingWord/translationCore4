@@ -58,6 +58,33 @@ pub(super) fn hello() -> tc_api::app::Hello {
     }
 }
 
+/// Platform convention for view-switching shortcuts (#569): prefers the Electronite shell's
+/// `process.platform`, then `navigator.userAgentData.platform`, then `navigator.platform`.
+pub(super) fn shortcut_platform() -> crate::app::shell::ShortcutPlatform {
+    if let Some(name) = super::bridge::platform() {
+        return crate::app::shell::ShortcutPlatform::from_name(&name);
+    }
+    let browser_platform = (|| -> Option<String> {
+        let navigator =
+            js_sys::Reflect::get(&window().ok()?.into(), &JsValue::from_str("navigator")).ok()?;
+        let ua_platform = js_sys::Reflect::get(&navigator, &JsValue::from_str("userAgentData"))
+            .ok()
+            .and_then(|ua| js_sys::Reflect::get(&ua, &JsValue::from_str("platform")).ok())
+            .and_then(|v| v.as_string())
+            .filter(|s| !s.is_empty());
+        if let Some(name) = ua_platform {
+            return Some(name);
+        }
+        js_sys::Reflect::get(&navigator, &JsValue::from_str("platform"))
+            .ok()
+            .and_then(|v| v.as_string())
+            .filter(|s| !s.is_empty())
+    })();
+    browser_platform.map_or(crate::app::shell::ShortcutPlatform::Standard, |name| {
+        crate::app::shell::ShortcutPlatform::from_name(&name)
+    })
+}
+
 /// `navigator.clipboard.writeText(text)`: true once the clipboard holds it.
 pub(super) async fn copy_text(text: &str) -> bool {
     let write = || -> Result<js_sys::Promise, JsValue> {

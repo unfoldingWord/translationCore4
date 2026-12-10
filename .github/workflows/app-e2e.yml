@@ -27,12 +27,16 @@ concurrency:
 jobs:
   # Whether the change can affect this workflow's tests: false when it is wholly prose
   # (scripts/ci-changes.sh). A skipped job reports success, so required checks still pass.
+  # `version`: true on a pull request that only bumps the workspace version, which runs just the
+  # lints (their --locked builds check the lock); its push run after the merge runs everything.
   changes:
     if: github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       code: ${{ steps.changes.outputs.code }}
+      help: ${{ steps.changes.outputs.help }}
+      version: ${{ steps.changes.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,7 +55,7 @@ jobs:
     name: journeys ${{ matrix.shard }}
     needs: changes
     # !cancelled(): if changes fails, its output is empty and nothing is skipped.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.version != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -106,7 +110,7 @@ jobs:
   journeys:
     needs: [changes, journeys-shard]
     # !cancelled(): a failed shard must not skip this job, which would read as a pass.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.version != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

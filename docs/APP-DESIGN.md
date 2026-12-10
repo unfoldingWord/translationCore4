@@ -202,7 +202,7 @@ Evidence: `docs/evidence/electronite-spike-2026-10-17.md` and
 | AD17 | The check rail arrives once per check session as compact rows with flags and group keys. After that it is patched row by row: an `Ack` carries the rows its write changed, and a `Changed` event names the rows in `ChangeScope.records`. A cached open sends only the rows changed since the `ViewSeq` of the rail the UI still holds *(A-12)*. The UI masks, orders and groups with `tc_api::model::rail`, which buckets rows by the term index in one pass *(A-13)*. `tc-app` proves it equals `tc_check::rail::groups` for every filter and mode on Titus and Psalms. Category groups are ordered after the mask, by first appearance among shown rows. | `tc_check::rail::groups` filters, then sorts, then orders categories by first appearance among the kept rows (`crates/tc-check/src/rail.rs:113-172`); a group order computed before the filter is wrong under a filter. Filter changes send no request (PERF:78). The Psalms tN rail is about 1.2 MB of JSON (estimate), so a refetch per decision or per cached open misses the 20 ms budget (PERF:77). tC4's and tc-check's grouping filter every row once per term (`tC4:src/views/Check.jsx:889-898`, `rail.rs:138-156`): about 3.7 million comparisons on Psalms TWL's 7,683 rows and 485 terms. | Precomputed group starts; a copy of tc-check's rail in tc-ui; windowed rail requests; refetching the rail on every change. |
 | AD18 | The aligner runs on the server. `tc_align::Aligner` holds the selection (`click_bank_word`, `selection`, `is_armed`, `crates/tc-align/src/aligner.rs:337-358`). Every click is a round trip; the UI queues clicks in order and sends the next when the previous reply arrives, so a fast click is never refused or lost *(A-14)*. `align/open` on a verse whose session is live returns that session. The server owns the alignment save: 2 s after the last link change, on leaving the verse, when the session is replaced or closed, and before the quit checkpoint; its state feeds the save indicator and the close guard *(A-4)*. The view is built by a pure function of the `Aligner` that depends only on tc-align and tc-api, so Q-13's fallback is a switch, not a rewrite *(A-14)*. A2 measures the loopback round trip, also through a header-adding proxy; G0 measures it in Electronite on Windows before B6 merges *(A-14)*. | One source of truth for the selection; unsaved links survive a reload; nobody but the server knows that links are unsaved. | Armed words in UI state; tc-align in wasm (needs an exception to ARCH:88, Q-13); a UI timer for the alignment save. |
 | AD19 | A verse edit writes nothing on its alignment. The aligner opens the verse with the reflowed value, and a lossless reflow is saved on leaving the verse. This is how `tc-align` is built (`crates/tc-align/src/reflow.rs:9-17`, `aligner.rs:85-130`). | STORAGE §0 item 4 and §5.2 item 4 (STORAGE:1482-1485). | Writing the reflow at the verse save (tC4 #213); owner choice, Q-6. |
-| AD20 | A per-field save state machine ports tC4's `SaveScheduler`, FR-32 included, with tC4's timing per field (§6.5). Verse, layout and story text save on blur or after 2 s idle. The section editor writes only on Save; blur and the timer write only its draft *(A-1)*. A user comment saves on blur; the timer writes only its draft *(A-18)*. A check comment saves on Done and on leaving the item *(A-10)*. Every decision change saves at once. Alignments are saved by the server (AD18). | tC4 flushes a decision at once (`tC4:src/state.jsx:5683-5685`); STORAGE's "1 s after the last change" (STORAGE:1522) is a ceiling this meets. tC4's section card writes nothing until Save (`tC4:src/views/SectionEditor.jsx:4-6`), and each section save is a passage batch that can join, split or renumber verses. STORAGE comments are append-only (STORAGE:1534-1541), so a save per pause would leave a comment per pause. | Decisions after 1 s; one blur-or-2 s rule for every text field. |
+| AD20 | A per-field save state machine ports tC4's `SaveScheduler`, FR-32 included, with tC4's timing per field (§6.5). Layout and story text save on blur or after 2 s idle. Verse and section editors write only on Save; blur and the timer write only their drafts (#1061, A-1). A user comment saves on blur; the timer writes only its draft *(A-18)*. A check comment saves on Done and on leaving the item *(A-10)*. Every decision change saves at once. Alignments are saved by the server (AD18). | tC4 flushes a decision at once (`tC4:src/state.jsx:5683-5685`); STORAGE's "1 s after the last change" (STORAGE:1522) is a ceiling this meets. tC4's section card writes nothing until Save (`tC4:src/views/SectionEditor.jsx:4-6`), and each section save is a passage batch that can join, split or renumber verses. STORAGE comments are append-only (STORAGE:1534-1541), so a save per pause would leave a comment per pause. | Decisions after 1 s; one blur-or-2 s rule for every text field. |
 | AD21 | The browser draft buffer is `localStorage`, written synchronously on every input. In the shell, the preload also sends each change to the main process, which appends it as one line to `drafts-buffer.log` in app data at once and fsyncs the log at most once a second *(A-3)*. The appends and the fsync run off the main process's UI thread (asynchronous `fs` or a worker), because every request the window makes waits for that thread (AD11). An append never rewrites earlier entries, so a crash during a write can lose only the line being written. At each launch the shell reads the last line per field and server run *(A4b fix, §5.7)*, hands those entries to the page, and replaces the log atomically with the entries still unsaved. A `Draft` command follows at most once a second. Within a launch the buffer restores fields after a reload. After any crash, and across launches, the shell's mirror and `.tc/drafts.json` are offered at the next open of the project. Entries are keyed by folder and project id *(A-9)*. | An origin is scheme, host and port, and every launch has a new port (ARCH:12). Chromium may hold `localStorage` writes in memory before it commits them, so even a stable origin would not keep the last keystrokes through a crash; a file the main process has written survives a crash of any process in the operating system's cache. | Reusing the previous launch's port (fragile; the port may be taken); relying on a stable origin (Q-1) for no-loss. |
 | AD22 | Open sessions live in the server. `app/hello` returns them, so a reload after a panic resumes without reopening the project. A live aligner session keeps its unsaved links, and the server saves them (AD18) *(A-4)*. The screen that panicked is not restored: the reload shows the view-error callout in its place, and its buffered fields stay dirty until they are saved or offered *(A-15)*. | A reopen costs 3–10 s (PERF:89-90) and would drop the live aligner session. Restoring the state that panicked can panic again. | Reopening on reload; restoring the editor that panicked. |
 | AD23 | `use_app()` returns tC4's names: `s` for state and `actions` for actions. Server data in `s` is a read-only view of the query cache; only view state is writable; drafts live in the save machine. | A builder ports `Check.jsx` top to bottom, and each value has one owner. | One writable signal per tC4 field; a three-input model with no tC4 names. |
@@ -211,7 +211,7 @@ Evidence: `docs/evidence/electronite-spike-2026-10-17.md` and
 | AD26 | Uploads are raw request bodies, one file each, streamed to app data. "Receive work from a file" takes a path from the shell in the desktop app. | No multipart parser; bytes never pass through wasm memory; a 4 GiB exchange file is not copied. | Multipart; uploads for USB files. |
 | AD27 | Language suggestions run on the server (`home/languages`), a port of `tC4:src/data/languageSearch.ts`. | The 1 MB language list stays off the wasm heap, and the ranking has one copy. | Shipping `langnames.json` to the UI. |
 | AD28 | The port of `renderArticleBlocks` (`tC4:src/data/articles.ts:142`) lives in `tc-helps`. | Pure logic belongs in a pure crate. | tc-app. |
-| AD29 | Help pages are vendored from tc-website `cdfdf9b7…` with a per-file sha list and a licence record. *(A5, D3: the 180 files of `tc-help/` are in `crates/tc-ui/help/`, copied byte for byte by `crates/tc-ui/vendor-help.sh` (tC4's sparse fetch); `crates/tc-ui/help-pages.txt` lists each with its git blob id in tc-website, under the repository, the commit and the licence record, and `tests/help_pages.rs` checks every byte, that nothing is unlisted, and that no page loads anything from another origin. `build-app.sh` copies them to `<ui>/help/`, outside the hashed folder, where `tc4 serve` serves `/help/*`.)* *(#1031, 2026-11-13: tc-website's help is retired. The source is translationCore-Suite-website's `public/tc-help/`, the help of https://translationcore.com/tc-help/, at `c8ec5fea…` (210 files), with the licence record CC BY-SA 4.0. `cargo test -p tc-server --test help_links` checks that every link, image, style sheet, form and search result of the pages resolves in the app.)* *(#1036, 2026-11-19: the site now holds the help pages as sources and builds them in 16 languages, so `vendor-help.sh` builds the site at the pin `835fb965…` (`npm ci`, `npm run build`: Node and Astro) and copies the built help byte for byte: English in `help/`, each other help language that an app language shows in `help/{lang}/` (es, fr, hi, pt, id, ru, vi, ar), and the site's own files those pages load in `help/site/` (a style sheet, a script, and the Noto fonts for Arabic and Hindi, OFL-1.1). `help-pages.txt` lists each file by the git blob id of its built bytes; two builds at the pin gave the same bytes (`docs/evidence/help-languages-2026-11-19.md`). `tests/help_pages.rs` also checks that the language folders are the ones `LOCALES` names (`help`, `crates/tc-ui/src/i18n.rs`), and that only the site files and fonts the pages load are vendored.)* | They are not in tC4's git (`parity/tc4-baseline/README.md:18-19, 41-46`); `vendor-tc4.sh` lists files with `git ls-tree` of a tC4 commit (`crates/tc-ui/vendor-tc4.sh:29-33`). | Extending `vendor-tc4.sh` with blob ids. |
+| AD29 | Help pages are vendored from tc-website `cdfdf9b7…` with a per-file sha list and a licence record. *(A5, D3: the 180 files of `tc-help/` are in `crates/tc-ui/help/`, copied byte for byte by `crates/tc-ui/vendor-help.sh` (tC4's sparse fetch); `crates/tc-ui/help-pages.txt` lists each with its git blob id in tc-website, under the repository, the commit and the licence record, and `tests/help_pages.rs` checks every byte, that nothing is unlisted, and that no page loads anything from another origin. `build-app.sh` copies them to `<ui>/help/`, outside the hashed folder, where `tc4 serve` serves `/help/*`.)* *(#1031, 2026-11-13: tc-website's help is retired. The source is translationCore-Suite-website's `public/tc-help/`, the help of https://translationcore.com/tc-help/, at `c8ec5fea…` (210 files), with the licence record CC BY-SA 4.0. `cargo test -p tc-server --test help_links` checks that every link, image, style sheet, form and search result of the pages resolves in the app.)* *(#1036, 2026-11-19: the site now holds the help pages as sources and builds them in 16 languages, so `vendor-help.sh` builds the site at the pinned commit (`npm ci`, `npm run build`: Node and Astro) and copies the built help byte for byte: English in `help/`, each other help language that an app language shows in `help/{lang}/` (es, fr, hi, pt, id, ru, vi, ar), and the site's own files those pages load in `help/site/` (a style sheet, a script, and the Noto fonts for Arabic and Hindi, OFL-1.1). `help-pages.txt` lists each file by the git blob id of its built bytes; at #1036's initial pin (`835fb965…`), two builds gave the same bytes (`docs/evidence/help-languages-2026-11-19.md`). `tests/help_pages.rs` also checks that the language folders are the ones `LOCALES` names (`help`, `crates/tc-ui/src/i18n.rs`), and that only the site files and fonts the pages load are vendored. The current pin lives only in the `commit` line of `crates/tc-ui/help-pages.txt` (`HELP_PIN` in `crates/tc-ui/tests/help_pages.rs` and the default `REV` in `crates/tc-ui/vendor-help.sh` are checked against it), so a help refresh does not edit this row.)* | They are not in tC4's git (`parity/tc4-baseline/README.md:18-19, 41-46`); `vendor-tc4.sh` lists files with `git ls-tree` of a tC4 commit (`crates/tc-ui/vendor-tc4.sh:29-33`). | Extending `vendor-tc4.sh` with blob ids. |
 | AD30 | A panic hook stores a crash marker and reports the error; `boot.js`, not wasm, reloads the page and counts the page loads that ended in a panic in `sessionStorage`. Three within 10 s stop the reloads; `boot.js` then draws tC4's view-error callout as static DOM and posts each buffered entry that has a `DraftField` as a `Draft` with a plain `fetch` (none for an entry with a save in flight, §6.8, A4b second review). A capture listener in `boot.js` writes each keystroke to the buffer before wasm handles it. *(A-15)* | wasm aborts on panic (`Cargo.toml:28`), after which closures it registered trap again and a reload it scheduled may never run; tC4 shows `data-testid="view-error"` (`tC4:src/App.jsx:163-190`). *(A4b: and those closures can also panic again on the state the abort left, so the hook keeps the first panic; a listener the WebAssembly registered can hold the reload, so `boot.js` owns `beforeunload` too; §6.8.)* | Reload forever; no recovery; counting traps. |
 | AD31 | Sync, gateway change, share flow, sign-in and import each run one at a time across the app (`FlowGate`; sign-in in the account service, A8). USB export and receive run one at a time per project, never beside a sync of the same project. *(A-31)* *(A8: a second sign-in waits for the one in flight, as tC4's `signInFlight` makes it, instead of answering `Busy`: sign-ins and resumes take one lane in the account service, because each sign-in deletes and re-creates the token `translationCore` and two at once could delete each other's. So the gate has no sign-in flow: the A8 lane run deleted `FlowRequest::SignIn` and `Flow::SignIn`, which nothing entered and which excluded only another sign-in; a later flow that must not run beside a sign-in says so in its own unit.)* | DELTA:660-661; tC4's flags (`tC4:src/state.jsx:176-192`). STORAGE does not say that a receive and a sync of one project may run together. | — |
 | AD32 | Operation-count tests start with the first data unit (B1b), on `MemoryBackend` folds of tc-corpus Psalms and ten times Psalms. | Count rows do not wait for S1 or P. | Counts only after P. |
@@ -499,6 +499,9 @@ pub enum Refusal {
     Exchange(ExchangeRefusal),
     Feedback(FeedbackRefusal),
     Prefs(PrefsRefusal),        // a failed app-language save keeps the dialog (tC4:e2e/app-language.spec.ts:263)
+    AppUpdate(AppUpdateRefusal), // appUpdate.error.* (J31): Unreachable, RateLimited, Server,
+                                // NoInstaller, NoDigest, NotOffered, Mismatch, Interrupted, Disk,
+                                // VersionUnknown
 }
 // DELTA:740-800; tC4 SYNC_REFUSALS (tC4:src/views/SyncResult.jsx:14-51)
 pub enum SyncBlock {            // found before intake (STORAGE §9.1 S0, §9.2 N1, N2) *(A1)*
@@ -517,7 +520,8 @@ two `refusal.import.*` codes; F1 adds the importer's), Open from Door43 (`name-e
 `no-journal`, `removed`), Create (`wizard.nameInUse`, `wizard.error`), Resources (tC4's sources,
 fix, upgrade and gateway messages), Exchange (STORAGE §10: damaged, newer format, verify failed,
 not written, unreadable), Feedback (tC4's five `feedback.reason.*`, which the shell answers, Q-2)
-and Prefs (`language.saveFailed`). A unit that builds a flow adds the refusals it meets, with
+and Prefs (`language.saveFailed`); J31 adds App update (`appUpdate.error.*`). A unit that
+builds a flow adds the refusals it meets, with
 their keys.
 
 A sync refusal maps to a message by DELTA §3.15.2's table. After intake *(A1, PLAN Q8)*: an
@@ -622,7 +626,7 @@ impl QueryKey { pub fn depends_on(&self, scope: &ChangeScope) -> bool }  // one 
 // job.rs
 pub enum JobKind { Open, Create, Join, Sync, Share, ExchangeExport, ExchangeReceive, Import,
                    ImportVersions, AddUsfmBooks, Download, UpgradePlan, GatewayPlan, FixFetch,
-                   Export, HomeSummary, Train, Seed }
+                   Export, HomeSummary, Train, Seed, AppUpdate }
 pub enum JobState { Queued, Running(Progress), Done(JobOutcome), Failed(ApiError), Cancelling, Cancelled }
 pub struct Progress { pub phase: Phase, pub done: u64, pub total: Option<u64>, pub item: Option<String> }
 pub enum Phase {
@@ -631,11 +635,12 @@ pub enum Phase {
     Share(SharePhase), Exchange(ExchangePhase), Install { repo: String }, Import(ImportPhase),
     Export(ExportPhase), Plan { book: Option<BookId> }, Train, Seed, Summary,
     PinnedVersion { pin: PinLabel, left: u32 },   // a version a project pins, before it is added (#1013)
+    AppUpdate,         // the app's own installer: done and total count bytes, item is its file name (J31)
 }
 ```
 
 `JobOutcome` is typed per kind: `Opened(OpenedSession)`, `Synced(SyncResultView)`,
-`ExportReady(Exported { file: ExportedFile::{Download { download, file_name } | Print { file_name }}, facts })`, `PlanReady { plan, consequences }`, `Created { project }`.
+`ExportReady(Exported { file: ExportedFile::{Download { download, file_name } | Print { file_name }}, facts })`, `PlanReady { plan, consequences }`, `Created { project }`, `UpdateReady(ReadyUpdate)` (J31).
 A final outcome stays readable through `jobs/get` for 10 minutes.
 
 *(B1b: `tc_app::wire::scope::change_scope` builds `ChangeParts` from a fold `Delta`. tc-journal
@@ -827,7 +832,7 @@ has no `sync: SyncAction`: by the owner's ruling Q2 every shared project, Bible 
 
 | Service | Endpoints |
 |---|---|
-| `app` | `hello` → `{api, build, instance, internet, account, sessions, prefs, startup}`; `quit`; `clientError` |
+| `app` | `hello` → `{api, build, instance, internet, account, sessions, prefs, startup}`; `quit`; `clientError`; `updateStatus` (sends nothing: the app update this run already holds, `Idle`, `Downloading` or `Ready`), `checkUpdate` [appUpdate] (the releases on GitHub against the running version: the offer or none), `downloadUpdate { request, version }` [appUpdate] (job, ending `UpdateReady`) *(J31, `docs/RELEASE.md` "How the app updates itself")* |
 | `prefs` | `setLocale`, `setDraftUnit`, `setAlignSuggestions`, `recordPlace` |
 | `net` | `state`, `set` |
 | `account` | `state` (sends nothing to Door43), `signIn` [signIn], `cancelSignIn { signIn }` (the sign-in to cancel, by its request id, A8), `resume` [checkSignIn], `signOut`, `orgs { language }` [share] (the share dialog's first step: the user and each organization with `canCreate` and `recommended`, B9b), `profileLink` [profile], `repoLink { url }` [repoLink] (an address on `--door43` only, B9b), `helpLink` [helpLink] |
@@ -1927,7 +1932,17 @@ in Chromium against the real `tc4`, with the request filter of AD11
    signs out, so a sign-in waiting on Door43 or on the keychain never signs the account back in
    or keeps a token after Sign out answered (INV-SIGN-OUT-INVALIDATES-INFLIGHT, #981); the
    abandoned sign-in answers "not signed in" with no error, and a sign-in that arrives after Sign
-   out is not touched.)*
+   out is not touched. #999: the account's lifecycle is one typed state machine in
+   `crates/tc-app/src/account/machine.rs` — `AccountMachine` owning a private `AccountState`
+   (`SignedOut`, `SignedIn`, `SigningIn`, `Resuming`, `Forgetting`, `Relaunching`), one
+   `AccountEvent` enum, and the pure transition function `next`; `Account` in
+   `crates/tc-app/src/account.rs` only runs the `AccountEffect` values it emits, publishes
+   `Account` frames before any reply, and feeds Door43 and keychain answers back as events.
+   `INV-ACCOUNT-ONE-TRANSITION` is checked by
+   `account_state_changes_only_in_the_transition_function`, and the machine is proved by
+   `every_state_answers_every_event_and_keeps_invariants` and
+   `any_event_order_matches_last_frame_and_keychain` in
+   `crates/tc-app/tests/app/account_machine.rs`.)*
 7. Private repositories (Q3, PLAN:51-54): `door43/open` fetches without credentials first; on 401
    or 404 with no session the job ends with `NeedsSignIn(PrivateRepository)`, the UI shows M12 and
    runs the open again.
@@ -1958,6 +1973,16 @@ in Chromium against the real `tc4`, with the request filter of AD11
    `--door43` is the server of account and write calls, and M12 names its host (`signIn.server`);
    read calls (pins, catalog, downloads, pictures) never take it. A8 makes no read call; B9a, the
    first unit that downloads, proves the rest with `debug_build_downloads_resources_from_production`.)*
+10. The app update (J31) has its own kind, `NetKind::AppUpdate`, asked with `net.ask.appUpdate`:
+    `app/checkUpdate` and `app/downloadUpdate` declare it, so the dispatcher refuses both with
+    `NeedsInternet(AppUpdate)` while the switch is off, and `tc_door43::github::GithubClient`
+    sends through `Http`, which refuses too. `app/updateStatus` declares none and sends nothing,
+    so the dialog can reopen on a finished download without the question. Nothing runs the check
+    on its own: only the account menu's row or the macOS app menu starts it. Its refusals are
+    `Refusal::AppUpdate` (one sentence each, `appUpdate.error.*`); the switch turned off during
+    the download ends the job with `NeedsInternet(AppUpdate)`, which the page asks about once
+    (`net_refusal`). The GitHub base is `api.github.com` and `github.com`; tests give the fake's
+    `/github` with `--test-github` (feature `test-hooks`), never the real one.
 
 ### 5.7 The shell bridge (`window.tc4Shell`)
 
@@ -1965,10 +1990,18 @@ in Chromium against the real `tc4`, with the request filter of AD11
 `onCloseRequested(fn)`, `onDownloadDone(fn)`, `feedbackSend(report)` (the owner's answer to Q-2:
 the UI asks the internet question with `net.ask.feedback` first, and the main script reads
 `net/state` with the token before it sends, answering tC4's `offline` reason while the switch is
-off), `bufferChanged(entry)` and `takeBuffered()` (the draft mirror, AD21), `platform`. Without the
+off), `bufferChanged(entry)` and `takeBuffered()` (the draft mirror, AD21), `platform`,
+`setSaveTitle(title)` (the title of a download's Save dialog: the page sends it in the shown
+language at start and on every change of language, #1098), `installUpdate({path, sha256, size,
+version})` and `onCheckForUpdates(fn)` (J31: the shell checks the installer tc4 downloaded
+against tc4's own `app/updateStatus` and the file itself, then saves through the close flow,
+starts it and quits, or on Linux copies the zip to Downloads; the macOS app menu's "Check for Updates…"
+calls `fn`; contract item 12 and item 5 of `docs/contracts/SHELL.md`). Without the
 bridge (dev, Playwright) the features degrade as tC4's do in a browser: no PDF item, Feedback
-says it was not sent (`tC4:src/state.jsx:4143-4167`), and the buffer lives only in
-`localStorage`. Playwright injects a stub with `addInitScript` where a journey needs a folder, a
+says it was not sent (`tC4:src/state.jsx:4143-4167`), the buffer lives only in
+`localStorage`, and the app update offers the download page instead of a download and an
+install: it downloads nothing it could not hand to a shell. Playwright
+injects a stub with `addInitScript` where a journey needs a folder, a
 file path or the mirror.
 
 *(A4b: the page's side of the buffer and close calls, exactly. `bufferChanged(line: string)`
@@ -2266,7 +2299,8 @@ tc-app's tests carry out against `test/fieldStore`.)*
 
 | Field | Saves | Between saves |
 |---|---|---|
-| verse, layout | on blur, or 2 s after the last input | buffer and `Draft` |
+| verse editor | only on Save; Cancel durably discards its buffer and draft; blur, Escape and outside clicks keep the card open (#1061) | buffer and `Draft` on blur and after 2 s |
+| layout | on blur, or 2 s after the last input | buffer and `Draft` |
 | section editor | only on Save; Cancel discards the card, its buffer entry and its draft; a Save that leaves the section with no words asks first (#600, `tC4:src/views/SectionEditor.jsx:8-9, 223`) *(A-1)* | buffer and `Draft` on blur and after 2 s; placing pins writes nothing |
 | user comment | on blur; a pause writes only the draft *(A-18)* | buffer and mirror; `Draft` once R15 exists |
 | OBS frame, title, reference | on blur, or 2 s | buffer and `Draft` |
@@ -2306,7 +2340,7 @@ A-26)* *(A4b: exactly, `Saves::gate()` is tC4's `drainSchedulers` loop: it sends
 may save now, retries each failure that stood when it began once (a failure that first comes
 during it is not retried, as tC4's `drain` does not), waits for every reply, runs the hooks
 registered with `Saves::add_gate_hook` (B6 registers `align/flush`), and repeats while new work
-appeared; it resolves false as soon as a failure stands after its retry. A section card's buffer
+appeared; it resolves false as soon as a failure stands after its retry. A verse or section card's buffer
 is never saved by the gate and does not block it: tC4's editing lock keeps the exits off while a
 card is open, and a buffer restored after a panic stays a draft and is offered at the next open.
 A held field does not block it either, since the person cannot save it. The gate has no timeout:
@@ -2748,7 +2782,7 @@ tC4 has no global shortcuts; the only global key is Alt+Shift+I for the dev Insp
 | Check rail is one Tab stop with roving focus; ↑ ↓ Home End | S6 | `check-keyboard` |
 | Target words: ← → in visual order, Shift+arrows, Space, Enter; drag-select | S6 | `check-keyboard`, J4 drag (DELTA:122, 889-905) |
 | Section editor: Tab and Shift+Tab indent; Place mode Enter, Space, Escape | S3 | J2 |
-| Verse editor: Tab and Shift+Tab indent a line inside the verse; Escape leaves the card and saves it, as leaving the field does *(POEM-TAB, tC4 #829: a declared difference. In tC4's verse card Tab leaves the field, which closes the card, so what the translator typed next went nowhere and a poem line could not be indented there; the card now indents as the section card does, a line inside the verse up to three tabs and the verse's first line none, since its format is the section card's to set. Escape is the keyboard's way out instead; Save and Cancel are pointer buttons as before (in tC4 the Tab that would reach them closed the card first). Both cards draw one tab two characters wide (`tab-size: 2ch`), where tC4 left the browser's eight.)* | B4a | `tab_indents_a_poem_line_in_the_verse_card_and_escape_saves_it` |
+| Verse editor: Tab and Shift+Tab indent a line inside the verse; Escape focuses Save without saving or closing (#1061). Enter or Space on Save or Cancel activates that button. Both cards draw one tab two characters wide (`tab-size: 2ch`). | B4a | `tab_indents_a_poem_line_and_only_save_stores_it` |
 | Align bank: Ctrl/Cmd/Shift + click, Enter, Space | S7 | J5 |
 | Focus returns to the card that opened a session | S5 | `check-keyboard` |
 | Marking row geometry within 1 px, en and ar | S6, S7 | `item-navigation` (DELTA:1118) |
@@ -3314,7 +3348,7 @@ last.
 | Q-16 | **Branches.** Phase 0 lands on main. After unit C, should storage merge into main so app units land on main, or should app units land on a branch cut from storage? Starting B1b–B4b on a merge branch before C finishes is possible but risks rework if C changes the pin types. | Merge storage into main after C; storage units merge into main as each lands. The seed spike B1a runs on a branch cut from `storage` now and is rebased when C merges *(A-16)*. |
 | Q-17 | **Storage requests** R2, R3, R6, R7, R15, R17, R18, R20 and R24: provide them, or keep the fallbacks? | Provide R2, R6, R7, R15 and R20; R3 and R18 can keep their fallbacks; R17 follows Q-5 and R24 follows Q-24. |
 | Q-18 | **tc-export** has no owner in the storage chain. The app track builds it (B8, D2). | Confirm. |
-| Q-19 | **Help pages** vendored from tc-website `cdfdf9b`: who updates them, and where is the licence recorded? | A `LICENSE` record beside them; updated with each tC4 reference move. **Built in A5 (2026-10-19):** the record is the header of `crates/tc-ui/help-pages.txt`. tc-website holds no licence file at `cdfdf9b` (its root has none), so the record says that tC4 4.0 ships these pages inside its GPL-2.0-or-later build; the owner is asked to confirm that the rebuild may ship them under the same terms. `vendor-help.sh [REV]` updates them when the reference moves. **Answered 2026-11-13 (#1031):** the pages come from translationCore-Suite-website, which holds no licence file either; the owner decided the record is CC BY-SA 4.0, and the header of `help-pages.txt` says so. tc-website's pages at `cdfdf9b` described tC4 build b04c70f (v4.0.0-rc.1) and said so on every page; DELTA-10-19 Q31's question about that banner applied to them. The pages at `c8ec5fea` name no build (journey `help_home_shows_no_rc1_build_text_offline`). **#1036 (2026-11-19):** the pin is `835fb965`, the site's help in each language. The licence record stays CC BY-SA 4.0. The header of `help-pages.txt` also names the Noto fonts the pages load (OFL-1.1); `THIRD-PARTY-NOTICES.txt` carries their licence (`the_notices_carry_the_licence_of_every_help_font`). **2026-11-30:** the pin moves when the site's help changes, and does not wait for a native review of the help translations (`docs/rulings/2026-11-30-help-native-review.md`, `docs/RELEASE.md` "Refreshing the help"). |
+| Q-19 | **Help pages** vendored from tc-website `cdfdf9b`: who updates them, and where is the licence recorded? | A `LICENSE` record beside them; updated with each tC4 reference move. **Built in A5 (2026-10-19):** the record is the header of `crates/tc-ui/help-pages.txt`. tc-website holds no licence file at `cdfdf9b` (its root has none), so the record says that tC4 4.0 ships these pages inside its GPL-2.0-or-later build; the owner is asked to confirm that the rebuild may ship them under the same terms. `vendor-help.sh [REV]` updates them when the reference moves. **Answered 2026-11-13 (#1031):** the pages come from translationCore-Suite-website, which holds no licence file either; the owner decided the record is CC BY-SA 4.0, and the header of `help-pages.txt` says so. tc-website's pages at `cdfdf9b` described tC4 build b04c70f (v4.0.0-rc.1) and said so on every page; DELTA-10-19 Q31's question about that banner applied to them. The pages at `c8ec5fea` name no build (journey `help_home_shows_no_rc1_build_text_offline`). **#1036 (2026-11-19):** moved to the site's built help in each language (initially pinned at `835fb965`). The licence record stays CC BY-SA 4.0. The header of `help-pages.txt` also names the Noto fonts the pages load (OFL-1.1); `THIRD-PARTY-NOTICES.txt` carries their licence (`the_notices_carry_the_licence_of_every_help_font`). **2026-11-30:** the pin moves when the site's help changes, and does not wait for a native review of the help translations (`docs/rulings/2026-11-30-help-native-review.md`, `docs/RELEASE.md` "Refreshing the help"). The current pin lives only in the `commit` line of `crates/tc-ui/help-pages.txt` (`HELP_PIN` in `crates/tc-ui/tests/help_pages.rs` and the default `REV` in `crates/tc-ui/vendor-help.sh` are checked against it), so a help refresh does not edit this row. |
 | Q-20 | **Verse editor content.** The rebuild edits STORAGE `words`; tC4 edits the trimmed raw body. *(B4a, tC4 #786: the first text said they differ only when a verse ends in a layout-only line (STORAGE §2.4), which is wrong. tC4's body stops at the verse's first paragraph marker, so its box holds only the first line of a poem verse, and a verse that opens on its own poem line (`\v 2 \q2 …`) opens empty and undrafted; a save then leaves the other lines behind. The rebuild's box holds all of `words`, every poem line with its markers, so nothing is left behind; the owner is told.)* | Accept and list. |
 | Q-21 | **The `open-door43-refused` sentence** under Q3 is not decided (`parity/tc4-baseline/README.md:391`). | A new key without "make sure the repository is public". |
 | Q-22 | **Test hooks** compile only under cargo features that release builds never enable. | Confirm that no hook may ship. |

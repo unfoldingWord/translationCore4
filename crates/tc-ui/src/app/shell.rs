@@ -288,3 +288,93 @@ pub fn restore(kept: Option<&str>, hello: &HelloView) -> (View, Option<CurrentPr
 pub fn boundary_key(view: View, project: Option<&CurrentProject>) -> (View, Option<ProjectRef>) {
     (view, project.map(|p| p.at.project.clone()))
 }
+
+/// Platform convention for the view-switch modifier key (#569): `Meta` (`Cmd`) on macOS,
+/// `Control` elsewhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShortcutPlatform {
+    Standard,
+    MacOs,
+}
+
+impl ShortcutPlatform {
+    /// Classifies a platform string (`tc4Shell.platform`, `navigator.userAgentData.platform`, or
+    /// `navigator.platform`).
+    #[must_use]
+    pub fn from_name(platform: &str) -> Self {
+        let lower = platform.to_ascii_lowercase();
+        if lower == "darwin" || lower.contains("mac") {
+            Self::MacOs
+        } else {
+            Self::Standard
+        }
+    }
+
+    /// The `aria-keyshortcuts` value for a header mode tab (#569).
+    #[must_use]
+    pub fn view_key_shortcut(self, view: View) -> Option<&'static str> {
+        match (self, view) {
+            (Self::Standard, View::Read) => Some("Control+1"),
+            (Self::Standard, View::Draft) => Some("Control+2"),
+            (Self::Standard, View::Check) => Some("Control+3"),
+            (Self::MacOs, View::Read) => Some("Meta+1"),
+            (Self::MacOs, View::Draft) => Some("Meta+2"),
+            (Self::MacOs, View::Check) => Some("Meta+3"),
+            (_, View::Home | View::Publish) => None,
+        }
+    }
+}
+
+/// The modifier state of a `keydown` event for view-switching shortcuts (#569).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShortcutModifier {
+    Ctrl,
+    Meta,
+    Other,
+}
+
+/// Whether any modal dialog (`dialog` or `alertdialog` layer) is open on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DialogLayer {
+    None,
+    Open,
+}
+
+/// Whether a header mode tab is disabled while `editing` is open (#698). Both the header
+/// switcher and the view shortcuts read this so they stay identical
+/// (`INV-VIEW-KEYS-GO-WHERE-THE-TABS-GO`).
+#[must_use]
+pub fn view_tab_disabled(view: View, editing: &Editing) -> bool {
+    editing.is_open() && matches!(view, View::Read | View::Check)
+}
+
+/// Resolves `Ctrl+1/2/3` (`Cmd+1/2/3` on macOS) to the target [`View`] (`#569`).
+#[must_use]
+pub fn view_shortcut(
+    code: &str,
+    modifier: ShortcutModifier,
+    platform: ShortcutPlatform,
+    editing: &Editing,
+    dialog: DialogLayer,
+) -> Option<View> {
+    if dialog == DialogLayer::Open {
+        return None;
+    }
+    let expected = match platform {
+        ShortcutPlatform::Standard => ShortcutModifier::Ctrl,
+        ShortcutPlatform::MacOs => ShortcutModifier::Meta,
+    };
+    if modifier != expected {
+        return None;
+    }
+    let view = match code {
+        "Digit1" => View::Read,
+        "Digit2" => View::Draft,
+        "Digit3" => View::Check,
+        _ => return None,
+    };
+    if view_tab_disabled(view, editing) {
+        return None;
+    }
+    Some(view)
+}

@@ -19,8 +19,9 @@ use std::path::{Path, PathBuf};
 use sha1::{Digest, Sha1};
 use tc_ui::i18n::LOCALES;
 
-/// The merge of translationCore-Suite-website's localized help (its PR #11, #1036).
-const HELP_PIN: &str = "835fb965a322bc3800b61e95f4d2518010f3dd5a";
+/// The merge of translationCore-Suite-website's What's new in 4.1.2 (its PR #16), which also holds
+/// the pages 4.1.2 makes out of date (its issue #15).
+const HELP_PIN: &str = "84720499a13c17971575dc160251eccabb84a25f";
 
 /// The folders of the English help that hold what every language shows, and the folder of the
 /// site's own files. Every other folder under `help/` is a language's.
@@ -121,8 +122,8 @@ fn every_help_page_has_the_bytes_the_site_has_at_the_pin() {
     );
     assert_eq!(
         list.files.len(),
-        966,
-        "the build at the pin gives 210 English files, 90 in each of 8 languages and 36 of the site's own"
+        984,
+        "the build at the pin gives 212 English files, 92 in each of 8 languages and 36 of the site's own"
     );
 }
 
@@ -320,5 +321,83 @@ fn help_pages_load_nothing_from_another_origin() {
     assert!(
         checked > 800,
         "only {checked} pages and style sheets checked"
+    );
+}
+
+fn portable_help_paths(paths: impl IntoIterator<Item = String>) -> Result<(), String> {
+    let mut spelling = std::collections::BTreeMap::new();
+    for path in paths {
+        tc_core::check_path(&path)
+            .map_err(|e| format!("INV-HELP-PORTABLE-PATHS: {path:?}: {e}"))?;
+        let mut prefix = String::new();
+        for name in path.split('/') {
+            if !prefix.is_empty() {
+                prefix.push('/');
+            }
+            prefix.push_str(name);
+            if let Some(previous) = spelling.insert(prefix.to_lowercase(), prefix.clone())
+                && previous != prefix
+            {
+                return Err(format!(
+                    "INV-HELP-PORTABLE-PATHS: {previous:?} and {prefix:?} differ only by case"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn help_paths_work_on_case_insensitive_and_windows_filesystems() {
+    portable_help_paths(help_files()).unwrap();
+}
+
+#[test]
+fn help_path_check_refuses_case_collisions_and_windows_names() {
+    let real = help_files().into_iter().next().unwrap();
+    assert!(
+        portable_help_paths(vec![real.clone(), real.to_uppercase()]).is_err(),
+        "INV-HELP-PORTABLE-PATHS: accepted a case collision"
+    );
+    assert!(
+        portable_help_paths(vec![
+            format!("Folder/{real}"),
+            format!("folder/other/{real}")
+        ])
+        .is_err(),
+        "INV-HELP-PORTABLE-PATHS: accepted a folder case collision"
+    );
+    for name in [
+        "CON",
+        "nul.html",
+        "AUX.txt",
+        "PRN",
+        "COM1.png",
+        "LPT9",
+        "COM¹.txt",
+        "bad:name",
+        "bad<name",
+        "bad>name",
+        "bad\"name",
+        "bad\\name",
+        "bad|name",
+        "bad?name",
+        "bad*name",
+        "bad\u{1f}name",
+        "trailing.",
+        "trailing ",
+    ] {
+        assert!(
+            portable_help_paths(vec![format!("es/{name}")]).is_err(),
+            "INV-HELP-PORTABLE-PATHS: accepted {name:?}"
+        );
+    }
+    assert!(
+        portable_help_paths(vec![
+            real,
+            "es/COM10.html".into(),
+            "es/auxiliary.html".into()
+        ])
+        .is_ok()
     );
 }

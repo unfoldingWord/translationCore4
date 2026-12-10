@@ -1580,13 +1580,20 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
         .collect();
     assert_eq!(
         titus_ids,
-        [("ult", Some("v91")), ("ust", Some("v91"))],
+        [("ult", Some("v92")), ("ust", Some("v92"))],
         "INV-PANE-BOOK-FALLBACK: panes lacking the open book show the pinned English ULT and UST labelled ULT and UST"
     );
     assert_eq!(
         titus_sources.panes[0].abbreviation.as_deref(),
         Some("ULT"),
         "#1045: a fallback book is named after the English text it shows"
+    );
+    assert!(
+        titus_sources
+            .panes
+            .iter()
+            .all(|p| p.dir == tc_api::shown::Direction::Ltr && p.lang.as_deref() == Some("en")),
+        "#1137: a fallback book reads in the direction and language of the English text it shows"
     );
     for pane in &titus_sources.panes {
         assert!(
@@ -1655,10 +1662,18 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
             tc_api::check::GatewayView::Pane {
                 pane,
                 abbreviation,
-                text: tc_api::check::GatewayText::Verse { tokens, .. }
-            } if pane == "ult" && abbreviation.as_deref() == Some("ULT") && !tokens.is_empty()
+                dir: tc_api::shown::Direction::Ltr,
+                lang,
+                text: tc_api::check::GatewayText::Verse { tokens, .. },
+            } if pane == "ult" && abbreviation.as_deref() == Some("ULT") && lang.as_deref() == Some("en") && !tokens.is_empty()
         ),
         "INV-PANE-BOOK-FALLBACK: Check's gateway card shows the English fallback ULT verse on a missing book"
+    );
+    assert_eq!(
+        check_item.title_lang.as_deref(),
+        Some("en"),
+        "#1139: a fallback book's check heading is in the English text's language: {}",
+        check_item.title
     );
 
     let align_open = ok(
@@ -2496,7 +2511,7 @@ async fn a_gateway_bible_upgrade_moves_its_pane_and_nothing_else() {
 
 use super::seed::bundle_build;
 
-/// A bundle of the one release the project could be offered from the installer: `en_tn` v91.
+/// A bundle of the one release the project could be offered from the installer: `en_tn` v92.
 fn bundle_of_notes() -> &'static Path {
     static BUNDLE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
     BUNDLE.get_or_init(|| {
@@ -2545,8 +2560,11 @@ async fn bundled_upgrade_leaves_the_pinned_release_and_the_projects_pins_as_they
         },
     )
     .await;
-    let bundled: tc_core::GitOid = "e586762e330f482a60c52aedd1c7b3a2f155df8a".parse().unwrap();
-    // Both releases are installed: the pinned v86 as it was, and the bundle's v91 beside it.
+    let bundled = tc_resources::suite::english_helps()
+        .pin(SetSlot::TranslationNotes)
+        .unwrap()
+        .sha;
+    // Both releases are installed: the pinned v86 as it was, and the bundle's v92 beside it.
     let pinned = installed_files(&w, &w.tn.sha);
     assert!(!installed_files(&w, &bundled).is_empty());
     assert_eq!(

@@ -24,6 +24,12 @@ contextBridge.exposeInMainWorld('tc4Shell', {
   chooseFile: invoke('shell:chooseFile'),
   chooseFolder: invoke('shell:chooseFolder'),
   feedbackSend: invoke('shell:feedbackSend'),
+  installUpdate: invoke('shell:installUpdate'),
+  onCheckForUpdates: (fn) => {
+    const relay = () => fn();
+    ipcRenderer.on('shell:checkForUpdates', relay);
+    return () => ipcRenderer.removeListener('shell:checkForUpdates', relay);
+  },
   // `fn` answers whether everything is saved; an answer that is not `true`, or that throws,
   // counts as unsaved, so the shell asks the person.
   onCloseRequested: (fn) => {
@@ -48,5 +54,6 @@ contextBridge.exposeInMainWorld('tc4Shell', {
   platform: process.platform,
   printPdf: invoke('shell:printPdf'),
   setCanClose: send('shell:setCanClose'),
+  setSaveTitle: send('shell:setSaveTitle'),
   takeBuffered: invoke('shell:takeBuffered'),
 });

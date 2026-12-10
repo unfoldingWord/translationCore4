@@ -1,0 +1,490 @@
+{
+  "format": "scripture burrito",
+  "meta": {
+    "version": "1.0.0",
+    "category": "source",
+    "generator": {
+      "softwareName": "go-rc2sb",
+      "softwareVersion": "v0.9.1",
+      "userName": ""
+    },
+    "defaultLocale": "en",
+    "dateCreated": "2026-12-04T20:14:08.000Z",
+    "normalization": "NFC"
+  },
+  "idAuthorities": {
+    "dcs": {
+      "id": "https://git.door43.org",
+      "name": {
+        "en": "Door43 Content Service"
+      }
+    }
+  },
+  "identification": {
+    "primary": {
+      "dcs": {
+        "BSOJ/ar_tq": {
+          "revision": "5ef3dfee029f6ea23fc450be43ccd7dfa6481b24",
+          "timestamp": "2026-12-04T20:14:08.000Z"
+        }
+      }
+    },
+    "name": {
+      "en": "Arabic Translation Questions"
+    },
+    "description": {
+      "en": "Arabic Translation Questions"
+    },
+    "abbreviation": {
+      "en": "TQ"
+    }
+  },
+  "languages": [
+    {
+      "tag": "ar",
+      "name": {
+        "en": "العربية"
+      },
+      "scriptDirection": "rtl"
+    }
+  ],
+  "type": {
+    "flavorType": {
+      "name": "parascriptural",
+      "flavor": {
+        "name": "x-bcvquestions"
+      },
+      "currentScope": {
+        "1JN": [],
+        "1PE": [],
+        "1TH": [],
+        "1TI": [],
+        "2JN": [],
+        "2PE": [],
+        "2TH": [],
+        "2TI": [],
+        "3JN": [],
+        "COL": [],
+        "EPH": [],
+        "GAL": [],
+        "JAS": [],
+        "JUD": [],
+        "PHM": [],
+        "PHP": [],
+        "REV": []
+      }
+    }
+  },
+  "confidential": false,
+  "localizedNames": {
+    "book-1jn": {
+      "abbr": {
+        "en": "1Jn"
+      },
+      "short": {
+        "ar": "رسالة يوحنا الرسول الأولى",
+        "en": "First John"
+      },
+      "long": {
+        "ar": "رسالة يوحنا الرسول الأولى",
+        "en": "The First Letter of John"
+      }
+    },
+    "book-1pe": {
+      "abbr": {
+        "en": "1Pe"
+      },
+      "short": {
+        "ar": "رسالة بطرس الرسول الأولى",
+        "en": "First Peter"
+      },
+      "long": {
+        "ar": "رسالة بطرس الرسول الأولى",
+        "en": "The First Letter of Peter"
+      }
+    },
+    "book-1th": {
+      "abbr": {
+        "en": "1Th"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الأولى إلى أهل تسالونيكي",
+        "en": "First Thessalonians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الأولى إلى أهل تسالونيكي",
+        "en": "The First Letter of Paul to the Thessalonians"
+      }
+    },
+    "book-1ti": {
+      "abbr": {
+        "en": "1Ti"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الأولى إلى تيموثاوس",
+        "en": "First Timothy"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الأولى إلى تيموثاوس",
+        "en": "The First Letter of Paul to Timothy"
+      }
+    },
+    "book-2jn": {
+      "abbr": {
+        "en": "2Jn"
+      },
+      "short": {
+        "ar": "رسالة يوحنا الرسول الثانية",
+        "en": "Second John"
+      },
+      "long": {
+        "ar": "رسالة يوحنا الرسول الثانية",
+        "en": "The Second Letter of John"
+      }
+    },
+    "book-2pe": {
+      "abbr": {
+        "en": "2Pe"
+      },
+      "short": {
+        "ar": "رسالة بطرس الرسول الثانية",
+        "en": "Second Peter"
+      },
+      "long": {
+        "ar": "رسالة بطرس الرسول الثانية",
+        "en": "The Second Letter of Peter"
+      }
+    },
+    "book-2th": {
+      "abbr": {
+        "en": "2Th"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الثانية إلى أهل تسالونيكي",
+        "en": "Second Thessalonians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الثانية إلى أهل تسالونيكي",
+        "en": "The Second Letter of Paul to the Thessalonians"
+      }
+    },
+    "book-2ti": {
+      "abbr": {
+        "en": "2Ti"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول الثانية إلى تيموثاوس",
+        "en": "Second Timothy"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول الثانية إلى تيموثاوس",
+        "en": "The Second Letter of Paul to Timothy"
+      }
+    },
+    "book-3jn": {
+      "abbr": {
+        "en": "3Jn"
+      },
+      "short": {
+        "ar": "رسالة يوحنا الرسول الثالثة",
+        "en": "Third John"
+      },
+      "long": {
+        "ar": "رسالة يوحنا الرسول الثالثة",
+        "en": "The Third Letter of John"
+      }
+    },
+    "book-col": {
+      "abbr": {
+        "en": "Col"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل كولوسي",
+        "en": "Colossians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل كولوسي",
+        "en": "The Letter of Paul to the Colossians"
+      }
+    },
+    "book-eph": {
+      "abbr": {
+        "en": "Eph"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل أفسس",
+        "en": "Ephesians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل أفسس",
+        "en": "The Letter of Paul to the Ephesians"
+      }
+    },
+    "book-gal": {
+      "abbr": {
+        "en": "Gal"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل غلاطية",
+        "en": "Galatians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل غلاطية",
+        "en": "The Letter of Paul to the Galatians"
+      }
+    },
+    "book-jas": {
+      "abbr": {
+        "en": "Jas"
+      },
+      "short": {
+        "ar": "رسالة يعقوب",
+        "en": "James"
+      },
+      "long": {
+        "ar": "رسالة يعقوب",
+        "en": "The Letter of James"
+      }
+    },
+    "book-jud": {
+      "abbr": {
+        "en": "Jud"
+      },
+      "short": {
+        "ar": "رسالة يهوذا",
+        "en": "Jude"
+      },
+      "long": {
+        "ar": "رسالة يهوذا",
+        "en": "The Letter of Jude"
+      }
+    },
+    "book-phm": {
+      "abbr": {
+        "en": "Phm"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى فليمون",
+        "en": "Philemon"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى فليمون",
+        "en": "The Letter of Paul to Philemon"
+      }
+    },
+    "book-php": {
+      "abbr": {
+        "en": "Php"
+      },
+      "short": {
+        "ar": "رسالة بولس الرسول إلى أهل فيلبي",
+        "en": "Philippians"
+      },
+      "long": {
+        "ar": "رسالة بولس الرسول إلى أهل فيلبي",
+        "en": "The Letter of Paul to the Philippians"
+      }
+    },
+    "book-rev": {
+      "abbr": {
+        "en": "Rev"
+      },
+      "short": {
+        "ar": "رؤيا يوحنا اللاهوتي",
+        "en": "Revelation"
+      },
+      "long": {
+        "ar": "رؤيا يوحنا اللاهوتي",
+        "en": "The Book of Revelation"
+      }
+    }
+  },
+  "ingredients": {
+    "ingredients/1JN.tsv": {
+      "checksum": {
+        "md5": "f5611418b9a2a409c6c450e3082a9930"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 12954,
+      "scope": {
+        "1JN": []
+      }
+    },
+    "ingredients/1PE.tsv": {
+      "checksum": {
+        "md5": "9a9f01b0e00eccdf3ccd0f26dc5d9d2e"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 16773,
+      "scope": {
+        "1PE": []
+      }
+    },
+    "ingredients/1TH.tsv": {
+      "checksum": {
+        "md5": "a2c44cf68119407e258a2368cf24fae0"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 12668,
+      "scope": {
+        "1TH": []
+      }
+    },
+    "ingredients/1TI.tsv": {
+      "checksum": {
+        "md5": "35c24f32c5fcef7cc1e14f579622d357"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 14979,
+      "scope": {
+        "1TI": []
+      }
+    },
+    "ingredients/2JN.tsv": {
+      "checksum": {
+        "md5": "46e8ab8e491e722ba41e0b1ec2e99a7c"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 2386,
+      "scope": {
+        "2JN": []
+      }
+    },
+    "ingredients/2PE.tsv": {
+      "checksum": {
+        "md5": "98e79944a95c4bd920d9c06727983be4"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 7588,
+      "scope": {
+        "2PE": []
+      }
+    },
+    "ingredients/2TH.tsv": {
+      "checksum": {
+        "md5": "e71acb7a3d2487b6ccfc808a1f9be775"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 6850,
+      "scope": {
+        "2TH": []
+      }
+    },
+    "ingredients/2TI.tsv": {
+      "checksum": {
+        "md5": "beaea4f96f5ab97c3e8262d8304c4843"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 10944,
+      "scope": {
+        "2TI": []
+      }
+    },
+    "ingredients/3JN.tsv": {
+      "checksum": {
+        "md5": "a1cb1072b2f7330dcf2ee156959428ae"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 2779,
+      "scope": {
+        "3JN": []
+      }
+    },
+    "ingredients/COL.tsv": {
+      "checksum": {
+        "md5": "b11f24341c248ca22de1653f6f7419f8"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 12403,
+      "scope": {
+        "COL": []
+      }
+    },
+    "ingredients/EPH.tsv": {
+      "checksum": {
+        "md5": "39435d1be270a441b6c7b29f2c8e867e"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 17954,
+      "scope": {
+        "EPH": []
+      }
+    },
+    "ingredients/GAL.tsv": {
+      "checksum": {
+        "md5": "93b7df6e835d724e86923a51ac5a862b"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 20053,
+      "scope": {
+        "GAL": []
+      }
+    },
+    "ingredients/JAS.tsv": {
+      "checksum": {
+        "md5": "04002e848cbb3658b9defd9c9cbbc034"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 14338,
+      "scope": {
+        "JAS": []
+      }
+    },
+    "ingredients/JUD.tsv": {
+      "checksum": {
+        "md5": "6fae35d5bb9932ea42d1316ad71f1bcb"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 5169,
+      "scope": {
+        "JUD": []
+      }
+    },
+    "ingredients/LICENSE.md": {
+      "checksum": {
+        "md5": "f14f30e48d717c906525a491f284fd99"
+      },
+      "mimeType": "text/markdown",
+      "size": 1313
+    },
+    "ingredients/PHM.tsv": {
+      "checksum": {
+        "md5": "f8a4a4ccde982677264116c367848c58"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 3178,
+      "scope": {
+        "PHM": []
+      }
+    },
+    "ingredients/PHP.tsv": {
+      "checksum": {
+        "md5": "22d6f24155f4cbf855f0aa75f1802113"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 12198,
+      "scope": {
+        "PHP": []
+      }
+    },
+    "ingredients/REV.tsv": {
+      "checksum": {
+        "md5": "e18613de90e8209f68d98764dba351c8"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 59838,
+      "scope": {
+        "REV": []
+      }
+    }
+  },
+  "copyright": {
+    "shortStatements": [
+      {
+        "statement": "© BSOJ 2026, CC BY-SA 4.0",
+        "mimetype": "text/plain",
+        "lang": "en"
+      }
+    ]
+  }
+}

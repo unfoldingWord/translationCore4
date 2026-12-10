@@ -362,6 +362,40 @@ fn uploads_and_downloads_are_emptied_at_start() {
     assert!(app_data.path().join("prefs/app.json").exists());
 }
 
+/// INV-APP-UPDATE-KEPT-AT-START: the server leaves the updates folder alone, so the installer
+/// an earlier run handed to the macOS Installer is still there when tc4 starts again before
+/// Installer finishes. The app's start removes only a cut-short download's part files
+/// (tc-app's `a_start_removes_a_cut_short_download_and_keeps_the_installers`), and a new
+/// download empties the folder (tc-app's `a_new_download_empties_the_updates_folder`).
+#[test]
+fn the_updates_folder_is_kept_at_start() {
+    let app_data = tempfile::tempdir().unwrap();
+    let ui = tempfile::tempdir().unwrap();
+    for file in [
+        "updates/translationCore4-4.2.0-linux-x64.zip",
+        "updates/app-update-123-0.part",
+        "keep.txt",
+    ] {
+        let path = app_data.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"x").unwrap();
+    }
+    let _server = Server::bind(ServerConfig::new(
+        app_data.path().to_path_buf(),
+        ui.path().to_path_buf(),
+    ))
+    .unwrap();
+    let updates = app_data.path().join(tc_api::app_update::UPDATES_FOLDER);
+    assert_eq!(
+        files_in(&updates),
+        [
+            "app-update-123-0.part",
+            "translationCore4-4.2.0-linux-x64.zip"
+        ]
+    );
+    assert!(app_data.path().join("keep.txt").exists());
+}
+
 #[test]
 fn an_upload_needs_the_api_headers() {
     let server = TestServer::start(stub());

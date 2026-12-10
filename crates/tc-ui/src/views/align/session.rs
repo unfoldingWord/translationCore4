@@ -3,7 +3,7 @@
 
 use leptos::prelude::*;
 use tc_api::align::{
-    AlignEdit, AlignerView, Blocked, Card, Freshness, SuggestStatus, SuggestView, Testament, Word,
+    AlignEdit, AlignerView, Blocked, Card, Freshness, SuggestStatus, Testament, Word,
 };
 use tc_api::shown::Direction;
 use tc_core::BookId;
@@ -13,16 +13,27 @@ use crate::app::align::{
     Drag, Lens, armed, bank_click, bank_key, card_key_places, drop_on_bank, drop_on_card,
     effective_lens, nav, occurrence, occurrence_name,
 };
-use crate::app::understand::bible_name;
+use crate::app::understand::{TextLook, bible_name};
 use crate::app::web::align::{Rail, Screen};
 use crate::app::web::{Actions, AppState, WriteCap};
 use crate::attrs::Attrs;
 use crate::css::Css;
 use crate::ds::{
-    Button, ButtonVariant, Callout, CalloutTone, ChipState, Overline, OverlineTone, Size, WordChip,
+    Button, ButtonVariant, Callout, CalloutTone, ChipState, Overline, OverlineTone, Script, Size,
+    WordChip,
 };
 use crate::i18n::{book_name, keys, t, t_dyn};
 use crate::views::item_nav::{Which, item_nav_button};
+
+/// What is on the screen where the aligner goes: loading, a failure with a Retry, why there is
+/// nothing to align, or the verse (tC4's `Align` and `AlignBlocked`).
+#[derive(Debug, Clone, PartialEq)]
+enum Shown {
+    Loading,
+    Failed(String),
+    Blocked(Blocked),
+    Ready,
+}
 
 /// What is on the screen where the aligner goes: loading, a failure with a Retry, why there is
 /// nothing to align, or the verse (tC4's `Align` and `AlignBlocked`).
@@ -55,20 +66,28 @@ pub fn align_session(s: &AppState, actions: &Actions, book: BookId) -> impl Into
         </Callout>
     })
     };
-    let screen = move || {
-        let screen = s.a.screen.get();
-        match screen {
-            Screen::Loading | Screen::Closing => {
-                let style = crate::css! {
-                    "font-size": "var(--fs-ui-md)",
-                    "color": "var(--text-tertiary)",
-                };
-                view! { <p style=style.to_style()>{t(keys::align::LOADING, &[])}</p> }.into_any()
-            }
-            Screen::Failed(reason) => failed(&actions, reason),
-            Screen::Blocked(why) => blocked(why, book),
-            Screen::Ready(view) => ready(&s, &actions, cap.get(), book, *view),
+    let shown = {
+        let screen = s.a.screen.clone();
+        Memo::new(move |_| {
+            screen.with(|screen| match screen {
+                Screen::Loading | Screen::Closing => Shown::Loading,
+                Screen::Failed(reason) => Shown::Failed(reason.clone()),
+                Screen::Blocked(why) => Shown::Blocked(*why),
+                Screen::Ready(_) | Screen::Switching(_) => Shown::Ready,
+            })
+        })
+    };
+    let screen = move || match shown.get() {
+        Shown::Loading => {
+            let style = crate::css! {
+                "font-size": "var(--fs-ui-md)",
+                "color": "var(--text-tertiary)",
+            };
+            view! { <p style=style.to_style()>{t(keys::align::LOADING, &[])}</p> }.into_any()
         }
+        Shown::Failed(reason) => failed(&actions, reason),
+        Shown::Blocked(why) => blocked(why, book),
+        Shown::Ready => ready_session(&s, &actions, cap, book),
     };
     (read_only, notice, screen, question, clear).into_any()
 }
@@ -315,6 +334,7 @@ fn card_header(
     card: &Card,
     lens: Lens,
     rtl_orig: bool,
+    gateway_look: Option<&TextLook>,
 ) -> impl IntoView + use<> {
     // The original is right to left only in the Old Testament, which is Hebrew.
     let (orig_lang, orig_font) = if rtl_orig {
@@ -349,14 +369,23 @@ fn card_header(
         "align-items": "center",
         "gap": 2,
     };
-    let label = crate::css! {
-        "font-family": if using_gateway { "var(--font-scripture)" } else { orig_font },
+    // A gateway word reads in its Bible's direction, language and face (#1137).
+    let look = gateway_look.cloned().unwrap_or_default();
+    let mut label = crate::css! {
+        "font-family": orig_font,
         "font-size": "var(--fs-title)",
         "letter-spacing": "var(--track-17)",
         "font-weight": "var(--fw-bold)",
         "color": "var(--text-heading)",
         "white-space": "nowrap",
     };
+    if using_gateway {
+        label.extend(&look.face());
+        if look.script == Script::Arabic {
+            // Tracking pulls an Arabic word's joined letters apart.
+            label.set("letter-spacing", "normal");
+        }
+    }
     let sub = crate::css! {
         "font-family": orig_font,
         "font-size": "var(--fs-meta)",
@@ -386,7 +415,7 @@ fn card_header(
         }
     });
     let first_line = if let Some(text) = gateway.clone() {
-        view! { <span style=label.to_style()>{text}</span> }.into_any()
+        view! { <span dir=look.dir_attr() lang=look.lang.clone() style=label.to_style()>{text}</span> }.into_any()
     } else {
         view! { <span lang=orig_lang style=label.to_style()>{orig_label()}</span> }.into_any()
     };
@@ -413,6 +442,10 @@ fn card_header(
 
 /// tC4's `WordCard`: the three states of the design: a drop hovering over it, a word armed for
 /// placement (any card may take it), and at rest.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a view's inputs: the state, handles and signals it reads"
+)]
 fn word_card(
     actions: &Actions,
     cap: Option<WriteCap>,
@@ -421,6 +454,7 @@ fn word_card(
     lens: Lens,
     rtl_orig: bool,
     target_dir: Direction,
+    gateway_look: Option<&TextLook>,
 ) -> impl IntoView + use<> {
     let index = card.index;
     let armed_now = armed_now && cap.is_some();
@@ -556,7 +590,7 @@ fn word_card(
         };
         view! { <span style=s.to_style()></span> }
     });
-    let header = card_header(actions, cap, card, lens, rtl_orig);
+    let header = card_header(actions, cap, card, lens, rtl_orig, gateway_look);
     let (click, key, drop_actions) = (actions.clone(), actions.clone(), actions.clone());
     view! {
         <div
@@ -616,13 +650,20 @@ fn gateway_name(view: &AlignerView) -> String {
     )
 }
 
+fn dir_name(dir: Direction) -> &'static str {
+    match dir {
+        Direction::Ltr => "ltr",
+        Direction::Rtl => "rtl",
+    }
+}
+
 /// The lens bar (tC4's `ModeBar`, mockup L1075–1081).
 fn mode_bar(
     s: &AppState,
-    shown: Lens,
-    gateway_available: bool,
-    gateway_name: String,
-    testament: Testament,
+    shown: Memo<Lens>,
+    gateway_available: Memo<bool>,
+    gateway_name: Memo<String>,
+    testament: Memo<Testament>,
 ) -> impl IntoView + use<> {
     let bar = crate::css! {
         "padding": "12px 20px",
@@ -655,20 +696,14 @@ fn mode_bar(
             "box-shadow": if on { "var(--shadow-raised)" } else { "none" },
         }
     };
-    let gw = {
-        let mut css = chip(shown == Lens::Gateway);
-        css.set("opacity", if gateway_available { 1.0 } else { 0.5 });
-        css.set(
-            "cursor",
-            if gateway_available {
-                "pointer"
-            } else {
-                "default"
-            },
-        );
-        css
+    let gw = move || {
+        let available = gateway_available.get();
+        let mut css = chip(shown.get() == Lens::Gateway);
+        css.set("opacity", if available { 1.0 } else { 0.5 });
+        css.set("cursor", if available { "pointer" } else { "default" });
+        css.to_style()
     };
-    let orig = chip(shown == Lens::Original);
+    let orig = move || chip(shown.get() == Lens::Original).to_style();
     let hint = crate::css! {
         "font-size": "var(--fs-caption)",
         "letter-spacing": "var(--track-12)",
@@ -677,16 +712,22 @@ fn mode_bar(
         "flex": 1,
         "min-width": 200,
     };
-    let orig_key = match testament {
-        Testament::Nt => keys::align::mode_orig::NT,
-        Testament::Ot => keys::align::mode_orig::OT,
+    let orig_label = move || {
+        let key = match testament.get() {
+            Testament::Nt => keys::align::mode_orig::NT,
+            Testament::Ot => keys::align::mode_orig::OT,
+        };
+        t(key, &[])
     };
-    let hint_key = if !gateway_available {
-        keys::align::MODE_GW_UNAVAILABLE
-    } else if shown == Lens::Gateway {
-        keys::align::MODE_GW_HINT
-    } else {
-        keys::align::MODE_ORIG_HINT
+    let hint_text = move || {
+        let key = if !gateway_available.get() {
+            keys::align::MODE_GW_UNAVAILABLE
+        } else if shown.get() == Lens::Gateway {
+            keys::align::MODE_GW_HINT
+        } else {
+            keys::align::MODE_ORIG_HINT
+        };
+        t(key, &[])
     };
     let (a1, a2) = (s.a.clone(), s.a.clone());
     view! {
@@ -696,81 +737,117 @@ fn mode_bar(
                     type="button"
                     data-trim="cap"
                     data-testid="align-mode-gw"
-                    disabled=!gateway_available
+                    disabled=move || !gateway_available.get()
                     title=t(keys::align::MODE_GW_HINT, &[])
-                    style=gw.to_style()
+                    style=gw
                     on:click=move |_| a1.lens.set(Lens::Gateway)
                 >
-                    {gateway_name}
+                    {move || gateway_name.get()}
                 </button>
                 <button
                     type="button"
                     data-trim="cap"
                     data-testid="align-mode-orig"
                     title=t(keys::align::MODE_ORIG_HINT, &[])
-                    style=orig.to_style()
+                    style=orig
                     on:click=move |_| a2.lens.set(Lens::Original)
                 >
-                    {t(orig_key, &[])}
+                    {orig_label}
                 </button>
             </div>
-            <span style=hint.to_style()>{t(hint_key, &[])}</span>
+            <span style=hint.to_style()>{hint_text}</span>
         </div>
     }
 }
 
+#[derive(Clone, PartialEq)]
+struct RefBandData {
+    label: String,
+    text: String,
+    dir: &'static str,
+    lang: Option<String>,
+    face: crate::css::Css,
+}
+
 /// The anchor language's full verse (mockup's reference band).
-fn ref_band(view: &AlignerView, shown: Lens) -> Option<AnyView> {
-    let text = match (shown, &view.gateway) {
-        (Lens::Gateway, Some(gateway)) => gateway.text.clone(),
-        _ => view.original.clone(),
+fn ref_band(screen: &ArcRwSignal<Screen>, shown: Memo<Lens>) -> impl IntoView + use<> {
+    let ref_data = {
+        let screen = screen.clone();
+        Memo::new(move |_| {
+            let lens = shown.get();
+            screen.with(|s| {
+                let view = s.view()?;
+                let gateway = match (lens, &view.gateway) {
+                    (Lens::Gateway, Some(gateway)) => Some(gateway),
+                    _ => None,
+                };
+                let text = gateway.map_or_else(|| view.original.clone(), |g| g.text.clone());
+                if text.is_empty() {
+                    return None;
+                }
+                let (orig_lang, orig_font) = match view.testament {
+                    Testament::Ot => ("hbo", "var(--font-hebrew)"),
+                    Testament::Nt => ("el", "var(--font-greek)"),
+                };
+                // The gateway verse reads in its own direction and face (#1137).
+                let look = gateway.map(|g| TextLook::of(g.dir, g.lang.as_deref(), &g.text));
+                let (dir, lang, face) = match &look {
+                    Some(look) => (look.dir_attr(), look.lang.clone(), look.face()),
+                    None => (
+                        dir_name(view.orig_dir),
+                        Some(orig_lang.to_owned()),
+                        crate::css! { "font-family": orig_font },
+                    ),
+                };
+                let label = match (lens, view.testament) {
+                    (Lens::Gateway, _) => gateway_name(view),
+                    (Lens::Original, Testament::Nt) => t(keys::check::orig_label::NT, &[]),
+                    (Lens::Original, Testament::Ot) => t(keys::check::orig_label::OT, &[]),
+                };
+                Some(RefBandData {
+                    label,
+                    text,
+                    dir,
+                    lang,
+                    face,
+                })
+            })
+        })
     };
-    if text.is_empty() {
-        return None;
-    }
+    let has_ref = Memo::new(move |_| ref_data.with(Option::is_some));
     let outer = crate::css! {
         "padding": "13px 20px",
         "border-bottom": "var(--stroke-hair) solid var(--border-hair)",
     };
-    // The original of the Old Testament is Hebrew, of the New Testament Greek.
-    let (orig_lang, orig_font) = match view.testament {
-        Testament::Ot => ("hbo", "var(--font-hebrew)"),
-        Testament::Nt => ("el", "var(--font-greek)"),
-    };
-    let lang = (shown == Lens::Original).then_some(orig_lang);
-    let p = crate::css! {
-        "text-align": "start",
-        "font-family": if shown == Lens::Original { orig_font } else { "var(--font-scripture)" },
-        "font-size": "var(--fs-verse)",
-        "line-height": "var(--lh-verse)",
-        "color": "var(--text-secondary)",
-        "margin": "6px 0 0",
-    };
-    let label = match (shown, view.testament) {
-        (Lens::Gateway, _) => gateway_name(view),
-        (Lens::Original, Testament::Nt) => t(keys::check::orig_label::NT, &[]),
-        (Lens::Original, Testament::Ot) => t(keys::check::orig_label::OT, &[]),
-    };
-    let dir = if shown == Lens::Original {
-        dir_name(view.orig_dir)
-    } else {
-        "ltr"
-    };
-    Some(
-        view! {
-            <div data-testid="align-ref-text" style=outer.to_style()>
-                <Overline>{label}</Overline>
-                <p dir=dir lang=lang style=p.to_style()>{text}</p>
-            </div>
-        }
-        .into_any(),
-    )
-}
-
-fn dir_name(dir: Direction) -> &'static str {
-    match dir {
-        Direction::Ltr => "ltr",
-        Direction::Rtl => "rtl",
+    move || {
+        has_ref.get().then(|| {
+            let label =
+                move || ref_data.with(|d| d.as_ref().map(|d| d.label.clone()).unwrap_or_default());
+            let dir = move || ref_data.with(|d| d.as_ref().map_or("ltr", |d| d.dir));
+            let lang = move || ref_data.with(|d| d.as_ref().and_then(|d| d.lang.clone()));
+            let p_style = move || {
+                let mut style = crate::css! {
+                    "text-align": "start",
+                    "font-size": "var(--fs-verse)",
+                    "line-height": "var(--lh-verse)",
+                    "color": "var(--text-secondary)",
+                    "margin": "6px 0 0",
+                };
+                ref_data.with(|d| match d {
+                    Some(d) => style.extend(&d.face),
+                    None => style.set("font-family", "var(--font-scripture)"),
+                });
+                style.to_style()
+            };
+            let text =
+                move || ref_data.with(|d| d.as_ref().map(|d| d.text.clone()).unwrap_or_default());
+            view! {
+                <div data-testid="align-ref-text" style=outer.to_style()>
+                    <Overline>{label}</Overline>
+                    <p dir=dir lang=lang style=p_style>{text}</p>
+                </div>
+            }
+        })
     }
 }
 
@@ -778,9 +855,13 @@ fn dir_name(dir: Direction) -> &'static str {
 fn suggestions_row(
     s: &AppState,
     actions: &Actions,
-    cap: Option<WriteCap>,
-    suggest: &SuggestView,
+    edit_cap: Memo<Option<WriteCap>>,
+    switching: Memo<bool>,
 ) -> impl IntoView + use<> {
+    let suggest = {
+        let screen = s.a.screen.clone();
+        Memo::new(move |_| screen.with(|s| s.view().map(|v| v.suggest.clone())))
+    };
     let row = crate::css! {
         "display": "flex",
         "align-items": "center",
@@ -804,117 +885,168 @@ fn suggestions_row(
         "flex": 1,
         "min-width": 160,
     };
-    // Read here, the screen draws again when the switch fails: it shows its saved state.
-    let switch_failed =
-        s.a.suggest_error
-            .get()
-            .map(|reason| SuggestStatus::Error { reason });
-    let (status_id, text) = match (
-        switch_failed.as_ref().unwrap_or(&suggest.status),
-        suggest.on || switch_failed.is_some(),
-    ) {
-        (_, false) | (SuggestStatus::Off, _) => ("off", t(keys::align::suggest::OFF, &[])),
-        (SuggestStatus::Reading, true) => ("reading", t(keys::align::suggest::READING, &[])),
-        (SuggestStatus::None, true) => ("none", t(keys::align::suggest::NONE, &[])),
-        (SuggestStatus::Ready { verses, boosted }, true) => {
-            let n = verses.to_string();
-            let text = if *verses == 1 {
-                t(keys::align::suggest::memory::ONE, &[])
-            } else if *boosted {
-                t(keys::align::suggest::READY, &[("n", &n)])
-            } else {
-                t(keys::align::suggest::MEMORY, &[("n", &n)])
+    // Read here, the screen updates when the switch fails: it shows its saved state.
+    let status_info = {
+        let suggest_error = s.a.suggest_error.clone();
+        Memo::new(move |_| {
+            let Some(suggest) = suggest.get() else {
+                return ("off", String::new(), None);
             };
-            ("ready", text)
-        }
-        (SuggestStatus::Error { reason }, true) => (
-            "error",
-            t(keys::align::suggest::ERROR, &[("error", reason)]),
-        ),
+            let switch_failed = suggest_error
+                .get()
+                .map(|reason| SuggestStatus::Error { reason });
+            let (status_id, text) = match (
+                switch_failed.as_ref().unwrap_or(&suggest.status),
+                suggest.on || switch_failed.is_some(),
+            ) {
+                (_, false) | (SuggestStatus::Off, _) => ("off", t(keys::align::suggest::OFF, &[])),
+                (SuggestStatus::Reading, true) => {
+                    ("reading", t(keys::align::suggest::READING, &[]))
+                }
+                (SuggestStatus::None, true) => ("none", t(keys::align::suggest::NONE, &[])),
+                (SuggestStatus::Ready { verses, boosted }, true) => {
+                    let n = verses.to_string();
+                    let text = if *verses == 1 {
+                        t(keys::align::suggest::memory::ONE, &[])
+                    } else if *boosted {
+                        t(keys::align::suggest::READY, &[("n", &n)])
+                    } else {
+                        t(keys::align::suggest::MEMORY, &[("n", &n)])
+                    };
+                    ("ready", text)
+                }
+                (SuggestStatus::Error { reason }, true) => (
+                    "error",
+                    t(keys::align::suggest::ERROR, &[("error", reason)]),
+                ),
+            };
+            let nothing = (suggest.asked && suggest.standing == 0)
+                .then(|| format!(" {}", t(keys::align::suggest::NOTHING, &[])));
+            (status_id, text, nothing)
+        })
     };
-    let ready = suggest.on && matches!(suggest.status, SuggestStatus::Ready { .. });
-    let standing = suggest.standing > 0;
-    let nothing =
-        (suggest.asked && !standing).then(|| format!(" {}", t(keys::align::suggest::NOTHING, &[])));
-    let on = suggest.on;
-    let a = actions.clone();
-    let buttons = on.then(|| {
-        let (accept, reject, reset, ask) = (
-            actions.clone(),
-            actions.clone(),
-            actions.clone(),
-            actions.clone(),
-        );
-        let (asked, suggesting, asking) = (suggest.asked, suggest.suggesting, s.a.asking.clone());
-        view! {
-            <span style="display: inline-flex; gap: 6px;">
-                <Button size=Size::Sm variant=ButtonVariant::Secondary attrs=Attrs::from([("data-testid", "align-suggest")]) disabled=Signal::derive(move || !ready || suggesting || asking.get())
-                    on_click=Callback::new(move |_| ask.suggest_align())>
-                    {t(keys::align::suggest::SUGGEST, &[])}
-                </Button>
-                <Button size=Size::Sm attrs=Attrs::from([("data-testid", "align-suggest-accept-all")]) disabled=!standing || cap.is_none()
-                    on_click=Callback::new(move |_| if let Some(cap) = cap { accept.align_edit(cap, AlignEdit::AcceptAll) })>
-                    {t(keys::align::suggest::ACCEPT_ALL, &[])}
-                </Button>
-                <Button size=Size::Sm variant=ButtonVariant::Outline attrs=Attrs::from([("data-testid", "align-suggest-reject-all")]) disabled=!standing || cap.is_none()
-                    on_click=Callback::new(move |_| if let Some(cap) = cap { reject.align_edit(cap, AlignEdit::RejectAll) })>
-                    {t(keys::align::suggest::REJECT_ALL, &[])}
-                </Button>
-                <Button size=Size::Sm variant=ButtonVariant::Ghost attrs=Attrs::from([("data-testid", "align-suggest-reset")]) disabled=!asked || cap.is_none()
-                    on_click=Callback::new(move |_| if let Some(cap) = cap { reset.align_edit(cap, AlignEdit::RejectAll) })>
-                    {t(keys::align::suggest::RESET, &[])}
-                </Button>
-            </span>
-        }
+    let ready = Memo::new(move |_| {
+        suggest.with(|s| {
+            s.as_ref()
+                .is_some_and(|s| s.on && matches!(s.status, SuggestStatus::Ready { .. }))
+        })
     });
+    let standing = Memo::new(move |_| suggest.with(|s| s.as_ref().is_some_and(|s| s.standing > 0)));
+    let asked = Memo::new(move |_| suggest.with(|s| s.as_ref().is_some_and(|s| s.asked)));
+    let suggesting = Memo::new(move |_| suggest.with(|s| s.as_ref().is_some_and(|s| s.suggesting)));
+    let on = Memo::new(move |_| suggest.with(|s| s.as_ref().is_some_and(|s| s.on)));
+    // The click has already ticked the box; a failed switch leaves `on` unchanged, so the
+    // memo alone would never put the box back to the saved setting.
+    let checked = {
+        let suggest_error = s.a.suggest_error.clone();
+        move || {
+            suggest_error.track();
+            on.get()
+        }
+    };
+    let a = actions.clone();
+    let asking = s.a.asking.clone();
+    let buttons = {
+        let actions = actions.clone();
+        move || {
+            on.get().then(|| {
+                let (accept, reject, reset, ask) = (
+                    actions.clone(),
+                    actions.clone(),
+                    actions.clone(),
+                    actions.clone(),
+                );
+                let asking = asking.clone();
+                view! {
+                    <span style="display: inline-flex; gap: 6px;">
+                        <Button
+                            size=Size::Sm
+                            variant=ButtonVariant::Secondary
+                            attrs=Attrs::from([("data-testid", "align-suggest")])
+                            disabled=Signal::derive(move || !ready.get() || suggesting.get() || asking.get() || switching.get())
+                            on_click=Callback::new(move |_| ask.suggest_align())
+                        >
+                            {t(keys::align::suggest::SUGGEST, &[])}
+                        </Button>
+                        <Button
+                            size=Size::Sm
+                            attrs=Attrs::from([("data-testid", "align-suggest-accept-all")])
+                            disabled=Signal::derive(move || !standing.get() || edit_cap.get().is_none())
+                            on_click=Callback::new(move |_| if let Some(cap) = edit_cap.get_untracked() { accept.align_edit(cap, AlignEdit::AcceptAll) })
+                        >
+                            {t(keys::align::suggest::ACCEPT_ALL, &[])}
+                        </Button>
+                        <Button
+                            size=Size::Sm
+                            variant=ButtonVariant::Outline
+                            attrs=Attrs::from([("data-testid", "align-suggest-reject-all")])
+                            disabled=Signal::derive(move || !standing.get() || edit_cap.get().is_none())
+                            on_click=Callback::new(move |_| if let Some(cap) = edit_cap.get_untracked() { reject.align_edit(cap, AlignEdit::RejectAll) })
+                        >
+                            {t(keys::align::suggest::REJECT_ALL, &[])}
+                        </Button>
+                        <Button
+                            size=Size::Sm
+                            variant=ButtonVariant::Ghost
+                            attrs=Attrs::from([("data-testid", "align-suggest-reset")])
+                            disabled=Signal::derive(move || !asked.get() || edit_cap.get().is_none())
+                            on_click=Callback::new(move |_| if let Some(cap) = edit_cap.get_untracked() { reset.align_edit(cap, AlignEdit::RejectAll) })
+                        >
+                            {t(keys::align::suggest::RESET, &[])}
+                        </Button>
+                    </span>
+                }
+            })
+        }
+    };
     view! {
-        <div data-testid="align-suggestions" data-status=status_id style=row.to_style()>
+        <div
+            data-testid="align-suggestions"
+            data-status=move || status_info.with(|(id, _, _)| *id)
+            style=row.to_style()
+        >
             <Overline tone=OverlineTone::Accent>{t(keys::align::suggest::TITLE, &[])}</Overline>
             <label style=label.to_style()>
                 <input
                     type="checkbox"
                     data-testid="align-suggest-switch"
-                    prop:checked=on
+                    prop:checked=checked
+                    disabled=move || switching.get()
                     on:change=move |e| a.set_align_suggestions(event_target_checked(&e))
                 />
                 {t(keys::align::suggest::SWITCH, &[])}
             </label>
             <span data-testid="align-suggest-status" style=status_style.to_style()>
-                {text}{nothing}
+                {move || status_info.with(|(_, text, _)| text.clone())}
+                {move || status_info.with(|(_, _, nothing)| nothing.clone())}
             </span>
             {buttons}
         </div>
     }
 }
 
-/// The word bank: the target words not yet placed, on the paper tint. A word with a standing
-/// suggestion shows on its card as a dashed chip instead (tC4 #1).
-fn bank(actions: &Actions, cap: Option<WriteCap>, view: &AlignerView) -> impl IntoView + use<> {
-    let armed_now = armed(view);
-    let outer = crate::css! {
-        "padding": "14px 20px 16px",
-        "border-bottom": "var(--stroke-hair) solid var(--border-hair)",
-        "background": "var(--surface-app)",
+#[derive(Clone, PartialEq)]
+struct BankData {
+    words: Vec<Word>,
+    selection: tc_api::align::BankSelection,
+    placed: u32,
+    total: u32,
+    standing: u32,
+    target_dir: Direction,
+    armed: bool,
+}
+
+fn bank_chips(
+    screen: &ArcRwSignal<Screen>,
+    actions: &Actions,
+    cap: Option<WriteCap>,
+    b: &BankData,
+) -> Vec<AnyView> {
+    let selected: &[u32] = match &b.selection {
+        tc_api::align::BankSelection::Armed(chosen) => chosen.as_slice(),
+        tc_api::align::BankSelection::None => &[],
     };
-    let head = crate::css! {
-        "display": "flex",
-        "align-items": "center",
-        "gap": 10,
-        "margin-bottom": 10,
-    };
-    let progress = crate::css! {
-        "font-size": "var(--fs-label)",
-        "letter-spacing": "var(--track-11)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--text-tertiary)",
-    };
-    let (placed, total) = (view.placed.to_string(), view.total.to_string());
-    let selected: Vec<u32> = match &view.selection {
-        tc_api::align::BankSelection::Armed(chosen) => chosen.clone(),
-        tc_api::align::BankSelection::None => Vec::new(),
-    };
-    let chips: Vec<AnyView> = view
-        .bank
+    b.words
         .iter()
         .enumerate()
         .map(|(i, w)| {
@@ -944,20 +1076,25 @@ fn bank(actions: &Actions, cap: Option<WriteCap>, view: &AlignerView) -> impl In
                 with_off_look(css, cap)
             };
             let word = w.clone();
-            let (click, key, drag) = (actions.clone(), actions.clone(), view.clone());
+            let (click, key, drag_screen) = (actions.clone(), actions.clone(), screen.clone());
             let (click_word, key_word) = (word.clone(), word.clone());
             view! {
                 <button
                     type="button"
                     draggable=draggable(cap)
                     disabled=cap.is_none()
-                    title=cap.map(|_| t(if armed_now { keys::align::HINT_ARMED } else { keys::align::HINT_IDLE }, &[]))
+                    title=cap.map(|_| t(if b.armed { keys::align::HINT_ARMED } else { keys::align::HINT_IDLE }, &[]))
                     data-armed=if on { "1" } else { "0" }
                     aria-label=occurrence_name(w)
                     data-word=w.word.clone()
                     style=style.to_style()
                     on:dragstart=move |e: web_sys::DragEvent| {
-                        set_drag(&e, &Drag::Bank { words: crate::app::align::dragged_words(&drag, i) });
+                        let words = drag_screen.with_untracked(|s| {
+                            s.view()
+                                .map(|v| crate::app::align::dragged_words(v, i))
+                                .unwrap_or_default()
+                        });
+                        set_drag(&e, &Drag::Bank { words });
                     }
                     on:click=move |e: web_sys::MouseEvent| {
                         let Some(cap) = cap else { return };
@@ -982,23 +1119,104 @@ fn bank(actions: &Actions, cap: Option<WriteCap>, view: &AlignerView) -> impl In
             }
             .into_any()
         })
-        .collect();
+        .collect()
+}
+
+/// The word bank: the target words not yet placed, on the paper tint. A word with a standing
+/// suggestion shows on its card as a dashed chip instead (tC4 #1).
+fn bank(
+    screen: &ArcRwSignal<Screen>,
+    actions: &Actions,
+    edit_cap: Memo<Option<WriteCap>>,
+) -> impl IntoView + use<> {
+    let bank_data = {
+        let screen = screen.clone();
+        Memo::new(move |_| {
+            screen.with(|s| {
+                s.view().map(|v| BankData {
+                    words: v.bank.clone(),
+                    selection: v.selection.clone(),
+                    placed: v.placed,
+                    total: v.total,
+                    standing: v.suggest.standing,
+                    target_dir: v.target_dir,
+                    armed: armed(v),
+                })
+            })
+        })
+    };
+    let bank_empty = Memo::new(move |_| {
+        bank_data.with(|b| {
+            b.as_ref()
+                .is_some_and(|b| b.words.is_empty() && b.standing == 0)
+        })
+    });
+    let outer = crate::css! {
+        "padding": "14px 20px 16px",
+        "border-bottom": "var(--stroke-hair) solid var(--border-hair)",
+        "background": "var(--surface-app)",
+    };
+    let head = crate::css! {
+        "display": "flex",
+        "align-items": "center",
+        "gap": 10,
+        "margin-bottom": 10,
+    };
+    let progress = crate::css! {
+        "font-size": "var(--fs-label)",
+        "letter-spacing": "var(--track-11)",
+        "font-weight": "var(--fw-bold)",
+        "color": "var(--text-tertiary)",
+    };
     let empty_text = crate::css! {
         "font-size": "var(--fs-ui-sm)",
         "color": "var(--text-tertiary)",
         "font-style": "italic",
         "margin": 0,
     };
-    let body = if view.bank.is_empty() && view.suggest.standing == 0 {
-        view! { <p data-testid="align-bank-empty" style=empty_text.to_style()>{t(keys::align::BANK_EMPTY, &[])}</p> }
-            .into_any()
-    } else {
-        view! {
-            <div data-testid="align-bank" style="display: flex; flex-wrap: wrap; gap: 7px;" dir=dir_name(view.target_dir)>
-                {chips}
-            </div>
+    let progress_text = move || {
+        bank_data.with(|b| {
+            b.as_ref()
+                .map(|b| {
+                    t(
+                        keys::align::PLACED,
+                        &[
+                            ("placed", &b.placed.to_string()),
+                            ("total", &b.total.to_string()),
+                        ],
+                    )
+                })
+                .unwrap_or_default()
+        })
+    };
+    let body = {
+        let (screen, actions) = (screen.clone(), actions.clone());
+        move || {
+            if bank_empty.get() {
+                view! { <p data-testid="align-bank-empty" style=empty_text.to_style()>{t(keys::align::BANK_EMPTY, &[])}</p> }
+                    .into_any()
+            } else {
+                let (screen, actions) = (screen.clone(), actions.clone());
+                let chips = move || {
+                    let cap = edit_cap.get();
+                    bank_data.with(|b| {
+                        b.as_ref()
+                            .map(|b| bank_chips(&screen, &actions, cap, b))
+                            .unwrap_or_default()
+                    })
+                };
+                view! {
+                    <div
+                        data-testid="align-bank"
+                        style="display: flex; flex-wrap: wrap; gap: 7px;"
+                        dir=move || bank_data.with(|b| b.as_ref().map_or("ltr", |b| dir_name(b.target_dir)))
+                    >
+                        {chips}
+                    </div>
+                }
+                .into_any()
+            }
         }
-        .into_any()
     };
     let drop_actions = actions.clone();
     view! {
@@ -1006,7 +1224,7 @@ fn bank(actions: &Actions, cap: Option<WriteCap>, view: &AlignerView) -> impl In
             on:dragover=drag_over
             on:drop=move |e: web_sys::DragEvent| {
                 e.prevent_default();
-                if let (Some(cap), Some(edit)) = (cap, drag_data(&e).and_then(drop_on_bank)) {
+                if let (Some(cap), Some(edit)) = (edit_cap.get_untracked(), drag_data(&e).and_then(drop_on_bank)) {
                     drop_actions.align_edit(cap, edit);
                 }
             }
@@ -1016,7 +1234,7 @@ fn bank(actions: &Actions, cap: Option<WriteCap>, view: &AlignerView) -> impl In
                 <Overline tone=OverlineTone::Accent>{t(keys::align::BANK, &[])}</Overline>
                 <div style="flex: 1;"></div>
                 <span data-testid="align-progress" style=progress.to_style()>
-                    {t(keys::align::PLACED, &[("placed", &placed), ("total", &total)])}
+                    {progress_text}
                 </span>
             </div>
             {body}
@@ -1028,15 +1246,32 @@ fn bank(actions: &Actions, cap: Option<WriteCap>, view: &AlignerView) -> impl In
 fn mark_valid_bar(
     s: &AppState,
     actions: &Actions,
-    cap: Option<WriteCap>,
-    view: &AlignerView,
+    edit_cap: Memo<Option<WriteCap>>,
+    shown_place: Memo<Option<tc_api::align::AlignPlace>>,
 ) -> impl IntoView + use<> {
-    let items = s.a.rail.with_untracked(|rail| match rail {
-        Rail::Ready(rows) => Some(rows.items.clone()),
-        Rail::Loading | Rail::Failed(_) => None,
+    let (rail, verse, screen) = (s.a.rail.clone(), s.a.verse.clone(), s.a.screen.clone());
+    let nav_target = Memo::new(move |_| {
+        let place = verse.get().or_else(|| shown_place.get())?;
+        let items = rail.with(|rail| match rail {
+            Rail::Ready(rows) => Some(rows.items.clone()),
+            Rail::Loading | Rail::Failed(_) => None,
+        });
+        Some(nav(items.as_deref().map_or(&[], Vec::as_slice), place))
     });
-    let neighbours = nav(items.as_deref().map_or(&[], Vec::as_slice), view.place);
-    let done = view.done;
+    let prev_place = Memo::new(move |_| nav_target.get().and_then(|n| n.prev));
+    let next_place = Memo::new(move |_| nav_target.get().and_then(|n| n.next));
+    let done = {
+        let screen = screen.clone();
+        Memo::new(move |_| screen.with(|s| s.view().is_some_and(|v| v.done)))
+    };
+    let mark_refused = {
+        let screen = screen.clone();
+        Memo::new(move |_| screen.with(|s| s.view().is_some_and(|v| v.mark_refused)))
+    };
+    let placed_count = {
+        let screen = screen.clone();
+        Memo::new(move |_| screen.with(|s| s.view().map_or(0, |v| v.placed)))
+    };
     let row = crate::css! {
         "display": "flex",
         "align-items": "center",
@@ -1044,61 +1279,89 @@ fn mark_valid_bar(
         "margin-top": 22,
         "flex-wrap": "wrap",
     };
-    let refused = view.mark_refused.then(|| {
-        let s = crate::css! {
-            "font-size": "var(--fs-caption-lg)",
-            "color": "var(--tc-warn-text)",
-        };
-        view! {
-            <span data-testid="align-mark-valid-refused" style=s.to_style()>
-                {t(keys::align::MARK_VALID_REFUSED, &[])}
-            </span>
-        }
-    });
-    let button = crate::css! {
-        "border": if done { "var(--stroke-selected) solid var(--tc-valid-strong)" } else { "var(--stroke-selected) solid rgba(88,193,122,.55)" },
-        "background": if done { "var(--tc-valid-strong)" } else { "var(--surface-card)" },
-        "color": if done { "var(--text-inverse)" } else { "var(--tc-valid-strong)" },
-        "cursor": "pointer",
-        "font-family": "var(--font-ui)",
-        "font-weight": "var(--fw-heavy)",
-        "font-size": "var(--fs-ui-md)",
-        "padding": "11px 20px",
-        "border-radius": "var(--radius-md)",
-    };
-    let button = with_off_look(button, cap);
-    let go = |place: Option<tc_api::align::AlignPlace>| {
-        let actions = actions.clone();
-        Callback::new(move |()| {
-            if let Some(place) = place {
-                actions.set_align_verse(place);
+    let refused = move || {
+        mark_refused.get().then(|| {
+            let s = crate::css! {
+                "font-size": "var(--fs-caption-lg)",
+                "color": "var(--tc-warn-text)",
+            };
+            view! {
+                <span data-testid="align-mark-valid-refused" style=s.to_style()>
+                    {t(keys::align::MARK_VALID_REFUSED, &[])}
+                </span>
             }
         })
     };
-    let mark = actions.clone();
-    let (ask, aligner) = (s.a.clear_ask.clone(), view.aligner);
+    let mark_style = move || {
+        let is_done = done.get();
+        let button = crate::css! {
+            "border": if is_done { "var(--stroke-selected) solid var(--tc-valid-strong)" } else { "var(--stroke-selected) solid rgba(88,193,122,.55)" },
+            "background": if is_done { "var(--tc-valid-strong)" } else { "var(--surface-card)" },
+            "color": if is_done { "var(--text-inverse)" } else { "var(--tc-valid-strong)" },
+            "cursor": "pointer",
+            "font-family": "var(--font-ui)",
+            "font-weight": "var(--fw-heavy)",
+            "font-size": "var(--fs-ui-md)",
+            "padding": "11px 20px",
+            "border-radius": "var(--radius-md)",
+        };
+        with_off_look(button, edit_cap.get()).to_style()
+    };
+    let (prev_actions, next_actions, mark) = (actions.clone(), actions.clone(), actions.clone());
+    let (ask, aligner_screen) = (s.a.clear_ask.clone(), screen.clone());
     let clear = view! {
-        <Button variant=ButtonVariant::Outline attrs=Attrs::from([("data-testid", "align-clear")]) disabled=cap.is_none() || view.placed == 0
-            on_click=Callback::new(move |_| ask.set(Some(aligner)))>
+        <Button
+            variant=ButtonVariant::Outline
+            attrs=Attrs::from([("data-testid", "align-clear")])
+            disabled=Signal::derive(move || edit_cap.get().is_none() || placed_count.get() == 0)
+            on_click=Callback::new(move |_| {
+                if edit_cap.get_untracked().is_some()
+                    && let Some(aligner) = aligner_screen.with_untracked(|s| match s {
+                        Screen::Ready(view) => Some(view.aligner),
+                        _ => None,
+                    })
+                {
+                    ask.set(Some(aligner));
+                }
+            })
+        >
             {t(keys::align::clear::BUTTON, &[])}
         </Button>
     };
     view! {
         <div style=row.to_style()>
             {refused}
-            {item_nav_button(Which::Prev, neighbours.prev.is_some(), "align-prev", go(neighbours.prev))}
+            {item_nav_button(
+                Which::Prev,
+                Signal::derive(move || prev_place.get().is_some()),
+                "align-prev",
+                Callback::new(move |()| {
+                    if let Some(place) = prev_place.get_untracked() {
+                        prev_actions.set_align_verse(place);
+                    }
+                }),
+            )}
             <button
                 type="button"
                 data-testid="align-mark-valid"
-                data-active=if done { "1" } else { "0" }
-                title=cap.map(|_| t(keys::align::MARK_VALID_HINT, &[]))
-                style=button.to_style()
-                disabled=cap.is_none()
-                on:click=move |_| if let Some(cap) = cap { mark.align_edit(cap, AlignEdit::MarkValid) }
+                data-active=move || if done.get() { "1" } else { "0" }
+                title=move || edit_cap.get().map(|_| t(keys::align::MARK_VALID_HINT, &[]))
+                style=mark_style
+                disabled=move || edit_cap.get().is_none()
+                on:click=move |_| if let Some(cap) = edit_cap.get_untracked() { mark.align_edit(cap, AlignEdit::MarkValid) }
             >
                 {t(keys::align::MARK_VALID, &[])}
             </button>
-            {item_nav_button(Which::Next, neighbours.next.is_some(), "align-next", go(neighbours.next))}
+            {item_nav_button(
+                Which::Next,
+                Signal::derive(move || next_place.get().is_some()),
+                "align-next",
+                Callback::new(move |()| {
+                    if let Some(place) = next_place.get_untracked() {
+                        next_actions.set_align_verse(place);
+                    }
+                }),
+            )}
             {clear}
         </div>
     }
@@ -1108,19 +1371,41 @@ fn mark_valid_bar(
 fn header(
     s: &AppState,
     actions: &Actions,
-    view: &AlignerView,
+    shown_place: Memo<Option<tc_api::align::AlignPlace>>,
     book: BookId,
 ) -> impl IntoView + use<> {
-    let items = s.a.rail.with_untracked(|rail| match rail {
-        Rail::Ready(rows) => Some(rows.items.clone()),
-        Rail::Loading | Rail::Failed(_) => None,
-    });
-    let neighbours = nav(items.as_deref().map_or(&[], Vec::as_slice), view.place);
+    let (rail, screen) = (s.a.rail.clone(), s.a.screen.clone());
     let name = book_name(book);
-    let label = t(
-        keys::align::REF,
-        &[("book", &name), ("ref", &view.place.label())],
-    );
+    let label = Memo::new(move |_| {
+        shown_place
+            .get()
+            .map(|place| {
+                t(
+                    keys::align::REF,
+                    &[("book", &name), ("ref", &place.label())],
+                )
+            })
+            .unwrap_or_default()
+    });
+    let item_of = Memo::new(move |_| {
+        let place = shown_place.get()?;
+        let items = rail.with(|rail| match rail {
+            Rail::Ready(rows) => Some(rows.items.clone()),
+            Rail::Loading | Rail::Failed(_) => None,
+        });
+        let neighbours = nav(items.as_deref().map_or(&[], Vec::as_slice), place);
+        neighbours.at.map(|at| {
+            t(
+                keys::check::ITEM_OF,
+                &[
+                    ("n", &(at + 1).to_string()),
+                    ("total", &neighbours.drafted.to_string()),
+                ],
+            )
+        })
+    });
+    let has_counter = Memo::new(move |_| item_of.with(Option::is_some));
+    let marker_data = Memo::new(move |_| screen.with(|s| s.view().and_then(|v| v.marker.clone())));
     let row = crate::css! {
         "display": "flex",
         "align-items": "center",
@@ -1146,38 +1431,43 @@ fn header(
         "color": "var(--text-heading)",
         "margin": "0 0 14px",
     };
-    let item_of = neighbours.at.map(|at| {
-        t(
-            keys::check::ITEM_OF,
-            &[
-                ("n", &(at + 1).to_string()),
-                ("total", &neighbours.drafted.to_string()),
-            ],
-        )
-    });
-    let marker = view.marker.clone().map(|marker| {
+    let marker = {
         let actions = actions.clone();
-        let conflict = marker.conflict.clone();
-        crate::views::conflict_markers::versions_marker(
-            "align-conflict-marker",
-            &label,
-            marker.versions,
-            Callback::new(move |()| {
-                actions.open_review(
-                    tc_api::conflicts::ReviewTab::Alignments,
-                    Some(conflict.clone()),
-                );
-            }),
-        )
-    });
+        move || {
+            marker_data.get().map(|marker| {
+                let actions = actions.clone();
+                let conflict = marker.conflict.clone();
+                crate::views::conflict_markers::versions_marker(
+                    "align-conflict-marker",
+                    &label.get_untracked(),
+                    marker.versions,
+                    Callback::new(move |()| {
+                        actions.open_review(
+                            tc_api::conflicts::ReviewTab::Alignments,
+                            Some(conflict.clone()),
+                        );
+                    }),
+                )
+            })
+        }
+    };
+    let counter_view = move || {
+        has_counter.get().then(|| {
+            view! {
+                <span data-testid="align-item-counter" style=counter.to_style()>
+                    {move || item_of.get().unwrap_or_default()}
+                </span>
+            }
+        })
+    };
     view! {
         <div style=row.to_style()>
-            <span style=small.to_style()>{label.clone()}</span>
+            <span style=small.to_style()>{move || label.get()}</span>
             {marker}
             <div style="flex: 1;"></div>
-            {item_of.map(|text| view! { <span data-testid="align-item-counter" style=counter.to_style()>{text}</span> })}
+            {counter_view}
         </div>
-        <h1 style=h1.to_style()>{crate::quotation::quoted(&label).inline()}</h1>
+        <h1 style=h1.to_style()>{move || crate::quotation::quoted(&label.get()).inline()}</h1>
     }
 }
 
@@ -1234,29 +1524,108 @@ fn how_toggle(s: &AppState) -> impl IntoView + use<> {
     }
 }
 
-/// The verse itself, with its lens and bank and cards and marking row.
-fn ready(
+#[derive(Clone, PartialEq)]
+struct CardsData {
+    cards: Vec<Card>,
+    armed: bool,
+    orig_dir: Direction,
+    target_dir: Direction,
+    /// How the gateway lens's words read, when the lens is available (#1137).
+    gateway: Option<TextLook>,
+}
+
+/// The verse itself, mounted once per session so switching verses updates in place without
+/// unmounting the workspace or dropping navigation focus (#1066).
+fn ready_session(
     s: &AppState,
     actions: &Actions,
-    cap: Option<WriteCap>,
+    cap: Memo<Option<WriteCap>>,
     book: BookId,
-    view: AlignerView,
 ) -> AnyView {
-    restore_focus();
-    let lens = effective_lens(s.a.lens.get(), view.gateway.is_some());
-    let stale = (view.freshness == Freshness::Stale).then(|| {
-        let style = crate::css! {
-            "font-size": "var(--fs-caption-lg)",
-            "color": "var(--tc-warn-text)",
-            "background": "var(--surface-warm)",
-            "border": "var(--stroke) solid var(--tc-warn-border)",
-            "border-radius": "var(--radius-md)",
-            "padding": "10px 12px",
-            "margin": "0 0 14px",
-            "line-height": 1.5,
-        };
-        view! { <p data-testid="align-stale" style=style.to_style()>{t(keys::align::STALE, &[])}</p> }
+    let screen = s.a.screen.clone();
+    let switching = Memo::new({
+        let screen = screen.clone();
+        move |_| screen.with(Screen::is_switching)
     });
+    let edit_cap = Memo::new(move |_| (!switching.get()).then(|| cap.get()).flatten());
+    let shown_place = Memo::new({
+        let screen = screen.clone();
+        move |_| screen.with(|s| s.view().map(|v| v.place))
+    });
+    Effect::new({
+        let screen = screen.clone();
+        move |_| {
+            if screen.with(|s| matches!(s, Screen::Ready(_))) {
+                restore_focus();
+            } else {
+                FOCUS.with(|f| *f.borrow_mut() = None);
+            }
+        }
+    });
+    let gateway_available = Memo::new({
+        let screen = screen.clone();
+        move |_| screen.with(|s| s.view().is_some_and(|v| v.gateway.is_some()))
+    });
+    let gateway_name_val = Memo::new({
+        let screen = screen.clone();
+        move |_| screen.with(|s| s.view().map(gateway_name).unwrap_or_default())
+    });
+    let testament = Memo::new({
+        let screen = screen.clone();
+        move |_| screen.with(|s| s.view().map_or(Testament::Nt, |v| v.testament))
+    });
+    let lens = s.a.lens.clone();
+    let shown_lens = Memo::new(move |_| effective_lens(lens.get(), gateway_available.get()));
+    let is_stale = Memo::new({
+        let screen = screen.clone();
+        move |_| screen.with(|s| s.view().is_some_and(|v| v.freshness == Freshness::Stale))
+    });
+    let dropped_words = Memo::new({
+        let screen = screen.clone();
+        move |_| {
+            screen.with(|s| {
+                s.view().filter(|v| !v.dropped.is_empty()).map(|v| {
+                    v.dropped
+                        .iter()
+                        .map(|d| d.word.word.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                })
+            })
+        }
+    });
+    let cards_data = Memo::new({
+        let screen = screen.clone();
+        move |_| {
+            screen.with(|s| {
+                s.view().map(|v| CardsData {
+                    cards: v.cards.clone(),
+                    armed: armed(v),
+                    orig_dir: v.orig_dir,
+                    target_dir: v.target_dir,
+                    gateway: v
+                        .gateway
+                        .as_ref()
+                        .map(|g| TextLook::of(g.dir, g.lang.as_deref(), &g.text)),
+                })
+            })
+        }
+    });
+    let stale = move || {
+        is_stale.get().then(|| {
+            let style = crate::css! {
+                "font-size": "var(--fs-caption-lg)",
+                "color": "var(--tc-warn-text)",
+                "background": "var(--surface-warm)",
+                "border": "var(--stroke) solid var(--tc-warn-border)",
+                "border-radius": "var(--radius-md)",
+                "padding": "10px 12px",
+                "margin": "0 0 14px",
+                "line-height": 1.5,
+            };
+            view! { <p data-testid="align-stale" style=style.to_style()>{t(keys::align::STALE, &[])}</p> }
+        })
+    };
     let panel = crate::css! {
         "background": "var(--surface-card)",
         "border": "var(--stroke) solid var(--border)",
@@ -1270,59 +1639,74 @@ fn ready(
         "gap": 8,
         "padding": "16px 20px 20px",
     };
-    let armed_now = armed(&view);
-    let cards: Vec<AnyView> = view
-        .cards
-        .iter()
-        .map(|card| {
-            word_card(
-                actions,
-                cap,
-                card,
-                armed_now,
-                lens,
-                view.orig_dir == Direction::Rtl,
-                view.target_dir,
-            )
-            .into_any()
-        })
-        .collect();
+    let cards = {
+        let actions = actions.clone();
+        move || {
+            let cap = edit_cap.get();
+            let lens = shown_lens.get();
+            cards_data.with(|c| {
+                let Some(c) = c.as_ref() else {
+                    return Vec::new();
+                };
+                c.cards
+                    .iter()
+                    .map(|card| {
+                        word_card(
+                            &actions,
+                            cap,
+                            card,
+                            c.armed,
+                            lens,
+                            c.orig_dir == Direction::Rtl,
+                            c.target_dir,
+                            c.gateway.as_ref(),
+                        )
+                        .into_any()
+                    })
+                    .collect::<Vec<_>>()
+            })
+        }
+    };
     // Links a save or an open sent back to the word bank are listed, never silently gone
     // (owner answer Q30 (a), tC4 #825).
-    let dropped = (!view.dropped.is_empty()).then(|| {
-        let words = view
-            .dropped
-            .iter()
-            .map(|d| d.word.word.clone())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let style = crate::css! {
-            "font-size": "var(--fs-caption-lg)",
-            "color": "var(--tc-warn-text)",
-            "background": "var(--surface-warm)",
-            "border": "var(--stroke) solid var(--tc-warn-border)",
-            "border-radius": "var(--radius-md)",
-            "padding": "10px 12px",
-            "margin": "0 0 14px",
-            "line-height": 1.5,
-        };
-        view! { <p data-testid="align-dropped" style=style.to_style()>{t(keys::align::DROPPED_LINKS, &[("words", &words)])}</p> }
-    });
+    let dropped = move || {
+        dropped_words.get().map(|words| {
+            let style = crate::css! {
+                "font-size": "var(--fs-caption-lg)",
+                "color": "var(--tc-warn-text)",
+                "background": "var(--surface-warm)",
+                "border": "var(--stroke) solid var(--tc-warn-border)",
+                "border-radius": "var(--radius-md)",
+                "padding": "10px 12px",
+                "margin": "0 0 14px",
+                "line-height": 1.5,
+            };
+            view! { <p data-testid="align-dropped" style=style.to_style()>{t(keys::align::DROPPED_LINKS, &[("words", &words)])}</p> }
+        })
+    };
     let session = view! {
-        <div data-testid="align-session">
-            {header(s, actions, &view, book)}
-            {align_history(s, actions, &view, book)}
+        <div
+            data-testid="align-session"
+            data-verse=move || shown_place.get().map(|p| p.label()).unwrap_or_default()
+        >
+            {header(s, actions, shown_place, book)}
+            {align_history(s, actions, shown_place, switching, book)}
             {how_toggle(s)}
             {stale}
             {dropped}
             <div style=panel.to_style()>
-                {mode_bar(s, lens, view.gateway.is_some(), gateway_name(&view), view.testament)}
-                {ref_band(&view, lens)}
-                {suggestions_row(s, actions, cap, &view.suggest)}
-                {bank(actions, cap, &view)}
-                <div style=cards_style.to_style() dir=dir_name(view.orig_dir)>{cards}</div>
+                {mode_bar(s, shown_lens, gateway_available, gateway_name_val, testament)}
+                {ref_band(&screen, shown_lens)}
+                {suggestions_row(s, actions, edit_cap, switching)}
+                {bank(&screen, actions, edit_cap)}
+                <div
+                    style=cards_style.to_style()
+                    dir=move || cards_data.with(|c| c.as_ref().map_or("ltr", |c| dir_name(c.orig_dir)))
+                >
+                    {cards}
+                </div>
             </div>
-            {mark_valid_bar(s, actions, cap, &view)}
+            {mark_valid_bar(s, actions, edit_cap, shown_place)}
         </div>
     };
     session.into_any()
@@ -1330,28 +1714,48 @@ fn ready(
 
 /// The verse's History under its reference (owner ruling H5); an alignment in conflict has its
 /// review.
-fn align_history(s: &AppState, actions: &Actions, view: &AlignerView, book: BookId) -> AnyView {
+fn align_history(
+    s: &AppState,
+    actions: &Actions,
+    shown_place: Memo<Option<tc_api::align::AlignPlace>>,
+    switching: Memo<bool>,
+    book: BookId,
+) -> AnyView {
     let Some(at) = s
         .project
         .with_untracked(|p| p.as_ref().map(|p| p.at.clone()))
     else {
         return ().into_any();
     };
-    let shown = view.history.clone().filter(|_| view.marker.is_none());
-    let reference = t(
-        keys::align::REF,
-        &[("book", &book_name(book)), ("ref", &view.place.label())],
-    );
+    let screen = s.a.screen.clone();
+    let shown = Signal::derive(move || {
+        screen.with(|s| {
+            s.view()
+                .filter(|v| v.marker.is_none())
+                .and_then(|v| v.history.clone())
+        })
+    });
+    let reference = Signal::derive(move || {
+        shown_place
+            .get()
+            .map(|place| {
+                t(
+                    keys::align::REF,
+                    &[("book", &book_name(book)), ("ref", &place.label())],
+                )
+            })
+            .unwrap_or_default()
+    });
     let (restoring, failed) = (s.a.restoring.clone(), s.a.restore_failed.clone());
     let actions = actions.clone();
     crate::views::history::record_history(crate::views::history::RecordHistory {
         test_id: "align-history",
         at,
-        shown: Signal::stored(shown),
+        shown,
         open: s.a.history_open.clone(),
-        busy: Signal::derive(move || restoring.get()),
+        busy: Signal::derive(move || restoring.get() || switching.get()),
         failed: Signal::derive(move || failed.get()),
-        reference: reference.into(),
+        reference,
         restore: Callback::new(move |from| actions.restore_alignment(from)),
     })
 }

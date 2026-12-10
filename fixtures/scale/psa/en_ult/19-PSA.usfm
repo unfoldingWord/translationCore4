@@ -24258,7 +24258,7 @@
 \w flock|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*.
 \q2 \zaln-s |x-strong="H3427" x-lemma="יָשַׁב" x-morph="He,Vqrmsc" x-occurrence="1" x-occurrences="1" x-content="יֹשֵׁ֖ב"\*\w Sitter|x-occurrence="1" x-occurrences="1"\w*\zaln-e\* {\zaln-s |x-strong="H3427" x-lemma="יָשַׁב" x-morph="He,Vqrmsc" x-occurrence="1" x-occurrences="1" x-content="יֹשֵׁ֖ב"\*\w on|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*}
 \zaln-s |x-strong="d:H3742" x-lemma="כְּרוּב" x-morph="He,Td:Ncmpa" x-occurrence="1" x-occurrences="1" x-content="הַ⁠כְּרוּבִ֣ים"\*\w the|x-occurrence="2" x-occurrences="2"\w*
-\w cherubim|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*,
+\w cherubs|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*,
 \zaln-s |x-strong="H3313" x-lemma="יָפַע" x-morph="He,Vhv2ms:Sh" x-occurrence="1" x-occurrences="1" x-content="הוֹפִֽיעָ⁠ה"\*\w shine|x-occurrence="1" x-occurrences="1"\w*
 \w forth|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*.
 \q1 \v 2 \zaln-s |x-strong="l:H6440" x-lemma="פָּנִים" x-morph="He,R:Ncbpc" x-occurrence="1" x-occurrences="1" x-content="לִ⁠פְנֵ֤י"\*\w To|x-occurrence="1" x-occurrences="1"\w*
@@ -29495,7 +29495,7 @@
 \zaln-s |x-strong="H7264" x-lemma="רָגַז" x-morph="He,Vqi3mp" x-occurrence="1" x-occurrences="1" x-content="יִרְגְּז֣וּ"\*\w tremble|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*—
 \q1 \zaln-s |x-strong="H3427" x-lemma="יָשַׁב" x-morph="He,Vqrmsa" x-occurrence="1" x-occurrences="1" x-content="יֹשֵׁ֥ב"\*\w sitting|x-occurrence="1" x-occurrences="1"\w*\zaln-e\* {\zaln-s |x-strong="H3427" x-lemma="יָשַׁב" x-morph="He,Vqrmsa" x-occurrence="1" x-occurrences="1" x-content="יֹשֵׁ֥ב"\*\w above|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*}
 \zaln-s |x-strong="H3742" x-lemma="כְּרוּב" x-morph="He,Ncmpa" x-occurrence="1" x-occurrences="1" x-content="כְּ֝רוּבִ֗ים"\*\w the|x-occurrence="2" x-occurrences="3"\w*
-\w cherubim|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*;
+\w cherubs|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*;
 \zaln-s |x-strong="H5120" x-lemma="נוּט" x-morph="He,Vqi3fs" x-occurrence="1" x-occurrences="1" x-content="תָּנ֥וּט"\*\w let|x-occurrence="2" x-occurrences="2"\w*\zaln-e\*
 \zaln-s |x-strong="d:H0776" x-lemma="אֶרֶץ" x-morph="He,Td:Ncbsa" x-occurrence="1" x-occurrences="1" x-content="הָ⁠אָֽרֶץ"\*\w the|x-occurrence="3" x-occurrences="3"\w*
 \w earth|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
@@ -35790,7 +35790,7 @@
 
 \ts\*
 \c 119
-\qa ALEPH
+\qa \w ALEPH|x-occurrence="1" x-occurrences="1"\w*
 \q1 \v 1 \zaln-s |x-strong="H0835" x-lemma="אֶשֶׁר" x-morph="He,Ncmpa" x-occurrence="1" x-occurrences="1" x-content="אַשְׁרֵ֥י"\*\w The|x-occurrence="1" x-occurrences="1"\w*
 \w happinesses|x-occurrence="1" x-occurrences="1"\w*
 \w of|x-occurrence="1" x-occurrences="3"\w*\zaln-e\*
@@ -39070,7 +39070,7 @@
 \zaln-s |x-strong="k:H0650" x-lemma="אָפִיק" x-morph="He,R:Ncmpa" x-occurrence="1" x-occurrences="1" x-content="כַּ⁠אֲפִיקִ֥ים"\*\w streams|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
 \zaln-s |x-strong="b:H5045" x-lemma="נֶגֶב" x-morph="He,Rd:Ncmsa" x-occurrence="1" x-occurrences="1" x-content="בַּ⁠נֶּֽגֶב"\*\w in|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
 \zaln-s |x-strong="b:H5045" x-lemma="נֶגֶב" x-morph="He,Rd:Ncmsa" x-occurrence="1" x-occurrences="1" x-content="בַּ⁠נֶּֽגֶב"\*\w the|x-occurrence="2" x-occurrences="2"\w*\zaln-e\*
-\zaln-s |x-strong="b:H5045" x-lemma="נֶגֶב" x-morph="He,Rd:Ncmsa" x-occurrence="1" x-occurrences="1" x-content="בַּ⁠נֶּֽגֶב"\*\w Negev|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*.
+\zaln-s |x-strong="b:H5045" x-lemma="נֶגֶב" x-morph="He,Rd:Ncmsa" x-occurrence="1" x-occurrences="1" x-content="בַּ⁠נֶּֽגֶב"\*\w Negeb|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*.
 
 \q1 \v 5 \zaln-s |x-strong="d:H2232" x-lemma="זָרַע" x-morph="He,Td:Vqrmpa" x-occurrence="1" x-occurrences="1" x-content="הַ⁠זֹּרְעִ֥ים"\*\w The|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*
 \zaln-s |x-strong="d:H2232" x-lemma="זָרַע" x-morph="He,Td:Vqrmpa" x-occurrence="1" x-occurrences="1" x-content="הַ⁠זֹּרְעִ֥ים"\*\w ones|x-occurrence="1" x-occurrences="1"\w*\zaln-e\*

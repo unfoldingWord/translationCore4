@@ -7,6 +7,7 @@
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app TC4_UI_HOOKS=target/tc-ui-app-hooks \
 //     node --test parity/app/journeys/translate.test.mjs
 import assert from 'node:assert/strict';
+import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { newRequestId } from '../env-rust.mjs';
 import { bookName, browserTest, catalog, choose, openLanguage, recordRequests, sleep, tabSize, until, withApp } from './kit.mjs';
 
@@ -104,7 +105,69 @@ browserTest('chapter_switch_sends_no_request', async () => {
   });
 });
 
-browserTest('a_typed_verse_saves_on_blur_and_the_card_locks_the_exits_meanwhile', async () => {
+browserTest('a_verse_stays_open_until_save_or_cancel', async () => {
+  await withApp(async ({ page, env }) => {
+    await openTranslate(page);
+    await openVerse(page, 2);
+    const original = await box(page, 2).inputValue();
+    const wanted = `${original} borrador`;
+    const requests = recordRequests(page);
+    const mark = requests.mark();
+    await box(page, 2).fill(wanted);
+    await page.getByTestId('draft-source-text').first().click();
+    assert.equal(await box(page, 2).count(), 1, 'INV-VERSE-SAVE-ONLY: an outside click keeps the card');
+    await box(page, 2).press('Escape');
+    assert.equal(await box(page, 2).count(), 1, 'INV-VERSE-SAVE-ONLY: Escape keeps the card');
+    await page.getByTitle('Edit this verse').first().click({ force: true });
+    assert.equal(await box(page, 2).inputValue(), wanted, 'INV-VERSE-SAVE-ONLY: another verse cannot replace the card');
+    await until('the verse draft is sent', async () => requests.api(mark).includes('/api/v1/editor/draft'));
+    assert.equal((await verse(env, 2)).words.value, original, 'INV-VERSE-SAVE-ONLY: a pause writes only a draft');
+    assert.ok(!requests.api(mark).includes('/api/v1/editor/saveVerse'), 'INV-VERSE-SAVE-ONLY: no implicit save');
+    if (process.env.TC4_EVIDENCE) await page.screenshot({ path: `${process.env.TC4_EVIDENCE}/verse-stays-open.png` });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await box(page, 2).waitFor({ state: 'detached' });
+    assert.equal((await verse(env, 2)).words.value, original, 'Cancel leaves the stored verse alone');
+    await page.getByTitle('Edit this verse').nth(1).click();
+    await box(page, 2).fill(wanted);
+    await page.getByRole('button', { name: 'Save verse' }).click();
+    await box(page, 2).waitFor({ state: 'detached' });
+    assert.equal((await verse(env, 2)).words.value, wanted, 'Save stores the typed verse');
+  });
+});
+
+browserTest('a_reloaded_verse_draft_reopens_without_saving_and_cancel_can_retry', async () => {
+  await withApp(async ({ page, env }) => {
+    await openTranslate(page);
+    await openVerse(page, 2);
+    const original = await box(page, 2).inputValue();
+    const wanted = `${original} recovered draft`;
+    await box(page, 2).fill(wanted);
+    await page.getByTestId('draft-source-text').first().click();
+    await page.reload();
+    await page.getByTestId('account-menu').waitFor();
+    await until('Translate or Home', async () => await box(page, 2).isVisible() || await titus(page).isVisible());
+    if (await titus(page).isVisible()) await openTranslate(page);
+    await box(page, 2).waitFor();
+    assert.equal(await box(page, 2).inputValue(), wanted, 'INV-VERSE-SAVE-ONLY: reload reopens the draft');
+    assert.equal((await verse(env, 2)).words.value, original);
+    let refuse = true;
+    await page.route('**/api/v1/editor/discardDraft', async (route) => {
+      if (refuse) {
+        refuse = false;
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ type: 'err', value: { type: 'notSaved', value: { type: 'disk', value: 'Cancel refused' } } }) });
+      }
+      return route.continue();
+    });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByTestId('verse-cancel-error').waitFor();
+    assert.equal(await box(page, 2).inputValue(), wanted, 'a failed Cancel keeps the draft');
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await box(page, 2).waitFor({ state: 'detached' });
+    assert.equal((await verse(env, 2)).words.value, original);
+  });
+});
+
+browserTest('a_typed_verse_saves_on_save_and_the_card_locks_the_exits_meanwhile', async () => {
   await withApp(async ({ page, env }) => {
     await openTranslate(page);
     await openVerse(page, 2);
@@ -128,24 +191,19 @@ browserTest('a_typed_verse_saves_on_blur_and_the_card_locks_the_exits_meanwhile'
   });
 });
 
-browserTest('a_held_save_shows_saving_and_cancel_puts_the_verse_back', async () => {
+browserTest('a_held_verse_save_keeps_the_card_until_the_save_is_durable', async () => {
   await withApp(async ({ page, env }) => {
     await openTranslate(page);
     await openVerse(page, 1);
-    const before = await box(page, 1).inputValue();
+    const wanted = `${await box(page, 1).inputValue()} amen`;
     await env.call('test/hold', { request: newRequestId(), at: 'save' });
-    await box(page, 1).press('Control+End');
-    await box(page, 1).pressSequentially(' amén');
-    // The pause saves after 2 s; the store holds it at its durability point.
-    await until('saving', async () => (await indicator(page).getAttribute('data-state')) === 'saving', 5_000);
+    await box(page, 1).fill(wanted);
+    await page.getByRole('button', { name: 'Save verse' }).click();
+    await until('saving', async () => (await indicator(page).getAttribute('data-state')) === 'saving');
+    assert.equal(await box(page, 1).inputValue(), wanted, 'INV-VERSE-SAVE-ONLY: a held save keeps the card and text');
     await env.call('test/release', { request: newRequestId(), at: 'save' });
-    await until('saved', async () => (await indicator(page).getAttribute('data-state')) === 'saved');
-    assert.equal((await verse(env, 1)).words.value, `${before} amén`);
-    // Cancel puts back the text the card opened with, and saves it as the card closes.
-    await page.getByRole('button', { name: 'Cancel' }).click();
     await box(page, 1).waitFor({ state: 'detached' });
-    await until('saved again', async () => (await verse(env, 1)).words.value === before);
-    await until('saved', async () => (await indicator(page).getAttribute('data-state')) === 'saved');
+    assert.equal((await verse(env, 1)).words.value, wanted);
   });
 });
 
@@ -165,6 +223,7 @@ browserTest('a_failed_verse_save_keeps_the_text_and_retry_stores_it', async () =
       return route.continue();
     });
     await box(page, 3).fill(wanted);
+    await page.getByRole('button', { name: 'Save verse' }).click();
     await until('error', async () => (await indicator(page).getAttribute('data-state')) === 'error', 5_000);
     assert.equal(await box(page, 3).inputValue(), wanted);
     assert.equal((await verse(env, 3)).words.value, original);
@@ -191,6 +250,7 @@ browserTest('a_held_leave_keeps_a_failed_verse_text_on_the_page', async () => {
       return route.continue();
     });
     await box(page, 3).fill(wanted);
+    await page.getByRole('button', { name: 'Save verse' }).click();
     await until('error', async () => (await indicator(page).getAttribute('data-state')) === 'error', 5_000);
     await page.getByTestId('project-switch').click();
     await sleep(1000);
@@ -231,9 +291,9 @@ browserTest('poem_lines_show_as_tabs_and_save_as_their_markers', async () => {
 });
 
 // tC4 #829: a poem level is two characters wide, and Tab and Shift+Tab indent the caret's line
-// as in the section card instead of leaving the card; Escape leaves it and saves, as a blur does.
+// as in the section card instead of leaving the card; Escape keeps the draft open (#1061).
 // The verse's first line is the verse's own, whose format the card does not hold: Tab leaves it.
-browserTest('tab_indents_a_poem_line_in_the_verse_card_and_escape_saves_it', async () => {
+browserTest('tab_indents_a_poem_line_and_only_save_stores_it', async () => {
   await withApp(async ({ page, env }) => {
     await openTranslate(page);
     await teammateWrites(env, 4, 'a Tito,\n\\q2 mi verdadero hijo\n\\q1 en la fe común');
@@ -258,6 +318,9 @@ browserTest('tab_indents_a_poem_line_in_the_verse_card_and_escape_saves_it', asy
     assert.equal(await focused(), 'Verse 4');
     assert.equal(await field.inputValue(), 'a Tito,\n\t\tmi verdadero hijo\n\t\ten la fe común:', 'the first line stays');
     await field.press('Escape');
+    assert.equal(await field.count(), 1, 'Escape keeps the card');
+    assert.equal(await page.getByTestId('verse-save').evaluate((el) => el === document.activeElement), true, 'Escape focuses Save');
+    await page.keyboard.press('Enter');
     await field.waitFor({ state: 'detached' });
     await until('saved', async () => (await indicator(page).getAttribute('data-state')) === 'saved');
     // The read shows the saved words as the card does, each `\\q2` line as two tabs.
@@ -271,7 +334,8 @@ browserTest('refresh_under_open_clean_editor_swaps_value_and_token_together', as
   await withApp(async ({ page, env }) => {
     await openTranslate(page);
     await openVerse(page, 4);
-    await box(page, 4).evaluate((el) => el.blur());
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await box(page, 4).waitFor({ state: 'detached' });
     await page.getByTitle('Edit this verse').nth(3).click();
     await box(page, 4).waitFor();
     await teammateWrites(env, 4, 'a Tito, mi verdadero hijo');
@@ -377,8 +441,8 @@ browserTest('cross_frame_translate_shows_the_mapped_source_verse', async () => {
 });
 
 // tC4 app-language e: a comprehension note and a verse typed before a language switch are
-// saved by their blurs and survive the switch; the book and chapter stay, the card opens again
-// in the new language on the same text, and the note shows in Understand (C3 adds the note).
+// kept through the switch: the note saves on blur; the verse stays a draft until Save (#1061).
+// The book and chapter stay, and the note shows in Understand (C3 adds the note).
 browserTest('app_language_e_a_verse_typed_before_the_switch_survives_it', async () => {
   await withApp(async ({ page, env }) => {
     const en = catalog('en');
@@ -402,18 +466,21 @@ browserTest('app_language_e_a_verse_typed_before_the_switch_survives_it', async 
     await page.getByRole('button', { name: 'start this verse' }).first().click();
     await box(page, 1).waitFor();
     await box(page, 1).fill(TEXT);
-    // Opening the menu leaves the card: its blur saves the text.
     await openLanguage(page);
-    await until('saved', async () => (await indicator(page).getAttribute('data-state')) === 'saved');
+    assert.equal(await box(page, 1).count(), 1, 'the menu keeps the draft card');
     await choose(page, 'es-419');
     await page.getByTestId('language-apply').click();
     await until('the dialog closes', async () => (await page.getByTestId('language-dialog').count()) === 0);
     await page.getByRole('heading', { name: `${bookName('es-419', 'titus')} 2` }).waitFor();
-    assert.ok((await page.getByTestId('draft-target-text').first().textContent()).includes(TEXT));
+    const label = es['draft.verseLabel'].replace('{n}', '1');
+    await page.getByLabel(label, { exact: true }).waitFor();
+    assert.equal(await page.getByLabel(label, { exact: true }).inputValue(), TEXT, 'the unsaved draft survives the language switch');
+    await page.getByRole('button', { name: es['draft.saveVerse'], exact: true }).click();
+    await page.getByLabel(label, { exact: true }).waitFor({ state: 'detached' });
+    await until('the saved verse shows after the language switch', async () => (await page.getByTestId('draft-target-text').first().textContent()).includes(TEXT));
     const view = await env.call('editor/chapters', { at: (await env.call('app/hello', {})).sessions[0].at, book: 'TIT' });
     assert.equal(view.chapters[1].verses[0].words.value, TEXT);
     await page.getByTitle(es['draft.editVerse']).first().click();
-    const label = es['draft.verseLabel'].replace('{n}', '1');
     assert.equal(await page.getByLabel(label, { exact: true }).inputValue(), TEXT);
     await page.getByRole('button', { name: es['draft.cancelVerse'], exact: true }).click();
     await page.getByLabel(label, { exact: true }).waitFor({ state: 'detached' });
@@ -527,4 +594,38 @@ browserTest('a_translate_save_names_the_link_it_sends_back_to_the_bank', async (
     await notice.getByRole('button', { name: 'Dismiss' }).click();
     await notice.waitFor({ state: 'detached' });
   });
+});
+
+// #1050: when the gateway Bible marks no \ts\* in the open chapter and the translation marks
+// none either, Translate falls back to the pinned English ULT's section starts, and clicking a
+// fallback section filters Helps to that section.
+// The fallback is the pinned (bundled) English ULT, which an installed app holds; the
+// scenario's en_ult v91 pane is another commit and is not used (INV-FALLBACK-SECTIONS-LADDER).
+browserTest('translate_falls_back_to_english_sections_when_gateway_marks_none', async () => {
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      for (const pane of [...reply.value.panes, reply.value.original].filter(Boolean)) {
+        if (pane.text.type === 'ready') pane.text.value.sections = [1];
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await openTranslate(page);
+    const sections = await page.getByRole('button', { name: /Draft section/ }).allTextContents();
+    assert.deepEqual(sections, [
+      'Draft section 1–3',
+      'Draft section 4–5',
+      'Draft section 6–7',
+      'Draft section 8–9',
+      'Draft section 10–11',
+      'Draft section 12–14',
+      'Draft section 15–16',
+    ]);
+    // Clicking the second fallback section (1:4–5) filters Helps to verses 4–5.
+    const introNote = page.getByTestId('helps-note').filter({ hasText: 'Titus 1 Chapter Introduction' });
+    await introNote.waitFor();
+    await page.getByTestId('draft-target-text').nth(1).click();
+    await until('Helps filter to section 4-5', async () => (await introNote.count()) === 0);
+    assert.ok((await page.getByTestId('helps-note').count()) > 0, 'notes in 1:4-5 remain');
+  }, { scenario: 'en-pins', editState: sideloadBundledHelps });
 });
