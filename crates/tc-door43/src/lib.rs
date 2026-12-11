@@ -67,7 +67,7 @@ pub use download::{DownloadTo, DownloadWatch, DownloadedZip, KeptFile, Unwatched
 pub use error::{AuthStatus, Door43Error, UnreachableCause, VerificationError};
 pub use git::{FastForwardRefspec, GitRemote};
 pub use http::{
-    Http, HttpError, HttpResponse, HttpSpec, ProxyAnswer, ProxyFinder, RedirectRule,
+    Http, HttpError, HttpResponse, HttpSpec, Lines, ProxyAnswer, ProxyFinder, RedirectRule,
     system_proxy_finder,
 };
 pub use internet::{InternetSwitch, Offline};

@@ -1,0 +1,26 @@
+[package]
+name = "tc-bts"
+description = "The BT Servant client: questions about a verse or story frame, answered as a stream, behind the internet switch."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+tc-core = { path = "../tc-core" }
+tc-door43 = { path = "../tc-door43" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+# Already built for tc-door43: the ask's time limits.
+tokio = { workspace = true, features = ["time"] }
+url.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tc-bts-fake = { path = "../tc-bts-fake" }
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+
+[lints]
+workspace = true

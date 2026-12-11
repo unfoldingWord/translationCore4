@@ -199,6 +199,65 @@ impl HttpResponse {
         self.internet.check()?;
         Ok(chunk.map(|bytes| bytes.to_vec()))
     }
+
+    /// The body as text lines, read as they arrive (a server-sent event stream). A line
+    /// longer than `max_line` bytes is refused with [`HttpError::TooLarge`].
+    pub fn lines(self, max_line: usize) -> Lines {
+        Lines {
+            response: self,
+            buffer: Vec::new(),
+            max_line,
+            ended: false,
+        }
+    }
+}
+
+/// A streamed body read one line at a time ([`HttpResponse::lines`]). Each read checks the
+/// internet switch when bytes arrive, so the stream ends at the next chunk once it is off.
+#[derive(Debug)]
+pub struct Lines {
+    response: HttpResponse,
+    buffer: Vec<u8>,
+    max_line: usize,
+    ended: bool,
+}
+
+impl Lines {
+    /// The next line without its `\n` or `\r\n`, `None` at the end of the body. A last line
+    /// with no newline is returned too.
+    pub async fn next_line(&mut self) -> Result<Option<String>, HttpError> {
+        loop {
+            if let Some(at) = self.buffer.iter().position(|b| *b == b'\n') {
+                let mut line: Vec<u8> = self.buffer.drain(..=at).collect();
+                line.pop();
+                if line.last() == Some(&b'\r') {
+                    line.pop();
+                }
+                return text(line).map(Some);
+            }
+            if self.buffer.len() > self.max_line {
+                return Err(HttpError::TooLarge {
+                    limit: self.max_line as u64,
+                });
+            }
+            if self.ended {
+                return if self.buffer.is_empty() {
+                    Ok(None)
+                } else {
+                    text(std::mem::take(&mut self.buffer)).map(Some)
+                };
+            }
+            match self.response.chunk().await? {
+                Some(chunk) => self.buffer.extend_from_slice(&chunk),
+                None => self.ended = true,
+            }
+        }
+    }
+}
+
+fn text(line: Vec<u8>) -> Result<String, HttpError> {
+    String::from_utf8(line)
+        .map_err(|_| HttpError::Other("a line of the answer is not UTF-8".into()))
 }
 
 /// The whole body of `response`, refused as soon as it is known to exceed `limit` bytes,
@@ -328,6 +387,32 @@ impl Http {
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
+        Ok(HttpResponse {
+            response: request.send().await?,
+            internet: self.internet.clone(),
+        })
+    }
+
+    /// Sends a POST of `body` as JSON with `Authorization: Bearer <bearer>`, accepting
+    /// `accept`. The answer comes back whatever its status; the caller checks it. The bearer
+    /// is marked sensitive, so no debug output of the request shows it.
+    pub async fn post_json<T: serde::Serialize>(
+        &self,
+        url: Url,
+        bearer: &str,
+        accept: &str,
+        body: &T,
+    ) -> Result<HttpResponse, HttpError> {
+        let body =
+            serde_json::to_vec(body).map_err(|e| HttpError::Other(format!("the request: {e}")))?;
+        let request = self
+            .client()
+            .await?
+            .post(url)
+            .bearer_auth(bearer)
+            .header(reqwest::header::ACCEPT, accept)
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body);
         Ok(HttpResponse {
             response: request.send().await?,
             internet: self.internet.clone(),
