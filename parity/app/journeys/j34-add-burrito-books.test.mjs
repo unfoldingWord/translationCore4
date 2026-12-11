@@ -115,7 +115,18 @@ browserTest('J34. A project with only Genesis adds only the explicitly selected 
     if (process.env.TC4_REVIEW_SCREENSHOT) await page.screenshot({ path: process.env.TC4_REVIEW_SCREENSHOT.replace(/\.png$/, '-genesis.png'), fullPage: true });
     await page.getByTestId('ab-burrito-toggle-details').click();
     assert.equal(await page.getByTestId('ab-burrito-details').isVisible(), true);
-    assert.match(await page.getByTestId('ab-burrito-details').innerText(), /repoPath/);
+    const details = await page.getByTestId('ab-burrito-details').innerText();
+    assert.match(details, /Preferred source/);
+    assert.match(details, /Translation Notes/);
+    assert.match(details, /v66/);
+    assert.match(details, /Reading panes and tool preferences/);
+    assert.doesNotMatch(details, /repoPath|\bsha\b|Fallback\.|Primary\.|settings\.ui|paneSettings|toolsSettings|[a-f0-9]{40}|\{\"/);
+    if (process.env.TC4_REVIEW_SCREENSHOT) {
+      await page.getByText('Preferred source · Translation Notes', { exact: true }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: process.env.TC4_REVIEW_SCREENSHOT.replace(/\.png$/, '-sources.png'), fullPage: true });
+      await page.getByText('Reading panes and tool preferences', { exact: true }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: process.env.TC4_REVIEW_SCREENSHOT.replace(/\.png$/, '-preferences.png'), fullPage: true });
+    }
     await page.getByTestId('ab-burrito-toggle-details').click();
     assert.equal(await titus.isChecked(), true, 'opening details preserves the choice');
     assert.equal(await jonah.isChecked(), false);

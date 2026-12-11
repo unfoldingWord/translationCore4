@@ -1,5 +1,5 @@
 //! The reviewed Burrito and its selectable books, using Add a book's design-system rows.
-use crate::app::burrito_books::State;
+use crate::app::burrito_books::{State, words};
 use crate::app::forms::{AddBookForm, problem_words};
 use crate::app::web::Actions;
 use crate::ds::{
@@ -12,89 +12,6 @@ use tc_api::create::{
     BurritoBookReview, BurritoDifferenceKind as Kind, BurritoReferenceProblem as Problem,
     UsfmVerdict,
 };
-
-fn comparison_value(field: &str, text: Option<String>) -> String {
-    let Some(text) = text else {
-        return t(keys::add_book::BURRITO_MISSING, &[]);
-    };
-    if field == "languages"
-        && let Ok(serde_json::Value::Array(languages)) = serde_json::from_str(&text)
-    {
-        return languages
-            .iter()
-            .map(|language| {
-                let names = language.get("name").and_then(serde_json::Value::as_object);
-                let name = names
-                    .and_then(|names| {
-                        names
-                            .get(crate::i18n::shown_locale().as_str())
-                            .or_else(|| names.get("en"))
-                            .or_else(|| names.values().next())
-                    })
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or_default();
-                let code = language
-                    .get("tag")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or_default();
-                let direction = t(
-                    if language
-                        .get("scriptDirection")
-                        .and_then(serde_json::Value::as_str)
-                        == Some("rtl")
-                    {
-                        keys::wizard::RTL
-                    } else {
-                        keys::wizard::LTR
-                    },
-                    &[],
-                );
-                format!("{name} ({code}; {direction})")
-            })
-            .collect::<Vec<_>>()
-            .join("; ");
-    }
-    if let Ok(serde_json::Value::Object(values)) = serde_json::from_str(&text)
-        && values.values().all(serde_json::Value::is_string)
-    {
-        return values
-            .iter()
-            .filter_map(|(language, value)| {
-                value.as_str().map(|value| format!("{value} ({language})"))
-            })
-            .collect::<Vec<_>>()
-            .join("; ");
-    }
-    text
-}
-
-fn compact_value(field: &str, text: Option<String>) -> String {
-    if field == "identification.name"
-        && let Some(raw) = &text
-        && let Ok(serde_json::Value::Object(names)) = serde_json::from_str(raw)
-        && let Some(name) = names
-            .get(crate::i18n::shown_locale().as_str())
-            .or_else(|| names.get("en"))
-            .or_else(|| names.values().next())
-            .and_then(serde_json::Value::as_str)
-    {
-        return name.to_owned();
-    }
-    comparison_value(field, text)
-}
-
-fn field_label(field: &str) -> String {
-    match field {
-        "languages" => t(keys::add_book::BURRITO_LANGUAGE, &[]),
-        "settings.textFont" => t(keys::new_bible::FONT, &[]),
-        "settings.textDirection" => t(keys::new_bible::DIRECTION, &[]),
-        "identification.name" => t(keys::new_bible::NAME, &[]),
-        "identification.abbreviation" => t(keys::new_bible::ABBREVIATION, &[]),
-        "copyright" => t(keys::new_bible::COPYRIGHT, &[]),
-        "versification" => t(keys::add_book::BURRITO_VERSIFICATION, &[]),
-        other => other.to_owned(),
-    }
-}
 
 pub fn burrito_step(actions: &Actions, ab: Signal<Option<AddBookForm>>) -> impl IntoView + use<> {
     let input = NodeRef::<leptos::html::Input>::new();
@@ -183,9 +100,11 @@ fn review_view(
         .iter()
         .filter(|row| matches!(row.field.as_str(), "languages" | "identification.name"))
         .map(|row| {
-            let label = field_label(&row.field);
-            let current = compact_value(&row.field, row.current.clone());
-            let incoming = compact_value(&row.field, row.incoming.clone());
+            let words::Difference {
+                label,
+                current,
+                incoming,
+            } = words::difference(row);
             view! { <div data-testid="ab-burrito-compact-field" style="overflow-wrap: anywhere;">
                 <Text role=TextRole::Strong>{label}</Text>
                 <Text role=TextRole::Caption>{current}" → "{incoming}</Text>
@@ -196,11 +115,10 @@ fn review_view(
         let differences: Vec<_> = review.differences.iter().filter(|row| row.kind == kind).cloned().collect();
         if differences.is_empty() { return None; }
         let rows = differences.into_iter().map(|row| {
-            let current = comparison_value(&row.field, row.current);
-            let incoming = comparison_value(&row.field, row.incoming);
+            let words::Difference { label, current, incoming } = words::difference(&row);
             view! {
                 <div style="overflow-wrap: anywhere; padding: 8px 0; border-bottom: 1px solid var(--border-hair);">
-                    <Text role=TextRole::Strong>{field_label(&row.field)}</Text>
+                    <Text role=TextRole::Strong>{label}</Text>
                     <div><strong>{t(keys::add_book::BURRITO_CURRENT, &[])}</strong>": "{current}</div>
                     <div><strong>{t(keys::add_book::BURRITO_INCOMING, &[])}</strong>": "{incoming}</div>
                 </div>

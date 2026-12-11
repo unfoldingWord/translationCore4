@@ -49,6 +49,18 @@ const ALLOWED: &[(&str, &str)] = &[
         "settings.textDirection",
         "Burrito comparison data field; its label uses the generated newBible.direction key",
     ),
+    (
+        "settings.languageName",
+        "Burrito comparison data field; words::label uses the generated burritoLanguage key",
+    ),
+    (
+        "settings.checkCategories",
+        "Burrito comparison data field; words::label uses the generated burritoCategories key",
+    ),
+    (
+        "settings.ui",
+        "Burrito comparison data field; words::label uses burritoDisplay and formats its saved preferences",
+    ),
 ];
 
 fn crate_dir() -> PathBuf {

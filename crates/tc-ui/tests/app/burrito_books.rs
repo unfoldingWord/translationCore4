@@ -8,6 +8,99 @@ use tc_api::shown::Direction;
 use tc_core::BookId;
 use tc_ui::app::burrito_books::*;
 
+#[test]
+fn burrito_details_explain_fixture_sources_and_preferences_without_serialization() {
+    use tc_ui::app::burrito_books::words::{comparison_value, label};
+    let resources: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/tc4/sample-burrito/ingredients/checking/resources.json"
+    ))
+    .unwrap();
+    let pin = &resources["languageSets"]["primary"]["translationNotes"];
+    let shown = comparison_value("Primary.translationNotes", Some(&pin.to_string()));
+    assert!(shown.contains("Translation Notes"), "{shown}");
+    assert!(shown.contains("v66"), "{shown}");
+    assert!(
+        shown.contains("Titus") && shown.contains("Jonah"),
+        "{shown}"
+    );
+    assert_eq!(
+        label("Primary.translationNotes"),
+        "Preferred source · Translation Notes"
+    );
+    assert!(!shown.contains(pin["sha"].as_str().unwrap()));
+    let settings: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/tc4/sample-burrito/ingredients/checking/settings.json"
+    ))
+    .unwrap();
+    let panes = comparison_value("settings.ui", Some(&settings["ui"].to_string()));
+    assert!(panes.contains("Your translation (es-419)"), "{panes}");
+    assert!(panes.contains("Greek New Testament (grc)"), "{panes}");
+    let categories = comparison_value(
+        "settings.checkCategories",
+        Some(&settings["checkCategories"].to_string()),
+    );
+    assert!(
+        categories.contains("Key terms") && categories.contains("Names"),
+        "{categories}"
+    );
+    for text in [shown, panes, categories] {
+        for internal in [
+            "repoPath",
+            "sha",
+            "flavor",
+            "paneSettings",
+            "toolsSettings",
+            "TODO",
+            "{",
+            "[",
+            "\"",
+            "translationNotes",
+        ] {
+            assert!(!text.contains(internal), "{internal} leaked into {text}");
+        }
+    }
+}
+
+#[test]
+fn burrito_details_keep_unnamed_source_changes_and_unknown_metadata_visible() {
+    use tc_api::create::{BurritoDifference, BurritoDifferenceKind};
+    use tc_ui::app::burrito_books::words::{comparison_value, difference};
+    let row = BurritoDifference {
+        kind: BurritoDifferenceKind::Sources,
+        field: "TIT · Alignment".into(),
+        current: Some(
+            "git.door43.org/unfoldingWord/el-x-koine_ugnt@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                .into(),
+        ),
+        incoming: Some(
+            "git.door43.org/unfoldingWord/el-x-koine_ugnt@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                .into(),
+        ),
+    };
+    let shown = difference(&row);
+    assert_eq!(shown.label, "Titus · Alignments");
+    assert!(shown.current.contains("Greek New Testament"));
+    assert!(shown.incoming.contains("Different revision"));
+    assert_ne!(shown.current, shown.incoming);
+    assert!(!shown.current.contains("aaaaaaaa"));
+    assert!(!shown.incoming.contains("bbbbbbbb"));
+    assert_eq!(comparison_value("confidential", Some("false")), "No");
+    assert_eq!(
+        comparison_value("localizedNames", Some("{}")),
+        "Not recorded"
+    );
+    let unknown = comparison_value(
+        "custom",
+        Some(r#"{"reviewPolicy":{"allowChanges":false},"reviewers":["Ana","Ben"]}"#),
+    );
+    assert!(
+        unknown.contains("Review policy: Allow changes: No"),
+        "{unknown}"
+    );
+    assert!(unknown.contains("Ana; Ben"), "{unknown}");
+    assert!(!unknown.contains('{'));
+}
+
 fn request(n: u8) -> RequestId {
     RequestId::from_bytes([n; 16])
 }

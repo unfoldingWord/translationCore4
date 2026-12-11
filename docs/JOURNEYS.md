@@ -616,7 +616,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   settings. Existing or removed books are refused, never replaced. The result is a valid
   Scripture Burrito.
 - The review starts with book choices and a brief comparison. Full metadata, source stamps and
-  reference details remain available in an expandable comparison. Add shows the selected count.
+  reference details remain available in an expandable comparison, with readable resource names,
+  versions and preferences rather than JSON fields or revision hashes. Add shows the selected count.
 - Must not: select a book on the person’s behalf; write before Add; omit a meaningful difference; add against a context the person
   did not review; leave half a book or its sidecars after a failure or stop. Back during review
   writes nothing. A request already sent finishes its per-book writes even if the dialog closes.

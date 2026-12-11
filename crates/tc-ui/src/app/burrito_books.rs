@@ -1,4 +1,6 @@
 //! Add a book from a Burrito: the pure upload/review/add lifecycle.
+pub mod words;
+
 use std::collections::BTreeSet;
 use tc_api::create::{BurritoBookReview, UsfmVerdict};
 use tc_api::ids::{RequestId, UploadId};
