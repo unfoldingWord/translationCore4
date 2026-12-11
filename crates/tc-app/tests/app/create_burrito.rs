@@ -514,6 +514,47 @@ async fn burrito_review_names_missing_renumbered_references_and_actual_sidecar_s
 }
 
 #[tokio::test]
+async fn burrito_review_names_missing_references_when_the_schemes_match() {
+    use tc_api::create::{BurritoDifferenceKind as Kind, BurritoReferenceProblem as Problem};
+    let (dir, t, world) = app().await;
+    let mut source = sample();
+    let mut text = String::from_utf8(source["ingredients/TIT.usfm"].clone()).unwrap();
+    text.push_str("\n\\c 4\n\\p\n\\v 1 An additional chapter.\n");
+    rewrite(&mut source, "ingredients/TIT.usfm", text.as_bytes());
+    let id = upload(dir.path(), 41, &zip(&source));
+    let review = post(
+        &t.app,
+        &ReviewBurritoBooks {
+            project: world.bible,
+            upload: id,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        !review
+            .differences
+            .iter()
+            .any(|row| row.kind == Kind::Versification),
+        "the Burrito keeps the project's own vrs.json"
+    );
+    assert!(
+        review
+            .references
+            .iter()
+            .any(|row| row.problem == Problem::Missing && row.reference == "TIT 4:1"),
+        "INV-BURRITO-REVIEW: a verse the project's scheme lacks is named under an equal scheme"
+    );
+    assert!(
+        review
+            .references
+            .iter()
+            .all(|row| row.problem == Problem::Missing),
+        "an equal scheme numbers nothing elsewhere"
+    );
+}
+
+#[tokio::test]
 async fn burrito_book_review_keeps_removed_books_unavailable_and_handles_no_vrs() {
     let (dir, t, world) = app().await;
     let mut source = sample();

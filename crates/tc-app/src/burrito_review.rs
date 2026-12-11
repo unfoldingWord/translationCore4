@@ -208,45 +208,51 @@ pub(crate) fn review(
     )?;
     let (target_name, target_vrs) = scheme(&context, None)?;
     let mut references = Vec::new();
-    if source_vrs != target_vrs {
+    let renumbers = source_vrs != target_vrs;
+    if renumbers {
         differences.push(BurritoDifference {
             kind: Kind::Versification,
             field: "versification".into(),
             current: Some(target_name),
             incoming: Some(source_name),
         });
-        let source = Scheme::new("burrito", source_vrs).map_err(failed)?;
-        let target = Scheme::new("project", target_vrs).map_err(failed)?;
-        for text in &burrito.texts {
-            let parts = tc_usfm::codec::decompose(&text.usfm).map_err(failed)?;
-            let code = BookCode::new(text.book.code()).map_err(failed)?;
-            for (chapter, parts) in parts.chapters {
-                for (verse, part) in parts.verses {
-                    let last = match part {
-                        tc_usfm::codec::VersePart::Text(part) => part.last,
-                        tc_usfm::codec::VersePart::Covered { .. } => continue,
+    }
+    // Equal schemes do not prove the books fit: a book can hold verses its own scheme lacks,
+    // and those stay as written under the project's versification, so every reference is
+    // checked. Only a different scheme can number a verse elsewhere or lose part of it.
+    let source = Scheme::new("burrito", source_vrs).map_err(failed)?;
+    let target = Scheme::new("project", target_vrs).map_err(failed)?;
+    for text in &burrito.texts {
+        let parts = tc_usfm::codec::decompose(&text.usfm).map_err(failed)?;
+        let code = BookCode::new(text.book.code()).map_err(failed)?;
+        for (chapter, parts) in parts.chapters {
+            for (verse, part) in parts.verses {
+                let last = match part {
+                    tc_usfm::codec::VersePart::Text(part) => part.last,
+                    tc_usfm::codec::VersePart::Covered { .. } => continue,
+                };
+                for verse in verse..=last {
+                    let reference = VerseRef::new(code, chapter, verse);
+                    let mapped = tc_versification::map_verse(&source, &target, reference);
+                    let targets: Vec<_> = mapped.targets().collect();
+                    let problem = if !target.versification().contains(reference) {
+                        Some(Problem::Missing)
+                    } else if !renumbers {
+                        None
+                    } else if targets != [reference] {
+                        Some(Problem::NumberedElsewhere)
+                    } else if !mapped.losses.is_empty() {
+                        Some(Problem::NeedsReview)
+                    } else {
+                        None
                     };
-                    for verse in verse..=last {
-                        let reference = VerseRef::new(code, chapter, verse);
-                        let mapped = tc_versification::map_verse(&source, &target, reference);
-                        let targets: Vec<_> = mapped.targets().collect();
-                        let problem = if !target.versification().contains(reference) {
-                            Some(Problem::Missing)
-                        } else if targets != [reference] {
-                            Some(Problem::NumberedElsewhere)
-                        } else if !mapped.losses.is_empty() {
-                            Some(Problem::NeedsReview)
-                        } else {
-                            None
-                        };
-                        if let Some(problem) = problem {
-                            references.push(BurritoReferenceDifference {
-                                book: text.book,
-                                reference: reference.to_string(),
-                                mapped_to: targets.into_iter().map(|r| r.to_string()).collect(),
-                                problem,
-                            });
-                        }
+                    if let Some(problem) = problem {
+                        references.push(BurritoReferenceDifference {
+                            book: text.book,
+                            reference: reference.to_string(),
+                            mapped_to: targets.into_iter().map(|r| r.to_string()).collect(),
+                            problem,
+                        });
                     }
                 }
             }
