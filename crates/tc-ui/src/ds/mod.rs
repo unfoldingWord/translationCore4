@@ -33,6 +33,7 @@ pub mod core;
 pub mod data;
 pub mod feedback;
 pub mod forms;
+pub mod helps_icons;
 pub mod navigation;
 pub mod primitives;
 pub mod surfaces;

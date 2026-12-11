@@ -131,8 +131,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   DIFFERENCES). A source Bible's tab and name show the abbreviation in its metadata (`TPL`,
   `AVD`) where tC4 shows GLT or GST, the name under the tabs is the full name in its metadata
   ("Texto Puente Literal"), and the helps' simplified tab shows its own (#1045, DIFFERENCES).
-  The helps tabs wrap at narrow panel widths so they do not push the panel sideways (#993,
-  DIFFERENCES). A note card's phrase has the interface language's quotation marks, as in J16
+  The helps tabs stay in one row: when their names do not fit, every tab shows an icon and the
+  current tab its name too (#1052, DIFFERENCES). A note card's phrase has the interface language's quotation marks, as in J16
   (#1075, DIFFERENCES). The heading, the book rail and each verse's reference name the book in
   the interface language, with Western digits (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and
   `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check (#569, DIFFERENCES).
@@ -342,7 +342,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   a note on one verse of a gateway verse span lights and titles only the gateway words whose
   `x-ref` names that verse, where tC4 reads the whole span (#409, DIFFERENCES); the helps stay
   filtered to the unit clicked, also after a comment is saved (#991, DIFFERENCES). The helps
-  tabs wrap at narrow panel widths so they do not push the panel sideways (#993, DIFFERENCES).
+  tabs stay in one row: when their names do not fit, every tab shows an icon and the current
+  tab its name too (#1052, DIFFERENCES).
   A note card's phrase has the interface language's quotation marks, at its two ends whichever
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
   interface language (#1043, DIFFERENCES). When the open source pane marks no `\ts\*` sections in
