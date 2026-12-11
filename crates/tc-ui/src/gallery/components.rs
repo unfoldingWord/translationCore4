@@ -795,6 +795,7 @@ fn tooltip(p: Props) -> AnyView {
         placement: p.keyword("placement").unwrap_or_default(),
         style: p.css("style"),
         hidden: Signal::from(false),
+        anchor_style: Signal::from(Css::default()),
         children,
     };
     unread(&p);

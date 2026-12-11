@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LOCALES, browserTest, settled, until, withApp } from './kit.mjs';
+import { LOCALES, browserTest, catalog, settled, until, withApp } from './kit.mjs';
 
 const OBS = 'sample_burrito_obs';
 const panel = (page) => page.getByTestId('helps-panel');
@@ -41,7 +41,11 @@ const row = (page) => tablist(page).evaluate((list) => {
   const r = list.getBoundingClientRect();
   const tabs = [...list.querySelectorAll('[role="tab"]')].map((t) => {
     const b = t.getBoundingClientRect();
-    return { left: b.left, right: b.right, top: b.top, text: t.innerText.trim(), aria: t.getAttribute('aria-label'), selected: t.getAttribute('aria-selected') === 'true' };
+    const name = t.querySelector('[data-name]');
+    return {
+      left: b.left, right: b.right, top: b.top, text: t.innerText.trim(), aria: t.getAttribute('aria-label'), selected: t.getAttribute('aria-selected') === 'true',
+      cut: Boolean(name && name.scrollWidth > name.clientWidth),
+    };
   });
   return { left: r.left, right: r.right, tabs };
 });
@@ -52,6 +56,11 @@ function checkRow(r, where) {
   for (const t of r.tabs) {
     assert.ok(t.left >= r.left - 0.5 && t.right <= r.right + 0.5, `${where}: "${t.text || t.aria}" is inside the row (${t.left}–${t.right} in ${r.left}–${r.right})`);
     assert.ok(Math.abs(t.top - r.tabs[0].top) < 1, `${where}: "${t.text || t.aria}" is in the first row`);
+  }
+  // A tab drawn over its neighbour hides part of it from the mouse.
+  const byLeft = [...r.tabs].sort((a, b) => a.left - b.left);
+  for (let i = 1; i < byLeft.length; i += 1) {
+    assert.ok(byLeft[i].left >= byLeft[i - 1].right - 0.5, `${where}: "${byLeft[i - 1].text || byLeft[i - 1].aria}" does not cover "${byLeft[i].text || byLeft[i].aria}"`);
   }
   const current = r.tabs.filter((t) => t.selected);
   assert.equal(current.length, 1, `${where}: one current tab`);
@@ -156,3 +165,42 @@ browserTest('in_arabic_the_helps_tabs_run_right_to_left_and_left_moves_to_the_ne
     await until('the first tab is current again', async () => (await tablist(page).getByRole('tab').nth(0).getAttribute('aria-selected')) === 'true');
   }, { scenario: 'en-pins', locale: 'ar' });
 });
+
+// Owner, 2026-12-11: when the icons and the current tab's name still do not fit, the name is cut
+// with "…"; its whole name stays its accessible name and tooltip. Six tabs (the test build's
+// stand-in for BT Servant until #1116), 280 px, the five languages whose rows would not fit.
+for (const locale of ['fr', 'ru', 'es-419', 'pt-BR', 'id']) {
+  browserTest(`six_helps_tabs_fit_one_row_at_280_px_with_the_current_name_cut_in_${locale}`, async () => {
+    const records = [];
+    await withApp(async ({ page }) => {
+      await openBible(page);
+      await toMode(page, 1);
+      await resize(page, 280);
+      assert.equal(await tablist(page).getByRole('tab').count(), 6, 'six tabs');
+      for (const key of ['helps.questions', 'helps.comments']) {
+        const name = catalog(locale)[key];
+        const tab = tablist(page).getByRole('tab', { name, exact: true });
+        await tab.click();
+        await until(`${name} is current`, async () => (await tab.getAttribute('aria-selected')) === 'true');
+        await settled(page);
+        const r = await row(page);
+        const where = `${locale} 280px ${name}`;
+        assert.equal(checkRow(r, where), 'icons');
+        const current = r.tabs.find((t) => t.selected);
+        records.push({ where, cut: current.cut, row: r.right - r.left, used: Math.max(...r.tabs.map((t) => t.right)) - Math.min(...r.tabs.map((t) => t.left)) });
+        if (current.cut) {
+          assert.equal(current.aria, name, `${where}: the cut name is whole for screen readers`);
+          await tab.hover();
+          await until(`${where}: the tooltip names it`, async () => (await page.getByRole('tooltip').allTextContents()).includes(name));
+        } else {
+          assert.equal(current.text, name, `${where}: the name shows whole`);
+        }
+      }
+    }, { scenario: 'en-pins', locale, hooks: true, init: (context) => context.addInitScript(() => {
+      // about:blank and opaque frames have no sessionStorage; the app's page has.
+      try { sessionStorage.setItem('tc4.test.sixthHelpsTab', '1'); } catch { /* not the app */ }
+    }) }).finally(() => {
+      if (process.env.TC4_EVIDENCE) fs.writeFileSync(path.join(process.env.TC4_EVIDENCE, `six-${locale}.json`), `${JSON.stringify(records, null, 2)}\n`);
+    });
+  }, { hooks: true });
+}

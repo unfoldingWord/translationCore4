@@ -466,7 +466,8 @@
           "inv_helps_tabs_reachable_en_bible",
           "helps_tab_names_come_back_when_the_panel_is_dragged_wider",
           "an_icon_tab_shows_its_name_on_hover_and_the_focused_tab_shows_it_as_text",
-          "in_arabic_the_helps_tabs_run_right_to_left_and_left_moves_to_the_next"
+          "in_arabic_the_helps_tabs_run_right_to_left_and_left_moves_to_the_next",
+          "six_helps_tabs_fit_one_row_at_280_px_with_the_current_name_cut_in_fr"
         ]
       },
       {

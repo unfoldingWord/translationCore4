@@ -28,16 +28,18 @@ pub fn tab_form(needed: f64, available: f64, all_have_icons: bool, last: TabForm
 }
 
 /// What one option shows in a row of `form`: its icon, its name as text, and the name given to
-/// assistive technology and the tooltip when the text is not shown.
+/// assistive technology and the tooltip when the text is not shown or is `cut`. The current
+/// option's name is cut with "…" when even the icons and that one name do not fit (owner,
+/// 2026-12-11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shows {
     pub icon: bool,
     pub name: bool,
-    /// The name as `aria-label` and as a tooltip: set exactly when `name` is false.
+    /// The name as `aria-label` and as a tooltip: when `name` is false or the name is cut.
     pub hidden_name: bool,
 }
 
-pub fn shows(form: TabForm, selected: bool) -> Shows {
+pub fn shows(form: TabForm, selected: bool, cut: bool) -> Shows {
     match form {
         TabForm::Names => Shows {
             icon: false,
@@ -47,7 +49,7 @@ pub fn shows(form: TabForm, selected: bool) -> Shows {
         TabForm::Icons => Shows {
             icon: true,
             name: selected,
-            hidden_name: !selected,
+            hidden_name: !selected || cut,
         },
     }
 }
@@ -64,7 +66,9 @@ mod tests {
     #[test]
     fn inv_switcher_shows_the_current_name() {
         for form in [TabForm::Names, TabForm::Icons] {
-            assert!(shows(form, true).name, "{form:?}");
+            for cut in [false, true] {
+                assert!(shows(form, true, cut).name, "{form:?}");
+            }
         }
     }
 
@@ -72,13 +76,19 @@ mod tests {
     fn inv_switcher_names_its_options() {
         for form in [TabForm::Names, TabForm::Icons] {
             for selected in [false, true] {
-                let s = shows(form, selected);
-                assert!(
-                    s.name ^ s.hidden_name,
-                    "{form:?} {selected}: one name, shown or not"
-                );
+                for cut in [false, true] {
+                    let s = shows(form, selected, cut);
+                    assert!(s.name || s.hidden_name, "{form:?} {selected} {cut}: named");
+                }
             }
         }
+    }
+
+    #[test]
+    fn a_cut_current_name_is_also_given_whole_to_screen_readers_and_the_tooltip() {
+        let s = shows(TabForm::Icons, true, true);
+        assert!(s.icon && s.name && s.hidden_name);
+        assert!(!shows(TabForm::Icons, true, false).hidden_name);
     }
 
     #[test]

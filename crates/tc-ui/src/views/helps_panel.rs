@@ -22,6 +22,8 @@ use crate::app::understand::{
 use crate::app::web::understand::ArticleState;
 use crate::app::web::{Actions, AppCtx, use_app};
 use crate::attrs::Attrs;
+#[cfg(feature = "test-hooks")]
+use crate::ds::helps_icons::bt_servant_icon;
 use crate::ds::helps_icons::{
     comments_icon, notes_icon, questions_icon, simplified_icon, words_icon,
 };
@@ -156,6 +158,10 @@ pub fn HelpsPanel(
                     SwitcherOption::new("comments", t(keys::helps::COMMENTS, &[]))
                         .icon(comments_icon),
                 );
+            }
+            #[cfg(feature = "test-hooks")]
+            if crate::app::web::probe::sixth_helps_tab() {
+                options.push(SwitcherOption::new("btServant", "BT Servant").icon(bt_servant_icon));
             }
             let value = Signal::derive(move || Some(tab.get().as_str().to_owned()));
             let actions = actions.clone();

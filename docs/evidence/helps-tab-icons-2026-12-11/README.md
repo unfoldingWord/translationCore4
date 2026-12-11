@@ -13,6 +13,7 @@ Measured on this machine (Linux, the journeys' Chromium) on branch `claude/1052-
 | The same, the pointer on Notes | `helps-icons-hover.png` |
 | Arabic, names | `helps-names-rtl.png` |
 | Arabic, icons | `helps-icons-rtl.png` |
+| French, six tabs, Commentaires cut, the pointer on it | `helps-icons-cut.png` |
 
 ## App, five tabs
 
@@ -38,12 +39,33 @@ the 252 px inside the row's padding:
 Before icon-only tabs took 6 px a side instead of 9, French with Comments current needed
 286 px and failed.
 
-## Six tabs (BT Servant, #1116): not measured, estimated
+## Six tabs (BT Servant, #1116)
 
-One more icon tab adds about 30 px (28 px tab and a 2 px gap). That gives about 279 px in
-French and Russian, 268 px in Spanish and Portuguese and 262 px in Indonesian, more than 252 px.
-So at 280 px, with six tabs, the row would not fit in those five languages while Comments or
-Questions is the current tab. The owner decides what gives way (#1052 asks for this).
+Estimated first: one more icon tab adds about 30 px, more than the room in French, Russian,
+Spanish, Portuguese and Indonesian while Comments or Questions is current. The owner decided
+(2026-12-11): "shorten the current tab's name when needed". The current tab gives way and its
+name is cut with "…"; its whole name stays its `aria-label` and tooltip. The narrowest panel
+stays 280 px.
+
+`six_helps_tabs_fit_one_row_at_280_px_with_the_current_name_cut_in_<lang>` measures it in the
+app. A test build (`--test-hooks`, session key `tc4.test.sixthHelpsTab`) adds a sixth tab with
+BT Servant's icon and name until #1116 adds the real one. Translate, Titus, 280 px (row 279 px,
+251 px inside its padding):
+
+| Language | Questions current | Comments current |
+|---|---|---|
+| fr | cut | cut |
+| ru | whole (248 px) | cut |
+| es-419 | cut | cut |
+| pt-BR | cut | cut |
+| id | cut | whole (251 px) |
+
+Every row is one row, with no tab over another. `helps-icons-cut.png` is the gallery case
+`Switcher/helps-icons-cut` (French, Commentaires current, the pointer on it).
+
+With the current tab not allowed to shrink (the `flex: 0 1 auto` rule taken out of
+`item_css`), all five fail. The current tab runs over its neighbour, for example
+`"Commentaires" does not cover "BT Servant"`.
 
 ## Proof the test can fail
 

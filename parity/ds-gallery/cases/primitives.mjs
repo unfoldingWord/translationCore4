@@ -30,6 +30,7 @@ const HELPS = [{ value: 'notes', label: 'Notes', count: 12 }, { value: 'words', 
 const HELPS_TABS = (labels) => ['notes', 'words', 'questions', 'simplified', 'comments', 'btServant']
   .map((value, i) => ({ value, label: labels[i], icon: value }));
 const HELPS_EN = HELPS_TABS(['Notes', 'Words', 'Questions', 'UST', 'Comments', 'BT Servant']);
+const HELPS_FR = HELPS_TABS(['Notes', 'Mots', 'Questions', 'UST', 'Commentaires', 'BT Servant']);
 const HELPS_AR = HELPS_TABS(['ملاحظات', 'كلمات', 'أسئلة', 'مبسّط', 'تعليقات', 'BT Servant']);
 
 const COLUMNS = [
@@ -273,6 +274,8 @@ export default [
     ['helps-names', { options: HELPS_EN, value: 'words', onChange: noop }, { frame: { width: 480 } }],
     ['helps-icons', { options: HELPS_EN, value: 'words', onChange: noop }, { frame: { width: 312 } }],
     ['helps-icons-hover', { options: HELPS_EN, value: 'words', onChange: noop }, { frame: { width: 312, height: 120 }, steps: [hover('[role="tab"][aria-selected="false"]')] }],
+    /* Owner, 2026-12-11: when the icons and the current name still do not fit, the name is cut. */
+    ['helps-icons-cut', { options: HELPS_FR, value: 'comments', onChange: noop }, { frame: { width: 312 }, document: { lang: 'fr', dir: 'ltr' } }],
     ['helps-names-rtl', { options: HELPS_AR, value: 'words', onChange: noop }, { frame: { width: 480 }, document: AR }],
     ['helps-icons-rtl', { options: HELPS_AR, value: 'words', onChange: noop }, { frame: { width: 312 }, document: AR }],
     ['pill-rtl', { options: [{ value: 'read', label: 'فهم' }, { value: 'draft', label: 'ترجمة' }, { value: 'check', label: 'مراجعة' }], value: 'read', indicator: 'pill', onChange: noop }, { document: AR }],

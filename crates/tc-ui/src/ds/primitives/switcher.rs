@@ -62,6 +62,18 @@ impl SwitcherOption {
     }
 }
 
+/// Whether the current tab's name in `list` is drawn shorter than it is.
+fn measure_cut(list: &web_sys::Element, cut: RwSignal<bool>) {
+    let now = list
+        .query_selector("[role=\"tab\"][aria-selected=\"true\"] [data-name]")
+        .ok()
+        .flatten()
+        .is_some_and(|n| n.scroll_width() > n.client_width());
+    if now != cut.get_untracked() {
+        cut.set(now);
+    }
+}
+
 /// One option's inline style; the hidden row that measures the names draws it too.
 fn item_css(
     size: Size,
@@ -88,6 +100,10 @@ fn item_css(
         "cursor": if disabled { "default" } else { "pointer" },
         "flex": if grow { "1 1 0" } else { "none" },
     };
+    if face.icon && face.name {
+        // The current tab among icons gives way, its name cut with "…" (owner, 2026-12-11).
+        s.extend(&css! { "flex": "0 1 auto", "min-width": 0 });
+    }
     if pill {
         s.extend(&css! {
             "height": by_size(size, "var(--control-h-sm)", "var(--control-h-md)", "var(--control-h-lg)"),
@@ -157,6 +173,9 @@ pub fn Switcher(
     };
     let all_icons = options.with_value(|o| !o.is_empty() && o.iter().all(|x| x.icon.is_some()));
     let form = RwSignal::new(TabForm::Names);
+    // Whether the current tab's name is drawn cut: then its whole name is also its aria-label
+    // and tooltip.
+    let cut = RwSignal::new(false);
     let names_row = NodeRef::<html::Div>::new();
     if all_icons {
         Effect::new(move |_| {
@@ -173,7 +192,7 @@ pub fn Switcher(
                 Some(list.clone())
             };
             let measure = {
-                let row = row.clone();
+                let (row, list) = (row.clone(), list.clone());
                 move || {
                     let available = room.as_ref().map_or(0, web_sys::Element::client_width);
                     let needed = row.get_bounding_client_rect().width();
@@ -182,9 +201,19 @@ pub fn Switcher(
                     if next != last {
                         form.set(next);
                     }
+                    measure_cut(&list, cut);
                 }
             };
             measure();
+            // A new current tab or form changes which name is drawn, not the row's size.
+            Effect::new({
+                let list = list.clone();
+                move |_| {
+                    form.track();
+                    value.track();
+                    measure_cut(&list, cut);
+                }
+            });
             let on_resize = Closure::<dyn FnMut()>::new(measure);
             let observer = web_sys::ResizeObserver::new(on_resize.as_ref().unchecked_ref()).ok();
             if let Some(o) = &observer {
@@ -260,7 +289,7 @@ pub fn Switcher(
                 let disabled = o.disabled;
                 let show = {
                     let on = on.clone();
-                    move || shows(form.get(), on())
+                    move || shows(form.get(), on(), on() && cut.get())
                 };
                 let item_style = {
                     let (on, show) = (on.clone(), show.clone());
@@ -282,7 +311,16 @@ pub fn Switcher(
                         let (s1, s2) = (show.clone(), show.clone());
                         view! {
                             <span style=move || if s1().icon { "display: inline-flex;" } else { "display: none;" }>{icon()}</span>
-                            <span style=move || if s2().name { "display: inline-flex; align-items: center; gap: var(--control-gap);" } else { "display: none;" }>
+                            <span data-name="" style=move || {
+                                let s = s2();
+                                if !s.name {
+                                    "display: none;"
+                                } else if s.icon {
+                                    "display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis;"
+                                } else {
+                                    "display: inline-flex; align-items: center; gap: var(--control-gap);"
+                                }
+                            }>
                                 {label.clone()}
                                 {count}
                             </span>
@@ -326,8 +364,19 @@ pub fn Switcher(
                     </button>
                 };
                 if all_icons {
-                    let hidden = Signal::derive(move || !show().hidden_name);
-                    view! { <Tooltip label=label hidden=hidden>{button}</Tooltip> }.into_any()
+                    let hidden = {
+                        let show = show.clone();
+                        Signal::derive(move || !show().hidden_name)
+                    };
+                    let anchor = Signal::derive(move || {
+                        let s = show();
+                        if s.icon && s.name {
+                            css! { "min-width": 0 }
+                        } else {
+                            Css::default()
+                        }
+                    });
+                    view! { <Tooltip label=label hidden=hidden anchor_style=anchor>{button}</Tooltip> }.into_any()
                 } else {
                     button.into_any()
                 }
@@ -347,7 +396,7 @@ pub fn Switcher(
             opts.iter()
                 .map(|o| {
                     let count = o.count.clone().map(|c| view! { <Text role=TextRole::LabelNum>{c}</Text> });
-                    view! { <span style=item_css(size, indicator, grow, false, false, shows(TabForm::Names, false)).to_style()>{o.label.clone()}{count}</span> }
+                    view! { <span style=item_css(size, indicator, grow, false, false, shows(TabForm::Names, false, false)).to_style()>{o.label.clone()}{count}</span> }
                 })
                 .collect_view()
         });
