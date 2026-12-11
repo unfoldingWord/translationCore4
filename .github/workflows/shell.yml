@@ -159,6 +159,7 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: parity/tc4-baseline
+      - uses: ./.github/actions/apt-without-microsoft
       # Playwright's own Chromium, which has no Graphite: the probe's proof that it can fail (G4).
       - run: npx playwright install --with-deps chromium
         working-directory: parity/tc4-baseline

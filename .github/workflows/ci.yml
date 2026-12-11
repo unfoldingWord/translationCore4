@@ -113,6 +113,7 @@ jobs:
       # Windows code, and a helper only Unix tests call, builds only for a Windows target. A
       # check never links, but ring's and aws-lc's build scripts compile C, so they need MinGW's
       # compiler, and aws-lc's Windows assembly needs NASM.
+      - uses: ./.github/actions/apt-without-microsoft
       - name: clippy for Windows (x86_64-pc-windows-gnu)
         run: |
           sudo apt-get update
