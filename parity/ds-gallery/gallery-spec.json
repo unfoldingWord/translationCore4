@@ -248,7 +248,7 @@
     {
       "name": "Switcher",
       "file": "components/primitives/Switcher.jsx",
-      "cases": 19
+      "cases": 23
     },
     {
       "name": "Table",
@@ -20217,6 +20217,260 @@
       },
       "isolate": true,
       "note": "Opening an editing card turns two options off: the same tabs take the disabled state."
+    },
+    {
+      "id": "Switcher/icons-names-ltr",
+      "component": "Switcher",
+      "state": "icons-names-ltr",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 560,
+        "height": 84,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "en",
+        "dir": "ltr"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "Notes",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "Words",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "Questions",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "Comments",
+            "icon": "comments"
+          },
+          {
+            "value": "bt-servant",
+            "label": "BT Servant",
+            "icon": "bt-servant"
+          }
+        ],
+        "value": "notes",
+        "onChange": {
+          "$fn": "noop"
+        }
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      }
+    },
+    {
+      "id": "Switcher/icons-compact-ltr",
+      "component": "Switcher",
+      "state": "icons-compact-ltr",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 340,
+        "height": 120,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "en",
+        "dir": "ltr"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "Notes",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "Words",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "Questions",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "Comments",
+            "icon": "comments"
+          },
+          {
+            "value": "bt-servant",
+            "label": "BT Servant",
+            "icon": "bt-servant"
+          }
+        ],
+        "value": {
+          "$cell": "tab"
+        },
+        "onChange": {
+          "$fn": "set",
+          "cell": "tab",
+          "from": "0"
+        }
+      },
+      "cells": {
+        "tab": "notes"
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": true,
+      "note": "When tab names do not fit one row, every tab shows its icon and only the selected tab shows its name."
+    },
+    {
+      "id": "Switcher/icons-names-rtl",
+      "component": "Switcher",
+      "state": "icons-names-rtl",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 560,
+        "height": 84,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "ar",
+        "dir": "rtl"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "ملاحظات",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "كلمات",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "أسئلة",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "تعليقات",
+            "icon": "comments"
+          },
+          {
+            "value": "bt-servant",
+            "label": "BT Servant",
+            "icon": "bt-servant"
+          }
+        ],
+        "value": "notes",
+        "onChange": {
+          "$fn": "noop"
+        }
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      }
+    },
+    {
+      "id": "Switcher/icons-compact-rtl",
+      "component": "Switcher",
+      "state": "icons-compact-rtl",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 300,
+        "height": 120,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "ar",
+        "dir": "rtl"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "ملاحظات",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "كلمات",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "أسئلة",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "تعليقات",
+            "icon": "comments"
+          },
+          {
+            "value": "bt-servant",
+            "label": "BT Servant",
+            "icon": "bt-servant"
+          }
+        ],
+        "value": {
+          "$cell": "tab"
+        },
+        "onChange": {
+          "$fn": "set",
+          "cell": "tab",
+          "from": "0"
+        }
+      },
+      "cells": {
+        "tab": "notes"
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": true,
+      "note": "In right-to-left layout, compact icon tabs run right to left."
     },
     {
       "id": "Table/default",

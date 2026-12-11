@@ -23,6 +23,22 @@ pub enum Axis {
 }
 
 impl Move {
+    /// The move a key makes on a list of `axis`, accounting for `rtl` horizontal order; `None`
+    /// for a key the list leaves alone.
+    #[must_use]
+    pub fn of_key_dir(key: &str, axis: Axis, rtl: bool) -> Option<Self> {
+        let step = Self::of_key(key, axis)?;
+        if rtl && matches!(key, "ArrowLeft" | "ArrowRight") {
+            Some(match step {
+                Self::Next => Self::Prev,
+                Self::Prev => Self::Next,
+                other => other,
+            })
+        } else {
+            Some(step)
+        }
+    }
+
     /// The move a key makes on a list of `axis`; `None` for a key the list leaves alone.
     pub fn of_key(key: &str, axis: Axis) -> Option<Self> {
         let vertical = axis != Axis::Horizontal;
@@ -94,5 +110,38 @@ mod tests {
         assert_eq!(Move::of_key("ArrowRight", Axis::Both), Some(Move::Next));
         assert_eq!(Move::of_key("End", Axis::Horizontal), Some(Move::Last));
         assert_eq!(Move::of_key("Tab", Axis::Both), None);
+    }
+
+    #[test]
+    fn rtl_flips_horizontal_arrows_only() {
+        assert_eq!(
+            Move::of_key_dir("ArrowLeft", Axis::Both, false),
+            Some(Move::Prev)
+        );
+        assert_eq!(
+            Move::of_key_dir("ArrowRight", Axis::Both, false),
+            Some(Move::Next)
+        );
+        assert_eq!(
+            Move::of_key_dir("ArrowLeft", Axis::Both, true),
+            Some(Move::Next)
+        );
+        assert_eq!(
+            Move::of_key_dir("ArrowRight", Axis::Both, true),
+            Some(Move::Prev)
+        );
+        assert_eq!(
+            Move::of_key_dir("ArrowUp", Axis::Both, true),
+            Some(Move::Prev)
+        );
+        assert_eq!(
+            Move::of_key_dir("ArrowDown", Axis::Both, true),
+            Some(Move::Next)
+        );
+        assert_eq!(
+            Move::of_key_dir("Home", Axis::Both, true),
+            Some(Move::First)
+        );
+        assert_eq!(Move::of_key_dir("End", Axis::Both, true), Some(Move::Last));
     }
 }

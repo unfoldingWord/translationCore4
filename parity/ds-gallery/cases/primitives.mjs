@@ -25,6 +25,22 @@ const toastPanel = el('Surface', {
 
 const MODES = [{ value: 'read', label: 'Understand' }, { value: 'draft', label: 'Translate' }, { value: 'check', label: 'Check' }];
 const HELPS = [{ value: 'notes', label: 'Notes', count: 12 }, { value: 'words', label: 'Words', count: 4 }, { value: 'questions', label: 'Questions', count: 3 }];
+const HELPS_ICONS_EN = [
+  { value: 'notes', label: 'Notes', icon: 'notes' },
+  { value: 'words', label: 'Words', icon: 'words' },
+  { value: 'questions', label: 'Questions', icon: 'questions' },
+  { value: 'simplified', label: 'UST', icon: 'simplified' },
+  { value: 'comments', label: 'Comments', icon: 'comments' },
+  { value: 'bt-servant', label: 'BT Servant', icon: 'bt-servant' },
+];
+const HELPS_ICONS_AR = [
+  { value: 'notes', label: 'ملاحظات', icon: 'notes' },
+  { value: 'words', label: 'كلمات', icon: 'words' },
+  { value: 'questions', label: 'أسئلة', icon: 'questions' },
+  { value: 'simplified', label: 'UST', icon: 'simplified' },
+  { value: 'comments', label: 'تعليقات', icon: 'comments' },
+  { value: 'bt-servant', label: 'BT Servant', icon: 'bt-servant' },
+];
 
 const COLUMNS = [
   { key: 'book', header: 'Book' }, { key: 'code', header: 'Code' },
@@ -273,6 +289,16 @@ export default [
         node, el('Button', { variant: 'secondary', size: 'sm', 'data-testid': 'edit', onClick: setTo('editing', true), children: 'Edit this verse' })] }),
       steps: [click('[data-testid="edit"]')],
       note: 'Opening an editing card turns two options off: the same tabs take the disabled state.',
+    }],
+    ['icons-names-ltr', { options: HELPS_ICONS_EN, value: 'notes', onChange: noop }, { frame: { width: 560, height: 84 } }],
+    ['icons-compact-ltr', { options: HELPS_ICONS_EN, value: cell('tab'), onChange: set('tab', '0') }, {
+      frame: { width: 340, height: 120 }, cells: { tab: 'notes' },
+      note: 'When tab names do not fit one row, every tab shows its icon and only the selected tab shows its name.',
+    }],
+    ['icons-names-rtl', { options: HELPS_ICONS_AR, value: 'notes', onChange: noop }, { document: AR, frame: { width: 560, height: 84 } }],
+    ['icons-compact-rtl', { options: HELPS_ICONS_AR, value: cell('tab'), onChange: set('tab', '0') }, {
+      document: AR, frame: { width: 300, height: 120 }, cells: { tab: 'notes' },
+      note: 'In right-to-left layout, compact icon tabs run right to left.',
     }],
   ]),
 

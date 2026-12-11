@@ -23,8 +23,8 @@ use crate::app::web::understand::ArticleState;
 use crate::app::web::{Actions, AppCtx, use_app};
 use crate::attrs::Attrs;
 use crate::ds::{
-    Button, ButtonVariant, Callout, CalloutTone, HelpCard, HelpKind, IconButton, Indicator,
-    Overline, Size, Switcher, SwitcherOption,
+    Button, ButtonVariant, Callout, CalloutTone, HelpCard, HelpKind, HelpsTabIcon, IconButton,
+    Indicator, Overline, Size, Switcher, SwitcherOption,
 };
 use crate::i18n::{keys, t};
 
@@ -140,18 +140,24 @@ pub fn HelpsPanel(
         let actions = actions.clone();
         move || {
             let mut options = vec![
-                SwitcherOption::new("notes", t(keys::helps::NOTES, &[])),
-                SwitcherOption::new("words", t(keys::helps::WORDS, &[])),
-                SwitcherOption::new("questions", t(keys::helps::QUESTIONS, &[])),
+                SwitcherOption::new("notes", t(keys::helps::NOTES, &[]))
+                    .icon(|| HelpsTabIcon::Notes.view()),
+                SwitcherOption::new("words", t(keys::helps::WORDS, &[]))
+                    .icon(|| HelpsTabIcon::Words.view()),
+                SwitcherOption::new("questions", t(keys::helps::QUESTIONS, &[]))
+                    .icon(|| HelpsTabIcon::Questions.view()),
             ];
             if !is_story {
-                options.push(SwitcherOption::new("simplified", label.get()));
+                options.push(
+                    SwitcherOption::new("simplified", label.get())
+                        .icon(|| HelpsTabIcon::Simplified.view()),
+                );
             }
             if has_comments {
-                options.push(SwitcherOption::new(
-                    "comments",
-                    t(keys::helps::COMMENTS, &[]),
-                ));
+                options.push(
+                    SwitcherOption::new("comments", t(keys::helps::COMMENTS, &[]))
+                        .icon(|| HelpsTabIcon::Comments.view()),
+                );
             }
             let value = Signal::derive(move || Some(tab.get().as_str().to_owned()));
             let actions = actions.clone();
@@ -160,8 +166,7 @@ pub fn HelpsPanel(
                     actions.set_helps_tab(tab);
                 }
             });
-            view! { <Switcher indicator=Indicator::Underline value=value on_change=on_change options=options
-            style=crate::css! { "flex-wrap": "wrap" } /> }
+            view! { <Switcher indicator=Indicator::Underline value=value on_change=on_change options=options /> }
         }
     };
     let list = crate::css! {

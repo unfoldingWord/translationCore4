@@ -26,6 +26,7 @@ pub mod keyed;
 pub mod quotation;
 pub mod roving;
 pub mod scrim;
+pub mod switcher;
 pub mod text;
 pub mod tokens;
 

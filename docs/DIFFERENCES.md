@@ -673,9 +673,11 @@ And this (#965):
   the repository read "Other". About and the License dialog show the repository's own `LICENSE`,
   not a copy of tC4's, and `crates/tc-ui/tests/license.rs` keeps the file in that shape (#965).
 
-The helps tabs wrap to another row when the panel is narrow. The reference's `HelpsPanel`
-uses a single row (`d25b7871:src/views/HelpsPanel.jsx`). Wrapping keeps every tab reachable
-without pushing the panel sideways when its cards fit (#993).
+When the helps tab names do not fit one row, every tab shows its icon and only the selected
+tab shows its name (with each icon tab keeping its name as `aria-label` and tooltip), instead
+of wrapping onto another row as #993 briefly did. The reference's `HelpsPanel` uses a single
+row of names (`d25b7871:src/views/HelpsPanel.jsx`); icon fallback keeps every tab in one row and
+reachable without pushing the panel sideways at narrow widths (#1052).
 
 And this (#991, owner 2026-11-10):
 

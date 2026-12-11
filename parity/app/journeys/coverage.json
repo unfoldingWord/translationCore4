@@ -145,6 +145,14 @@
         ]
       },
       {
+        "file": "parity/app/journeys/helps-tabs.test.mjs",
+        "tests": [
+          "inv_helps_tabs_reachable",
+          "inv_helps_tabs_reachable_story",
+          "helps_tabs_drag_steady_tooltips_and_rtl_arrows"
+        ]
+      },
+      {
         "file": "parity/app/journeys/book-names.test.mjs",
         "tests": [
           "book_names_follow_the_interface_language",
@@ -466,6 +474,14 @@
           "fitting_helps_keep_their_focus_and_scroll_after_clicks_in_understand",
           "fitting_helps_keep_translated_tabs_inside_the_panel_in_fr_understand",
           "fitting_helps_keep_translated_tabs_inside_the_panel_in_ar_understand"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/helps-tabs.test.mjs",
+        "tests": [
+          "inv_helps_tabs_reachable",
+          "inv_helps_tabs_reachable_story",
+          "helps_tabs_drag_steady_tooltips_and_rtl_arrows"
         ]
       },
       {

@@ -262,11 +262,15 @@ pub fn Tooltip(
     /// The preferred side; the layer flips when there is no room.
     #[prop(optional)]
     placement: Side,
+    /// When true, the tooltip stays closed even on hover or focus.
+    #[prop(optional, into)]
+    disabled: Signal<bool>,
     #[prop(optional)] style: Css,
     children: Children,
 ) -> impl IntoView {
     let anchor = NodeRef::<leptos::html::Span>::new();
     let on = RwSignal::new(false);
+    let open = Signal::derive(move || on.get() && !disabled.get());
     let surface_style = css! { "pointer-events": "none" }.merge(&style);
     let content: ChildrenFn = Arc::new(move || {
         let label = label.clone();
@@ -292,7 +296,7 @@ pub fn Tooltip(
             {children()}
         </span>
         {crate::ds::Layer(crate::ds::LayerProps {
-            open: Some(on.into()),
+            open: Some(open),
             level: Level::Tooltip,
             placement: LayerPlacement::Anchor,
             anchor_to: Some(anchor_to),

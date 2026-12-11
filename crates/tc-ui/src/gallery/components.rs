@@ -476,12 +476,24 @@ fn switcher(p: Props) -> AnyView {
     let options = list(&p, "options")
         .iter()
         .filter_map(Value::as_object)
-        .map(|o| SwitcherOption {
-            value: field_of(o, "value").unwrap_or_default(),
-            label: field_of(o, "label").unwrap_or_default(),
-            count: field_of(o, "count"),
-            disabled: flag_in(o.get("disabled")),
-            key_shortcuts: field_of(o, "keyShortcuts"),
+        .map(|o| {
+            let icon = o.get("icon").and_then(|v| match v {
+                Value::String(name) => crate::ds::HelpsTabIcon::from_name(name)
+                    .map(|ic| ViewFn::from(move || ic.view())),
+                Value::Object(_) => {
+                    let v = v.clone();
+                    Some(ViewFn::from(move || node(&v)))
+                }
+                _ => None,
+            });
+            SwitcherOption {
+                value: field_of(o, "value").unwrap_or_default(),
+                label: field_of(o, "label").unwrap_or_default(),
+                count: field_of(o, "count"),
+                icon,
+                disabled: flag_in(o.get("disabled")),
+                key_shortcuts: field_of(o, "keyShortcuts"),
+            }
         })
         .collect();
     Switcher(SwitcherProps {
@@ -778,6 +790,7 @@ fn tooltip(p: Props) -> AnyView {
     let props = TooltipProps {
         label: p.str("label").unwrap_or_default(),
         placement: p.keyword("placement").unwrap_or_default(),
+        disabled: Signal::from(false),
         style: p.css("style"),
         children,
     };
