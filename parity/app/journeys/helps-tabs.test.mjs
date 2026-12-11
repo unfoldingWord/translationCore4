@@ -16,9 +16,14 @@ const panel = (page) => page.getByTestId('helps-panel');
 const tablist = (page) => panel(page).getByRole('tablist').first();
 
 async function resize(page, width) {
-  await page.getByTestId('helps-divider').waitFor();
-  const before = await panel(page).boundingBox();
-  const divider = await page.getByTestId('helps-divider').boundingBox();
+  // A mode change draws the panel anew: read both boxes from the panel now on the page.
+  let before;
+  let divider;
+  await until('the panel and its divider are drawn', async () => {
+    before = await panel(page).boundingBox();
+    divider = await page.getByTestId('helps-divider').boundingBox();
+    return Boolean(before && divider);
+  });
   const x = divider.x + divider.width / 2;
   const y = divider.y + 100;
   const direction = await panel(page).evaluate((el) => getComputedStyle(el).direction);
@@ -57,6 +62,13 @@ function checkRow(r, where) {
   return names ? 'names' : 'icons';
 }
 
+async function toMode(page, mode) {
+  const tab = page.getByTestId('mode-switch').getByRole('tab').nth(mode);
+  await tab.click();
+  await until(`mode ${mode} is current`, async () => (await tab.getAttribute('aria-selected')) === 'true');
+  await tablist(page).waitFor();
+}
+
 async function openBible(page) {
   await page.getByTestId('project-sample_burrito').getByTestId('book-tile-TIT').click();
   await page.getByTestId('helps-note').first().waitFor();
@@ -76,10 +88,7 @@ for (const { id: locale } of LOCALES) {
         await (project === 'bible' ? openBible(page) : openStory(page, env));
         // The mode switch reads Understand, Translate, Check in every language.
         for (const mode of [0, 1]) {
-          const modeTab = page.getByTestId('mode-switch').getByRole('tab').nth(mode);
-          await modeTab.click();
-          await until(`mode ${mode} is current`, async () => (await modeTab.getAttribute('aria-selected')) === 'true');
-          await tablist(page).waitFor();
+          await toMode(page, mode);
           for (const width of [340, 280]) {
             await resize(page, width);
             const count = await tablist(page).getByRole('tab').count();
@@ -103,7 +112,7 @@ for (const { id: locale } of LOCALES) {
 browserTest('helps_tab_names_come_back_when_the_panel_is_dragged_wider', async () => {
   await withApp(async ({ page }) => {
     await openBible(page);
-    await page.getByTestId('mode-switch').getByRole('tab').nth(1).click();
+    await toMode(page, 1);
     await resize(page, 280);
     assert.equal(checkRow(await row(page), 'en 280px'), 'icons');
     await resize(page, 480);
@@ -116,7 +125,7 @@ browserTest('helps_tab_names_come_back_when_the_panel_is_dragged_wider', async (
 browserTest('an_icon_tab_shows_its_name_on_hover_and_the_focused_tab_shows_it_as_text', async () => {
   await withApp(async ({ page }) => {
     await openBible(page);
-    await page.getByTestId('mode-switch').getByRole('tab').nth(1).click();
+    await toMode(page, 1);
     await resize(page, 280);
     const words = tablist(page).getByRole('tab', { name: 'Words', exact: true });
     await words.hover();
@@ -136,7 +145,7 @@ browserTest('an_icon_tab_shows_its_name_on_hover_and_the_focused_tab_shows_it_as
 browserTest('in_arabic_the_helps_tabs_run_right_to_left_and_left_moves_to_the_next', async () => {
   await withApp(async ({ page }) => {
     await openBible(page);
-    await page.getByTestId('mode-switch').getByRole('tab').nth(1).click();
+    await toMode(page, 1);
     await resize(page, 280);
     const r = await row(page);
     assert.ok(r.tabs[0].left > r.tabs[1].left, 'the first tab is on the right');
