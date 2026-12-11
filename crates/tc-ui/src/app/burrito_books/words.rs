@@ -185,7 +185,14 @@ fn value(value: &Value) -> String {
             }
             fields
                 .iter()
-                .map(|(key, value)| format!("{}: {}", term(key), self::value(value)))
+                .map(|(key, value)| {
+                    // Burrito copyright containers hold statements, not extra field headings.
+                    if matches!(key.as_str(), "shortStatements" | "statement") {
+                        self::value(value)
+                    } else {
+                        format!("{}: {}", term(key), self::value(value))
+                    }
+                })
                 .collect::<Vec<_>>()
                 .join("; ")
         }

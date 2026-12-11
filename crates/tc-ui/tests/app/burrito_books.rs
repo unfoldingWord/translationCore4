@@ -9,6 +9,29 @@ use tc_core::BookId;
 use tc_ui::app::burrito_books::*;
 
 #[test]
+fn burrito_copyright_shows_the_statements_without_repeating_the_field_heading() {
+    use tc_ui::app::burrito_books::words::comparison_value;
+    let metadata: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/tc4/sample-burrito/metadata.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        comparison_value("copyright", Some(&metadata["copyright"].to_string())),
+        "CC BY-SA 4.0, Equipo Ejemplo"
+    );
+    assert_eq!(
+        comparison_value(
+            "copyright",
+            Some(
+                r#"{"shortStatements":[{"statement":"Equipo A"},{"statement":"Equipo B"}],"license":"CC BY-SA 4.0"}"#
+            )
+        ),
+        "Equipo A; Equipo B; License: CC BY-SA 4.0",
+        "Every statement and other license information stays visible"
+    );
+}
+
+#[test]
 fn burrito_details_explain_fixture_sources_and_preferences_without_serialization() {
     use tc_ui::app::burrito_books::words::{comparison_value, label};
     let resources: serde_json::Value = serde_json::from_str(include_str!(

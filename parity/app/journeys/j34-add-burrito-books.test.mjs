@@ -13,6 +13,7 @@ browserTest('J34. Review a Burrito, cancel without writing, then add only its mi
   const source = filesOf(path.join(REPO, 'fixtures/tc4/sample-burrito'));
   const vrs = JSON.parse(source['ingredients/vrs.json']);
   vrs.maxVerses.TIT.push('1');
+  vrs.mappedVerses['TIT 1:1'] = 'TIT 1:2';
   source['ingredients/vrs.json'] = Buffer.from(JSON.stringify(vrs));
   source['ingredients/TIT.usfm'] = Buffer.concat([source['ingredients/TIT.usfm'], Buffer.from('\n\\c 4\n\\p\n\\v 1 An additional chapter.\n')]);
   const metadata = JSON.parse(source['metadata.json']);
@@ -21,6 +22,7 @@ browserTest('J34. Review a Burrito, cancel without writing, then add only its mi
     metadata.ingredients[name].size = source[name].length;
   }
   source['metadata.json'] = Buffer.from(JSON.stringify(metadata));
+  if (process.env.TC4_VRS_ZIP) fs.writeFileSync(process.env.TC4_VRS_ZIP, zipped('different-numbering.zip', source).buffer);
   await withApp(async ({ page, env }) => {
     await page.getByTestId('add-project').click();
     await page.getByTestId('add-project-bible').click();
@@ -47,6 +49,14 @@ browserTest('J34. Review a Burrito, cancel without writing, then add only its mi
     await pick();
     if (process.env.TC4_REVIEW_SCREENSHOT) await page.screenshot({ path: process.env.TC4_REVIEW_SCREENSHOT, fullPage: true });
     assert.equal(await page.getByTestId('ab-burrito-details').isVisible(), false);
+    const visibleReview = await page.getByTestId('ab-burrito-review').innerText();
+    assert.ok(visibleReview.includes(en['addBook.burritoVrsKeep']), 'the project numbering policy is visible before Add');
+    const referencePreview = page.getByTestId('ab-burrito-reference-preview');
+    assert.equal(await referencePreview.isVisible(), true);
+    const references = await referencePreview.innerText();
+    assert.ok(references.includes(en['addBook.burritoMissingRef'].replace('{reference}', 'TIT 4:1')), references);
+    assert.ok(references.includes(en['addBook.burritoMappedRef'].replace('{reference}', 'TIT 1:1').replace('{targets}', 'TIT 1:2')), references);
+    for (const name of kept) assert.deepEqual(file(name), before[name], `reviewing keeps ${name}`);
     await page.getByTestId('ab-burrito-toggle-details').click();
     assert.equal(await page.getByTestId('ab-burrito-details').isVisible(), true);
     const review = await page.getByTestId('ab-burrito-review').textContent();
@@ -54,12 +64,16 @@ browserTest('J34. Review a Burrito, cancel without writing, then add only its mi
     assert.match(review, /Kanuri/);
     assert.match(review, /Equipo Ejemplo/);
     assert.match(review, /TIT 4:1/);
+    const detailedWords = await page.getByTestId('ab-burrito-details').innerText();
+    assert.match(detailedWords, /Scripture Burrito: CC BY-SA 4\.0, Equipo Ejemplo/);
+    assert.doesNotMatch(detailedWords, /Copyright and license: Copyright and license/);
     assert.ok(review.includes(en['addBook.burritoSourceReview']));
     assert.match(await page.getByTestId('ab-burrito-existing').textContent(), /Jonah/);
     assert.equal(await page.getByTestId('ab-burrito-book-JON').count(), 0);
     assert.equal(fs.existsSync(path.join(folder, 'ingredients/TIT.usfm')), false);
     await page.getByRole('button', { name: en['addBook.back'], exact: true }).click();
     assert.equal(fs.existsSync(path.join(folder, 'ingredients/TIT.usfm')), false, 'Back imported nothing');
+    for (const name of kept) assert.deepEqual(file(name), before[name], `cancelling keeps ${name}`);
     await pick();
     const checkbox = page.getByTestId('ab-burrito-book-TIT').locator('input[type=checkbox]');
     assert.equal(await checkbox.isChecked(), false, 'a ZIP never preselects a book');
@@ -72,7 +86,8 @@ browserTest('J34. Review a Burrito, cancel without writing, then add only its mi
     await page.getByTestId('ab-burrito-review').waitFor({ state: 'hidden' });
     await page.getByTestId('project-existing_j34').getByTestId('book-tile-TIT').waitFor();
     await until('Titus is written', () => fs.existsSync(path.join(folder, 'ingredients/TIT.usfm')));
-    assert.deepEqual(file('ingredients/TIT.usfm'), source['ingredients/TIT.usfm']);
+    assert.deepEqual(file('ingredients/TIT.usfm'), source['ingredients/TIT.usfm'], 'the incoming verse text and numbers are not remapped');
+    assert.equal(JSON.parse(file('ingredients/vrs.json')).maxVerses.TIT.length, 3, 'the receiving project keeps its three-chapter versification');
     for (const name of kept) assert.deepEqual(file(name), before[name], `the project keeps ${name}`);
     const after = JSON.parse(file('metadata.json'));
     for (const field of ['identification', 'languages', 'copyright']) assert.deepEqual(after[field], details[field], `the project keeps ${field}`);
