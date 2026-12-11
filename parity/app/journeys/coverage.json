@@ -274,7 +274,13 @@
           "an_english_gateway_reads_left_to_right_on_the_same_screens",
           "a_heading_of_the_original_quote_reads_in_greek",
           "a_heading_of_the_original_quote_reads_in_hebrew",
-          "a_book_the_arabic_package_lacks_reads_its_english_fallback_as_english"
+          "a_book_the_arabic_package_lacks_reads_its_english_fallback_as_english",
+          "word_groups_use_ar_titles_and_collation_under_en_interface",
+          "word_groups_use_ar_titles_and_collation_under_ar_interface",
+          "word_groups_use_en_titles_and_collation_under_en_interface",
+          "word_group_falls_back_to_slug_without_heading",
+          "word_group_falls_back_to_slug_without_articles",
+          "long_word_titles_fit_a_virtual_rail_without_covering_its_rows"
         ]
       },
       {
@@ -568,6 +574,12 @@
         "file": "parity/app/journeys/check-detail.test.mjs",
         "tests": [
           "j22_edit_in_draft_on_a_story_targets_title_and_scrolls_to_frame"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/arabic-gateway-package.test.mjs",
+        "tests": [
+          "j22_word_groups_use_the_arabic_gateway_titles_and_order"
         ]
       }
     ],

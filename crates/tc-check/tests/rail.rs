@@ -9,6 +9,41 @@
 
 mod common;
 
+#[test]
+fn word_titles_follow_the_gateway_collation() {
+    let collation = tc_check::rail::Collation::new("ar").unwrap();
+    for (a, b) in [
+        ("حَسد", "حماسة"),
+        ("قَبِلَ", "قدّوس"),
+        ("خَزِيَ", "خطيئة"),
+        ("الله", "أمانة"),
+    ] {
+        assert!(
+            collation.compare(a, b).is_lt(),
+            "INV-TW-GATEWAY-ORDER: {a} before {b}"
+        );
+    }
+}
+
+#[test]
+fn arabic_primary_collation_ignores_marks_and_tatweel() {
+    use icu_collator::{
+        Collator,
+        options::{CollatorOptions, Strength},
+    };
+    let mut options = CollatorOptions::default();
+    options.strength = Some(Strength::Primary);
+    let locale: icu_locale_core::Locale = "ar".parse().unwrap();
+    let collation = Collator::try_new(locale.into(), options).unwrap();
+    for (a, b) in [("كـتاب", "كتاب"), ("أ", "ا"), ("حَسد", "حسد")] {
+        assert_eq!(
+            collation.compare(a, b),
+            std::cmp::Ordering::Equal,
+            "INV-TW-GATEWAY-ORDER: {a} = {b} at primary level"
+        );
+    }
+}
+
 use common::{apply, eng, notes, pin, t, word_links};
 use tc_check::derive::{notes_for_book, word_links_for_book};
 use tc_check::item::{Category, NoteCategory};

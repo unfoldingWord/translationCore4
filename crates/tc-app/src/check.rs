@@ -141,6 +141,8 @@ fn count(n: usize) -> u32 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ListKey {
     resolution: ResourceRef,
+    /// Article titles and their language can change while the list's links stay pinned.
+    sets: [Option<tc_resources::LanguageSet>; 2],
     literal: Option<ResourceRef>,
     numbering: Option<&'static str>,
     scope: Option<BookScope>,
@@ -153,7 +155,7 @@ struct Derived {
     order: Vec<u32>,
     terms: Vec<String>,
     term_of: Vec<Option<u32>>,
-    /// Each term's heading By figure: a tN figure's Translation Academy title (tC4 #769).
+    /// Each term's article title, or its slug when the article is not loaded.
     group_titles: Vec<String>,
     titles: Vec<String>,
     places: Vec<CheckPlace>,
@@ -595,14 +597,34 @@ fn derive(
         citation,
         resolution.0,
         |item| title(loaded, literal, item),
-        |slug| academy_title(helps, slug),
+        |item| group_title(&loaded.resources_ref(), item),
+        word_language(&loaded.resources_ref(), tool, part),
     )
 }
 
-/// A figure's heading: its Translation Academy article's title, else its slug (tC4
-/// `readTaTitle`).
-fn academy_title(helps: &tc_helps::Helps, slug: &str) -> String {
-    crate::understand::academy_title(helps, slug).unwrap_or_else(|| slug.to_owned())
+/// The same article title the check's Learn more link shows, with its slug as fallback.
+fn group_title(resources: &crate::understand::BookResourcesRef<'_>, item: &CheckItem) -> String {
+    crate::understand::resources_article_title(
+        resources,
+        &item::link_of(item),
+        (HelpsPart::Notes, HelpsPart::WordLinks),
+    )
+    .unwrap_or_else(|| item.group_id.clone())
+}
+
+fn word_language(
+    resources: &crate::understand::BookResourcesRef<'_>,
+    tool: Tool,
+    part: HelpsPart,
+) -> Option<String> {
+    match tool {
+        Tool::TranslationWords => Some(
+            crate::understand::shown_language(resources, part)
+                .lang
+                .unwrap_or_else(|| "und".to_owned()),
+        ),
+        Tool::TranslationNotes => None,
+    }
 }
 
 /// Derives `tool`'s list of one story from the loaded story resources: the open story's
@@ -647,7 +669,8 @@ fn derive_story(
         citation,
         resolution.0,
         CheckItem::original_title,
-        |slug| academy_title(helps, slug),
+        |item| group_title(&loaded.resources_ref(), item),
+        word_language(&loaded.resources_ref(), tool, part),
     )
 }
 
@@ -682,7 +705,8 @@ fn assemble(
     citation: ResourceCitation,
     resolution: &Pin,
     title_of: impl Fn(&CheckItem) -> String,
-    group_title: impl Fn(&str) -> String,
+    group_title: impl Fn(&CheckItem) -> String,
+    language: Option<String>,
 ) -> Result<Derived, String> {
     let places = items
         .iter()
@@ -694,9 +718,23 @@ fn assemble(
     tc_check::rail::sort_by_reference(&items, &mut order);
     // The group ids of both tools: By word groups a tW rail by them, and every row's tooltip
     // names its own.
-    let mut slugs: Vec<&str> = items.iter().map(|i| i.group_id.as_str()).collect();
-    slugs.sort_by(|a, b| tc_check::rail::locale_cmp(a, b));
-    slugs.dedup();
+    let groups: BTreeMap<&str, &CheckItem> =
+        items.iter().map(|i| (i.group_id.as_str(), i)).collect();
+    let mut headings: Vec<(&str, String)> = groups
+        .into_iter()
+        .map(|(slug, item)| (slug, group_title(item)))
+        .collect();
+    let collation = tc_check::rail::Collation::new(language.as_deref().unwrap_or("und"))
+        .map_err(|e| e.to_string())?;
+    headings.sort_by(|(a, at), (b, bt)| {
+        let (at, bt) = if language.is_some() {
+            (at.as_str(), bt.as_str())
+        } else {
+            (*a, *b)
+        };
+        collation.compare(at, bt).then_with(|| a.cmp(b))
+    });
+    let slugs: Vec<&str> = headings.iter().map(|(slug, _)| *slug).collect();
     let at: HashMap<&str, u32> = slugs
         .iter()
         .enumerate()
@@ -707,7 +745,7 @@ fn assemble(
         .map(|item| at.get(item.group_id.as_str()).copied())
         .collect();
     let terms: Vec<String> = slugs.into_iter().map(str::to_owned).collect();
-    let group_titles = terms.iter().map(|slug| group_title(slug)).collect();
+    let group_titles = headings.into_iter().map(|(_, title)| title).collect();
     let titles = items.iter().map(title_of).collect();
     let (by_key, by_part) = indexes(&items);
     Ok(Derived {
@@ -1129,6 +1167,8 @@ impl App {
             (PreflightState::Ready, Some(resolution)) => Ready {
                 key: ListKey {
                     resolution: resolution.pin.resource.clone(),
+                    sets: [tc_check::Rung::Primary, tc_check::Rung::Fallback]
+                        .map(|rung| pins.as_ref().and_then(|p| p.set(rung)).cloned()),
                     literal: match unit {
                         CheckUnit::Book(_) => pins.as_ref().and_then(|p| {
                             let ids: Vec<_> =
