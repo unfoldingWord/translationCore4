@@ -97,7 +97,10 @@ async fn a_streamed_answer_arrives_in_pieces_and_completes() {
         events,
         [
             StreamEvent::Working {
-                status: "status_thinking".into()
+                status: "status_processing".into()
+            },
+            StreamEvent::Working {
+                status: "status_preparing".into()
             },
             piece("Paul w"),
             piece("rites."),

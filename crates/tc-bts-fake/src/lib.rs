@@ -8,6 +8,9 @@
 //!   `text/event-stream` of `data: {json}` lines, each followed by a blank line.
 //! - `GET /health`: `{ status, version }`, no key needed.
 //!
+//! The frames' shapes were checked against staging on 2026-12-11
+//! (`docs/evidence/bt-servant-staging-2026-12-11.md`).
+//!
 //! The fake runs on the runtime that starts it, and its waits ([`Step::Wait`]) use tokio's
 //! clock, so a test with paused time controls them. Every chat request is recorded
 //! ([`FakeBts::heard`]).
@@ -55,16 +58,17 @@ pub enum Reply {
 }
 
 impl Reply {
-    /// An answer as BTS streams one: a status, a keepalive, the text in two progress pieces,
-    /// and `complete` with the stored history entry.
+    /// An answer as BTS streams one: two statuses, a keepalive, the text in two progress
+    /// pieces, and `complete` with the stored history entry.
     pub fn answer(text: &str) -> Self {
         let cut = text
             .char_indices()
             .nth(text.chars().count() / 2)
             .map_or(0, |(i, _)| i);
         Self::Stream(vec![
-            Step::Frame(frame::status("status_thinking")),
+            Step::Frame(frame::status("status_processing")),
             Step::Frame(frame::keepalive()),
+            Step::Frame(frame::status("status_preparing")),
             Step::Frame(frame::progress(&text[..cut])),
             Step::Frame(frame::progress(&text[cut..])),
             Step::Frame(frame::complete(text, true)),
@@ -85,8 +89,10 @@ impl Reply {
 pub mod frame {
     use serde_json::{Value, json};
 
+    /// Staging sent `status_processing`, `status_executing_tools` and `status_preparing`;
+    /// `status_queued` is from BTS's code.
     pub fn status(key: &str) -> Value {
-        json!({ "type": "status", "key": key, "message": "Working on it" })
+        json!({ "type": "status", "key": key, "message": "Processing your request..." })
     }
 
     pub fn progress(text: &str) -> Value {
@@ -98,12 +104,18 @@ pub mod frame {
     pub fn complete(answer: &str, with_entry: bool) -> Value {
         let mut response = json!({
             "responses": [answer],
-            "attachments": [],
+            "response_language": "en",
+            "input_language": "en",
             "voice_audio_url": null,
+            "voice_audio_base64": null,
         });
         if with_entry {
-            response["history_entry"] =
-                json!({ "user_message": "(the question)", "assistant_response": answer });
+            response["history_entry"] = json!({
+                "user_message": "(the question)",
+                "assistant_response": answer,
+                "timestamp": 1_765_465_200_000_u64,
+            });
+            response["history_length"] = json!(1);
         }
         json!({ "type": "complete", "response": response })
     }
@@ -117,11 +129,15 @@ pub mod frame {
     }
 
     pub fn tool_use() -> Value {
-        json!({ "type": "tool_use", "tool": "fetch_notes", "input": { "secret": "TOOL-INPUT" } })
+        json!({ "type": "tool_use", "tool": "execute_code", "input": { "code": "TOOL-INPUT" } })
     }
 
     pub fn tool_result() -> Value {
-        json!({ "type": "tool_result", "tool": "fetch_notes", "result": "TOOL-OUTPUT" })
+        json!({
+            "type": "tool_result",
+            "tool": "execute_code",
+            "result": { "result": "TOOL-OUTPUT", "logs": [], "duration_ms": 12 },
+        })
     }
 }
 
