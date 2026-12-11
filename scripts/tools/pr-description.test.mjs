@@ -34,6 +34,6 @@ test('a_missing_line_or_a_comment_alone_fails', () => {
 test('the_workflow_reads_the_description_from_the_environment', () => {
   const workflow = fs.readFileSync(path.join(REPO, '.github/workflows/pr-description.yml'), 'utf8');
   assert.match(workflow, /PR_BODY: \$\{\{ github\.event\.pull_request\.body \}\}/);
-  assert.match(workflow, /run: node scripts\/tools\/pr-description\.mjs/);
+  assert.match(workflow, /run: scripts\/gates\.sh --step pr-description/);
   assert.ok(!/run:.*\$\{\{/.test(workflow), 'no expression in a run line: the description is untrusted text');
 });

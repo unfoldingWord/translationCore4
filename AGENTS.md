@@ -124,7 +124,8 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
 - A journey is proven by an end-to-end test in `parity/app/journeys/`, mapped under its id in
   `coverage.json`.
 - While you build, run the tests of the crates and journeys you touched. Before you open a
-  pull request, run `scripts/gates.sh --touched`. `scripts/gates.sh` (`--list` prints its
+  pull request, run `scripts/gates.sh --touched` with `PR_BODY_FILE=<file>`, the description you
+  will open it with. `scripts/gates.sh` (`--list` prints its
   steps) is the list CI runs; `--step <name>` runs one step.
 
 ## Performance
