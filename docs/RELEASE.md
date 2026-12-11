@@ -267,6 +267,14 @@ Get-AuthenticodeSignature .\translationCore4-4.1.0-windows-x64.exe | Format-List
 - `TC_HELP_DESK_TOKEN` and `TC_HELP_DESK_EMAIL` (repository secrets, the same as tC4's): the
   help-desk key the shell uses to send feedback (docs/contracts/SHELL.md item 11; H15). A build
   without them still works but cannot send feedback.
+- `TC_BTS_KEY_STAGING` and `TC_BTS_KEY` (repository secrets): BT Servant's partner keys for
+  tC4, for its staging and production APIs (#1115, epic #651). `release.yml` passes the
+  production key to the build of a final release tag only, and the staging key to every other
+  build, previews included; `tc-bts` compiles the key in. A build without either still works,
+  and its BT Servant tab says it is not available. To build with the staging key on your own
+  computer, keep it in `~/.config/tc-bts.env` as `TC_BTS_KEY_STAGING=...` and run
+  `set -a; . ~/.config/tc-bts.env; set +a` before `cargo build`. Never commit, print or paste
+  a key.
 
 ## Testing the pipeline from a branch
 
@@ -309,7 +317,7 @@ not run in CI. A row it cannot read is red and says why.
 | Help | `HELP_PIN` (`crates/tc-ui/tests/help_pages.rs`) is on translationCore-Suite-website's default branch, and no help source changed there after it: a path with `tc-help` under `src/` or `public/`, the language list `src/i18n/config.ts`, or a site file the help loads (`help-pages.txt` lists it under `site/`; the site keeps it under `public/`) |
 | Required checks | each check `AGENTS.md` "How work lands" names has, on the commit, a newest completed run that passed. Skipped runs are left out, and a check with only skipped runs is red: on `main` the push run skips what the merge queue ran on the same commit |
 | Release run | the newest `release` run on this exact commit passed: on `main`, the nightly run ("The nightly release run"); on a release branch, the run of the push that made the commit, or one started by hand ("Testing the pipeline from a branch") |
-| Repository settings | the `windows-signing` environment allows exactly `main`, `release/*` and `v*`; an active `v*` tag ruleset and two active `release/*` branch rulesets exist; the five `AZURE_*` variables and the `TC_HELP_DESK_TOKEN` and `TC_HELP_DESK_EMAIL` secrets exist (names only, never values; "Signing (H4)", "Secrets") |
+| Repository settings | the `windows-signing` environment allows exactly `main`, `release/*` and `v*`; an active `v*` tag ruleset and two active `release/*` branch rulesets exist; the five `AZURE_*` variables and the `TC_HELP_DESK_TOKEN`, `TC_HELP_DESK_EMAIL`, `TC_BTS_KEY_STAGING` and `TC_BTS_KEY` secrets exist (names only, never values; "Signing (H4)", "Secrets") |
 | Critical issues | information, never red: the open issues labelled `Priority/Critical`, with their milestones. A person decides which are known limits |
 
 ## The checks on every release

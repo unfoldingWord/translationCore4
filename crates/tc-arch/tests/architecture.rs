@@ -55,6 +55,8 @@ const EDGES: &[(&str, &[&str])] = &[
     ),
     ("tc-ui", &["tc-api", "tc-core"]),
     ("tc-door43-fake", &[]),
+    ("tc-bts", &["tc-core", "tc-door43"]),
+    ("tc-bts-fake", &[]),
     (
         "tc-sync",
         &[
@@ -95,6 +97,8 @@ const EDGES: &[(&str, &[&str])] = &[
         &[
             "tc-api",
             "tc-align",
+            // #1116: the BT Servant tab's endpoint.
+            "tc-bts",
             "tc-check",
             "tc-core",
             "tc-burrito",

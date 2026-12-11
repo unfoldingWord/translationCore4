@@ -1,0 +1,17 @@
+[package]
+name = "tc-bts-fake"
+description = "A fake BT Servant server for tests: the chat stream's frames and refusals, on this computer."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+axum = { workspace = true, features = ["http1", "json", "tokio"] }
+futures-util.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "net", "sync", "time", "macros"] }
+
+[lints]
+workspace = true

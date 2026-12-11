@@ -1880,6 +1880,8 @@ in Chromium against the real `tc4`, with the request filter of AD11
 ### 5.6 The internet switch and Door43 sign-in
 
 1. The server's `InternetSwitch` is the only state. It is off at every launch and never stored.
+   It guards every destination: Door43, GitHub (Aquifer, the app update) and BT Servant
+   (`tc-bts`, J33).
    `hello` and `Internet` events mirror it into the account menu's dot (`tC4:src/views/AccountMenu.jsx:67-68`).
 2. Before a request whose endpoint has `NET`, the UI opens M15 with `net.ask.<kind>` if the switch
    is off. "Not now" sends nothing. "Turn on internet" calls `net/set {on:true}` and then the

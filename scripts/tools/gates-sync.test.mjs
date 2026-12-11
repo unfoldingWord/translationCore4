@@ -297,7 +297,7 @@ const allGreen = {
   [`${R}/rulesets/3`]: JSON.stringify({ name: 'c', target: 'branch', enforcement: 'active', conditions: { ref_name: { include: ['refs/heads/release/*'] } } }),
   [`${R}/rulesets`]: JSON.stringify([{ id: 1 }, { id: 2 }, { id: 3 }]),
   [`${R}/actions/variables`]: ['AZURE_SIGNING_ENDPOINT', 'AZURE_SIGNING_ACCOUNT', 'AZURE_SIGNING_PROFILE', 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID'].map((n) => JSON.stringify(n)).join('\n'),
-  [`${R}/actions/secrets`]: '"TC_HELP_DESK_TOKEN"\n"TC_HELP_DESK_EMAIL"\n',
+  [`${R}/actions/secrets`]: '"TC_HELP_DESK_TOKEN"\n"TC_HELP_DESK_EMAIL"\n"TC_BTS_KEY_STAGING"\n"TC_BTS_KEY"\n',
   [`${R}/issues`]: JSON.stringify([{ number: 7, title: 'A critical bug', milestone: null }]),
   [`${S}/branches/main`]: JSON.stringify({ commit: { sha: 'c'.repeat(40) } }),
   [`${S}/compare/`]: JSON.stringify({ status: 'ahead' }),
