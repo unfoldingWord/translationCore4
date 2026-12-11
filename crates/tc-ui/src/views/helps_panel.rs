@@ -22,6 +22,9 @@ use crate::app::understand::{
 use crate::app::web::understand::ArticleState;
 use crate::app::web::{Actions, AppCtx, use_app};
 use crate::attrs::Attrs;
+use crate::ds::helps_icons::{
+    comments_icon, notes_icon, questions_icon, simplified_icon, words_icon,
+};
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, HelpCard, HelpKind, IconButton, Indicator,
     Overline, Size, Switcher, SwitcherOption,
@@ -140,18 +143,19 @@ pub fn HelpsPanel(
         let actions = actions.clone();
         move || {
             let mut options = vec![
-                SwitcherOption::new("notes", t(keys::helps::NOTES, &[])),
-                SwitcherOption::new("words", t(keys::helps::WORDS, &[])),
-                SwitcherOption::new("questions", t(keys::helps::QUESTIONS, &[])),
+                SwitcherOption::new("notes", t(keys::helps::NOTES, &[])).icon(notes_icon),
+                SwitcherOption::new("words", t(keys::helps::WORDS, &[])).icon(words_icon),
+                SwitcherOption::new("questions", t(keys::helps::QUESTIONS, &[]))
+                    .icon(questions_icon),
             ];
             if !is_story {
-                options.push(SwitcherOption::new("simplified", label.get()));
+                options.push(SwitcherOption::new("simplified", label.get()).icon(simplified_icon));
             }
             if has_comments {
-                options.push(SwitcherOption::new(
-                    "comments",
-                    t(keys::helps::COMMENTS, &[]),
-                ));
+                options.push(
+                    SwitcherOption::new("comments", t(keys::helps::COMMENTS, &[]))
+                        .icon(comments_icon),
+                );
             }
             let value = Signal::derive(move || Some(tab.get().as_str().to_owned()));
             let actions = actions.clone();
@@ -160,8 +164,7 @@ pub fn HelpsPanel(
                     actions.set_helps_tab(tab);
                 }
             });
-            view! { <Switcher indicator=Indicator::Underline value=value on_change=on_change options=options
-            style=crate::css! { "flex-wrap": "wrap" } /> }
+            view! { <Switcher indicator=Indicator::Underline value=value on_change=on_change options=options /> }
         }
     };
     let list = crate::css! {

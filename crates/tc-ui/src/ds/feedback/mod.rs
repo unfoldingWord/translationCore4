@@ -263,6 +263,9 @@ pub fn Tooltip(
     #[prop(optional)]
     placement: Side,
     #[prop(optional)] style: Css,
+    /// Keeps the label from showing while true: a Switcher tab whose name is drawn as text (#1052).
+    #[prop(optional, into)]
+    hidden: Signal<bool>,
     children: Children,
 ) -> impl IntoView {
     let anchor = NodeRef::<leptos::html::Span>::new();
@@ -292,7 +295,7 @@ pub fn Tooltip(
             {children()}
         </span>
         {crate::ds::Layer(crate::ds::LayerProps {
-            open: Some(on.into()),
+            open: Some(Signal::derive(move || on.get() && !hidden.get())),
             level: Level::Tooltip,
             placement: LayerPlacement::Anchor,
             anchor_to: Some(anchor_to),

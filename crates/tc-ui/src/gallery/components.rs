@@ -482,6 +482,7 @@ fn switcher(p: Props) -> AnyView {
             count: field_of(o, "count"),
             disabled: flag_in(o.get("disabled")),
             key_shortcuts: field_of(o, "keyShortcuts"),
+            icon: field_of(o, "icon").and_then(|name| helps_icon(&name)),
         })
         .collect();
     Switcher(SwitcherProps {
@@ -498,6 +499,20 @@ fn switcher(p: Props) -> AnyView {
         attrs: p.rest(),
     })
     .into_any()
+}
+
+/// A helps tab's icon by name (#1052): a case's option gives `"icon": "notes"`.
+fn helps_icon(name: &str) -> Option<fn() -> AnyView> {
+    use crate::ds::helps_icons::*;
+    Some(match name {
+        "notes" => notes_icon,
+        "words" => words_icon,
+        "questions" => questions_icon,
+        "simplified" => simplified_icon,
+        "comments" => comments_icon,
+        "btServant" => bt_servant_icon,
+        _ => return None,
+    })
 }
 
 /// A table row from the case: an object of fields.
@@ -779,6 +794,7 @@ fn tooltip(p: Props) -> AnyView {
         label: p.str("label").unwrap_or_default(),
         placement: p.keyword("placement").unwrap_or_default(),
         style: p.css("style"),
+        hidden: Signal::from(false),
         children,
     };
     unread(&p);

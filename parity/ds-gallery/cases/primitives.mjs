@@ -25,6 +25,12 @@ const toastPanel = el('Surface', {
 
 const MODES = [{ value: 'read', label: 'Understand' }, { value: 'draft', label: 'Translate' }, { value: 'check', label: 'Check' }];
 const HELPS = [{ value: 'notes', label: 'Notes', count: 12 }, { value: 'words', label: 'Words', count: 4 }, { value: 'questions', label: 'Questions', count: 3 }];
+/* #1052: the helps panel's six tabs, each with an icon. tC4 has no icons on a Switcher; its
+   gallery draws these with names only. */
+const HELPS_TABS = (labels) => ['notes', 'words', 'questions', 'simplified', 'comments', 'btServant']
+  .map((value, i) => ({ value, label: labels[i], icon: value }));
+const HELPS_EN = HELPS_TABS(['Notes', 'Words', 'Questions', 'UST', 'Comments', 'BT Servant']);
+const HELPS_AR = HELPS_TABS(['ملاحظات', 'كلمات', 'أسئلة', 'مبسّط', 'تعليقات', 'BT Servant']);
 
 const COLUMNS = [
   { key: 'book', header: 'Book' }, { key: 'code', header: 'Code' },
@@ -263,6 +269,12 @@ export default [
     ['pill-hover', { options: MODES, value: 'draft', indicator: 'pill', onChange: noop }, { steps: [hover('[role="tab"][aria-selected="false"]')] }],
     ['focus-visible', { options: MODES, value: 'draft', onChange: noop }, { steps: [focus('[role="tab"][aria-selected="true"]')] }],
     ['rtl', { options: [{ value: 'read', label: 'فهم' }, { value: 'draft', label: 'ترجمة' }, { value: 'check', label: 'مراجعة' }], value: 'read', onChange: noop }, { document: AR }],
+    /* #1052: names while they fit one row, icons (the current tab with its name) when not. */
+    ['helps-names', { options: HELPS_EN, value: 'words', onChange: noop }, { frame: { width: 480 } }],
+    ['helps-icons', { options: HELPS_EN, value: 'words', onChange: noop }, { frame: { width: 312 } }],
+    ['helps-icons-hover', { options: HELPS_EN, value: 'words', onChange: noop }, { frame: { width: 312, height: 120 }, steps: [hover('[role="tab"][aria-selected="false"]')] }],
+    ['helps-names-rtl', { options: HELPS_AR, value: 'words', onChange: noop }, { frame: { width: 480 }, document: AR }],
+    ['helps-icons-rtl', { options: HELPS_AR, value: 'words', onChange: noop }, { frame: { width: 312 }, document: AR }],
     ['pill-rtl', { options: [{ value: 'read', label: 'فهم' }, { value: 'draft', label: 'ترجمة' }, { value: 'check', label: 'مراجعة' }], value: 'read', indicator: 'pill', onChange: noop }, { document: AR }],
     /* #698: while an editing card is open, tC4's mode switch turns Understand and Check off and
        keeps Translate on (src/App.jsx:111-118). */
