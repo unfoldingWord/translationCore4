@@ -118,6 +118,18 @@ impl AppDataPath {
         Self(format!("{}.unreadable", self.0))
     }
 
+    pub(crate) fn bts_thread(project: &ProjectId, file_name: &str) -> Self {
+        Self(format!(
+            "{}/{}/{file_name}",
+            crate::bts_threads::BTS_DIR,
+            project.as_str()
+        ))
+    }
+
+    pub(crate) fn with_suffix(&self, suffix: &str) -> Self {
+        Self(format!("{}{suffix}", self.0))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -127,7 +139,7 @@ const PREFS: &str = "prefs";
 const SUMMARIES: &str = "summaries";
 const REPORTS_FILE: &str = "reports.json";
 
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct AppDataError(pub String);
 
@@ -172,18 +184,16 @@ impl DiskFiles {
             (root.join(SUMMARIES), None),
             (root.to_owned(), Some(REPORTS_FILE)),
         ] {
-            let Ok(entries) = files.vfs.read_dir(&dir) else {
-                continue;
-            };
-            for entry in entries {
-                let Some(name) = entry.name.to_str() else {
-                    continue;
-                };
-                let ours = tc_store::atomic::temp_target(name)
-                    .is_some_and(|target| only.is_none_or(|only| only == target));
-                if ours && entry.kind == tc_store::vfs::EntryKind::File {
-                    // A leftover that cannot be removed now is tried again at the next start.
-                    let _ = files.vfs.remove_file(&dir.join(name));
+            sweep_temp_files(files.vfs.as_ref(), &dir, only);
+        }
+        if let Ok(projects) = files.vfs.read_dir(&root.join(crate::bts_threads::BTS_DIR)) {
+            for entry in projects {
+                if entry.kind == tc_store::vfs::EntryKind::Dir {
+                    sweep_temp_files(
+                        files.vfs.as_ref(),
+                        &root.join(crate::bts_threads::BTS_DIR).join(&entry.name),
+                        None,
+                    );
                 }
             }
         }
@@ -198,6 +208,23 @@ impl DiskFiles {
             out.push(part);
         }
         out
+    }
+}
+
+fn sweep_temp_files(vfs: &dyn Vfs, dir: &Path, only: Option<&str>) {
+    let Ok(entries) = vfs.read_dir(dir) else {
+        return;
+    };
+    for entry in entries {
+        let Some(name) = entry.name.to_str() else {
+            continue;
+        };
+        let ours = tc_store::atomic::temp_target(name)
+            .is_some_and(|target| only.is_none_or(|only| only == target));
+        if ours && entry.kind == tc_store::vfs::EntryKind::File {
+            // A leftover that cannot be removed now is tried again at the next start.
+            let _ = vfs.remove_file(&dir.join(name));
+        }
     }
 }
 
@@ -301,10 +328,24 @@ impl AppDataFiles for MemoryFiles {
     }
 }
 
+/// Reads `path`, on the blocking pool when the files wait on a disk.
+pub(crate) async fn read_file(
+    files: &Arc<dyn AppDataFiles>,
+    path: AppDataPath,
+) -> Result<Option<Vec<u8>>, AppDataError> {
+    if !files.blocks() {
+        return files.read(&path);
+    }
+    let files = files.clone();
+    tokio::task::spawn_blocking(move || files.read(&path))
+        .await
+        .unwrap_or_else(|stopped| Err(AppDataError(crate::jobs::stop_reason(stopped))))
+}
+
 /// Writes `bytes` at `path`, on the blocking pool when the files wait on a disk. The writer
 /// awaits it, so writes still never overlap and each takes the document as it was when the
 /// bytes were made.
-async fn write_file(
+pub(crate) async fn write_file(
     files: &Arc<dyn AppDataFiles>,
     path: AppDataPath,
     bytes: Vec<u8>,
@@ -319,7 +360,10 @@ async fn write_file(
 }
 
 /// Removes `path`, on the blocking pool when the files wait on a disk.
-async fn remove_file(files: &Arc<dyn AppDataFiles>, path: AppDataPath) -> Result<(), AppDataError> {
+pub(crate) async fn remove_file(
+    files: &Arc<dyn AppDataFiles>,
+    path: AppDataPath,
+) -> Result<(), AppDataError> {
     if !files.blocks() {
         return files.remove(&path);
     }
