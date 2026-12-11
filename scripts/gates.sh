@@ -63,6 +63,8 @@ for name in UPDATE_REPORT UPDATE_GOLDEN UPDATE_PREPARE TC_JOURNAL_BLESS TC_WRITE
   fi
 done
 
+# Read from where the caller stands, before the script moves to the root.
+[[ -z "${PR_BODY_FILE:-}" ]] || PR_BODY_FILE="$(realpath -m -- "$PR_BODY_FILE")"
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 target="$(realpath -m "${CARGO_TARGET_DIR:-target}")"
@@ -89,6 +91,7 @@ run_step() {
   local name="$1" cmd
   shift
   if [[ "$name" == journeys ]]; then journeys "$@"; return; fi
+  if [[ "$name" == pr-description ]]; then pr_description; return; fi
   cmd="$(command_of "$name")"
   if [[ -z "$cmd" ]]; then echo "gates: no step named $name" >&2; return 1; fi
   if [[ "$name" == clippy-windows || "$cmd" == *x86_64-pc-windows-gnu* ]]; then
@@ -101,6 +104,19 @@ run_step_windows_ready() {
   { command -v x86_64-w64-mingw32-gcc && command -v nasm; } > /dev/null && return 0
   echo "gates: clippy-windows needs x86_64-w64-mingw32-gcc and nasm: sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 nasm" >&2
   return 1
+}
+
+# INV-PR-NAMES-REUSE-AND-RUN before the pull request exists: the description comes from PR_BODY
+# (CI sets it) or the file PR_BODY_FILE names, so a template line left out fails here, not in CI.
+pr_description() {
+  if [[ ! -v PR_BODY ]]; then
+    if [[ -z "${PR_BODY_FILE:-}" ]]; then
+      echo "gates: pr-description: write the pull request description from .github/pull_request_template.md to a file and pass PR_BODY_FILE=<file>" >&2
+      return 1
+    fi
+    PR_BODY="$(cat -- "$PR_BODY_FILE")" || return 1
+  fi
+  PR_BODY="$PR_BODY" node scripts/tools/pr-description.mjs
 }
 
 # Every browser journey against real builds; app-e2e.yml runs this as `--step journeys`, each
@@ -126,8 +142,8 @@ journeys() {
   return "$code"
 }
 
-# Before a pull request (CHK-7b): every lint step a pull request's CI runs (lint-linux,
-# lint-windows, lint-wasm), each over the crates the branch changed and every crate that depends
+# Before a pull request (CHK-7b): its description (PR_BODY_FILE); every lint step a pull
+# request's CI runs (lint-linux, lint-windows, lint-wasm), each over the crates the branch changed and every crate that depends
 # on them, and skipped when none of its crates is among them; the fast checks; then those crates'
 # tests, tc-api's endpoint and golden lists, and the journeys that name a changed endpoint or test
 # id. The full gate list runs in the merge queue.
@@ -165,6 +181,8 @@ touched() {
   mapfile -t crates < <(node -e 'for (const c of JSON.parse(process.argv[1]).crates) console.log(c)' "$picked")
   mapfile -t files < <(node -e 'for (const f of JSON.parse(process.argv[1]).journeys) console.log(f)' "$picked")
   echo "gates: --touched: ${#crates[@]} crates, ${#files[@]} journey files"
+  echo "gates: --touched: pr-description"
+  pr_description || { echo "gates: step pr-description failed" >&2; code=1; }
   for step in "${PR_LINTS[@]}"; do
     echo "gates: --touched: $step"
     touched_lint "$step" "${crates[@]}" || { echo "gates: step $step failed" >&2; code=1; }

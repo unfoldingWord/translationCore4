@@ -77,7 +77,8 @@ Every change goes through these steps. Skip none; most take minutes.
    - **Run it as a person would**, through the journey's screens. Passing tests do not replace
      this. A claim you did not see happen comes out of the pull request.
 6. **Prove it.** Run the tests of the crates and journeys you touched, then
-   `scripts/gates.sh --touched` with `main` merged in. Every check names the invariant it guards
+   `scripts/gates.sh --touched` with `main` merged in. Write the pull request's description
+   (step 7) first and pass it as `PR_BODY_FILE=<file>`: `--touched` checks it as CI does. Every check names the invariant it guards
    and has been seen to fail (`docs/FUNNEL.md` §2, step 4). `scripts/pre-push` runs the fmt,
    clippy and arch steps before every `git push` and refuses the push when one fails; turn it on
    once per clone with `git config core.hooksPath scripts`.
