@@ -1,0 +1,10 @@
+name: apt-without-microsoft
+description: Drops the runner's packages.microsoft.com apt sources before an apt-get update.
+runs:
+  using: composite
+  steps:
+    # The runner image lists packages.microsoft.com, which no job here installs from. When it
+    # answers 403, apt-get update fails the job (runs 48883440010, 48883572600, 48886193724).
+    - shell: bash
+      run: |
+        grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true
