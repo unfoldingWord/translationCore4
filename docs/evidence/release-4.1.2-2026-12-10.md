@@ -66,7 +66,10 @@ Run 48534602357 on `v4.1.2`:
 - `common`, `translations`, `build` on windows-x64, linux-x64 and macos-arm64, `smoke` on each,
   and `publish`: green.
 - The Windows installer is `translationCore4-4.1.2-windows-x64.exe`, signed in the run (no
-  `-unsigned` in its name). Nobody has yet checked it with `Get-AuthenticodeSignature`.
+  `-unsigned` in its name). `Get-AuthenticodeSignature` on the published file (its sha256 is
+  GitHub's digest), on the Windows 11 test VM on 2026-12-10: `Valid`, signer
+  `CN=unfoldingWord, O=unfoldingWord`, issued by Microsoft ID Verified CS AOC CA 03, with a
+  Microsoft timestamp.
 - Each smoke log has `ok installed_manifest_is_the_build_s` and
   `ok installed_files_are_the_manifest_s`; macOS also `ok installed_app_seal_is_valid`.
 - On Windows and macOS the smoke installed v4.1.1 first
@@ -77,22 +80,46 @@ Run 48534602357 on `v4.1.2`:
 
 ## Installed checks
 
-- **Linux, by hand:** `scripts/release/smoke-installed.sh` on Debian 13 x64 on 2026-12-10, with
-  the published 4.1.2 zip (its sha256 matches GitHub's): all 21 steps passed, exit 0. No v4.1.1
-  dist was given, so the reinstall used 4.1.2, and a project 4.1.2 wrote was not opened in
-  v4.1.1. Help was not opened offline.
-- **Windows and macOS, by a person:** not done when this record was written.
-- **A v4.1.1 project opened, edited, synced and restarted in 4.1.2, by a person:** not done.
-- **Uninstall, then v4.1.1 over the kept folders, by a person:** not done.
-- **The Arabic interface, and BSOJ's Arabic package in Understand, Translate, Align, the helps
-  and Check, on a built app:** not done. The required `journeys` check, which holds the P8
-  journeys, passed on `fe60a96f`.
+All on 2026-12-10, with the published files.
+
+- **Windows, `smoke-installed.sh` by hand:** on the Windows 11 test VM, the tag's script with the
+  4.1.2 installer and the v4.1.1 installer as the previous dist: all 22 steps passed, exit 0.
+  The reinstall was v4.1.1 (`edfae599`): a project 4.1.2 wrote opened read-only at a newer
+  minor and was refused at a newer major, writing nothing, and opened again once its format was
+  back.
+- **Linux, `smoke-installed.sh` by hand:** on Debian 13 x64 with the 4.1.2 zip: all 21 steps
+  passed, exit 0 (no v4.1.1 dist; the Windows run above covers that).
+- **Windows, the installed app's own window:** a per-user install (`/CURRENTUSER`, no admin
+  rights asked); About shows "Version 4.1.2 (fe60a96fd0adb9ca613dec14dcd7c00a5bdfdcf9)", and Help
+  and guides opens with the internet switch off. The VM's account is an administrator.
+- **Linux, the app's own window:** the zip's `translationCore4` under Xvfb: About and Help as on
+  Windows.
+- **macOS, by a person:** skipped by the owner's decision of 2026-12-10. The tag run's macOS
+  `smoke` installed the `.pkg`, started the app and passed `installed_app_seal_is_valid`.
+- **A v4.1.1 project in 4.1.2, on Windows:** v4.1.1 made a project and drafted Titus 1:1; 4.1.2
+  installed over it opened the project, drafted 1:2, marked a Translation Notes item valid,
+  placed one word in Align, and saved an exchange file ("saved and checked"). After a restart
+  the verses, the decision and the link were there. The folder picker is a native window the
+  test session cannot click, so for that run the shell's picker answered a test folder. With the
+  owner's yes, one Feedback marked as a release test was sent from the installed 4.1.2; the app
+  said "Your report was sent to the help desk."
+- **Uninstall, then v4.1.1 over the kept folders, on Windows:** app data and the project were
+  kept; v4.1.1 opened the project with no read-only notice (same format, 1.0), the work was
+  there, and v4.1.1 saved a new draft to it.
+- **The Arabic interface and BSOJ's Arabic package:** the Linux zip's own `tc4` and UI in a
+  browser. The interface in Arabic reads right to left, and the tool picker puts «…» at the
+  right ends (#1086). With BSOJ's package (`ar_avd` v7, `ar_arst`, `ar_tn` v7, `ar_twl`) as the
+  checking language on Jonah, Understand, Translate, the helps' Bible tab, Check's gateway cards
+  and Align show the Arabic as `lang=ar dir=rtl` in Amiri; the helps read right to left; the
+  Hebrew is `lang=hbo dir=rtl` in Noto Serif Hebrew. Seen, not a blocker: the notes' quote
+  headings are `dir=rtl` with no `lang`, in Charis SIL, so their Arabic falls back to a system
+  face.
 
 ## Waiting on the owner
 
-1. Whether the five people on the `windows-signing` reviewers and the "release tags" and
-   "release branch creation" bypass lists are the release managers (#1154, "Waiting on the
-   owner").
-2. The "release branches" ruleset has the repository admin role on its bypass list, for pull
-   requests only (added 2026-12-09 for #1155); `docs/RELEASE.md` "Signing" said nobody.
-3. The installed checks above that a person does.
+1. Answered 2026-12-10: the five people on the `windows-signing` reviewers and the bypass lists
+   are the release managers.
+2. Settled 2026-12-10: `docs/RELEASE.md` "Signing" names the admin bypass on "release branches"
+   (9269d0f3), and the live rulesets match it.
+3. Decided 2026-12-10: the macOS check by a person is skipped for this release, and the
+   download page need not name the version.
