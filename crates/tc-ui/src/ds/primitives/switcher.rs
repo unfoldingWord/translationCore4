@@ -241,17 +241,48 @@ pub fn Switcher(
     let pill = indicator == Indicator::Pill;
     let all_have_icons = !options.is_empty() && options.iter().all(|o| o.icon.is_some());
     let form = RwSignal::new(TabForm::Names);
+    let active_truncated = RwSignal::new(false);
     let tablist = NodeRef::<leptos::tachys::html::element::Custom<Tag>>::new();
     let button_refs: Vec<NodeRef<leptos::html::Button>> =
         (0..options.len()).map(|_| NodeRef::new()).collect();
     let button_refs = StoredValue::new(button_refs);
+    let label_refs: Vec<NodeRef<leptos::html::Span>> =
+        (0..options.len()).map(|_| NodeRef::new()).collect();
+    let label_refs = StoredValue::new(label_refs);
     let label_specs: Vec<(String, Option<String>)> = options
         .iter()
         .map(|o| (o.label.clone(), o.count.clone()))
         .collect();
     let options = StoredValue::new(options);
 
+    let idx = move || {
+        let v = value.get();
+        options.with_value(|o| o.iter().position(|x| Some(&x.value) == v.as_ref()))
+    };
+
     if all_have_icons {
+        let refresh_truncated = move || {
+            let is_truncated = if form.get_untracked() == TabForm::Icons {
+                idx()
+                    .and_then(|i| {
+                        label_refs.with_value(|refs| refs.get(i).and_then(NodeRef::get_untracked))
+                    })
+                    .is_some_and(|span| span.scroll_width() > span.client_width())
+            } else {
+                false
+            };
+            if active_truncated.get_untracked() != is_truncated {
+                active_truncated.set(is_truncated);
+            }
+        };
+
+        Effect::new(move |_| {
+            let _ = form.get();
+            let _ = value.get();
+            // Check truncation after Leptos commits the updated tab DOM and CSS flex layout.
+            leptos::tachys::renderer::dom::queue_microtask(refresh_truncated);
+        });
+
         Effect::new(move |_| {
             let Some(el) = tablist.get() else {
                 return;
@@ -273,6 +304,7 @@ pub fn Switcher(
                     if form.get_untracked() != next {
                         form.set(next);
                     }
+                    refresh_truncated();
                 }
             };
             update();
@@ -317,10 +349,6 @@ pub fn Switcher(
         });
     }
 
-    let idx = move || {
-        let v = value.get();
-        options.with_value(|o| o.iter().position(|x| Some(&x.value) == v.as_ref()))
-    };
     let on_key_down = move |e: KeyboardEvent| {
         let n = options.with_value(Vec::len);
         let tabs = e
@@ -378,7 +406,11 @@ pub fn Switcher(
                     let pres = pres.clone();
                     move || {
                         let on = on();
+                        let p = pres();
                         let mut s = base_item_css(size, grow, disabled.get());
+                        if p == TabPresentation::IconAndName && !grow {
+                            s.extend(&css! { "flex": "0 1 auto", "min-width": 0, "overflow": "hidden" });
+                        }
                         if pill {
                             s.extend(&css! {
                                 "height": by_size(size, "var(--control-h-sm)", "var(--control-h-md)", "var(--control-h-lg)"),
@@ -390,7 +422,7 @@ pub fn Switcher(
                                 "box-shadow": if on { "var(--shadow-raised)" } else { "none" },
                             });
                         } else {
-                            let pad = match pres() {
+                            let pad = match p {
                                 TabPresentation::NameOnly => "14px 9px",
                                 TabPresentation::IconAndName => "14px 8px",
                                 TabPresentation::IconOnly => "14px 7px",
@@ -429,15 +461,38 @@ pub fn Switcher(
                     move || pres().show_icon().then(|| ic.run())
                 });
                 let label_text = o.label.clone();
+                let label_ref = label_refs.with_value(|refs| refs[i]);
                 let label_view = {
                     let pres = pres.clone();
                     let label_text = label_text.clone();
-                    move || pres().show_label().then(|| label_text.clone())
+                    move || {
+                        pres().show_label().then(|| {
+                            let text = label_text.clone();
+                            if all_have_icons {
+                                let ellipsis = css! {
+                                    "min-width": 0,
+                                    "overflow": "hidden",
+                                    "text-overflow": "ellipsis",
+                                    "white-space": "nowrap",
+                                }
+                                .to_style();
+                                view! { <span node_ref=label_ref style=ellipsis>{text}</span> }
+                                    .into_any()
+                            } else {
+                                text.into_any()
+                            }
+                        })
+                    }
+                };
+                let is_truncated = {
+                    let on = on.clone();
+                    move || on() && active_truncated.get()
                 };
                 let aria_label = {
                     let pres = pres.clone();
                     let label_text = label_text.clone();
-                    move || pres().needs_aria_label().then(|| label_text.clone())
+                    let is_truncated = is_truncated.clone();
+                    move || pres().needs_aria_label(is_truncated()).then(|| label_text.clone())
                 };
                 let btn_ref = button_refs.with_value(|refs| refs[i]);
                 let (on_sel, on_tab, on_i) = (on.clone(), on.clone(), on.clone());
@@ -475,7 +530,8 @@ pub fn Switcher(
                     </button>
                 };
                 if all_have_icons {
-                    let disabled_tip = Signal::derive(move || !pres().needs_tooltip());
+                    let disabled_tip =
+                        Signal::derive(move || !pres().needs_tooltip(is_truncated()));
                     view! {
                         <Tooltip label=label_text disabled=disabled_tip>
                             {button}

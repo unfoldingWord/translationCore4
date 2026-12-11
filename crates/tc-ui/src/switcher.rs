@@ -35,16 +35,20 @@ impl TabPresentation {
         matches!(self, Self::NameOnly | Self::IconAndName)
     }
 
-    /// Whether this tab needs `aria-label` because its label text is hidden.
+    /// Whether this tab needs `aria-label` because its label text is hidden or truncated.
     #[must_use]
-    pub const fn needs_aria_label(self) -> bool {
-        matches!(self, Self::IconOnly)
+    pub const fn needs_aria_label(self, truncated: bool) -> bool {
+        match self {
+            Self::IconOnly => true,
+            Self::IconAndName => truncated,
+            Self::NameOnly => false,
+        }
     }
 
-    /// Whether this tab needs a hover/focus tooltip because its label text is hidden.
+    /// Whether this tab needs a hover/focus tooltip because its label text is hidden or truncated.
     #[must_use]
-    pub const fn needs_tooltip(self) -> bool {
-        matches!(self, Self::IconOnly)
+    pub const fn needs_tooltip(self, truncated: bool) -> bool {
+        self.needs_aria_label(truncated)
     }
 }
 
@@ -75,7 +79,7 @@ pub fn tab_form(
     if !row_width.is_finite() || row_width <= 0.0 {
         return last;
     }
-    let gaps = name_widths.len().saturating_sub(1) as f64;
+    let gaps = f64::from(u32::try_from(name_widths.len().saturating_sub(1)).unwrap_or(u32::MAX));
     let needed = name_widths.iter().sum::<f64>() + gap * gaps;
     let threshold = match last {
         TabForm::Names => needed,
@@ -112,11 +116,20 @@ mod tests {
         for form in [TabForm::Names, TabForm::Icons] {
             for selected in [false, true] {
                 let pres = tab_presentation(form, selected);
-                assert!(
-                    pres.show_label() || pres.needs_aria_label(),
-                    "INV-SWITCHER-NAMES-ITS-OPTIONS: {pres:?} has neither visible text nor aria-label"
-                );
-                assert_eq!(pres.needs_tooltip(), !pres.show_label());
+                let cases: &[bool] = match pres {
+                    TabPresentation::IconAndName => &[false, true],
+                    TabPresentation::NameOnly | TabPresentation::IconOnly => &[false],
+                };
+                for &truncated in cases {
+                    assert!(
+                        (pres.show_label() && !truncated) || pres.needs_aria_label(truncated),
+                        "INV-SWITCHER-NAMES-ITS-OPTIONS: {pres:?} (truncated={truncated}) has neither full visible text nor aria-label"
+                    );
+                    assert_eq!(
+                        pres.needs_tooltip(truncated),
+                        !pres.show_label() || (pres == TabPresentation::IconAndName && truncated)
+                    );
+                }
             }
         }
     }
@@ -161,11 +174,9 @@ mod tests {
                 );
 
                 let needed = name_widths.iter().sum::<f64>()
-                    + gap * (name_widths.len().saturating_sub(1) as f64);
+                    + gap * f64::from(u32::try_from(name_widths.len().saturating_sub(1)).unwrap_or(u32::MAX));
 
-                if !all_have_icons {
-                    prop_assert_eq!(next, TabForm::Names);
-                } else {
+                if all_have_icons {
                     if row_width >= needed + HYSTERESIS_PX {
                         prop_assert_eq!(next, TabForm::Names);
                     }
@@ -176,6 +187,8 @@ mod tests {
                     if row_width >= needed && row_width < needed + HYSTERESIS_PX {
                         prop_assert_eq!(next, last);
                     }
+                } else {
+                    prop_assert_eq!(next, TabForm::Names);
                 }
             }
         }

@@ -287,7 +287,7 @@ pub fn Tooltip(
     view! {
         <span
             node_ref=anchor
-            style="display: inline-flex;"
+            style="display: inline-flex; min-width: 0;"
             on:mouseenter=move |_| on.set(true)
             on:mouseleave=move |_| on.set(false)
             on:focusin=move |_| on.set(true)

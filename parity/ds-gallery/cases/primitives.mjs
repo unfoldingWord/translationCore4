@@ -41,6 +41,14 @@ const HELPS_ICONS_AR = [
   { value: 'comments', label: 'تعليقات', icon: 'comments' },
   { value: 'bt-servant', label: 'BT Servant', icon: 'bt-servant' },
 ];
+const HELPS_ICONS_FR = [
+  { value: 'notes', label: 'Notes', icon: 'notes' },
+  { value: 'words', label: 'Mots', icon: 'words' },
+  { value: 'questions', label: 'Questions', icon: 'questions' },
+  { value: 'simplified', label: 'UST', icon: 'simplified' },
+  { value: 'comments', label: 'Commentaires', icon: 'comments' },
+  { value: 'bt-servant', label: 'BT Servant', icon: 'bt-servant' },
+];
 
 const COLUMNS = [
   { key: 'book', header: 'Book' }, { key: 'code', header: 'Code' },
@@ -299,6 +307,10 @@ export default [
     ['icons-compact-rtl', { options: HELPS_ICONS_AR, value: cell('tab'), onChange: set('tab', '0') }, {
       document: AR, frame: { width: 300, height: 120 }, cells: { tab: 'notes' },
       note: 'In right-to-left layout, compact icon tabs run right to left.',
+    }],
+    ['icons-truncated-ltr', { options: HELPS_ICONS_FR, value: cell('tab'), onChange: set('tab', '0') }, {
+      frame: { width: 280, height: 120 }, cells: { tab: 'comments' },
+      note: 'When icons plus the active tab name still exceed the row, the active label truncates with an ellipsis while keeping its full name as aria-label and tooltip.',
     }],
   ]),
 

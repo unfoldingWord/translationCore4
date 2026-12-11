@@ -248,7 +248,7 @@
     {
       "name": "Switcher",
       "file": "components/primitives/Switcher.jsx",
-      "cases": 23
+      "cases": 24
     },
     {
       "name": "Table",
@@ -20471,6 +20471,74 @@
       },
       "isolate": true,
       "note": "In right-to-left layout, compact icon tabs run right to left."
+    },
+    {
+      "id": "Switcher/icons-truncated-ltr",
+      "component": "Switcher",
+      "state": "icons-truncated-ltr",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 280,
+        "height": 120,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "en",
+        "dir": "ltr"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "Notes",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "Mots",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "Questions",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "Commentaires",
+            "icon": "comments"
+          },
+          {
+            "value": "bt-servant",
+            "label": "BT Servant",
+            "icon": "bt-servant"
+          }
+        ],
+        "value": {
+          "$cell": "tab"
+        },
+        "onChange": {
+          "$fn": "set",
+          "cell": "tab",
+          "from": "0"
+        }
+      },
+      "cells": {
+        "tab": "comments"
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": true,
+      "note": "When icons plus the active tab name still exceed the row, the active label truncates with an ellipsis while keeping its full name as aria-label and tooltip."
     },
     {
       "id": "Table/default",
