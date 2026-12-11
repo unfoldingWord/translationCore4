@@ -8,6 +8,8 @@
     reason = "test code: a failed unwrap is a failed test"
 )]
 
+mod common;
+
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
@@ -82,6 +84,25 @@ fn release_version_orders_by_semver_precedence() {
     assert_eq!(built.tag(), "v4.2.0+build.7");
     assert!(v("4.1.0-preview2").is_prerelease());
     assert!(!v("4.1.0+b").is_prerelease());
+}
+
+/// INV-APP-UPDATE-VERSION-ORDER: the tags the release's own tag check accepts are versions, and
+/// the updater orders them as they are cut, so a preview10 build is offered the release and
+/// never preview9 (#1136, #1165).
+#[test]
+fn the_release_tags_are_in_the_order_they_are_cut() {
+    let versions: Vec<ReleaseVersion> = common::RELEASE_TAGS_OF_4_2_0
+        .iter()
+        .map(|tag| ReleaseVersion::from_tag(tag).unwrap_or_else(|| panic!("{tag} is a version")))
+        .collect();
+    for pair in versions.windows(2) {
+        assert!(
+            pair[0] < pair[1],
+            "INV-APP-UPDATE-VERSION-ORDER: {} is cut before {}, so it must sort below it",
+            pair[0],
+            pair[1]
+        );
+    }
 }
 
 /// INV-APP-UPDATE-TAGS: a release's version is "v" + strict SemVer, and nothing else is one.

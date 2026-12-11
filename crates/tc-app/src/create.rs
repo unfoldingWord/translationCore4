@@ -7,11 +7,14 @@
 //! open of the folder (AD38), so a card clicked meanwhile shares the session; a blank book is
 //! one `AddBook`, a book from a file is one `AddBookText`, whole or absent (tC4 #767).
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde_json::{Value, json};
 use tc_api::create::{
     AddBlankBooks, AddUsfmBooks, Bible, BooksAdded, BurritoBookReview, BurritoCreate, BurritoFound,
-    BurritoMeta, Claims, Created, Details, GuessUsfm, Obs, ReadBurrito, ReviewBurritoBooks,
-    ReviewUsfm, UsfmAdded, UsfmFile, UsfmOutcome, UsfmProblem, UsfmRow, UsfmVerdict,
+    BurritoMeta, Claims, Created, Details, GuessUsfm, MarkdownFile, MarkdownProblem,
+    MarkdownVerdict, Obs, ReadBurrito, ReviewBurritoBooks, ReviewMarkdown, ReviewUsfm, UsfmAdded,
+    UsfmFile, UsfmOutcome, UsfmProblem, UsfmRow, UsfmVerdict,
 };
 use tc_api::ids::{ProjectRef, WallMs};
 use tc_api::jobs::{OpenPhase, Phase};
@@ -60,6 +63,26 @@ pub fn project_records(
     versification: Option<StandardScheme>,
     now: WallMs,
     listed_name: Option<&str>,
+) -> Result<Vec<Record>, String> {
+    project_records_skipping(
+        details,
+        folder,
+        kind,
+        versification,
+        now,
+        listed_name,
+        &BTreeSet::new(),
+    )
+}
+
+fn project_records_skipping(
+    details: &Details,
+    folder: &ProjectRef,
+    kind: ProjectKind,
+    versification: Option<StandardScheme>,
+    now: WallMs,
+    listed_name: Option<&str>,
+    skip_stories: &BTreeSet<tc_journal::StoryNo>,
 ) -> Result<Vec<Record>, String> {
     let meta = |field, value| -> Result<Record, String> {
         Ok(Record::ProjectMeta {
@@ -129,6 +152,9 @@ pub fn project_records(
                 .map_err(|e| e.to_string())?;
             let story = tc_journal::StoryNo::new(story.get())
                 .ok_or_else(|| format!("story {} is not a story number", story.get()))?;
+            if skip_stories.contains(&story) {
+                continue;
+            }
             records.push(Record::StoryBase { story, value: base });
         }
     }
@@ -181,6 +207,7 @@ impl App {
         kind: ProjectKind,
         versification: Option<StandardScheme>,
         mut texts: Vec<tc_store::BookText>,
+        stories: Vec<tc_store::StoryText>,
         burrito: Option<(Burrito, String, BurritoMeta)>,
     ) -> Result<Created, ApiError> {
         let folder = details
@@ -201,13 +228,15 @@ impl App {
                 .find(|row| row.lc.eq_ignore_ascii_case(code))
                 .map(|row| language_name(row).to_owned())
         });
-        let mut records = project_records(
+        let skip_stories: BTreeSet<tc_journal::StoryNo> = stories.iter().map(|s| s.story).collect();
+        let mut records = project_records_skipping(
             &details,
             &folder,
             kind,
             versification,
             self.inner.clock.now(),
             listed_name.as_deref(),
+            &skip_stories,
         )
         .map_err(create_failed)?;
         let mut carried = Vec::new();
@@ -236,6 +265,7 @@ impl App {
             kind,
             records,
             texts,
+            stories,
             carried,
         };
         let created = self
@@ -400,6 +430,110 @@ impl App {
         let burrito = read.map_err(|refusal| ApiError::Refused(Refusal::Create(refusal)))?;
         Ok((held, burrito))
     }
+
+    /// The OBS stories of a new project's Markdown/zip files (#967), checked again on the
+    /// server before anything is written: every file valid, no two files claiming one story.
+    async fn new_stories(
+        &self,
+        files: &[MarkdownFile],
+    ) -> Result<(Vec<HeldUpload>, Vec<tc_store::StoryText>), ApiError> {
+        let held = self.hold_uploads(files.iter().map(|file| &file.upload))?;
+        let mut seen: BTreeMap<u8, String> = BTreeMap::new();
+        let mut stories = Vec::new();
+        for (file, upload) in files.iter().zip(&held) {
+            let path = upload.path().to_owned();
+            let name = file.name.clone();
+            let parsed = tokio::task::spawn_blocking(move || {
+                std::fs::read(path).map(|bytes| classify_obs_markdown(&name, &bytes))
+            })
+            .await
+            .map_err(|e| create_failed(e.to_string()))?
+            .map_err(|_| ApiError::BadRequest {
+                field: "upload".to_owned(),
+                reason: "no such upload".to_owned(),
+            })?
+            .map_err(|problem| ApiError::BadRequest {
+                field: "files".to_owned(),
+                reason: format!("{}: {problem:?}", file.name),
+            })?;
+            for story in parsed {
+                let no = story.story.get();
+                if let Some(first) = seen.get(&no) {
+                    return Err(ApiError::BadRequest {
+                        field: "files".to_owned(),
+                        reason: format!("{}: story {no} is already in {first}", story.file_name),
+                    });
+                }
+                seen.insert(no, story.file_name.clone());
+                stories.push(story);
+            }
+        }
+        Ok((held, stories))
+    }
+}
+
+/// Decodes one `.md` file or `.zip` of `NN.md` story files for New Open Bible Stories (#967).
+pub fn classify_obs_markdown(
+    name: &str,
+    bytes: &[u8],
+) -> Result<Vec<tc_store::StoryText>, MarkdownProblem> {
+    if std::path::Path::new(name)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+    {
+        let entries = crate::burrito::read_zip_entries(bytes)
+            .map_err(|reason| MarkdownProblem::Damaged { reason })?;
+        let mut seen: BTreeMap<u8, String> = BTreeMap::new();
+        let mut stories = Vec::new();
+        for (entry_path, entry_bytes) in entries {
+            if !tc_api::create::is_obs_story_markdown_path(&entry_path) {
+                continue;
+            }
+            let text = String::from_utf8(entry_bytes).map_err(|_| MarkdownProblem::Damaged {
+                reason: format!("{entry_path}: file is not UTF-8 text"),
+            })?;
+            let decoded =
+                tc_obs::story::decode_story(&text).map_err(|err| MarkdownProblem::Damaged {
+                    reason: format!("{entry_path}: {}", err.with_line(&text)),
+                })?;
+            let no = decoded.records.story.get();
+            if let Some(first) = seen.get(&no) {
+                return Err(MarkdownProblem::TwoFiles {
+                    story: no,
+                    first: first.clone(),
+                });
+            }
+            seen.insert(no, entry_path.clone());
+            let story = tc_journal::StoryNo::new(no).ok_or_else(|| MarkdownProblem::Damaged {
+                reason: format!("{entry_path}: invalid story number {no}"),
+            })?;
+            stories.push(tc_store::StoryText {
+                story,
+                markdown: text,
+                file_name: format!("{name}: {entry_path}"),
+            });
+        }
+        if stories.is_empty() {
+            return Err(MarkdownProblem::NoStories);
+        }
+        stories.sort_by_key(|s| s.story.get());
+        Ok(stories)
+    } else {
+        let text = std::str::from_utf8(bytes).map_err(|_| MarkdownProblem::NotText)?;
+        let decoded =
+            tc_obs::story::decode_story(text).map_err(|err| MarkdownProblem::Damaged {
+                reason: err.with_line(text),
+            })?;
+        let no = decoded.records.story.get();
+        let story = tc_journal::StoryNo::new(no).ok_or_else(|| MarkdownProblem::Damaged {
+            reason: format!("invalid story number {no}"),
+        })?;
+        Ok(vec![tc_store::StoryText {
+            story,
+            markdown: text.to_owned(),
+            file_name: name.to_owned(),
+        }])
+    }
 }
 
 /// What an uploaded file is (tC4 `classifyUsfmFiles`' damage checks). The text comes back with
@@ -453,7 +587,14 @@ impl Handle<Bible> for App {
             _ => Some(scheme),
         };
         let created = self
-            .create_project(req.details, ProjectKind::Bible, scheme, texts, burrito)
+            .create_project(
+                req.details,
+                ProjectKind::Bible,
+                scheme,
+                texts,
+                Vec::new(),
+                burrito,
+            )
             .await?;
         crate::uploads::used_up(held);
         Ok(created)
@@ -609,8 +750,19 @@ impl Handle<GuessUsfm> for App {
 
 impl Handle<Obs> for App {
     async fn handle(&self, req: Obs) -> Result<Created, ApiError> {
-        self.create_project(req.details, ProjectKind::Stories, None, Vec::new(), None)
-            .await
+        let (held, stories) = self.new_stories(&req.files).await?;
+        let created = self
+            .create_project(
+                req.details,
+                ProjectKind::Stories,
+                None,
+                Vec::new(),
+                stories,
+                None,
+            )
+            .await?;
+        crate::uploads::used_up(held);
+        Ok(created)
     }
 }
 
@@ -668,6 +820,28 @@ impl Handle<ReviewUsfm> for App {
     async fn handle(&self, req: ReviewUsfm) -> Result<UsfmVerdict, ApiError> {
         let file = self.hold_upload(&req.file.upload)?;
         Ok(self.upload_verdict(&file).await?.0)
+    }
+}
+
+impl Handle<ReviewMarkdown> for App {
+    async fn handle(&self, req: ReviewMarkdown) -> Result<MarkdownVerdict, ApiError> {
+        let file = self.hold_upload(&req.file.upload)?;
+        let name = req.file.name;
+        let path = file.path().to_owned();
+        let read = tokio::task::spawn_blocking(move || {
+            std::fs::read(path).map(|bytes| match classify_obs_markdown(&name, &bytes) {
+                Ok(stories) => MarkdownVerdict::Stories {
+                    stories: stories.into_iter().map(|s| s.story.get()).collect(),
+                },
+                Err(problem) => MarkdownVerdict::Refused(problem),
+            })
+        })
+        .await
+        .map_err(|e| create_failed(e.to_string()))?;
+        read.map_err(|_| ApiError::BadRequest {
+            field: "upload".to_owned(),
+            reason: "no such upload".to_owned(),
+        })
     }
 }
 

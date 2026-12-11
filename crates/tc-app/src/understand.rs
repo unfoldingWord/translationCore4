@@ -373,10 +373,7 @@ pub(crate) fn missing_slot<T>(missing: &Missing) -> Slot<T> {
 /// The direction of the helps a rung answered with (#650): its gateway's, when the app knows
 /// the gateway.
 pub(crate) fn rung_dir(pins: Option<&ProjectPins>, rung: Option<Rung>) -> Option<Direction> {
-    package_gateway(pins, rung).map(|gateway| match gateway.direction {
-        tc_resources::gateways::Direction::Ltr => Direction::Ltr,
-        tc_resources::gateways::Direction::Rtl => Direction::Rtl,
-    })
+    package_gateway(pins, rung).map(|gateway| crate::resources::gateway_dir(gateway.direction))
 }
 
 /// The registry's gateway of the set a rung names, when the app knows it.

@@ -19,9 +19,9 @@ use std::path::{Path, PathBuf};
 use sha1::{Digest, Sha1};
 use tc_ui::i18n::LOCALES;
 
-/// The merge of translationCore-Suite-website's What's new in 4.1.1 (its PR #14), which also holds
-/// the Align help of #1056 (its PR #13).
-const HELP_PIN: &str = "53ffb72f59d7c4439123f7ac464189618e2fa3e5";
+/// The merge of translationCore-Suite-website's What's new in 4.1.2 (its PR #16), which also holds
+/// the pages 4.1.2 makes out of date (its issue #15).
+const HELP_PIN: &str = "84720499a13c17971575dc160251eccabb84a25f";
 
 /// The folders of the English help that hold what every language shows, and the folder of the
 /// site's own files. Every other folder under `help/` is a language's.
@@ -122,8 +122,8 @@ fn every_help_page_has_the_bytes_the_site_has_at_the_pin() {
     );
     assert_eq!(
         list.files.len(),
-        975,
-        "the build at the pin gives 211 English files, 91 in each of 8 languages and 36 of the site's own"
+        984,
+        "the build at the pin gives 212 English files, 92 in each of 8 languages and 36 of the site's own"
     );
 }
 

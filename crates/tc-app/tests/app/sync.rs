@@ -163,6 +163,20 @@ async fn ended(app: &App, job: JobId) -> JobState {
     state.unwrap()
 }
 
+/// Once `project`'s session is gone. `settled` returns while the session stays open for a write
+/// still running after its reply, and a teammates' write is refused while a session holds the
+/// project, so a test closes with this before it scripts a sync.
+pub(super) async fn closed(app: &App, project: &ProjectRef) {
+    app.sessions().settled(project).await;
+    until("the project is closed", || {
+        !app.sessions()
+            .all_projects()
+            .iter()
+            .any(|(open, _)| open == project)
+    })
+    .await;
+}
+
 pub(super) async fn synced(app: &App, n: u8) -> SyncResultView {
     let job = post(app, &sync(n)).await.unwrap();
     match ended(app, job).await {

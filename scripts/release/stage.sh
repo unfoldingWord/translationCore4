@@ -59,7 +59,13 @@ if [ "$platform" = macos-arm64 ]; then
 else
   root="$out/translationCore 4"
   mkdir -p "$root"
-  unzip -q "$zip" -d "$root"
+  if [ "$platform" = windows-x64 ]; then
+    # The windows-2025 image 20261207 dropped unzip from Git Bash; Expand-Archive is built in.
+    powershell.exe -NoProfile -NonInteractive -Command \
+      "\$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath '$(cygpath -w "$zip")' -DestinationPath '$(cygpath -w "$root")'"
+  else
+    unzip -q "$zip" -d "$root"
+  fi
   resources="$root/resources"
 fi
 if [ "$platform" = windows-x64 ]; then

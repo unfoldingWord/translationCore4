@@ -11,8 +11,8 @@ use leptos::prelude::*;
 use tc_api::ApiError;
 use tc_api::Refusal;
 use tc_api::create::{
-    AddBlankBooks, AddUsfmBooks, Bible, GuessUsfm, Obs, ReadBurrito, ReviewUsfm, UsfmFile,
-    UsfmOutcome,
+    AddBlankBooks, AddUsfmBooks, Bible, GuessUsfm, MarkdownFile, Obs, ReadBurrito, ReviewMarkdown,
+    ReviewUsfm, UsfmFile, UsfmOutcome,
 };
 use tc_api::refusal::{CreateRefusal, Message};
 use tc_api::upload::UploadFlow;
@@ -22,7 +22,9 @@ use wasm_bindgen_futures::spawn_local;
 use super::app_ctx::{Actions, Dialog, OpenTarget};
 use super::js;
 use crate::app::client::CallError;
-use crate::app::forms::{AddBookForm, AddBookStep, NewKind, NewStart, UsfmState, problem_words};
+use crate::app::forms::{
+    AddBookForm, AddBookStep, MdState, NewKind, NewStart, UsfmState, problem_words,
+};
 use crate::app::uploads::{Opening, Slot};
 use crate::i18n::{keys, t};
 
@@ -114,17 +116,26 @@ impl Actions {
             .try_update(|np| {
                 let np = np.as_mut()?;
                 let versification = np.versification.clone();
-                let (files, burrito) = (np.usfm.sent(), np.burrito_create());
+                let (files, md_files, burrito) =
+                    (np.usfm.sent(), np.markdown.sent(), np.burrito_create());
                 let books = match np.burrito_found() {
                     Some(found) => found.books.clone(),
                     None => np.file_books(),
                 };
                 Some(np.press(js::random_request_id)?.map(|(request, details)| {
-                    (request, details, versification, files, burrito, books)
+                    (
+                        request,
+                        details,
+                        versification,
+                        files,
+                        md_files,
+                        burrito,
+                        books,
+                    )
                 }))
             })
             .flatten();
-        let (request, details, versification, files, burrito, books) = match pressed {
+        let (request, details, versification, files, md_files, burrito, books) = match pressed {
             None => return,
             Some(Err(problem)) => {
                 let error = words(&Refusal::Create(problem));
@@ -137,9 +148,10 @@ impl Actions {
             }
             Some(Ok(pressed)) => pressed,
         };
-        // A project from USFM files or a Burrito sends its files: the server deletes them once
-        // it is made.
-        let taken = (!files.is_empty() || burrito.is_some()).then(|| self.uploads_taken());
+        // A project from USFM files, Markdown files, or a Burrito sends its files: the server
+        // deletes them once it is made.
+        let taken = (!files.is_empty() || !md_files.is_empty() || burrito.is_some())
+            .then(|| self.uploads_taken());
         let this = self.clone();
         spawn_local(async move {
             let name = details.name.trim().to_owned();
@@ -155,7 +167,14 @@ impl Actions {
                     })
                     .await
                 }
-                NewKind::Stories => api.call(&Obs { request, details }).await,
+                NewKind::Stories => {
+                    api.call(&Obs {
+                        request,
+                        details,
+                        files: md_files,
+                    })
+                    .await
+                }
             };
             if let Some(taken) = &taken {
                 match &made {
@@ -198,14 +217,99 @@ impl Actions {
         self.patch_np(|np| np.choose_start(start));
     }
 
-    /// Back from the files to the first step: the files are dropped.
+    /// Back from the files or the Burrito to the first step: the files are dropped.
     pub fn np_back_to_start(&self) {
         let mut gone = Vec::new();
-        self.patch_np(|np| gone = np.back_to_start());
+        let mut gone_md = Vec::new();
+        self.patch_np(|np| {
+            gone_md = np.drain_markdown();
+            gone = np.back_to_start();
+        });
         for id in gone {
             self.removed_upload(Slot::Usfm(id));
         }
+        for id in gone_md {
+            self.removed_upload(Slot::Markdown(id));
+        }
         self.removed_upload(Slot::Burrito);
+    }
+
+    /// Markdown story files or `.zip` archives picked or dropped in New Open Bible Stories (J32).
+    pub fn np_md_files(&self, list: web_sys::FileList, from_folder: bool) {
+        let mut picked = Vec::new();
+        for i in 0..list.length() {
+            let Some(file) = list.get(i) else { continue };
+            if from_folder {
+                let rel = js_sys::Reflect::get(
+                    &file,
+                    &wasm_bindgen::JsValue::from_str("webkitRelativePath"),
+                )
+                .ok()
+                .and_then(|v| v.as_string())
+                .unwrap_or_default();
+                let path = if rel.is_empty() { file.name() } else { rel };
+                if !tc_api::create::is_obs_story_markdown_path(&path) {
+                    continue;
+                }
+            }
+            picked.push(file);
+        }
+        if from_folder && picked.is_empty() {
+            self.patch_np(|np| {
+                np.error = Some(t(keys::new_obs::MD_NO_FOLDER_STORIES, &[]));
+            });
+            return;
+        }
+        let opening = self.upload_opening();
+        for file in picked {
+            let name = file.name();
+            let mut id = 0;
+            self.patch_np(|np| {
+                np.error = None;
+                id = np.markdown.add_file(name.clone());
+            });
+            if file.size() > UploadFlow::Import.cap() as f64 {
+                self.patch_np(|np| {
+                    np.markdown
+                        .file_read(id, MdState::Unreadable(t(keys::wizard::ERROR, &[])));
+                });
+                continue;
+            }
+            let this = self.clone();
+            spawn_local(async move {
+                let api = this.runtime().api();
+                let state = match api.upload(&file, UploadFlow::Import).await {
+                    Ok(upload) => {
+                        if !this.picked_upload(opening, Slot::Markdown(id), &upload.id) {
+                            return;
+                        }
+                        let asked = ReviewMarkdown {
+                            file: MarkdownFile {
+                                upload: upload.id.clone(),
+                                name,
+                            },
+                        };
+                        match api.call(&asked).await {
+                            Ok(verdict) => MdState::Read {
+                                upload: upload.id,
+                                verdict,
+                            },
+                            Err(error) => MdState::Unreadable(unreadable(error)),
+                        }
+                    }
+                    Err(error) => MdState::Unreadable(unreadable(error)),
+                };
+                if this.upload_current(opening) {
+                    this.patch_np(|np| np.markdown.file_read(id, state));
+                }
+            });
+        }
+    }
+
+    /// Removes one Markdown file row in New Open Bible Stories and drops its upload.
+    pub fn np_remove_md_file(&self, id: u32) {
+        self.patch_np(|np| np.markdown.remove_file(id));
+        self.removed_upload(Slot::Markdown(id));
     }
 
     /// A Scripture Burrito picked or dropped (J9d): sent, then opened and checked by the
@@ -271,9 +375,25 @@ impl Actions {
         self.open_receive_work_new();
     }
 
-    /// Next on the files step: the versification the files fit (H13) comes first, then the
-    /// project's fields with it chosen.
+    /// Next on the files step: for OBS, moves straight to Details; for Bible, guesses the
+    /// versification the files fit (H13) first.
     pub fn np_files_next(&self) {
+        let is_obs = self
+            .s()
+            .np_slot()
+            .try_update(|np| {
+                let np = np.as_mut()?;
+                if np.kind == NewKind::Stories {
+                    np.press_next_obs();
+                    return Some(true);
+                }
+                Some(false)
+            })
+            .flatten()
+            .unwrap_or(false);
+        if is_obs {
+            return;
+        }
         let pressed = self
             .s()
             .np_slot()

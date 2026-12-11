@@ -10,8 +10,7 @@ reference version (`docs/rulings/2026-10-27-p7-review.md`). That comparison is r
 below is a place where the app chose otherwise than tC4, so a person who knows tC4 can find what
 changed and why.
 
-This file is a record. A change adds no entry here
-(`docs/rulings/2026-12-01-no-differences-list.md`).
+This file is a record. A change adds no entry here (owner, 2026-12-01, #1091).
 
 ## The reference version
 
@@ -26,7 +25,11 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
 
 - Add a book accepts the missing books of a Scripture Burrito after a review of language,
   identity, versification and sources. The receiving project keeps its own details and existing
-  books; Import explains the New Bible and Add a book paths (#952, J32).
+  books; Import explains the New Bible and Add a book paths (#952, J34).
+
+- Bible Translate's verse editor stays open until Save or Cancel (#1061, Birch's answer in
+  #1060, 2026-11-18). Blur, Escape and idle preserve a draft without storing the verse; a reload
+  reopens its card. tC4 4.0 (`d25b7871:src/views/Draft.jsx`) saves and closes on blur.
 
 - Inside an open project, `Ctrl+1`, `Ctrl+2` and `Ctrl+3` (`Cmd+1`, `Cmd+2` and `Cmd+3` on macOS)
   switch between Understand, Translate and Check through the same navigation path as clicking the
@@ -243,6 +246,12 @@ Under the same rule, in the conflict review (B11 and C7a, 2026-10-23):
 - History has *Restore this version* on every version but the one shown: the old version is
   kept over every version of the record, as a choice on the conflict, so the conflict is
   settled on it and every other version stays in History. tC4 has no History (#78).
+- Each version card of a verse conflict and of a story frame conflict has a pencil button
+  (*Edit this version*) that opens the verse editor's text field in that card with *Cancel* and
+  *Keep this version*. Keeping changed text saves one new version by this translator while
+  keeping every earlier version unchanged in History (unchanged text keeps the candidate with no
+  extra version); leaving with an unkept edit asks first. tC4 4.0 has no edit in the conflict
+  review (#1014).
 - A version of a passage conflict names its verse when it is not the conflict's ("Titus 1:5"
   on the card). *Keep this version* is also offered on a book header, a chapter opening and
   a story's text, frame and reference line, which tC4 does not review; the line over the
@@ -729,3 +738,7 @@ keeping the checking tool session open. tC4 4.0 keeps
 Previous and Next flanking the decision buttons, draws Bookmark and Comment in a separate row
 below them, places History on its own row, and ends the rail with "← Back to translating"
 (`d25b7871:src/views/Check.jsx`).
+
+New Open Bible Stories first asks how to start (Blank or From Markdown files) and can create a
+new 50-story OBS project from individual `NN.md` files, a folder, or a `.zip` archive (#967).
+tC4 4.0 has no Markdown import (`d25b7871:src/views/modals/NewObs.jsx`).

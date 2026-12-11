@@ -24,7 +24,7 @@ traces up to the commitment it protects, and any commitment traces down to its p
 | Layer | Answers | Where | Ids |
 |---|---|---|---|
 | Vision | Why, for whom, how to choose | `docs/VISION.md` | V1–V8 |
-| Journeys | What a person does; the end state | `docs/JOURNEYS.md` | J1–J32 |
+| Journeys | What a person does; the end state | `docs/JOURNEYS.md` | J1–J34 |
 | Promises | What is always true | `docs/PLAN.md` | P1–P10 |
 | Design | How it works | `docs/STORAGE.md`, `docs/ARCHITECTURE.md`, `docs/APP-DESIGN.md`, `docs/PERFORMANCE.md` | `INV-…`, sections |
 | Checks | The proof | tests named after invariants; `parity/app/journeys/coverage.json` (journeys); `docs/P-LEDGER.md` (promises); `scripts/gates.sh` | `INV-…` |
@@ -47,6 +47,7 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
 | A screen | "tC4 and its design system" below |
 | A word you do not know | `docs/GLOSSARY.md` |
 | Why something is the way it is | `docs/rulings/`, then `docs/rebuild.tsv`; a `tracker:<path>` link is in git at 9249a60d (`docs/MAP.md`) |
+| A helper, conversion, lookup, component or part of a screen, before you write it | `crates/tc-arch/allow/owners.txt` (the jobs done in one place, and the function or component to call), then `graft ask "<the job>" --source` |
 | Where code lives | `graft ask "<question>" --source` when graft is installed; else `docs/ARCHITECTURE.md` "Crates" and `grep` |
 
 ## How work lands
@@ -73,9 +74,11 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
 - Write project files only through the atomic helpers in `crates/tc-store/src/atomic.rs`
   (`atomic_write` and its siblings). They write a temporary file in the same directory, fsync it,
   rename it over the target and fsync the directory. Never write a project file in place.
-- No network access outside the clients in `tc-door43` and `tc-resources`, and only
-  behind the app's internet switch. Tests never touch the network. They use fixtures and
-  local fake servers.
+- No network access outside the clients in `tc-door43`, `tc-resources` and `tc-bts` (the
+  BT Servant client, which #1115 adds; `docs/rulings/2026-12-10-bt-servant.md`), and only
+  behind the app's internet switch. Only `tc-door43` depends on a network library; every
+  other client sends through it. Tests never touch the network. They use fixtures and local
+  fake servers.
 - Count only scenarios a translator can reach: the app's own screens and API, the app or computer
   stopping at any moment, another program editing or holding a project file the app wrote, a
   teammate's work arriving by sync or file, a full disk, the network dropping. Do not test, fix or
@@ -93,18 +96,18 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
 
 ## Code
 
-- Build every change down the enforcement funnel (`docs/FUNNEL.md`): make the wrong state
-  impossible in code first, then catch the rest with checks, then explain only what is left in
-  prose, and ask the owner only what a translator would notice.
+- Build every change down [the enforcement funnel](docs/FUNNEL.md), §1–3.
 - Rust 2024 edition, stable toolchain. `unsafe` is forbidden.
 - Parse external data (files, HTTP, JSON, USFM, TSV, user input) into typed values at the
   boundary. Inside the core, trust the types. Use newtypes for identifiers such as
-  `BookId`, `ActorId` and `OpId`, and enums for states, never bags of booleans.
+  `BookId`, `ActorId` and `OpId`, and for numbers with rules. Use enums for states, never bags of
+  booleans.
 - Logic that decides about a translator's work, or any lifecycle (a load, an upload, a save), is
   a typed state machine: a state enum, an event enum, one pure transition function, and an
   executor for the I/O.
 - One job, one function. Before you write code, look for code that already does the job, and
-  reuse it (`CONTRIBUTING.md` "Fix a bug"). Merge copies you find.
+  reuse it (`CONTRIBUTING.md` "Fix a bug"). Merge copies you find. Every write, network call,
+  job and leave has one entry point.
 - Library code returns `Result` with a `thiserror` error type per crate. `unwrap`,
   `expect` and `panic!` are allowed only in tests, or with a comment that proves the
   invariant.

@@ -25,7 +25,7 @@ use tc_store::{
     FakePlatform, ManualClock, OpenOptions, ProjectHandle, Store, StoreConfig, StoreReply,
 };
 
-/// The nine capsules of a frozen version, in the order of `docs/STORAGE.md` §12.3.
+/// The nine capsules of format 1.0, in the order of `docs/STORAGE.md` §12.3.
 pub const CAPSULES: [&str; 9] = [
     "bible-titus",
     "stories",
@@ -37,6 +37,16 @@ pub const CAPSULES: [&str; 9] = [
     "mixed-minor",
     "carried",
 ];
+
+/// The capsules of format 1.1: the new `ImportSource::Markdown` path plus `mixed-minor`.
+pub const CAPSULES_1_1: [&str; 2] = ["imported-markdown", "mixed-minor"];
+
+pub fn capsules_for(version: &str) -> &'static [&'static str] {
+    match version {
+        "1.0" => &CAPSULES,
+        _ => &CAPSULES_1_1,
+    }
+}
 
 /// The capsule that holds changes of a newer minor.
 pub const MIXED_MINOR: &str = "mixed-minor";

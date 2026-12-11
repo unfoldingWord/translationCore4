@@ -1,4 +1,4 @@
-// J32 (#952): review a foreign Burrito before adding its new books to an existing project.
+// J34 (#952): review a foreign Burrito before adding its new books to an existing project.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { filesOf, zipped } from './burrito-fixtures.mjs';
 
 const en = { ...catalog('en'), ...JSON.parse(fs.readFileSync(path.join(REPO, 'crates/tc-ui/assets/i18n-rebuild/en.json'), 'utf8')) };
 
-browserTest('J32. Review a Burrito, cancel without writing, then add only its missing book with sidecars while keeping the receiving project details and versification', async () => {
+browserTest('J34. Review a Burrito, cancel without writing, then add only its missing book with sidecars while keeping the receiving project details and versification', async () => {
   const source = filesOf(path.join(REPO, 'fixtures/tc4/sample-burrito'));
   const vrs = JSON.parse(source['ingredients/vrs.json']);
   vrs.maxVerses.TIT.push('1');
@@ -28,13 +28,13 @@ browserTest('J32. Review a Burrito, cancel without writing, then add only its mi
     await page.getByTestId('nb-usfm-input').setInputFiles({ name: 'JON.usfm', mimeType: 'text/plain', buffer: source['ingredients/JON.usfm'] });
     await until('Jonah is read', async () => !(await page.getByTestId('nb-usfm-next').isDisabled()));
     await page.getByTestId('nb-usfm-next').click();
-    await page.getByLabel(en['newBible.name']).fill('Existing J32');
+    await page.getByLabel(en['newBible.name']).fill('Existing J34');
     await page.getByLabel(en['newBible.langName']).fill('Kanuri');
     await page.getByLabel(en['newBible.code'], { exact: true }).fill('kr');
     await page.getByLabel(en['newBible.name']).click();
     await page.getByRole('button', { name: en['newBible.create'], exact: true }).click();
     await page.getByTestId('ab-burrito-option').waitFor();
-    const folder = path.join(env.projectsDir, 'existing_j32');
+    const folder = path.join(env.projectsDir, 'existing_j34');
     const file = (name) => fs.readFileSync(path.join(folder, name));
     const kept = ['ingredients/JON.usfm', 'ingredients/vrs.json', 'ingredients/checking/resources.json', 'ingredients/checking/settings.json'];
     const before = Object.fromEntries(kept.map((name) => [name, file(name)]));
@@ -50,7 +50,7 @@ browserTest('J32. Review a Burrito, cancel without writing, then add only its mi
     await page.getByTestId('ab-burrito-toggle-details').click();
     assert.equal(await page.getByTestId('ab-burrito-details').isVisible(), true);
     const review = await page.getByTestId('ab-burrito-review').textContent();
-    assert.match(review, /Existing J32/);
+    assert.match(review, /Existing J34/);
     assert.match(review, /Kanuri/);
     assert.match(review, /Equipo Ejemplo/);
     assert.match(review, /TIT 4:1/);
@@ -70,7 +70,7 @@ browserTest('J32. Review a Burrito, cancel without writing, then add only its mi
     if (process.env.TC4_REVIEW_SCREENSHOT) await page.screenshot({ path: process.env.TC4_REVIEW_SCREENSHOT.replace(/\.png$/, "-books.png"), fullPage: true });
     await page.getByTestId('ab-burrito-add').click();
     await page.getByTestId('ab-burrito-review').waitFor({ state: 'hidden' });
-    await page.getByTestId('project-existing_j32').getByTestId('book-tile-TIT').waitFor();
+    await page.getByTestId('project-existing_j34').getByTestId('book-tile-TIT').waitFor();
     await until('Titus is written', () => fs.existsSync(path.join(folder, 'ingredients/TIT.usfm')));
     assert.deepEqual(file('ingredients/TIT.usfm'), source['ingredients/TIT.usfm']);
     for (const name of kept) assert.deepEqual(file(name), before[name], `the project keeps ${name}`);
@@ -80,7 +80,7 @@ browserTest('J32. Review a Burrito, cancel without writing, then add only its mi
   });
 });
 
-browserTest('J32. A project with only Genesis adds only the explicitly selected Titus from a two-book ZIP', async () => {
+browserTest('J34. A project with only Genesis adds only the explicitly selected Titus from a two-book ZIP', async () => {
   const source = filesOf(path.join(REPO, 'fixtures/tc4/sample-burrito'));
   await withApp(async ({ page, env }) => {
     await page.getByTestId('add-project').click();
@@ -89,13 +89,13 @@ browserTest('J32. A project with only Genesis adds only the explicitly selected 
     await page.getByTestId('nb-usfm-input').setInputFiles(path.join(REPO, 'fixtures/tc4/test-fixtures/en_ult/GEN-1.usfm'));
     await until('Genesis is read', async () => !(await page.getByTestId('nb-usfm-next').isDisabled()));
     await page.getByTestId('nb-usfm-next').click();
-    await page.getByLabel(en['newBible.name']).fill('Genesis J32');
+    await page.getByLabel(en['newBible.name']).fill('Genesis J34');
     await page.getByLabel(en['newBible.langName']).fill('English');
     await page.getByLabel(en['newBible.code'], { exact: true }).fill('en');
     await page.getByLabel(en['newBible.name']).click();
     await page.getByRole('button', { name: en['newBible.create'], exact: true }).click();
     await page.getByTestId('ab-burrito-option').click();
-    const folder = path.join(env.projectsDir, 'genesis_j32');
+    const folder = path.join(env.projectsDir, 'genesis_j34');
     const genesis = fs.readFileSync(path.join(folder, 'ingredients/GEN.usfm'));
     await page.getByTestId('ab-burrito-input').setInputFiles(zipped('two-books.zip', source));
     const review = page.getByTestId('ab-burrito-review');
@@ -121,7 +121,7 @@ browserTest('J32. A project with only Genesis adds only the explicitly selected 
     assert.equal(await jonah.isChecked(), false);
     await add.click();
     await review.waitFor({ state: 'hidden' });
-    await page.getByTestId('project-genesis_j32').getByTestId('book-tile-TIT').waitFor();
+    await page.getByTestId('project-genesis_j34').getByTestId('book-tile-TIT').waitFor();
     assert.equal(fs.existsSync(path.join(folder, 'ingredients/JON.usfm')), false, 'the unselected book is not imported');
     assert.deepEqual(fs.readFileSync(path.join(folder, 'ingredients/GEN.usfm')), genesis);
     assert.deepEqual(fs.readFileSync(path.join(folder, 'ingredients/TIT.usfm')), source['ingredients/TIT.usfm']);

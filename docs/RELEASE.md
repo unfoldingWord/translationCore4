@@ -102,8 +102,10 @@ and a patch is only for a critical fix or new content (ruling
   merges to `main` when its upstream version is published, not at a release. A patch may carry
   it as a pick.
 - **The checks.** A release branch has no merge queue. A pull request to it runs the checks a
-  change to `main` must pass (`AGENTS.md` "How work lands") and needs one approving review. It
-  must be up to date with the release branch before it merges. Nobody can push to a release
+  change to `main` must pass (`AGENTS.md` "How work lands") and needs one approving review. A
+  repository admin may merge one without them (the owner, 2026-12-09, for #1155, which the
+  review bench held only for its size); the checks on the merged commit still have to pass for
+  `ready.sh`. It must be up to date with the release branch before it merges. Nobody can push to a release
   branch without a pull request, force-push it or delete it. The merge then runs `ci`,
   `app-e2e` and `shell` on the branch, so the commit to tag has runs of its own.
 - **Open the pull request against the release branch.** GitHub runs nothing when the base of a
@@ -138,7 +140,10 @@ pull request carries its part of the release in its `## For the release` section
 (`.github/pull_request_template.md`): the help change, a release note, the new interface text.
 
 1. Set `[workspace.package] version` in `Cargo.toml` to the tag's, less its `v` and any
-   `-preview` part, by pull request to the release branch (`Cargo.lock` changes with it). For an
+   `-preview` part, by pull request to the release branch (`Cargo.lock` changes with it). That
+   pull request runs only the lints and `unit` when it changes nothing but that version
+   (`scripts/ci-changes.sh` reads its patch; any other file runs every check). Its merge runs
+   every check on the branch, which `ready.sh` needs. For an
    `X.Y.0` this is the one pull request after the cut. A preview tag, `vX.Y.Z-preview` or
    `vX.Y.Z-previewN` (N a whole number from 2), builds from version `X.Y.Z`, so
    `v4.2.0-preview`, `v4.2.0-preview2` and then `v4.2.0` need no version pull request between
@@ -235,7 +240,9 @@ What must be set up once in the GitHub repository, by someone with admin rights 
 - A branch ruleset for `release/*` ("release branches"): a pull request with one approval; the
   checks `main` requires and `release-base`, reported by GitHub Actions, with the branch up to
   date, and not required when a branch is created (its first commit cannot carry
-  `release-base`); no force push; no delete; nobody on its bypass list.
+  `release-base`); no force push; no delete. Its bypass list holds only the repository admin
+  role, for pull requests only, so an admin may merge a pull request without its checks or
+  review but nobody pushes past the rules ("Release branches", "The checks").
 - A second branch ruleset for `release/*` ("release branch creation") with one rule, restrict
   creation, and the release managers on its bypass list. It is a ruleset of its own because a
   bypass covers every rule of its ruleset.
@@ -260,6 +267,14 @@ Get-AuthenticodeSignature .\translationCore4-4.1.0-windows-x64.exe | Format-List
 - `TC_HELP_DESK_TOKEN` and `TC_HELP_DESK_EMAIL` (repository secrets, the same as tC4's): the
   help-desk key the shell uses to send feedback (docs/contracts/SHELL.md item 11; H15). A build
   without them still works but cannot send feedback.
+- `TC_BTS_KEY_STAGING` and `TC_BTS_KEY` (repository secrets): BT Servant's partner keys for
+  tC4, for its staging and production APIs (#1115, epic #651). `release.yml` passes the
+  production key to the build of a final release tag only, and the staging key to every other
+  build, previews included; `tc-bts` compiles the key in. A build without either still works,
+  and its BT Servant tab says it is not available. To build with the staging key on your own
+  computer, keep it in `~/.config/tc-bts.env` as `TC_BTS_KEY_STAGING=...` and run
+  `set -a; . ~/.config/tc-bts.env; set +a` before `cargo build`. Never commit, print or paste
+  a key.
 
 ## Testing the pipeline from a branch
 
@@ -302,7 +317,7 @@ not run in CI. A row it cannot read is red and says why.
 | Help | `HELP_PIN` (`crates/tc-ui/tests/help_pages.rs`) is on translationCore-Suite-website's default branch, and no help source changed there after it: a path with `tc-help` under `src/` or `public/`, the language list `src/i18n/config.ts`, or a site file the help loads (`help-pages.txt` lists it under `site/`; the site keeps it under `public/`) |
 | Required checks | each check `AGENTS.md` "How work lands" names has, on the commit, a newest completed run that passed. Skipped runs are left out, and a check with only skipped runs is red: on `main` the push run skips what the merge queue ran on the same commit |
 | Release run | the newest `release` run on this exact commit passed: on `main`, the nightly run ("The nightly release run"); on a release branch, the run of the push that made the commit, or one started by hand ("Testing the pipeline from a branch") |
-| Repository settings | the `windows-signing` environment allows exactly `main`, `release/*` and `v*`; an active `v*` tag ruleset and two active `release/*` branch rulesets exist; the five `AZURE_*` variables and the `TC_HELP_DESK_TOKEN` and `TC_HELP_DESK_EMAIL` secrets exist (names only, never values; "Signing (H4)", "Secrets") |
+| Repository settings | the `windows-signing` environment allows exactly `main`, `release/*` and `v*`; an active `v*` tag ruleset and two active `release/*` branch rulesets exist; the five `AZURE_*` variables and the `TC_HELP_DESK_TOKEN`, `TC_HELP_DESK_EMAIL`, `TC_BTS_KEY_STAGING` and `TC_BTS_KEY` secrets exist (names only, never values; "Signing (H4)", "Secrets") |
 | Critical issues | information, never red: the open issues labelled `Priority/Critical`, with their milestones. A person decides which are known limits |
 
 ## The checks on every release

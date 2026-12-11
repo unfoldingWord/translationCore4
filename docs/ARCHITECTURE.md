@@ -52,7 +52,7 @@ open in the user's browser. The server therefore:
 Network access goes through one switch in `tc-door43`. The switch is off at every
 launch. An action that needs the internet asks the user first, and "Not now" sends
 nothing. This matches tC4 (D95). Tests never use the network. They use fixtures and the
-fake Door43 server in `tc-door43-fake`.
+fake Door43 server in `tc-door43-fake` and the fake BT Servant in `tc-bts-fake`.
 
 Door43 tokens live only in memory, or in the operating-system keychain when the user
 chooses "Stay signed in". No password is stored.
@@ -69,6 +69,7 @@ Every crate lives in `crates/`. Arrows read "is used by".
 | `tc-burrito` | Scripture Burrito metadata, ingredient checksums, validation. |
 | `tc-helps` | Formats of translation helps from Door43 and Aquifer, one model for both. |
 | `tc-door43`, `tc-door43-fake` | The Door43 HTTP client, the internet switch, the client for GitHub releases (the app update, J31: `tc_door43::github`), and a fake server for tests, with fake GitHub releases under `/github`. |
+| `tc-bts`, `tc-bts-fake` | The BT Servant client (J33): a question about a verse or story frame, the conversation so far, and the answer read as it streams, through `tc_door43::Http`; its key comes from the build (`TC_BTS_KEY`, `TC_BTS_KEY_STAGING`). A fake BT Servant for tests. |
 | `tc-journal` | Operations, journal segments, the fold, conflicts. See `STORAGE.md`. |
 | `tc-store` | The project folder: atomic writes, rebuilding derived files, recovery, local git history. |
 | `tc-resources` | Installing, pinning, verifying and upgrading resources from Door43 or Aquifer. Seeds the bundled English suite from `bundle/en/`. Repackages each lexicon into one JSON file that the app reads into memory. |
@@ -91,7 +92,8 @@ Dependency rules:
 - `tc-ui` depends only on `tc-api` and `tc-core`, so the UI cannot touch storage directly.
 - Only `tc-store` writes project files. Only `tc-door43` opens network connections, HTTP
   through `tc_door43::Http` and sync's git through `tc_door43::git`, and only behind its
-  internet switch; `tc-resources`' Aquifer client sends through `Http`.
+  internet switch; `tc-resources`' Aquifer client and `tc-bts`' BT Servant client send through
+  `Http`.
 - Pure logic (`tc-usfm`, `tc-versification`, `tc-helps`, `tc-journal`'s fold, `tc-check`,
   `tc-align`, `tc-obs`, `tc-export`) does no I/O and is tested with plain values.
 

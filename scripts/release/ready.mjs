@@ -15,9 +15,9 @@ export const SITE = 'unfoldingWord/translationCore-Suite-website';
 /** The rows, in the order they print. docs/RELEASE.md lists the same names. */
 export const ROWS = ['Version', 'Translations', 'Help', 'Required checks', 'Release run', 'Repository settings', 'Critical issues'];
 
-/** The five variables and two secrets docs/RELEASE.md "Signing (H4)" and "Secrets" name. */
+/** The five variables and four secrets docs/RELEASE.md "Signing (H4)" and "Secrets" name. */
 const VARIABLES = ['AZURE_SIGNING_ENDPOINT', 'AZURE_SIGNING_ACCOUNT', 'AZURE_SIGNING_PROFILE', 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID'];
-const SECRETS = ['TC_HELP_DESK_TOKEN', 'TC_HELP_DESK_EMAIL'];
+const SECRETS = ['TC_HELP_DESK_TOKEN', 'TC_HELP_DESK_EMAIL', 'TC_BTS_KEY_STAGING', 'TC_BTS_KEY'];
 const SIGNING_POLICIES = ['branch main', 'branch release/*', 'tag v*'];
 
 /**

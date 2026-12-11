@@ -1,0 +1,26 @@
+# INV-ONE-JOB-ONE-OWNER: the jobs this repository does in one place, and the function that does
+# each. Read it before you write a helper, conversion, lookup, component or screen part
+# (AGENTS.md "Read what your task needs"); search it with the words you would use for the job.
+#
+# One line per job: job<TAB>path<TAB>items (comma list)<TAB>allowed (comma list)<TAB>call instead
+# - job: the job as someone would search for it, with its synonyms in parentheses. The owner
+#   function carries the comment `/// One owner: <job>` with the same words, so grep and graft
+#   find it at the code; each_job_has_one_owner fails when the comment and this line differ.
+# - path and items: what a copy of the job has to use.
+#   - A path (`gateways`) with names (`Direction`): a file that names one of them
+#     (`tc_resources::gateways::Direction`, a shorter `gateways::Direction`, or a
+#     `use gateways::{Direction as X}` group). The file that defines a name uses it bare, which
+#     does not match.
+#   - `-` with raw text (`<textarea`): a file whose code, comments left out, holds one of them.
+#   - `-` and `-`: no copy check; the line is here to be found (the owner's comment is checked).
+# - allowed: the files, or folders ending in `/`, that may use the items. One file is a job with
+#   one owner. More files is a ratchet: they do the job themselves today and are to move to the
+#   owner; no other file may start, and a file or folder that stops is taken off the list (the
+#   check fails as stale until it is).
+# - call instead: the owner function (`path::to::fn (file)`); the failure message names it.
+# When a review finds a second copy of a job, merge the copies and add the job here.
+text direction of a gateway, language or resource (rtl, ltr, right to left, left to right, script direction, writing direction)	gateways	Direction	crates/tc-app/src/resources.rs	crate::resources::gateway_dir (crates/tc-app/src/resources.rs)
+draw scripture text: its face, direction and language (Bible text, verse, passage, source text, gateway Bible, Hebrew, Greek, Arabic, font)	-	var(--font-scripture),var(--font-hebrew),var(--font-greek),var(--font-arabic),.face()	crates/tc-ui/src/ds/translation/mod.rs,crates/tc-ui/src/tokens.rs,crates/tc-ui/src/ds/primitives/input.rs,crates/tc-ui/src/ds/primitives/text.rs,crates/tc-ui/src/app/understand.rs,crates/tc-ui/src/views/align/session.rs,crates/tc-ui/src/views/check/detail.rs,crates/tc-ui/src/views/check/story.rs,crates/tc-ui/src/views/comment_box.rs,crates/tc-ui/src/views/community_checking.rs,crates/tc-ui/src/views/helps_panel.rs,crates/tc-ui/src/views/review.rs,crates/tc-ui/src/views/section_editor.rs,crates/tc-ui/src/views/story_draft.rs,crates/tc-ui/src/views/story_understand.rs,crates/tc-ui/src/views/translate.rs,crates/tc-ui/src/views/understand.rs	crate::ds::ScripturePassage (crates/tc-ui/src/ds/translation/mod.rs)
+a multi-line text field a person types into (textarea, text box, comment field, verse editor, draft editor)	-	<textarea,html::Textarea	crates/tc-ui/src/app/web/probe.rs,crates/tc-ui/src/views/check/detail.rs,crates/tc-ui/src/views/comment_box.rs,crates/tc-ui/src/views/section_editor.rs,crates/tc-ui/src/views/story_draft.rs,crates/tc-ui/src/views/translate.rs	crate::ds::TextArea (crates/tc-ui/src/ds/forms/mod.rs)
+the helps pane beside the text: notes, words, questions and the simplified Bible (translation helps panel, tN, tW, tQ, resources pane)	helps	NoteCard,QuestionCard,SimplifiedVerse	crates/tc-ui/src/views/helps_panel.rs,crates/tc-app/src/	crate::views::helps_panel::HelpsPanel (crates/tc-ui/src/views/helps_panel.rs)
+highlight a note's or a check's original-language quote in a verse (quote matching, occurrence, aligned words, gateway words, tN and tW highlight)	-	-	-	tc_helps::highlight::highlight_quote (crates/tc-helps/src/highlight.rs)

@@ -1092,6 +1092,8 @@ pub struct NewProjectSpec {
     pub records: Vec<tc_journal::Record>,
     /// Books that bring their own text (a new project from USFM files), in the same write.
     pub texts: Vec<tc_store::BookText>,
+    /// OBS stories that bring their own Markdown text (#967), in the same write.
+    pub stories: Vec<tc_store::StoryText>,
     /// Files kept as they are (a Scripture Burrito's front matter, license and other files),
     /// recorded as carried files in the same write.
     pub carried: Vec<(String, Vec<u8>)>,

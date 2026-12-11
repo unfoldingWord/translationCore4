@@ -2,11 +2,12 @@
 //! Add a book (`ab`, its first step) and Import (`im`, its first step). Pure; C6 and F1 add
 //! the steps after the first and the creates.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tc_api::create::{
     BurritoCopyright, BurritoCreate, BurritoFound, BurritoLicenseFile, BurritoMeta, Claims,
-    CopyrightLicense, CopyrightStatement, Details, UsfmFile, UsfmProblem, UsfmVerdict,
+    CopyrightLicense, CopyrightStatement, Details, MarkdownFile, MarkdownProblem, MarkdownVerdict,
+    UsfmFile, UsfmProblem, UsfmVerdict,
 };
 use tc_api::home::{HomeCard, LanguageSuggestion};
 use tc_api::ids::{ProjectRef, RequestId, UploadId};
@@ -81,11 +82,12 @@ pub struct NewProjectForm {
     /// answered from the server's reply cache and creates nothing twice (A-27). An edit or an
     /// answer ends the attempt.
     pub request: Option<RequestId>,
-    /// Where New Bible is: how to start, the files, then the fields. New Open Bible Stories
-    /// starts at its fields.
+    /// Where New Bible or New Open Bible Stories is: how to start, the files, then the fields.
     pub step: NewStep,
     /// The files a project from USFM files starts with (J9c); none for a blank project.
     pub usfm: UsfmFiles,
+    /// The Markdown/zip files an OBS project starts with (J32); none for a blank project.
+    pub markdown: MarkdownFiles,
     /// What the files' verse counts made of the versification (H13), for the note.
     pub guess: Option<SchemeGuess>,
     /// The Scripture Burrito a project from a Burrito starts with (J9d).
@@ -372,16 +374,18 @@ pub enum NewStep {
     Details,
 }
 
-/// The ways New Bible starts (owner, 2026-11-06).
+/// The ways New Bible or New Open Bible Stories starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NewStart {
     Blank,
     Usfm,
     Burrito,
+    Markdown,
 }
 
 impl NewStart {
     pub const ALL: [NewStart; 3] = [Self::Blank, Self::Usfm, Self::Burrito];
+    pub const OBS: [NewStart; 2] = [Self::Blank, Self::Markdown];
 
     /// The card's test id.
     pub fn id(self) -> &'static str {
@@ -389,6 +393,7 @@ impl NewStart {
             Self::Blank => "blank",
             Self::Usfm => "usfm",
             Self::Burrito => "burrito",
+            Self::Markdown => "markdown",
         }
     }
 }
@@ -411,11 +416,9 @@ impl NewProjectForm {
             busy: false,
             error: None,
             request: None,
-            step: match kind {
-                NewKind::Bible => NewStep::Start,
-                NewKind::Stories => NewStep::Details,
-            },
+            step: NewStep::Start,
             usfm: UsfmFiles::default(),
+            markdown: MarkdownFiles::default(),
             guess: None,
             burrito: BurritoPick::None,
             burrito_picks: 0,
@@ -426,23 +429,32 @@ impl NewProjectForm {
     pub fn choose_start(&mut self, start: NewStart) {
         self.step = match start {
             NewStart::Blank => NewStep::Details,
-            NewStart::Usfm => NewStep::Files,
+            NewStart::Usfm | NewStart::Markdown => NewStep::Files,
             NewStart::Burrito => NewStep::Burrito,
         };
     }
 
     /// Back from the files or the Burrito to the first step: they go, so a blank project never
-    /// takes them. Returns the rows that went, whose uploads the page drops with the Burrito's.
-    /// A guess still in flight is forgotten. The row ids keep counting: an upload still being
-    /// sent for a row that went must not land in a later file's row of the same id.
+    /// takes them. Returns the USFM rows that went, whose uploads the page drops with the
+    /// Burrito's (and [`drain_markdown`] for OBS). A guess still in flight is forgotten.
     pub fn back_to_start(&mut self) -> Vec<u32> {
         let gone = self.usfm.files.drain(..).map(|entry| entry.id).collect();
+        self.markdown.files.clear();
         self.burrito = BurritoPick::None;
         self.step = NewStep::Start;
         self.error = None;
         self.busy = false;
         self.guess = None;
         gone
+    }
+
+    /// Drains any Markdown file ids when leaving the OBS files step.
+    pub fn drain_markdown(&mut self) -> Vec<u32> {
+        self.markdown
+            .files
+            .drain(..)
+            .map(|entry| entry.id)
+            .collect()
     }
 
     /// A Burrito was picked: it is being sent and read. Nothing else can be pressed meanwhile.
@@ -577,15 +589,31 @@ impl NewProjectForm {
             .collect()
     }
 
-    /// Next is enabled when every file is read and is a book of its own: a refused file is
-    /// removed or replaced first, so no file the translator chose is left out silently.
+    /// Next is enabled when every file is read and valid, with no duplicate stories/books.
     pub fn files_ready(&self) -> bool {
-        !self.busy
-            && !self.usfm.files.is_empty()
-            && self
-                .rows()
-                .iter()
-                .all(|row| matches!(row.state, RowState::Adds(_)))
+        if self.busy {
+            return false;
+        }
+        match self.kind {
+            NewKind::Bible => {
+                !self.usfm.files.is_empty()
+                    && self
+                        .rows()
+                        .iter()
+                        .all(|row| matches!(row.state, RowState::Adds(_)))
+            }
+            NewKind::Stories => self.markdown.files_ready(),
+        }
+    }
+
+    /// The press of Next for OBS Markdown files: moves directly to Details.
+    pub fn press_next_obs(&mut self) -> bool {
+        if self.kind != NewKind::Stories || !self.files_ready() {
+            return false;
+        }
+        self.error = None;
+        self.step = NewStep::Details;
+        true
     }
 
     /// The press of Next: the files to guess the versification from, the button disabled
@@ -918,6 +946,142 @@ pub trait PicksUsfm {
     fn remove_file(&mut self, id: u32) {
         self.usfm().files.retain(|entry| entry.id != id);
         self.edited();
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MdEntry {
+    pub id: u32,
+    pub name: String,
+    pub state: MdState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MdState {
+    Reading,
+    Read {
+        upload: UploadId,
+        verdict: MarkdownVerdict,
+    },
+    Unreadable(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MdRow {
+    pub id: u32,
+    pub name: String,
+    pub state: MdRowState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MdRowState {
+    Reading,
+    Stories(Vec<u8>),
+    Refused(MarkdownProblem),
+    Unreadable(String),
+}
+
+pub fn md_problem_words(problem: &MarkdownProblem, file: &str) -> String {
+    let owned = problem.vars(file);
+    let vars: Vec<(&str, &dyn std::fmt::Display)> = owned
+        .iter()
+        .map(|(k, v)| (*k, v as &dyn std::fmt::Display))
+        .collect();
+    crate::i18n::t_dyn(problem.key(), &vars, None)
+}
+
+/// The Markdown/zip files picked in New Open Bible Stories (J32).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MarkdownFiles {
+    pub files: Vec<MdEntry>,
+    next_file: u32,
+}
+
+impl MarkdownFiles {
+    pub fn add_file(&mut self, name: String) -> u32 {
+        let id = self.next_file;
+        self.next_file += 1;
+        self.files.push(MdEntry {
+            id,
+            name,
+            state: MdState::Reading,
+        });
+        id
+    }
+
+    pub fn file_read(&mut self, id: u32, state: MdState) {
+        if let Some(entry) = self.files.iter_mut().find(|e| e.id == id) {
+            entry.state = state;
+        }
+    }
+
+    pub fn remove_file(&mut self, id: u32) {
+        self.files.retain(|entry| entry.id != id);
+    }
+
+    pub fn rows(&self) -> Vec<MdRow> {
+        let mut claimed: BTreeMap<u8, String> = BTreeMap::new();
+        self.files
+            .iter()
+            .map(|entry| {
+                let state = match &entry.state {
+                    MdState::Reading => MdRowState::Reading,
+                    MdState::Unreadable(reason) => MdRowState::Unreadable(reason.clone()),
+                    MdState::Read { verdict, .. } => match verdict {
+                        MarkdownVerdict::Refused(problem) => MdRowState::Refused(problem.clone()),
+                        MarkdownVerdict::Stories { stories } => {
+                            let dup = stories
+                                .iter()
+                                .find_map(|s| claimed.get(s).map(|first| (*s, first.clone())));
+                            if let Some((story, first)) = dup {
+                                MdRowState::Refused(MarkdownProblem::TwoFiles { story, first })
+                            } else {
+                                for &s in stories {
+                                    claimed.insert(s, entry.name.clone());
+                                }
+                                MdRowState::Stories(stories.clone())
+                            }
+                        }
+                    },
+                };
+                MdRow {
+                    id: entry.id,
+                    name: entry.name.clone(),
+                    state,
+                }
+            })
+            .collect()
+    }
+
+    pub fn files_ready(&self) -> bool {
+        !self.files.is_empty()
+            && self
+                .rows()
+                .iter()
+                .all(|row| matches!(row.state, MdRowState::Stories(ref s) if !s.is_empty()))
+    }
+
+    pub fn story_count(&self) -> usize {
+        self.rows()
+            .iter()
+            .filter_map(|row| match &row.state {
+                MdRowState::Stories(stories) => Some(stories.len()),
+                _ => None,
+            })
+            .sum()
+    }
+
+    pub fn sent(&self) -> Vec<MarkdownFile> {
+        self.files
+            .iter()
+            .filter_map(|entry| match &entry.state {
+                MdState::Read { upload, .. } => Some(MarkdownFile {
+                    upload: upload.clone(),
+                    name: entry.name.clone(),
+                }),
+                _ => None,
+            })
+            .collect()
     }
 }
 

@@ -21,7 +21,7 @@ use tokio::sync::watch;
 
 #[cfg(feature = "test-hooks")]
 use crate::account::MemKeychain;
-use crate::account::{Account, AccountState, Keychain};
+use crate::account::{Account, AccountMachine, Keychain};
 use crate::backend::ProjectStore;
 use crate::backend::store::StoreBackend;
 use crate::clock::{Clock, SystemClock};
@@ -429,7 +429,7 @@ impl App {
 
         // The keychain is read here and nowhere else (but a test relaunch): an
         // operating-system keychain can prompt the person.
-        let (account, unreadable) = AccountState::at_start(keychain.read(), &config.door43);
+        let (account, unreadable) = AccountMachine::at_start(keychain.read(), &config.door43);
         if let Some(reason) = unreadable {
             reports.add(
                 ReportOp::Keychain,

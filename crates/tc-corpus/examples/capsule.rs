@@ -95,8 +95,9 @@ fn main() {
         .enable_all()
         .build()
         .unwrap();
+    let capsule_names = capsules_for(version);
     std::fs::create_dir_all(&dir).unwrap();
-    for name in CAPSULES {
+    for &name in capsule_names {
         let (computer, folder) = scenario(name, work.path(), &runtime);
         let handle = computer.open(&folder);
         let expect = expectation(handle.snapshot().fold());
@@ -112,7 +113,7 @@ fn main() {
         std::fs::write(capsule.join(LOCK), lock_of(&capsule)).unwrap();
         println!("wrote {name}: {} files", files_under(&capsule).len() - 1);
     }
-    verify(&dir, work.path());
+    verify(&dir, work.path(), capsule_names);
     println!(
         "capsule set {} written to {}; commit it, then freeze it with FROZEN (§12.3)",
         this_version(),
@@ -122,8 +123,8 @@ fn main() {
 
 /// Opens every capsule from its copy with a fresh store and checks it against its own
 /// `EXPECT.json` and as a burrito.
-fn verify(dir: &Path, work: &Path) {
-    for name in CAPSULES {
+fn verify(dir: &Path, work: &Path, capsule_names: &[&str]) {
+    for &name in capsule_names {
         let capsule = dir.join(name);
         let problems = tc_burrito::validate_dir(&capsule.join(PROJECT));
         assert!(
@@ -211,6 +212,7 @@ fn scenario(name: &str, work: &Path, runtime: &tokio::runtime::Runtime) -> (Comp
         "exchanged" => exchanged(&computer, work, runtime),
         "imported-tc4" => imported_tc4(&computer),
         "imported-usfm" => imported_usfm(&computer),
+        "imported-markdown" => imported_markdown(&computer),
         "updated-book" => updated_book(&computer),
         "held-outside" => held_outside(&computer),
         "mixed-minor" => mixed_minor(&computer),
@@ -269,6 +271,7 @@ fn titus(computer: &Computer, folder_name: &str) -> PathBuf {
             records: first_records("Titus test translation", "ttt"),
             books: vec![(TIT, Scope::Whole, SeedSource { usfm: ult("TIT") })],
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap()
@@ -522,6 +525,7 @@ fn stories(computer: &Computer) -> PathBuf {
             records,
             books: Vec::new(),
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap();
@@ -641,12 +645,54 @@ fn imported_usfm(computer: &Computer) -> PathBuf {
                 usfm: ult("TIT"),
                 file_name: "57-TIT.usfm".into(),
             }],
+            stories: Vec::new(),
             carried: Vec::new(),
         })
         .unwrap();
     let handle = computer.open(&folder);
     save_verse(&handle, 1, 1, "Paul, a servant of God, after the import");
     leave_book(&handle);
+    checkpoint(&handle);
+    handle.close().unwrap();
+    folder
+}
+
+/// `imported-markdown`: an OBS project created from a Markdown story file (#967): its
+/// imported story records carry `Import(Markdown { fileName, unknownBase: false })`.
+fn imported_markdown(computer: &Computer) -> PathBuf {
+    let mut records: Vec<Record> = first_records("Stories from Markdown", "sfm")
+        .into_iter()
+        .filter(|r| !matches!(r, Record::Versification { .. }))
+        .collect();
+    for story in tc_obs::ids::StoryNo::all() {
+        if story.get() == 1 {
+            continue;
+        }
+        records.push(Record::StoryBase {
+            story: StoryNo::new(story.get()).unwrap(),
+            value: tc_obs::story::seed_story(tc_obs::template::template_story(story)).unwrap(),
+        });
+    }
+    let md_01 = "# 1. The Creation\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg)\n\nThis is how the beginning of everything happened.\n\n_A Bible story from: Genesis 1-2_\n";
+    let folder = computer
+        .store
+        .create(&NewProject {
+            name: "imported-markdown".into(),
+            kind: ProjectKind::Stories,
+            records,
+            books: Vec::new(),
+            texts: Vec::new(),
+            stories: vec![tc_store::StoryText {
+                story: StoryNo::new(1).unwrap(),
+                markdown: md_01.to_owned(),
+                file_name: "01.md".to_owned(),
+            }],
+            carried: Vec::new(),
+        })
+        .unwrap();
+    let handle = computer.open(&folder);
+    let frame_key = RecordKey::Frame(StoryNo::new(1).unwrap(), FrameNo::new(1));
+    assert!(handle.snapshot().fold().projected(&frame_key).is_some());
     checkpoint(&handle);
     handle.close().unwrap();
     folder
@@ -756,7 +802,7 @@ fn mixed_minor(computer: &Computer) -> PathBuf {
     let Json::Obj(map) = &mut body else {
         panic!("a change is an object")
     };
-    map.insert("v".into(), Json::from(1u64));
+    map.insert("v".into(), Json::from(65535u64));
     map.insert("sig".into(), Json::from("ed25519:…"));
     let text = ["record", "verse", "value", "text"]
         .iter()
@@ -766,7 +812,7 @@ fn mixed_minor(computer: &Computer) -> PathBuf {
         });
     text.insert("note".into(), Json::from("a newer field"));
     let note_thread = format!(
-        r#"{{"at":{at},"batch":{{"id":"{batch}","n":1}},"cause":{{"edit":{{}}}},"device":"{newer}","parents":[],"record":{{"noteThread":{{"book":"TIT","thread":"a1","value":{{"title":"Paul"}}}}}},"seq":2,"v":1}}"#,
+        r#"{{"at":{at},"batch":{{"id":"{batch}","n":1}},"cause":{{"edit":{{}}}},"device":"{newer}","parents":[],"record":{{"noteThread":{{"book":"TIT","thread":"a1","value":{{"title":"Paul"}}}}}},"seq":2,"v":65535}}"#,
         at = CLOCK_MS - 59_000,
         batch = "0b".repeat(16),
     );
@@ -807,6 +853,7 @@ fn carried(computer: &Computer) -> PathBuf {
             records: first_records("Titus with recordings", "twr"),
             books: vec![(TIT, Scope::Whole, SeedSource { usfm: ult("TIT") })],
             texts: Vec::new(),
+            stories: Vec::new(),
             carried: vec![
                 ("ingredients/audio/Intro.mp3".into(), mine.clone()),
                 (

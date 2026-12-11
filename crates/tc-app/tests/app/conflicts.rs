@@ -1218,3 +1218,733 @@ async fn received_says_a_teammate_removed_a_book() {
         )]
     );
 }
+
+/// #1014: editable text is provided only for verse text and story frame conflicts (with
+/// editor_text for verses), and is None for passage conflicts and History entries.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn editable_field_is_present_on_verse_and_frame_conflicts_only() {
+    let (w, at) = two_versions().await;
+    let app = &w.t.app;
+    let ReviewEntries::Conflicts(entries) = tab(app, &at, ReviewTab::Text).await.entries else {
+        panic!()
+    };
+    assert!(entries[0].versions.iter().all(|v| v.editable.is_some()));
+    let hist = history(app, &at, &entries[0].record).await;
+    assert!(hist.iter().all(|v| v.version.editable.is_none()));
+
+    let (_w2, _at2, passage) = joined_while_i_changed_five().await;
+    assert!(passage.versions.iter().all(|v| v.editable.is_none()));
+}
+
+/// INV-EDIT-VERSION-ONE-CHANGE (#1014): editing a verse conflict version and keeping it
+/// settles the conflict on the edited text, preserves trailing layout, and adds one new
+/// version by Mine while keeping every prior version unchanged in History.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn editing_a_verse_version_and_keeping_it_closes_conflict_and_preserves_history() {
+    const EDITED: &str = "Pablo, mezcla del compañero 1 y mía.";
+    let (w, at) = two_versions().await;
+    let app = &w.t.app;
+    let ReviewEntries::Conflicts(entries) = tab(app, &at, ReviewTab::Text).await.entries else {
+        panic!()
+    };
+    let entry = &entries[0];
+    let before = history(app, &at, &entry.record).await;
+    let base_ver = &entry.versions[1];
+    assert_eq!(base_ver.editable.as_deref(), Some(ONE));
+
+    let resolve = Resolve {
+        at: at.clone(),
+        request: rid(101),
+        conflict: entry.conflict.clone(),
+        review: entry.review.clone(),
+        choice: KeepChoice::Edited {
+            from: base_ver.change.clone(),
+            text: EDITED.to_owned(),
+        },
+    };
+    let first = post(app, &resolve).await.unwrap();
+    assert_eq!(first.stored, Stored::Written);
+    let again = post(app, &resolve).await.unwrap();
+    assert_eq!(again, first, "A-27: retry gets the same reply");
+
+    let after_tab = tab(app, &at, ReviewTab::Text).await;
+    assert_eq!(after_tab.entries, ReviewEntries::Conflicts(Vec::new()));
+    assert_eq!(after_tab.tabs[0].count, 0);
+
+    let view = chapters(app, &at).await;
+    assert_eq!(view.conflicts, 0);
+    assert_eq!(titus_1(&view, "1").as_deref(), Some(EDITED));
+
+    let after_hist = history(app, &at, &entry.record).await;
+    assert_eq!(after_hist.len(), before.len() + 1);
+    let top = &after_hist[0];
+    assert_eq!(top.cause, VersionCause::Kept);
+    assert_eq!(
+        top.version.by,
+        MadeBy::Person(PersonLabel {
+            who: Who::Mine,
+            computer: None,
+        })
+    );
+    assert_eq!(top.version.value, VersionValue::Text(EDITED.to_owned()));
+    assert!(top.version.shown);
+    assert!(after_hist[1..].iter().all(|v| !v.version.shown));
+    let snapshot = |v: &HistoryVersion| {
+        (
+            v.version.change.clone(),
+            v.version.by.clone(),
+            v.version.at,
+            v.version.value.clone(),
+            v.cause,
+        )
+    };
+    let after_rest: Vec<_> = after_hist[1..].iter().map(snapshot).collect();
+    let before_all: Vec<_> = before.iter().map(snapshot).collect();
+    assert_eq!(after_rest, before_all);
+}
+
+/// INV-EDIT-VERSION-ONE-CHANGE (#1014): editing a story frame conflict version and keeping it
+/// settles the conflict on the edited text and preserves earlier versions in History; invalid
+/// story text (blank line) is refused with InvalidText.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn editing_a_story_frame_version_and_keeping_it_closes_conflict_and_preserves_history() {
+    use tc_api::write::SaveRefusal;
+    use tc_api::{ApiError, NotSaved};
+    use tc_journal::{FrameNo, RecordKey, StoryNo};
+
+    let w = shared().await;
+    w.t.clock.set(START_MS);
+    let app = &w.t.app;
+    let obs = folder("sample_burrito_obs");
+    let frame_key = RecordKey::Frame(StoryNo::new(1).unwrap(), FrameNo::new(1));
+    w.store
+        .teammates_edit_verse(&obs, &frame_key, &["Frame teammate 1", "Frame teammate 2"])
+        .unwrap();
+
+    let job = post(
+        app,
+        &tc_api::session::Open {
+            request: rid(102),
+            project: obs,
+            unit: Some(tc_api::session::OpenUnit::Story(StoryNo::new(1).unwrap())),
+        },
+    )
+    .await
+    .unwrap();
+    let mut watch = app.jobs().watch(job).unwrap();
+    let state = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        watch
+            .wait_for(tc_app::jobs::JobRegistry::is_ended)
+            .await
+            .unwrap()
+            .clone()
+    })
+    .await
+    .unwrap();
+    let tc_api::jobs::JobState::Done(tc_api::jobs::JobOutcome::Opened(opened_obs)) = state else {
+        panic!("{state:?}")
+    };
+    let at = opened_obs.session.at;
+
+    let ReviewEntries::Conflicts(entries) = tab(app, &at, ReviewTab::Text).await.entries else {
+        panic!()
+    };
+    assert_eq!(entries.len(), 1);
+    let entry = &entries[0];
+    assert_eq!(entry.kind, ConflictKind::Frame);
+    assert!(entry.versions.iter().all(|v| v.editable.is_some()));
+    let before = history(app, &at, &entry.record).await;
+
+    let invalid = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(103),
+            conflict: entry.conflict.clone(),
+            review: entry.review.clone(),
+            choice: KeepChoice::Edited {
+                from: entry.versions[1].change.clone(),
+                text: "![alt](img.jpg)".to_owned(),
+            },
+        },
+    )
+    .await;
+    assert!(matches!(
+        invalid,
+        Err(ApiError::NotSaved(NotSaved::Refused(
+            SaveRefusal::InvalidText { .. }
+        )))
+    ));
+
+    const MIX: &str = "Frame mixed by me";
+    let ack = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(104),
+            conflict: entry.conflict.clone(),
+            review: entry.review.clone(),
+            choice: KeepChoice::Edited {
+                from: entry.versions[1].change.clone(),
+                text: MIX.to_owned(),
+            },
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(ack.stored, Stored::Written);
+    let after_tab = tab(app, &at, ReviewTab::Text).await;
+    assert_eq!(after_tab.entries, ReviewEntries::Conflicts(Vec::new()));
+    let after_hist = history(app, &at, &entry.record).await;
+    assert_eq!(after_hist.len(), before.len() + 1);
+    assert_eq!(after_hist[0].cause, VersionCause::Kept);
+    assert_eq!(
+        after_hist[0].version.value,
+        VersionValue::Text(MIX.to_owned())
+    );
+    assert_eq!(
+        after_hist[0].version.by,
+        MadeBy::Person(PersonLabel {
+            who: Who::Mine,
+            computer: None,
+        })
+    );
+}
+
+/// INV-UNCHANGED-EDIT-IS-CANDIDATE (#1014): keeping an edit whose text did not change acts
+/// identically to KeepChoice::Candidate with no extra version in History.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unchanged_edit_keeps_the_candidate_with_no_extra_version_in_history() {
+    let (w, at) = two_versions().await;
+    let app = &w.t.app;
+    let ReviewEntries::Conflicts(entries) = tab(app, &at, ReviewTab::Text).await.entries else {
+        panic!()
+    };
+    let entry = &entries[0];
+    let picked = &entry.versions[1];
+    let before = history(app, &at, &entry.record).await;
+
+    let ack = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(105),
+            conflict: entry.conflict.clone(),
+            review: entry.review.clone(),
+            choice: KeepChoice::Edited {
+                from: picked.change.clone(),
+                text: picked.editable.clone().unwrap(),
+            },
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(ack.stored, Stored::Written);
+    let after = history(app, &at, &entry.record).await;
+    assert_eq!(after.len(), before.len() + 1);
+    assert_eq!(after[0].cause, VersionCause::Kept);
+    assert_eq!(after[0].version.value, VersionValue::Text(ONE.to_owned()));
+}
+
+/// INV-STALE-REVIEW-EDIT-KEEPS-TEXT (#1014): if the conflict's versions change while typing,
+/// KeepChoice::Edited is refused with NotSaved::LookAgain and writes nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn editing_a_version_with_stale_review_tokens_returns_look_again_and_writes_nothing() {
+    use tc_api::{ApiError, NotSaved};
+
+    let (w, at) = two_versions().await;
+    let app = &w.t.app;
+    let ReviewEntries::Conflicts(entries) = tab(app, &at, ReviewTab::Text).await.entries else {
+        panic!()
+    };
+    let entry = &entries[0];
+    // Simulate a teammate syncing a new version by resolving first or adding a third head via intake.
+    let stale_review = entry.review.clone();
+    let ack = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(106),
+            conflict: entry.conflict.clone(),
+            review: entry.review.clone(),
+            choice: KeepChoice::Candidate {
+                change: entry.versions[0].change.clone(),
+            },
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(ack.stored, Stored::Written);
+
+    let err = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(107),
+            conflict: entry.conflict.clone(),
+            review: stale_review,
+            choice: KeepChoice::Edited {
+                from: entry.versions[1].change.clone(),
+                text: "Should be refused".to_owned(),
+            },
+        },
+    )
+    .await;
+    assert!(matches!(err, Err(ApiError::NotSaved(NotSaved::LookAgain))));
+    let view = chapters(app, &at).await;
+    assert_eq!(titus_1(&view, "1").as_deref(), Some(TWO));
+}
+
+/// INV-EDITED-CONFLICT-INVALIDATES-DERIVED (#1014, J6): keeping edited verse text marks
+/// existing check decisions and alignments on that verse invalid and keeps them (nothing deleted).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn editing_a_conflict_version_invalidates_alignments_and_check_decisions_without_deleting_them()
+ {
+    use tc_api::align::{
+        Freshness, Index as AlignIndex, Open as AlignOpen, OpenVerse, Opened, RailState,
+    };
+    use tc_api::check::{
+        CheckListRef, CheckUnit, Decide, DecideEdit, Item as CheckItemReq, Open as CheckOpen,
+        RailRows, Tool,
+    };
+
+    let w = shared().await;
+    w.t.clock.set(START_MS);
+    let app = &w.t.app;
+    let at = app
+        .sessions()
+        .open_screen(&folder("sample_burrito"), open_progress())
+        .await
+        .unwrap()
+        .at;
+
+    // 1. Save a check decision with a comment and bookmark on Titus 1:1.
+    let list = CheckListRef {
+        tool: Tool::TranslationNotes,
+        unit: CheckUnit::Book(BookId::Titus),
+    };
+    let check_session = post(
+        app,
+        &CheckOpen {
+            at: at.clone(),
+            list,
+            since: None,
+        },
+    )
+    .await
+    .unwrap();
+    let RailRows::Full(rows) = check_session.rows else {
+        panic!()
+    };
+    let row_1_1 = rows
+        .iter()
+        .find(|r| r.place.to_string().contains("1:1"))
+        .expect("a check on Titus 1:1");
+    let item_before = post(
+        app,
+        &CheckItemReq {
+            at: at.clone(),
+            list,
+            index: row_1_1.index,
+        },
+    )
+    .await
+    .unwrap();
+    post(
+        app,
+        &Decide {
+            at: at.clone(),
+            request: rid(108),
+            list,
+            place: item_before.place.clone(),
+            check_id: item_before.check_id.clone(),
+            decision: item_before.decision.token.clone(),
+            verse: item_before.target.verse.clone(),
+            edit: DecideEdit::Valid { words: vec![0] },
+        },
+    )
+    .await
+    .unwrap();
+    let item_commented = post(
+        app,
+        &CheckItemReq {
+            at: at.clone(),
+            list,
+            index: row_1_1.index,
+        },
+    )
+    .await
+    .unwrap();
+    post(
+        app,
+        &Decide {
+            at: at.clone(),
+            request: rid(112),
+            list,
+            place: item_commented.place.clone(),
+            check_id: item_commented.check_id.clone(),
+            decision: item_commented.decision.token.clone(),
+            verse: item_commented.target.verse.clone(),
+            edit: DecideEdit::Comment {
+                text: "Keep this note".to_owned(),
+            },
+        },
+    )
+    .await
+    .unwrap();
+
+    // 2. Verify Titus 1:1 already has placed alignment links in the sample project.
+    let align_index_before = post(
+        app,
+        &AlignIndex {
+            at: at.clone(),
+            book: BookId::Titus,
+        },
+    )
+    .await
+    .unwrap();
+    let placed_before = align_index_before
+        .items
+        .iter()
+        .find(|i| i.place.label() == "1:1")
+        .unwrap()
+        .status
+        .placed;
+    assert!(placed_before > 0, "sample Titus 1:1 has alignment links");
+
+    // Close so teammates can create a conflict on Titus 1:1, then reopen.
+    post(
+        app,
+        &Close {
+            at: at.clone(),
+            request: rid(109),
+        },
+    )
+    .await
+    .unwrap();
+    super::sync::closed(app, &folder("sample_burrito")).await;
+    internet_on(app).await;
+    sign_in(app).await;
+    script(app, 1, TWO_TEAMMATES()).await;
+    synced(app, 2).await;
+
+    let at = opened(app).await.session.at;
+    let ReviewEntries::Conflicts(entries) = tab(app, &at, ReviewTab::Text).await.entries else {
+        panic!()
+    };
+    let entry = &entries[0];
+    post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(110),
+            conflict: entry.conflict.clone(),
+            review: entry.review.clone(),
+            choice: KeepChoice::Edited {
+                from: entry.versions[1].change.clone(),
+                text: "Texto nuevo completamente diferente.".to_owned(),
+            },
+        },
+    )
+    .await
+    .unwrap();
+
+    // Check decision is kept (comment + bookmark intact) and marked invalidated.
+    let item_after = post(
+        app,
+        &CheckItemReq {
+            at: at.clone(),
+            list,
+            index: row_1_1.index,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        item_after.decision.value.invalidated,
+        "check decision marked invalid after edited conflict"
+    );
+    assert_eq!(
+        item_after.decision.value.comment.as_deref(),
+        Some("Keep this note"),
+        "comment kept"
+    );
+
+    // Alignment is marked invalid / stale and keeps its placed links (nothing deleted).
+    let align_index_after = post(
+        app,
+        &AlignIndex {
+            at: at.clone(),
+            book: BookId::Titus,
+        },
+    )
+    .await
+    .unwrap();
+    let item_align = align_index_after
+        .items
+        .iter()
+        .find(|i| i.place.label() == "1:1")
+        .unwrap();
+    assert_eq!(item_align.status.state, RailState::Invalid);
+    assert_eq!(item_align.status.placed, placed_before);
+
+    let Opened::Ready(opened_align) = post(
+        app,
+        &AlignOpen {
+            at: at.clone(),
+            request: rid(111),
+            book: BookId::Titus,
+            verse: Some(OpenVerse {
+                chapter: 1,
+                verse: 1,
+            }),
+        },
+    )
+    .await
+    .unwrap() else {
+        panic!()
+    };
+    assert_eq!(opened_align.freshness, Freshness::Stale);
+}
+
+/// INV-EDITED-CONFLICT-SURVIVES-CANDIDATE-REPLACEMENT (#1014): if a sync replaces the edited
+/// candidate while the same verse stays in conflict, the first Keep with stale tokens returns
+/// `LookAgain`, a Keep with a change from another record is refused, and a retry with the
+/// refreshed conflict id/tokens and edited text resolves the conflict and keeps History intact.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn editing_a_replaced_candidate_refuses_stale_tokens_then_resolves_against_the_refreshed_conflict()
+ {
+    use tc_api::write::SaveRefusal;
+    use tc_api::{ApiError, NotSaved};
+
+    let (w, mut at) = two_versions().await;
+    let app = &w.t.app;
+    let sync_once = async |req_script: u8,
+                           req_sync: u8,
+                           req_close: u8,
+                           cur_at: Scope,
+                           edit: TeammatesEdit|
+           -> Scope {
+        post(
+            app,
+            &Close {
+                at: cur_at,
+                request: rid(req_close),
+            },
+        )
+        .await
+        .unwrap();
+        super::sync::closed(app, &folder("sample_burrito")).await;
+        script(
+            app,
+            req_script,
+            ScriptedSync::Synced {
+                teammates: Some(edit),
+                joined: None,
+                kinds: Vec::new(),
+                restored: 0,
+                format_restored: false,
+            },
+        )
+        .await;
+        synced(app, req_sync).await;
+        app.sessions()
+            .open_screen(&folder("sample_burrito"), open_progress())
+            .await
+            .unwrap()
+            .at
+    };
+
+    // Also open a second conflict on Titus 1:2 so we can test cross-record refusal and unchanged
+    // text after candidate replacement.
+    at = sync_once(
+        11,
+        21,
+        31,
+        at,
+        TeammatesEdit {
+            book: BookId::Titus,
+            chapter: 1,
+            verse: 2,
+            texts: vec![
+                "Esperanza compañero 1.".to_owned(),
+                "Esperanza compañero 2.".to_owned(),
+            ],
+        },
+    )
+    .await;
+
+    let ReviewEntries::Conflicts(entries_before) = tab(app, &at, ReviewTab::Text).await.entries
+    else {
+        panic!()
+    };
+    let entry1_before = entries_before
+        .iter()
+        .find(|e| matches!(e.place, ReviewPlace::Verse { verse: 1, .. }))
+        .unwrap()
+        .clone();
+    let entry2_before = entries_before
+        .iter()
+        .find(|e| matches!(e.place, ReviewPlace::Verse { verse: 2, .. }))
+        .unwrap()
+        .clone();
+    let replaced_v1 = entry1_before.versions[0].change.clone();
+    let other_record_v = entry2_before.versions[0].change.clone();
+
+    // Sync newer edits by Teammates 1 and 2 on Titus 1:1 (replaces previous candidates on the
+    // exact same record).
+    at = sync_once(
+        12,
+        22,
+        32,
+        at,
+        TeammatesEdit {
+            book: BookId::Titus,
+            chapter: 1,
+            verse: 1,
+            texts: vec![
+                "Pablo, reemplazo de compañero 1.".to_owned(),
+                "Pablo, reemplazo de compañero 2.".to_owned(),
+            ],
+        },
+    )
+    .await;
+
+    let ReviewEntries::Conflicts(entries_after) = tab(app, &at, ReviewTab::Text).await.entries
+    else {
+        panic!()
+    };
+    let entry1_after = entries_after
+        .iter()
+        .find(|e| e.record == entry1_before.record)
+        .unwrap()
+        .clone();
+    assert_ne!(entry1_after.conflict, entry1_before.conflict);
+    assert!(
+        !entry1_after
+            .versions
+            .iter()
+            .any(|v| v.change == replaced_v1),
+        "old candidate was replaced on the same record"
+    );
+
+    // 1. Stale tokens from before the sync return LookAgain and write nothing.
+    let stale_err = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(201),
+            conflict: entry1_before.conflict.clone(),
+            review: entry1_before.review.clone(),
+            choice: KeepChoice::Edited {
+                from: replaced_v1.clone(),
+                text: "Pablo, mezcla tras relevo.".to_owned(),
+            },
+        },
+    )
+    .await;
+    assert!(matches!(
+        stale_err,
+        Err(ApiError::NotSaved(NotSaved::LookAgain))
+    ));
+
+    // 2. Sending `from` from another verse against Titus 1:1's refreshed conflict is refused.
+    let cross_record_err = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(202),
+            conflict: entry1_after.conflict.clone(),
+            review: entry1_after.review.clone(),
+            choice: KeepChoice::Edited {
+                from: other_record_v,
+                text: "Texto de otro versículo".to_owned(),
+            },
+        },
+    )
+    .await;
+    assert!(matches!(
+        cross_record_err,
+        Err(ApiError::NotSaved(NotSaved::Refused(
+            SaveRefusal::Choice { .. }
+        )))
+    ));
+
+    // 3. Retry with refreshed conflict/tokens and the replaced candidate's `from` succeeds.
+    let before_hist = history(app, &at, &entry1_after.record).await;
+    let ack = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(203),
+            conflict: entry1_after.conflict.clone(),
+            review: entry1_after.review.clone(),
+            choice: KeepChoice::Edited {
+                from: replaced_v1,
+                text: "Pablo, mezcla tras relevo.".to_owned(),
+            },
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(ack.stored, Stored::Written);
+    let view = chapters(app, &at).await;
+    assert_eq!(
+        titus_1(&view, "1").as_deref(),
+        Some("Pablo, mezcla tras relevo.")
+    );
+    let after_hist = history(app, &at, &entry1_after.record).await;
+    assert_eq!(after_hist.len(), before_hist.len() + 1);
+    assert_eq!(after_hist[0].cause, VersionCause::Kept);
+    assert_eq!(
+        after_hist[0].version.value,
+        VersionValue::Text("Pablo, mezcla tras relevo.".to_owned())
+    );
+
+    // 4. Unchanged text when the original candidate was replaced also resolves cleanly.
+    let replaced_v2 = entry2_before.versions[0].change.clone();
+    let VersionValue::Text(v2_text) = entry2_before.versions[0].value.clone() else {
+        panic!()
+    };
+    at = sync_once(
+        13,
+        23,
+        33,
+        at,
+        TeammatesEdit {
+            book: BookId::Titus,
+            chapter: 1,
+            verse: 2,
+            texts: vec![
+                "Esperanza nueva 1.".to_owned(),
+                "Esperanza nueva 2.".to_owned(),
+            ],
+        },
+    )
+    .await;
+    let ReviewEntries::Conflicts(entries2) = tab(app, &at, ReviewTab::Text).await.entries else {
+        panic!()
+    };
+    let entry2_after = entries2
+        .iter()
+        .find(|e| e.record == entry2_before.record)
+        .unwrap();
+    let ack2 = post(
+        app,
+        &Resolve {
+            at: at.clone(),
+            request: rid(204),
+            conflict: entry2_after.conflict.clone(),
+            review: entry2_after.review.clone(),
+            choice: KeepChoice::Edited {
+                from: replaced_v2,
+                text: v2_text.clone(),
+            },
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(ack2.stored, Stored::Written);
+    let view2 = chapters(app, &at).await;
+    assert_eq!(titus_1(&view2, "2").as_deref(), Some(v2_text.as_str()));
+}

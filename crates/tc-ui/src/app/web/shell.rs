@@ -54,6 +54,7 @@ pub fn App() -> impl IntoView {
     };
     remember_place(&ctx.s);
     go_home_after_a_restart(&ctx.s, &ctx.actions);
+    hold_close_for_an_unkept_review_edit(&ctx.s, &ctx.actions);
     drop_uploads_when_their_dialog_goes(&ctx.s, &ctx.actions);
     // D1: another program may have changed a book file while the window was elsewhere.
     let focused = {
@@ -208,6 +209,20 @@ fn go_home_after_a_restart(s: &AppState, actions: &Actions) {
             actions.home_after_restart();
         }
         now
+    });
+}
+
+/// An edited version in Review conflicts lives only in the review until Keep (#1014): the close
+/// guard is told whenever that changes, so closing the window asks instead of dropping it.
+fn hold_close_for_an_unkept_review_edit(s: &AppState, actions: &Actions) {
+    let review = s.review.clone();
+    let actions = actions.clone();
+    Effect::new(move |_| {
+        let unkept = review.with(|r| {
+            r.as_ref()
+                .is_some_and(crate::app::review::ReviewState::has_unsaved_edit)
+        });
+        actions.runtime().saves().set_review_draft_unkept(unkept);
     });
 }
 

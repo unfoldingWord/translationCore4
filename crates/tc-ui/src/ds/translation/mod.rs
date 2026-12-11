@@ -17,6 +17,7 @@ pub struct Verse {
 /// ScripturePassage.jsx: continuous scripture prose. Verses run on; a highlight marks each
 /// contiguous run of a phrase's words. Size and leading travel together as a step; `size`
 /// is an escape hatch that breaks the pairing.
+/// One owner: draw scripture text: its face, direction and language (Bible text, verse, passage, source text, gateway Bible, Hebrew, Greek, Arabic, font)
 #[component]
 pub fn ScripturePassage(
     #[prop(optional)] verses: Vec<Verse>,

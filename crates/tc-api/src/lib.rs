@@ -212,6 +212,8 @@ macro_rules! endpoint_table {
             command "create/addBlankBooks": $crate::create::AddBlankBooks
                 => $crate::create::BooksAdded;
             query "create/reviewUsfm": $crate::create::ReviewUsfm => $crate::create::UsfmVerdict;
+            query "create/reviewMarkdown": $crate::create::ReviewMarkdown
+                => $crate::create::MarkdownVerdict;
             query "create/guessUsfm": $crate::create::GuessUsfm => $crate::import::SchemeGuess;
             query "create/readBurrito": $crate::create::ReadBurrito
                 => $crate::create::BurritoFound;

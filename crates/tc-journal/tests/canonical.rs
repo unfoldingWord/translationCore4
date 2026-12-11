@@ -363,6 +363,48 @@ fn every_enum_variant_has_its_documented_name() {
             Some(Cause::System(reason))
         );
     }
+    for (unknown_base, want) in [
+        (
+            false,
+            r#""cause":{"import":{"markdown":{"fileName":"01.md"}}}"#,
+        ),
+        (
+            true,
+            r#""cause":{"import":{"markdown":{"fileName":"01.md","unknownBase":true}}}"#,
+        ),
+    ] {
+        let mut md_body = body(
+            verse(MarkerTerm::Space),
+            Cause::Import(tc_journal::ImportSource::Markdown {
+                file_name: "01.md".into(),
+                unknown_base,
+            }),
+        );
+        md_body.v = 1;
+        let change = Change::new(md_body).unwrap();
+        let text = std::str::from_utf8(change.raw()).unwrap();
+        assert!(text.contains(want), "{text}");
+        let again = parse_change(change.id(), change.raw().clone());
+        assert_eq!(
+            again.as_change().map(|c| c.body().cause.clone()),
+            Some(Cause::Import(tc_journal::ImportSource::Markdown {
+                file_name: "01.md".into(),
+                unknown_base,
+            }))
+        );
+    }
+    let mut v0_md = body(
+        verse(MarkerTerm::Space),
+        Cause::Import(tc_journal::ImportSource::Markdown {
+            file_name: "01.md".into(),
+            unknown_base: false,
+        }),
+    );
+    v0_md.v = 0;
+    assert!(matches!(
+        Change::new(v0_md),
+        Err(ChangeError::Rule(RuleViolation::Shape { .. }))
+    ));
 }
 
 #[test]
@@ -373,8 +415,13 @@ fn a_cause_from_a_newer_app_is_never_written() {
     };
     assert_eq!(Change::new(body), Err(ChangeError::NewerCause));
     let mut body = verse_body(local(1), 1, 1, "a");
-    body.v = 1;
-    assert_eq!(Change::new(body), Err(ChangeError::NewerMinor { v: 1 }));
+    body.v = tc_journal::FORMAT_MINOR + 1;
+    assert_eq!(
+        Change::new(body),
+        Err(ChangeError::NewerMinor {
+            v: tc_journal::FORMAT_MINOR + 1
+        })
+    );
 }
 
 #[test]

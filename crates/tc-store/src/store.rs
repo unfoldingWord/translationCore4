@@ -34,7 +34,7 @@ use tc_journal::command::{Command, PlannedChange, SeedSource, UpgradePlan};
 use tc_journal::fold::ProjectKind;
 use tc_journal::format::FormatDoc;
 use tc_journal::record::Scope;
-use tc_journal::{BookId, Cause, ProjectId, Record};
+use tc_journal::{BookId, Cause, FrameNo, ImportSource, ProjectId, Record, StoryNo};
 
 /// Where a store lives and what it runs on.
 #[derive(Clone)]
@@ -76,6 +76,9 @@ pub struct NewProject {
     /// Books to add whole with their own text, as `AddBookText` (§13.5): a new project from
     /// USFM files is created with them or not at all.
     pub texts: Vec<BookText>,
+    /// OBS stories to import from Markdown files (#967): a new OBS project from Markdown
+    /// is created with them or not at all.
+    pub stories: Vec<StoryText>,
     /// Files the project keeps as they are (§11.4), by their `/`-separated path under
     /// `ingredients/`: a Scripture Burrito's front matter, license and files the format does
     /// not know. Recorded as carried files in the same write.
@@ -89,6 +92,15 @@ pub struct BookText {
     pub book: BookId,
     pub scope: Scope,
     pub usfm: String,
+    pub file_name: String,
+}
+
+/// An OBS story of a new project that brings its own Markdown text, and the file's name for
+/// History (#967).
+#[derive(Debug, Clone)]
+pub struct StoryText {
+    pub story: StoryNo,
+    pub markdown: String,
     pub file_name: String,
 }
 
@@ -466,6 +478,33 @@ impl Store {
                 .wait()
                 .map_err(CreateError::Refused)?;
         }
+        for story in &new.stories {
+            if new.kind != ProjectKind::Stories {
+                return Err(CreateError::Refused(CommandError::Refused(
+                    crate::reply::Refusal::Book(
+                        "stories can only be added to an Open Bible Stories project".into(),
+                    ),
+                )));
+            }
+            let records = story_import_records(story.story, &story.markdown).map_err(|reason| {
+                CreateError::Refused(CommandError::Refused(crate::reply::Refusal::Book(reason)))
+            })?;
+            let story_cause = Cause::Import(ImportSource::Markdown {
+                file_name: story.file_name.as_str().into(),
+                unknown_base: false,
+            });
+            let plan = UpgradePlan {
+                changes: records
+                    .into_iter()
+                    .map(|record| PlannedChange::new(record, Vec::new(), story_cause.clone()))
+                    .collect(),
+                guards: Vec::new(),
+            };
+            handle
+                .submit(Command::ApplyUpgrade { plan })
+                .wait()
+                .map_err(CreateError::Refused)?;
+        }
         if !new.carried.is_empty() {
             for (rel, bytes) in &new.carried {
                 let (dir, name) = folder.dir_and_name(rel);
@@ -511,6 +550,49 @@ impl Store {
         }
         self.place(&staging, name)
     }
+}
+
+/// Decodes a Markdown story file into the journal records for creating an OBS project (#967).
+fn story_import_records(story: StoryNo, markdown: &str) -> Result<Vec<Record>, String> {
+    let decoded = tc_obs::story::decode_story(markdown).map_err(|err| err.with_line(markdown))?;
+    if decoded.records.story.get() != story.get() {
+        return Err(format!(
+            "story file is story {}, expected story {}",
+            decoded.records.story.get(),
+            story.get()
+        ));
+    }
+    let mut records = vec![Record::StoryBase {
+        story,
+        value: decoded.records.base,
+    }];
+    if let Some(title) = decoded.records.title
+        && !title.is_empty()
+    {
+        records.push(Record::Frame {
+            story,
+            frame: FrameNo::TITLE,
+            value: title,
+        });
+    }
+    for (n, text) in (1u16..).zip(decoded.records.frames) {
+        if let Some(text) = text
+            && !text.is_empty()
+        {
+            records.push(Record::Frame {
+                story,
+                frame: FrameNo::new(n),
+                value: text,
+            });
+        }
+    }
+    if let Some(reference) = decoded.records.reference {
+        records.push(Record::StoryRef {
+            story,
+            value: Some(reference),
+        });
+    }
+    Ok(records)
 }
 
 /// Refuses a project detail a Scripture Burrito cannot hold before any folder exists (tC4

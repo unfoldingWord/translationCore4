@@ -20,6 +20,7 @@ use common::{
 };
 use tc_api::NetKind;
 use tc_api::account::AccountNotice;
+use tc_api::app_update::ReleaseVersion;
 use tc_api::feedback::FeedbackCategory;
 use tc_api::home::UnusableReason;
 use tc_api::ids::LOCALE_IDS;
@@ -659,19 +660,7 @@ fn release_has_no_pending_translation() {
 /// public tag will have (#1127). The release is titled from the tag, and About, the installer
 /// names and the manifest carry the tag less its `v` (`TC4_BUILD_TAG`, release.yml).
 fn tag_refusal(tag: &str, version: &str) -> Option<String> {
-    let preview = |rest: &str| match rest.strip_prefix("-preview") {
-        Some("") => true,
-        Some(n) => {
-            !n.starts_with('0')
-                && n.bytes().all(|b| b.is_ascii_digit())
-                && n.parse::<u64>().is_ok_and(|n| n >= 2)
-        }
-        None => false,
-    };
-    let accepted = tag
-        .strip_prefix('v')
-        .and_then(|rest| rest.strip_prefix(version))
-        .is_some_and(|rest| rest.is_empty() || preview(rest));
+    let accepted = ReleaseVersion::from_tag(tag).is_some_and(|v| v.is_release_of(version));
     (!accepted).then(|| {
         format!(
             "INV-A-RELEASE-TAG-IS-ITS-VERSION-OR-ITS-PREVIEW: the tag is {tag}, but [workspace.package] version in Cargo.toml is {version}; a tag is v{version}, v{version}-preview or v{version}-previewN (N from 2). Tag the commit whose version is the tag's X.Y.Z, or set the version to it on the release branch first (docs/RELEASE.md \"Cutting a release\")"
@@ -681,26 +670,10 @@ fn tag_refusal(tag: &str, version: &str) -> Option<String> {
 
 #[test]
 fn a_tag_is_refused_unless_it_is_the_version_or_its_preview() {
-    for tag in [
-        "v4.2.0",
-        "v4.2.0-preview",
-        "v4.2.0-preview2",
-        "v4.2.0-preview10",
-    ] {
+    for tag in common::RELEASE_TAGS_OF_4_2_0 {
         assert_eq!(tag_refusal(tag, "4.2.0"), None, "{tag}");
     }
-    for tag in [
-        "v4.2.0-rc.1",
-        "v4.2.0-preview1",
-        "v4.2.0-previewx",
-        "v4.2.1-preview",
-        "v4.2.0-preview0",
-        "v4.2.0-preview02",
-        "v4.2.0-preview2x",
-        "v4.2.0-preview-2",
-        "4.2.0",
-        "v4.2.1",
-    ] {
+    for tag in common::NOT_RELEASE_TAGS_OF_4_2_0 {
         let refusal = tag_refusal(tag, "4.2.0").expect(tag);
         assert!(
             refusal.contains(&format!("is {tag},")) && refusal.contains("is 4.2.0;"),

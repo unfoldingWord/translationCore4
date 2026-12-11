@@ -26,6 +26,8 @@ env:
 jobs:
   # Whether the change can affect this workflow's tests: false when it is wholly prose
   # (scripts/ci-changes.sh). A skipped job reports success, so required checks still pass.
+  # `version`: true on a pull request that only bumps the workspace version, which runs just the
+  # lints (their --locked builds check the lock); its push run after the merge runs everything.
   changes:
     if: github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')
     runs-on: ubuntu-latest
@@ -33,6 +35,7 @@ jobs:
     outputs:
       code: ${{ steps.changes.outputs.code }}
       help: ${{ steps.changes.outputs.help }}
+      version: ${{ steps.changes.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,7 +62,7 @@ jobs:
   builds:
     needs: changes
     # !cancelled(): if changes fails, its output is empty and nothing is skipped.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.version != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -100,7 +103,7 @@ jobs:
     name: tc4 ${{ matrix.name }}
     needs: changes
     # !cancelled(): if changes fails, its output is empty and nothing is skipped.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.help != 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.help != 'true' && needs.changes.outputs.version != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -128,7 +131,7 @@ jobs:
     needs: [changes, builds]
     # !cancelled(): a failed build must fail this required check with its missing download, not
     # skip it, which would read as a pass.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.version != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -179,7 +182,7 @@ jobs:
     needs: [changes, builds, tc4]
     # !cancelled(): a failed build must fail this required check with its missing download, not
     # skip it, which would read as a pass.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.help != 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.help != 'true' && needs.changes.outputs.version != 'true' }}
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:
@@ -229,7 +232,7 @@ jobs:
     needs: [changes, builds, tc4]
     # !cancelled(): a failed build must fail this required check with its missing download, not
     # skip it, which would read as a pass.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.help != 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/')) && needs.changes.outputs.code != 'false' && needs.changes.outputs.help != 'true' && needs.changes.outputs.version != 'true' }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:

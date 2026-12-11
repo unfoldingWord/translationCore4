@@ -141,6 +141,10 @@ jobs:
         env:
           # tC4 #284: no Visual C++ runtime needed on the translator's computer.
           RUSTFLAGS: ${{ matrix.platform == 'windows-x64' && '-C target-feature=+crt-static' || '' }}
+          # BT Servant's key, compiled in by tc-bts (#1115): a final release tag gets the
+          # production key; a preview tag and every other run get the staging key.
+          TC_BTS_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-preview') && secrets.TC_BTS_KEY || '' }}
+          TC_BTS_KEY_STAGING: ${{ !(startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-preview')) && secrets.TC_BTS_KEY_STAGING || '' }}
         # The shipped binary is copied out first: building any test of tc4 builds tc4 again with
         # the test features its dev-dependencies turn on, into the same target folder.
         run: |

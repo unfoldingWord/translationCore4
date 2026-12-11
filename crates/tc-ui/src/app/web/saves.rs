@@ -165,6 +165,9 @@ struct Inner {
     /// saved in, until the person dismisses them (tC4 #825).
     dropped: ArcRwSignal<Vec<(Scope, DroppedLinks)>>,
     can_close: Cell<Option<bool>>,
+    /// An edited version in Review conflicts that is not kept yet (#1014): no field holds it,
+    /// so the close guard is told separately.
+    review_draft_unkept: Cell<bool>,
     hooks: RefCell<Vec<(GateHookId, GateHook)>>,
     next_hook: Cell<u64>,
     /// Resolvers of the promises [`Saves::changed`] hands out.
@@ -214,6 +217,7 @@ impl Saves {
                 changes: ArcRwSignal::new(0),
                 dropped: ArcRwSignal::new(Vec::new()),
                 can_close: Cell::new(None),
+                review_draft_unkept: Cell::new(false),
                 hooks: RefCell::new(Vec::new()),
                 next_hook: Cell::new(0),
                 waiters: RefCell::new(Vec::new()),
@@ -470,6 +474,21 @@ impl Saves {
         indicator::all_clean(worst, &self.align_saves())
     }
 
+    /// Whether the window may close without asking: [`Saves::all_clean`], and no unkept edited
+    /// version in Review conflicts.
+    fn may_close(&self) -> bool {
+        let worst = self.machine(|m| Some(m.worst())).unwrap_or(Worst::Error);
+        indicator::may_close(worst, &self.align_saves(), self.0.review_draft_unkept.get())
+    }
+
+    /// Review conflicts says whether an edited version waits for Keep (#1014), so closing the
+    /// window asks first instead of dropping the typed text.
+    pub fn set_review_draft_unkept(&self, unkept: bool) {
+        if self.0.review_draft_unkept.replace(unkept) != unkept {
+            self.after();
+        }
+    }
+
     /// `Some` only while the open `at` is writable (6.4).
     pub fn write_cap(&self, at: &Scope) -> Option<WriteCap> {
         self.0
@@ -645,7 +664,7 @@ impl Saves {
                 wasm_bindgen_futures::future_to_promise(async move {
                     // The gate passes over a held field and a section buffer, which it cannot
                     // save; the shell still asks before their text goes with the window.
-                    let saved = saves.gate().await && saves.all_clean();
+                    let saved = saves.gate().await && saves.may_close();
                     Ok(JsValue::from_bool(saved))
                 })
             });
@@ -1202,7 +1221,7 @@ impl Saves {
         let shown = indicator::indicator(worst, &aligns, self.checkpoint_failed(), &failed);
         self.0.indicator.try_set(shown);
         self.0.changes.try_update(|n| *n = n.wrapping_add(1));
-        let clean = indicator::all_clean(worst, &aligns);
+        let clean = indicator::may_close(worst, &aligns, self.0.review_draft_unkept.get());
         if self.0.can_close.replace(Some(clean)) != Some(clean) {
             if bridge::has_bridge() {
                 bridge::set_can_close(clean);
