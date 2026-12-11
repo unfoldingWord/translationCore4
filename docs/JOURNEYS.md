@@ -563,12 +563,14 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - Actor: facilitator. Activity: Exchange. Serves V6, V1. Issue #952.
 - Steps: Add a book · From a Scripture Burrito · pick the ZIP · review its language, name and
   identity, versification and affected references, source versions, books and other metadata ·
-  select missing books · Add.
+  explicitly select missing books (none are selected at first) · Add.
 - End state: the selected books and their alignments and check decisions are in the existing
   project, one whole batch per book. The project keeps its metadata, versification, pins and
   settings. Existing or removed books are refused, never replaced. The result is a valid
   Scripture Burrito.
-- Must not: write before Add; omit a meaningful difference; add against a context the person
+- The review starts with book choices and a brief comparison. Full metadata, source stamps and
+  reference details remain available in an expandable comparison. Add shows the selected count.
+- Must not: select a book on the person’s behalf; write before Add; omit a meaningful difference; add against a context the person
   did not review; leave half a book or its sidecars after a failure or stop. Back during review
   writes nothing. A request already sent finishes its per-book writes even if the dialog closes.
 - Differs from tC4: Add a book gains the Scripture Burrito path; Import explains both Burrito

@@ -125,7 +125,7 @@ pub fn next(state: State, event: Event) -> State {
                     form: Ready {
                         upload,
                         name,
-                        selected: available(&review),
+                        selected: BTreeSet::new(),
                         review,
                     },
                     error: None,

@@ -94,7 +94,10 @@ pub fn AddBook() -> impl IntoView {
                     let disabled = Signal::derive(move || ab.with(|ab| ab.as_ref().is_none_or(|ab| !ab.burrito.can_add())));
                     view! {
                         <Button variant=ButtonVariant::Secondary disabled=busy on_click=Callback::new(move |_| back.ab_choose(AddBookStep::Method))>{move || t(keys::add_book::BACK, &[])}</Button>
-                        <Button disabled=disabled attrs=Attrs::from([("data-testid", "ab-burrito-add")]) on_click=Callback::new(move |_| add.add_burrito_books())>{move || t(keys::add_book::ADD_ONE, &[])}</Button>
+                        <Button disabled=disabled attrs=Attrs::from([("data-testid", "ab-burrito-add")]) on_click=Callback::new(move |_| add.add_burrito_books())>{move || {
+                            let n = ab.with(|ab| ab.as_ref().and_then(|ab| ab.burrito.ready()).map_or(0, |form| form.selected.len()));
+                            t(keys::add_book::BURRITO_ADD_SELECTED, &[("n", &n)])
+                        }}</Button>
                     }.into_any()
                 }
                 AddBookStep::Usfm => {

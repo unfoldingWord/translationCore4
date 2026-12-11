@@ -1041,7 +1041,8 @@
     "J32": {
       "file": "parity/app/journeys/j32-add-burrito-books.test.mjs",
       "tests": [
-        "J32. Review a Burrito, cancel without writing, then add only its missing book with sidecars while keeping the receiving project details and versification"
+        "J32. Review a Burrito, cancel without writing, then add only its missing book with sidecars while keeping the receiving project details and versification",
+        "J32. A project with only Genesis adds only the explicitly selected Titus from a two-book ZIP"
       ]
     }
   }

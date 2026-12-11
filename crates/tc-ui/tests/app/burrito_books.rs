@@ -86,6 +86,7 @@ proptest! {
     #[test]
     fn a_lost_add_retries_the_same_body_and_existing_books_cannot_be_selected(retries in 1usize..30) {
         let mut state = ready();
+        state.transition(Event::Toggle(BookId::Titus));
         state.transition(Event::Toggle(BookId::Jonah));
         prop_assert_eq!(&state.ready().unwrap().selected, &BTreeSet::from([BookId::Titus]));
         state.transition(Event::Add(request(1)));
@@ -98,4 +99,45 @@ proptest! {
             prop_assert_eq!(&state, &expected, "INV-BURRITO-RETRY: lost answers keep the request and its selected books");
         }
     }
+}
+
+#[test]
+fn a_zip_with_two_missing_books_requires_an_explicit_choice() {
+    let mut found = review();
+    found.rows[1] = UsfmVerdict::Book {
+        book: BookId::Jonah,
+    };
+    let mut state = next(
+        next(
+            State::Empty,
+            Event::Pick {
+                name: "two-books.zip".into(),
+                pick: 1,
+            },
+        ),
+        Event::Read {
+            pick: 1,
+            result: Ok((UploadId::parse(&"0".repeat(32)).unwrap(), found)),
+        },
+    );
+    assert!(
+        state.ready().unwrap().selected.is_empty(),
+        "INV-BURRITO-CHOICE: picking a ZIP selects no books"
+    );
+    assert!(
+        !state.can_add(),
+        "INV-BURRITO-CHOICE: Add waits for the person's choice"
+    );
+    state.transition(Event::Add(request(1)));
+    assert!(matches!(state, State::Ready { .. }));
+    state.transition(Event::Toggle(BookId::Titus));
+    state.transition(Event::Add(request(2)));
+    let State::Adding { form, .. } = state else {
+        panic!("the chosen book can add")
+    };
+    assert_eq!(
+        form.selected,
+        BTreeSet::from([BookId::Titus]),
+        "INV-BURRITO-CHOICE: only the chosen book is sent"
+    );
 }
