@@ -222,6 +222,7 @@
   "newObs.startBlankDesc": "Назовите проект, затем переведите пятьдесят историй, начиная с пустых кадров.",
   "newObs.startMarkdown": "Из файлов Markdown",
   "newObs.startMarkdownDesc": "Импортируйте файлы историй (NN.md) из папки, по отдельности или из архива .zip.",
+  "newObs.startMarkdownIcon": "MD",
   "open.changeFiles": "{done} из {total} файлов",
   "openDoor43.alreadyHere": "Этот проект уже есть на этом компьютере.",
   "openDoor43.cancelled": "Открытие отменено. Ни один проект не был добавлен на этот компьютер.",

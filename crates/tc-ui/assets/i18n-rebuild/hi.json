@@ -222,6 +222,7 @@
   "newObs.startBlankDesc": "परियोजना का नाम दें, फिर खाली फ़्रेमों से पचास कहानियों का अनुवाद करें।",
   "newObs.startMarkdown": "Markdown फ़ाइलों से",
   "newObs.startMarkdownDesc": "फ़ोल्डर, अलग-अलग फ़ाइलों या .zip आर्काइव से कहानी फ़ाइलें (NN.md) आयात करें।",
+  "newObs.startMarkdownIcon": "MD",
   "open.changeFiles": "{total} में से {done} फ़ाइलें",
   "openDoor43.alreadyHere": "यह परियोजना पहले से ही आपके इस कंप्यूटर पर है। प्रत्येक कंप्यूटर पर एक परियोजना की एक प्रति होती है।",
   "openDoor43.cancelled": "खोलना रद्द कर दिया गया। इस कंप्यूटर में कोई परियोजना नहीं जोड़ी गई।",

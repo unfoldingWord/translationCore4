@@ -222,6 +222,7 @@
   "newObs.startBlankDesc": "Pon nombre al proyecto y luego traduce las cincuenta historias desde cuadros en blanco.",
   "newObs.startMarkdown": "Desde archivos Markdown",
   "newObs.startMarkdownDesc": "Importa archivos de historias (NN.md) desde una carpeta, archivos individuales o un archivo .zip.",
+  "newObs.startMarkdownIcon": "MD",
   "open.changeFiles": "{done} de {total} archivos",
   "openDoor43.alreadyHere": "Este proyecto ya está en esta computadora.",
   "openDoor43.cancelled": "Se canceló la apertura. No se agregó ningún proyecto a esta computadora.",
