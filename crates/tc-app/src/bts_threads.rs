@@ -419,6 +419,16 @@ pub enum LoadNotice {
     ReadFailed(AppDataError),
 }
 
+impl LoadNotice {
+    fn unresolved_error(&self) -> Option<AppDataError> {
+        match self {
+            Self::SetAside { .. } => None,
+            Self::UnreadableNotSaved { reason } => Some(AppDataError(reason.clone())),
+            Self::ReadFailed(err) => Some(err.clone()),
+        }
+    }
+}
+
 /// The result of loading a thread.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoadedThread {
@@ -762,20 +772,46 @@ impl Task {
             return None;
         }
         let loaded = self.load_from_disk(key).await;
-        let slot = self.slots.entry(key.clone()).or_default();
-        slot.replace_from_disk(loaded.thread);
+        if loaded
+            .notice
+            .as_ref()
+            .and_then(LoadNotice::unresolved_error)
+            .is_none()
+        {
+            let slot = self.slots.entry(key.clone()).or_default();
+            slot.replace_from_disk(loaded.thread);
+        }
         loaded.notice
     }
 
     async fn handle_load(&mut self, key: &ThreadKey) -> LoadedThread {
         let loaded = self.load_from_disk(key).await;
-        let slot = self.slots.entry(key.clone()).or_default();
-        slot.replace_from_disk(loaded.thread.clone());
+        if loaded
+            .notice
+            .as_ref()
+            .and_then(LoadNotice::unresolved_error)
+            .is_none()
+        {
+            let slot = self.slots.entry(key.clone()).or_default();
+            slot.replace_from_disk(loaded.thread.clone());
+        }
         loaded
     }
 
     async fn handle_add(&mut self, key: &ThreadKey, place: Place, question: Question) -> AddedTurn {
         let notice = self.ensure_loaded(key).await;
+        if let Some(err) = notice.as_ref().and_then(LoadNotice::unresolved_error) {
+            let generation = self.slots.get(key).map_or(0, |s| s.generation);
+            return AddedTurn {
+                ticket: TurnTicket {
+                    key: key.clone(),
+                    generation,
+                    state: TicketState::NotPersisted { place, question },
+                },
+                kept: KeepOutcome::NotKept(err),
+                notice,
+            };
+        }
         let (generation, turn_id, mut candidate_thread, mut candidate_ids) = {
             let slot = self.slots.entry(key.clone()).or_default();
             let id = slot.alloc_id();
@@ -831,7 +867,17 @@ impl Task {
                 kept: KeepOutcome::DiscardedByClear,
             };
         }
-        let _ = self.ensure_loaded(&ticket.key).await;
+        if let Some(err) = self
+            .ensure_loaded(&ticket.key)
+            .await
+            .as_ref()
+            .and_then(LoadNotice::unresolved_error)
+        {
+            return FinishedTurn {
+                outcome,
+                kept: KeepOutcome::NotKept(err),
+            };
+        }
         let (mut candidate_thread, mut candidate_ids) = {
             let slot = self.slots.entry(ticket.key.clone()).or_default();
             (slot.thread.clone(), slot.ids.clone())

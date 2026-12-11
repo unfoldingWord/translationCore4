@@ -1196,3 +1196,74 @@ async fn restart_preserves_bible_and_story_places_and_all_outcomes() {
         &Outcome::Answered("Story A1".into())
     );
 }
+
+#[tokio::test]
+async fn transient_read_failure_or_unpreserved_corrupt_file_is_never_overwritten_by_add() {
+    let fs = FaultFs::new();
+    let root = PathBuf::from("/app-data");
+    let pid = project(22);
+    let key = ThreadKey::book(pid.clone(), book("TIT"));
+    let path = root.join(format!("bts/{}/TIT.json", pid.as_str()));
+
+    {
+        let seed_store = disk_store(&fs, &root);
+        let a1 = seed_store
+            .add(&key, verse("TIT", 1, 1), q("Original Q"))
+            .await
+            .unwrap();
+        seed_store
+            .finish(a1.ticket, FinalOutcome::Answered("Original A".into()))
+            .await;
+    }
+
+    // Transient read failure on load must not mark the thread loaded/empty.
+    fs.set_unreadable(&path, true);
+    let store = disk_store(&fs, &root);
+    let loaded = store.load(&key).await;
+    assert!(matches!(loaded.notice, Some(LoadNotice::ReadFailed(_))));
+
+    let blocked_add = store
+        .add(&key, verse("TIT", 1, 2), q("Blocked Q"))
+        .await
+        .unwrap();
+    assert!(matches!(blocked_add.kept, KeepOutcome::NotKept(_)));
+
+    // Once the transient lock clears, adding reads and preserves the original thread.
+    fs.set_unreadable(&path, false);
+    let ok_add = store
+        .add(&key, verse("TIT", 1, 2), q("Second Q"))
+        .await
+        .unwrap();
+    assert!(ok_add.kept.is_kept());
+    store
+        .finish(ok_add.ticket, FinalOutcome::Answered("Second A".into()))
+        .await;
+    let reloaded = store.load(&key).await;
+    assert_eq!(reloaded.thread.len(), 2);
+    assert_eq!(reloaded.thread.turns()[0].question().as_str(), "Original Q");
+    assert_eq!(reloaded.thread.turns()[1].question().as_str(), "Second Q");
+
+    // Corrupt file that could not be copied aside must still be set aside on a later add.
+    fs.put(&path, b"{corrupt", None);
+    fs.fail_writes(Some(io::ErrorKind::StorageFull));
+    let store2 = disk_store(&fs, &root);
+    let loaded2 = store2.load(&key).await;
+    assert!(matches!(
+        loaded2.notice,
+        Some(LoadNotice::UnreadableNotSaved { .. })
+    ));
+    fs.fail_writes(None);
+    let recovered_add = store2
+        .add(&key, verse("TIT", 1, 3), q("After set aside"))
+        .await
+        .unwrap();
+    assert!(matches!(
+        recovered_add.notice,
+        Some(LoadNotice::SetAside { .. })
+    ));
+    assert_eq!(
+        fs.peek(&root.join(format!("bts/{}/TIT.json.unreadable", pid.as_str())))
+            .as_deref(),
+        Some(b"{corrupt".as_slice())
+    );
+}
