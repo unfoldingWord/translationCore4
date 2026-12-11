@@ -15,7 +15,7 @@ use tc_api::ids::ProjectId;
 use tc_app::StoreChoice;
 use tc_app::bts_threads::{
     AddError, FinalOutcome, KeepOutcome, LoadNotice, MAX_FILE_BYTES, Outcome, ThreadKey,
-    ThreadStore, UnfinishedReason,
+    ThreadStore, TurnTicket, UnfinishedReason,
 };
 use tc_app::config::ProjectsFolder;
 use tc_app::prefs::{DiskFiles, MemoryFiles};
@@ -1265,5 +1265,87 @@ async fn transient_read_failure_or_unpreserved_corrupt_file_is_never_overwritten
         fs.peek(&root.join(format!("bts/{}/TIT.json.unreadable", pid.as_str())))
             .as_deref(),
         Some(b"{corrupt".as_slice())
+    );
+}
+
+/// A loaded store whose thread file another program changed, reloaded while the disk is full:
+/// returns the store and the ticket of an answer still in flight.
+async fn loaded_store_whose_reload_could_not_set_aside(
+    fs: &FaultFs,
+    root: &Path,
+    key: &ThreadKey,
+    path: &Path,
+) -> (ThreadStore, TurnTicket) {
+    let store = disk_store(fs, root);
+    let a1 = store
+        .add(key, verse("TIT", 1, 1), q("Original Q"))
+        .await
+        .unwrap();
+    store
+        .finish(a1.ticket, FinalOutcome::Answered("Original A".into()))
+        .await;
+    let in_flight = store
+        .add(key, verse("TIT", 1, 2), q("In-flight Q"))
+        .await
+        .unwrap();
+    fs.put(path, b"{changed elsewhere", None);
+    fs.fail_writes(Some(io::ErrorKind::StorageFull));
+    let reloaded = store.load(key).await;
+    assert!(
+        matches!(reloaded.notice, Some(LoadNotice::UnreadableNotSaved { .. })),
+        "{:?}",
+        reloaded.notice
+    );
+    (store, in_flight.ticket)
+}
+
+#[tokio::test]
+async fn failed_reload_of_a_loaded_thread_never_lets_add_or_finish_overwrite_the_unread_file() {
+    let root = PathBuf::from("/app-data");
+    let pid = project(23);
+    let key = ThreadKey::book(pid.clone(), book("TIT"));
+    let path = root.join(format!("bts/{}/TIT.json", pid.as_str()));
+    let aside = root.join(format!("bts/{}/TIT.json.unreadable", pid.as_str()));
+
+    // `add` after the disk frees up sets the file aside before writing.
+    let fs = FaultFs::new();
+    let (store, _ticket) =
+        loaded_store_whose_reload_could_not_set_aside(&fs, &root, &key, &path).await;
+    let blocked = store
+        .add(&key, verse("TIT", 1, 3), q("While full"))
+        .await
+        .unwrap();
+    assert!(matches!(blocked.kept, KeepOutcome::NotKept(_)));
+    assert_eq!(
+        fs.peek(&path).as_deref(),
+        Some(b"{changed elsewhere".as_slice())
+    );
+    fs.fail_writes(None);
+    let next = store
+        .add(&key, verse("TIT", 1, 3), q("Next Q"))
+        .await
+        .unwrap();
+    assert!(
+        matches!(next.notice, Some(LoadNotice::SetAside { .. })),
+        "{:?}",
+        next.notice
+    );
+    assert_eq!(
+        fs.peek(&aside).as_deref(),
+        Some(b"{changed elsewhere".as_slice())
+    );
+
+    // `finish` after the disk frees up sets the file aside too, and never writes the cached
+    // thread over it.
+    let fs = FaultFs::new();
+    let (store, ticket) =
+        loaded_store_whose_reload_could_not_set_aside(&fs, &root, &key, &path).await;
+    fs.fail_writes(None);
+    store
+        .finish(ticket, FinalOutcome::Answered("In-flight A".into()))
+        .await;
+    assert_eq!(
+        fs.peek(&aside).as_deref(),
+        Some(b"{changed elsewhere".as_slice())
     );
 }

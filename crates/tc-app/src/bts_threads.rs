@@ -635,7 +635,10 @@ impl Slot {
     }
 
     fn replace_from_disk(&mut self, thread: Thread) {
-        if self.loaded && self.thread == thread {
+        // Keeps the ids of a slot whose reload failed and then read back the same thread, so
+        // an answer still in flight can finish.
+        if self.thread == thread && self.ids.len() == thread.len() {
+            self.loaded = true;
             return;
         }
         self.ids.clear();
@@ -794,6 +797,10 @@ impl Task {
         {
             let slot = self.slots.entry(key.clone()).or_default();
             slot.replace_from_disk(loaded.thread.clone());
+        } else if let Some(slot) = self.slots.get_mut(key) {
+            // The file may now hold bytes that were neither read nor set aside; writing the
+            // cached thread would overwrite them, so the next add or finish reloads first.
+            slot.loaded = false;
         }
         loaded
     }
