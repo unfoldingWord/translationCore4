@@ -222,6 +222,7 @@
   "newObs.startBlankDesc": "Đặt tên cho dự án, sau đó dịch năm mươi câu chuyện từ các khung hình trống.",
   "newObs.startMarkdown": "Từ các tập tin Markdown",
   "newObs.startMarkdownDesc": "Nhập các tập tin câu chuyện (NN.md) từ một thư mục, các tập tin riêng lẻ hoặc một tập tin nén .zip.",
+  "newObs.startMarkdownIcon": "MD",
   "open.changeFiles": "{done} trên {total} tập tin",
   "openDoor43.alreadyHere": "Bạn đã có dự án này trên máy tính này. Một dự án chỉ có một bản sao trên mỗi máy tính.",
   "openDoor43.cancelled": "Đã hủy việc mở. Không có dự án nào được thêm vào máy tính này.",

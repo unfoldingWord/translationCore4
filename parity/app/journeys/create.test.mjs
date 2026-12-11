@@ -245,7 +245,11 @@ browserTest('J32: create an OBS project from Markdown files refuses a damaged fi
     const before = listed(env);
     await page.getByTestId('add-project').click();
     await page.getByTestId('add-project-obs').click();
-    await page.getByTestId('no-start-markdown').click();
+    const markdownCard = page.getByTestId('no-start-markdown');
+    await markdownCard.waitFor();
+    assert.equal(await markdownCard.getByText(en['importer.kind.usfm.icon'], { exact: true }).count(), 0, 'Markdown start card must not show a USFM badge');
+    assert.equal(await markdownCard.getByText(rebuilt['newObs.startMarkdownIcon'], { exact: true }).count(), 1, 'Markdown start card shows the MD badge');
+    await markdownCard.click();
 
     await page.getByTestId('no-md-input').setInputFiles([
       { name: '01.md', mimeType: 'text/markdown', buffer: Buffer.from(VALID_STORY_01, 'utf8') },
@@ -300,7 +304,11 @@ browserTest('J32: create an OBS project from a Door43-like Markdown zip imports 
     const before = listed(env);
     await page.getByTestId('add-project').click();
     await page.getByTestId('add-project-obs').click();
-    await page.getByTestId('no-start-markdown').click();
+    const markdownCard = page.getByTestId('no-start-markdown');
+    await markdownCard.waitFor();
+    assert.equal(await markdownCard.getByText(en['importer.kind.usfm.icon'], { exact: true }).count(), 0, 'Markdown start card must not show a USFM badge');
+    assert.equal(await markdownCard.getByText(rebuilt['newObs.startMarkdownIcon'], { exact: true }).count(), 1, 'Markdown start card shows the MD badge');
+    await markdownCard.click();
 
     await page.getByTestId('no-md-input').setInputFiles(zipped('en_obs.zip', {
       'en_obs/content/01.md': VALID_STORY_01,

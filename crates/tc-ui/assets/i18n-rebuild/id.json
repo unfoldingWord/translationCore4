@@ -222,6 +222,7 @@
   "newObs.startBlankDesc": "Beri nama proyek, lalu terjemahkan lima puluh cerita dari bingkai kosong.",
   "newObs.startMarkdown": "Dari berkas Markdown",
   "newObs.startMarkdownDesc": "Impor berkas cerita (NN.md) dari folder, berkas satuan, atau arsip .zip.",
+  "newObs.startMarkdownIcon": "MD",
   "open.changeFiles": "{done} dari {total} berkas",
   "openDoor43.alreadyHere": "Proyek ini sudah ada di komputer ini.",
   "openDoor43.cancelled": "Pembukaan dibatalkan. Tidak ada proyek yang ditambahkan ke komputer ini.",
