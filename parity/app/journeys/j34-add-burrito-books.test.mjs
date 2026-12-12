@@ -9,6 +9,21 @@ import { filesOf, zipped } from './burrito-fixtures.mjs';
 
 const en = { ...catalog('en'), ...JSON.parse(fs.readFileSync(path.join(REPO, 'crates/tc-ui/assets/i18n-rebuild/en.json'), 'utf8')) };
 
+async function createUsfmProject(page, { name, language, code, file }) {
+  await page.getByTestId('add-project').click();
+  await page.getByTestId('add-project-bible').click();
+  await page.getByTestId('nb-start-usfm').click();
+  await page.getByTestId('nb-usfm-input').setInputFiles(file);
+  await until('the initial book is read', async () => !(await page.getByTestId('nb-usfm-next').isDisabled()));
+  await page.getByTestId('nb-usfm-next').click();
+  await page.getByLabel(en['newBible.name']).fill(name);
+  await page.getByLabel(en['newBible.langName']).fill(language);
+  await page.getByLabel(en['newBible.code'], { exact: true }).fill(code);
+  await page.getByLabel(en['newBible.name']).click();
+  await page.getByRole('button', { name: en['newBible.create'], exact: true }).click();
+  await page.getByTestId('ab-burrito-option').waitFor();
+}
+
 browserTest('J34. Review a Burrito, cancel without writing, then add only its missing book with sidecars while keeping the receiving project details and versification', async () => {
   const source = filesOf(path.join(REPO, 'fixtures/tc4/sample-burrito'));
   const vrs = JSON.parse(source['ingredients/vrs.json']);
@@ -24,18 +39,10 @@ browserTest('J34. Review a Burrito, cancel without writing, then add only its mi
   source['metadata.json'] = Buffer.from(JSON.stringify(metadata));
   if (process.env.TC4_VRS_ZIP) fs.writeFileSync(process.env.TC4_VRS_ZIP, zipped('different-numbering.zip', source).buffer);
   await withApp(async ({ page, env }) => {
-    await page.getByTestId('add-project').click();
-    await page.getByTestId('add-project-bible').click();
-    await page.getByTestId('nb-start-usfm').click();
-    await page.getByTestId('nb-usfm-input').setInputFiles({ name: 'JON.usfm', mimeType: 'text/plain', buffer: source['ingredients/JON.usfm'] });
-    await until('Jonah is read', async () => !(await page.getByTestId('nb-usfm-next').isDisabled()));
-    await page.getByTestId('nb-usfm-next').click();
-    await page.getByLabel(en['newBible.name']).fill('Existing J34');
-    await page.getByLabel(en['newBible.langName']).fill('Kanuri');
-    await page.getByLabel(en['newBible.code'], { exact: true }).fill('kr');
-    await page.getByLabel(en['newBible.name']).click();
-    await page.getByRole('button', { name: en['newBible.create'], exact: true }).click();
-    await page.getByTestId('ab-burrito-option').waitFor();
+    await createUsfmProject(page, {
+      name: 'Existing J34', language: 'Kanuri', code: 'kr',
+      file: { name: 'JON.usfm', mimeType: 'text/plain', buffer: source['ingredients/JON.usfm'] },
+    });
     const folder = path.join(env.projectsDir, 'existing_j34');
     const file = (name) => fs.readFileSync(path.join(folder, name));
     const kept = ['ingredients/JON.usfm', 'ingredients/vrs.json', 'ingredients/checking/resources.json', 'ingredients/checking/settings.json'];
@@ -98,17 +105,10 @@ browserTest('J34. Review a Burrito, cancel without writing, then add only its mi
 browserTest('J34. A project with only Genesis adds only the explicitly selected Titus from a two-book ZIP', async () => {
   const source = filesOf(path.join(REPO, 'fixtures/tc4/sample-burrito'));
   await withApp(async ({ page, env }) => {
-    await page.getByTestId('add-project').click();
-    await page.getByTestId('add-project-bible').click();
-    await page.getByTestId('nb-start-usfm').click();
-    await page.getByTestId('nb-usfm-input').setInputFiles(path.join(REPO, 'fixtures/tc4/test-fixtures/en_ult/GEN-1.usfm'));
-    await until('Genesis is read', async () => !(await page.getByTestId('nb-usfm-next').isDisabled()));
-    await page.getByTestId('nb-usfm-next').click();
-    await page.getByLabel(en['newBible.name']).fill('Genesis J34');
-    await page.getByLabel(en['newBible.langName']).fill('English');
-    await page.getByLabel(en['newBible.code'], { exact: true }).fill('en');
-    await page.getByLabel(en['newBible.name']).click();
-    await page.getByRole('button', { name: en['newBible.create'], exact: true }).click();
+    await createUsfmProject(page, {
+      name: 'Genesis J34', language: 'English', code: 'en',
+      file: path.join(REPO, 'fixtures/tc4/test-fixtures/en_ult/GEN-1.usfm'),
+    });
     await page.getByTestId('ab-burrito-option').click();
     const folder = path.join(env.projectsDir, 'genesis_j34');
     const genesis = fs.readFileSync(path.join(folder, 'ingredients/GEN.usfm'));
@@ -151,5 +151,80 @@ browserTest('J34. A project with only Genesis adds only the explicitly selected 
     assert.equal(fs.existsSync(path.join(folder, 'ingredients/JON.usfm')), false, 'the unselected book is not imported');
     assert.deepEqual(fs.readFileSync(path.join(folder, 'ingredients/GEN.usfm')), genesis);
     assert.deepEqual(fs.readFileSync(path.join(folder, 'ingredients/TIT.usfm')), source['ingredients/TIT.usfm']);
+  });
+});
+
+browserTest('J34. Equal schemes still warn about an out-of-scheme verse before adding', async () => {
+  const source = filesOf(path.join(REPO, 'fixtures/tc4/sample-burrito'));
+  source['ingredients/TIT.usfm'] = Buffer.concat([source['ingredients/TIT.usfm'], Buffer.from('\n\\c 4\n\\p\n\\v 1 An additional chapter.\n')]);
+  const metadata = JSON.parse(source['metadata.json']);
+  metadata.ingredients['ingredients/TIT.usfm'].checksum = { md5: crypto.createHash('md5').update(source['ingredients/TIT.usfm']).digest('hex') };
+  metadata.ingredients['ingredients/TIT.usfm'].size = source['ingredients/TIT.usfm'].length;
+  source['metadata.json'] = Buffer.from(JSON.stringify(metadata));
+  await withApp(async ({ page, env }) => {
+    await createUsfmProject(page, {
+      name: 'Equal J34', language: 'English', code: 'en',
+      file: path.join(REPO, 'fixtures/tc4/test-fixtures/en_ult/GEN-1.usfm'),
+    });
+    const folder = path.join(env.projectsDir, 'equal_j34');
+    const kept = ['ingredients/GEN.usfm', 'ingredients/vrs.json', 'ingredients/checking/resources.json', 'ingredients/checking/settings.json'];
+    const before = Object.fromEntries(kept.map((name) => [name, fs.readFileSync(path.join(folder, name))]));
+    assert.deepEqual(JSON.parse(before['ingredients/vrs.json']), JSON.parse(source['ingredients/vrs.json']), 'the two schemes actually match');
+    await page.getByTestId('ab-burrito-option').click();
+    await page.getByTestId('ab-burrito-input').setInputFiles(zipped('equal-scheme-extra-verse.zip', source));
+    await page.getByTestId('ab-burrito-review').waitFor();
+    assert.equal(await page.getByTestId('ab-burrito-details').isVisible(), false);
+    const preview = page.getByTestId('ab-burrito-reference-preview');
+    assert.equal(await preview.isVisible(), true);
+    assert.equal(await preview.innerText(), en['addBook.burritoMissingRef'].replace('{reference}', 'TIT 4:1'));
+    if (process.env.TC4_REVIEW_SCREENSHOT) await page.screenshot({ path: process.env.TC4_REVIEW_SCREENSHOT.replace(/\.png$/, '-equal.png'), fullPage: true });
+    assert.equal(await page.getByTestId('ab-burrito-add').isDisabled(), true);
+    await page.getByTestId('ab-burrito-book-TIT').locator('input[type=checkbox]').check();
+    await page.getByTestId('ab-burrito-add').click();
+    await page.getByTestId('project-equal_j34').getByTestId('book-tile-TIT').waitFor();
+    assert.deepEqual(fs.readFileSync(path.join(folder, 'ingredients/TIT.usfm')), source['ingredients/TIT.usfm']);
+    for (const name of kept) assert.deepEqual(fs.readFileSync(path.join(folder, name)), before[name], `the project keeps ${name}`);
+    assert.equal(fs.existsSync(path.join(folder, 'ingredients/JON.usfm')), false);
+  });
+});
+
+browserTest('J34. A failed re-review keeps the completed and refused book outcomes visible', async () => {
+  const source = filesOf(path.join(REPO, 'fixtures/tc4/sample-burrito'));
+  await withApp(async ({ page, env, allow }) => {
+    allow(/net::ERR_FAILED/);
+    await createUsfmProject(page, {
+      name: 'Partial J34', language: 'English', code: 'en',
+      file: path.join(REPO, 'fixtures/tc4/test-fixtures/en_ult/GEN-1.usfm'),
+    });
+    await page.getByTestId('ab-burrito-option').click();
+    await page.getByTestId('ab-burrito-input').setInputFiles(zipped('partial.zip', source));
+    await page.getByTestId('ab-burrito-review').waitFor();
+    await page.getByTestId('ab-burrito-book-TIT').locator('input[type=checkbox]').check();
+    await page.getByTestId('ab-burrito-book-JON').locator('input[type=checkbox]').check();
+    let failedReview = false;
+    await page.route('**/api/v1/create/reviewBurritoBooks', async (route) => {
+      await route.abort('failed');
+      failedReview = true;
+    });
+    const reason = 'Injected book write failure';
+    await page.route('**/api/v1/create/addBurritoBooks', async (route) => {
+      const request = route.request().postDataJSON();
+      // Write Titus through the actual API; the other book is an injected failed write.
+      const response = await route.fetch({ postData: { ...request, books: ['TIT'] } });
+      const reply = await response.json();
+      assert.equal(reply.type, 'ok');
+      assert.equal(reply.value.type, 'added');
+      reply.value.value.rows.push({ name: 'JON', outcome: { type: 'notAdded', value: { reason } } });
+      await route.fulfill({ response, json: reply });
+    });
+    await page.getByTestId('ab-burrito-add').click();
+    await until('the follow-up review failed', () => failedReview);
+    await until('the add has finished', () => page.getByTestId('ab-burrito-add').isEnabled());
+    const words = await page.getByRole('dialog').innerText();
+    assert.ok(words.includes(en['addBook.burritoSomeAdded'].replace('{books}', 'Titus')), words);
+    assert.ok(words.includes(reason), words);
+    const folder = path.join(env.projectsDir, 'partial_j34');
+    assert.deepEqual(fs.readFileSync(path.join(folder, 'ingredients/TIT.usfm')), source['ingredients/TIT.usfm']);
+    assert.equal(fs.existsSync(path.join(folder, 'ingredients/JON.usfm')), false);
   });
 });

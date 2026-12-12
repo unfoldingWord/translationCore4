@@ -578,7 +578,7 @@ impl Actions {
         }
     }
 
-    /// The âœ• of a row (tC4 `abRemoveUsfmFile`).
+    /// A row’s remove button (tC4 `abRemoveUsfmFile`).
     pub fn remove_usfm_file(&self, id: u32) {
         self.patch_usfm(|form| form.remove_file(id));
         self.removed_upload(Slot::Usfm(id));
@@ -797,7 +797,9 @@ impl Actions {
                                     review: Box::new(review),
                                     error: problems,
                                 },
-                                Err(error) => Event::Refused(unreadable(error)),
+                                Err(error) => {
+                                    Event::Refused(format!("{problems} {}", unreadable(error)))
+                                }
                             })
                         });
                     }

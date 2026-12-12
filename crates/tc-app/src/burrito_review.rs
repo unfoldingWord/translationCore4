@@ -145,7 +145,9 @@ fn sidecar_sources(records: &[Record], context: &[Record]) -> Vec<BurritoDiffere
                     .as_ref()
                     .zip(pin)
                     .is_some_and(|(source, pin)| source.same_resource(&pin.resource));
-                (!matches).then(|| {
+                let has_source =
+                    pin.is_some() || value.source.is_some() || !value.source_version.is_empty();
+                (has_source && !matches).then(|| {
                     (
                         format!("{} · Alignment", book.code()),
                         pin.map(|pin| pin.resource.to_string()),
@@ -261,7 +263,7 @@ pub(crate) fn review(
     let mut hash = digest::Context::new(&digest::SHA256);
     hash.update(burrito.digest.as_ref());
     hash.update(project.as_str().as_bytes());
-    // This stamp lives only in this server run, not in the project format. Sorting the
+    // This stamp is not part of the project format. Sorting the
     // typed context keeps unrelated verse/history changes out of the review's identity.
     hash.update(format!("{context:?}").as_bytes());
     let mut claims = Claims::default();

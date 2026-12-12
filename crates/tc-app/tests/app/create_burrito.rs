@@ -555,6 +555,125 @@ async fn burrito_review_names_missing_references_when_the_schemes_match() {
 }
 
 #[tokio::test]
+async fn burrito_review_does_not_invent_a_source_difference_when_neither_side_has_a_stamp() {
+    let (dir, t, world) = app().await;
+    let handle = world
+        .backend
+        .store()
+        .open(
+            &world.folder(&world.bible),
+            &tc_store::OpenOptions::default(),
+        )
+        .unwrap();
+    let key = RecordKey::Pins(tc_journal::keys::PinGroup::OriginalLanguage);
+    let shown = handle.snapshot().token(&key, None).unwrap();
+    handle
+        .submit(tc_journal::command::Command::SetPins {
+            shown,
+            value: tc_journal::record::PinGroupValue(BTreeMap::new()),
+        })
+        .wait()
+        .unwrap();
+    handle.close().unwrap();
+    for (n, version) in [(51, ""), (52, "v0.34")] {
+        let mut source = sample();
+        let path = "ingredients/checking/alignments/TIT.json";
+        let mut alignments: Value = serde_json::from_slice(&source[path]).unwrap();
+        for chapter in alignments["chapters"].as_object_mut().unwrap().values_mut() {
+            for verse in chapter.as_object_mut().unwrap().values_mut() {
+                let verse = verse.as_object_mut().unwrap();
+                verse.remove("source");
+                verse.insert("sourceVersion".into(), json!(version));
+            }
+        }
+        rewrite(&mut source, path, &serde_json::to_vec(&alignments).unwrap());
+        let id = upload(dir.path(), n, &zip(&source));
+        let review = post(
+            &t.app,
+            &ReviewBurritoBooks {
+                project: world.bible.clone(),
+                upload: id,
+            },
+        )
+        .await
+        .unwrap();
+        let alignment = review
+            .differences
+            .iter()
+            .find(|row| row.field == "TIT · Alignment");
+        if version.is_empty() {
+            assert!(
+                alignment.is_none(),
+                "INV-BURRITO-REVIEW: two unknown sources do not establish a difference: {alignment:?}"
+            );
+        } else {
+            let alignment = alignment.expect("a recorded incoming version still needs review");
+            assert_eq!(alignment.current, None);
+            assert_eq!(alignment.incoming.as_deref(), Some(version));
+        }
+    }
+}
+
+#[tokio::test]
+async fn burrito_adds_two_missing_books_in_the_same_request() {
+    let (dir, t, world) = app().await;
+    let source = sample();
+    let id = upload(dir.path(), 53, &zip(&source));
+    let found = read(&t, &id).await.unwrap();
+    let mut details = found.details;
+    details.name = "Two books".into();
+    let created = post(
+        &t.app,
+        &Bible {
+            request: rid(53),
+            details,
+            versification: "eng".into(),
+            files: Vec::new(),
+            burrito: None,
+        },
+    )
+    .await
+    .unwrap();
+    let review = post(
+        &t.app,
+        &ReviewBurritoBooks {
+            project: created.project.clone(),
+            upload: id.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    let done = post(
+        &t.app,
+        &AddBurritoBooks {
+            project: created.project.clone(),
+            request: rid(54),
+            upload: id,
+            review: review.review,
+            books: vec![BookId::Jonah, BookId::Titus],
+        },
+    )
+    .await
+    .unwrap();
+    let BurritoAddOutcome::Added(done) = done else {
+        panic!("unchanged project needs no new review");
+    };
+    assert_eq!(done.rows.len(), 2);
+    for (row, book) in done.rows.iter().zip([BookId::Jonah, BookId::Titus]) {
+        assert!(
+            matches!(row.outcome, tc_api::create::UsfmOutcome::Added { book: added } if added == book),
+            "both books use the same request id: {row:?}"
+        );
+    }
+    t.app.sessions().settled(&created.project).await;
+    let added = files(&world.fs, &world.folder(&created.project));
+    for path in ["ingredients/JON.usfm", "ingredients/TIT.usfm"] {
+        assert_eq!(added.get(path), source.get(path), "keep all text of {path}");
+    }
+    assert_valid_burrito(&world.fs, &world.folder(&created.project));
+}
+
+#[tokio::test]
 async fn burrito_book_review_keeps_removed_books_unavailable_and_handles_no_vrs() {
     let (dir, t, world) = app().await;
     let mut source = sample();
