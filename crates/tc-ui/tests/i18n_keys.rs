@@ -40,7 +40,28 @@ const TEMPLATE_FLOOR: usize = 0;
 
 /// Strings in the source that begin with a catalog namespace but are not keys, each with its
 /// reason. The scan fails on an entry it no longer finds, so this list cannot go stale.
-const ALLOWED: &[(&str, &str)] = &[];
+const ALLOWED: &[(&str, &str)] = &[
+    (
+        "settings.textFont",
+        "Burrito comparison data field; its label uses the generated newBible.font key",
+    ),
+    (
+        "settings.textDirection",
+        "Burrito comparison data field; its label uses the generated newBible.direction key",
+    ),
+    (
+        "settings.languageName",
+        "Burrito comparison data field; words::label uses the generated burritoLanguage key",
+    ),
+    (
+        "settings.checkCategories",
+        "Burrito comparison data field; words::label uses the generated burritoCategories key",
+    ),
+    (
+        "settings.ui",
+        "Burrito comparison data field; words::label uses burritoDisplay and formats its saved preferences",
+    ),
+];
 
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

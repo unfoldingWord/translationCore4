@@ -1,7 +1,7 @@
 // Import a translationCore 3 project (F1): the tC3 cases of tC4's e2e/j09-import.spec.ts
 // (b86270f): a damaged file (:168), all or nothing (:176), offline and several zips (:225,
 // :345), online on the fake Door43 (:280, :321) and the name clash (:367). The USFM and Scripture
-// Burrito kinds wait for their importers in this release (rulings/2026-10-24-H3-H4-H7).
+// Burrito uses New Bible and Add a book; the USFM importer waits for its importer.
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app TC4_DOOR43_FAKE=target/debug/tc-door43-fake \
 //     node --test parity/app/journeys/import.test.mjs
@@ -42,12 +42,14 @@ async function review(page, files, { name } = {}) {
   await page.getByTestId('add-project').click();
   await page.getByTestId('add-project-import').click();
   // tC4's KindStep: a kind with no importer is drawn disabled, at half opacity.
-  for (const kind of ['usfm', 'burrito']) {
+  for (const kind of ['usfm']) {
     const card = page.getByTestId(`import-kind-${kind}`);
     assert.ok(await card.isDisabled(), `${kind} waits for its importer`);
     assert.match(await card.innerText(), /Arrives with its importer\./);
     assert.equal(await card.evaluate((e) => getComputedStyle(e).opacity), '0.5');
   }
+  assert.equal(await page.getByTestId('import-kind-burrito').count(), 0, 'Burrito has real paths');
+  assert.equal(await page.getByTestId('import-burrito-paths').textContent(), rebuildEn['importer.burritoPaths']);
   await page.getByTestId('import-kind-tc3').click();
   await page.getByTestId('import-file-input').setInputFiles(files);
   const run = page.getByTestId('import-to-review');

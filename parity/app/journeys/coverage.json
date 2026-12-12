@@ -1150,6 +1150,15 @@
     },
     "J33": {
       "pending": "#1116"
+    },
+    "J34": {
+      "file": "parity/app/journeys/j34-add-burrito-books.test.mjs",
+      "tests": [
+        "J34. Review a Burrito, cancel without writing, then add only its missing book with sidecars while keeping the receiving project details and versification",
+        "J34. A project with only Genesis adds only the explicitly selected Titus from a two-book ZIP",
+        "J34. Equal schemes still warn about an out-of-scheme verse before adding",
+        "J34. A failed re-review keeps the completed and refused book outcomes visible"
+      ]
     }
   }
 }

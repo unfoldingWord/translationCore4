@@ -921,6 +921,34 @@ impl Example for tc_api::create::ReadBurrito {
     }
 }
 
+impl Example for tc_api::create::ReviewBurritoBooks {
+    fn example() -> Self {
+        Self {
+            project: ProjectRef::parse("kr_ulb").unwrap(),
+            upload: tc_api::create::ReadBurrito::example().upload,
+        }
+    }
+}
+
+impl Example for tc_api::create::BurritoBookReview {
+    fn example() -> Self {
+        Self {
+            found: tc_api::create::BurritoFound::example(),
+            review: tc_api::ids::BurritoReviewId::parse(&"0".repeat(64)).unwrap(),
+            differences: vec![],
+            references: vec![],
+            rows: vec![
+                UsfmVerdict::Refused(UsfmProblem::Exists {
+                    book: BookId::Titus,
+                }),
+                UsfmVerdict::Book {
+                    book: BookId::Jonah,
+                },
+            ],
+        }
+    }
+}
+
 impl Example for tc_api::create::BurritoFound {
     fn example() -> Self {
         tc_api::create::BurritoFound {
@@ -966,6 +994,22 @@ impl Example for UsfmVerdict {
     }
 }
 
+impl Example for tc_api::create::AddBurritoBooks {
+    fn example() -> Self {
+        Self {
+            request: request(45),
+            project: ProjectRef::parse("kr_ulb").unwrap(),
+            upload: tc_api::create::ReadBurrito::example().upload,
+            review: tc_api::create::BurritoBookReview::example().review,
+            books: vec![BookId::Titus],
+        }
+    }
+}
+impl Example for tc_api::create::BurritoAddOutcome {
+    fn example() -> Self {
+        Self::Added(UsfmAdded::example())
+    }
+}
 impl Example for AddUsfmBooks {
     fn example() -> Self {
         AddUsfmBooks {

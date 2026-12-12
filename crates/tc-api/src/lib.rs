@@ -217,6 +217,10 @@ macro_rules! endpoint_table {
             query "create/guessUsfm": $crate::create::GuessUsfm => $crate::import::SchemeGuess;
             query "create/readBurrito": $crate::create::ReadBurrito
                 => $crate::create::BurritoFound;
+            query "create/reviewBurritoBooks": $crate::create::ReviewBurritoBooks
+                => $crate::create::BurritoBookReview;
+            command "create/addBurritoBooks": $crate::create::AddBurritoBooks
+                => $crate::create::BurritoAddOutcome;
             command "create/addUsfmBooks": $crate::create::AddUsfmBooks
                 => $crate::create::UsfmAdded;
 

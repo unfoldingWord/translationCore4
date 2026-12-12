@@ -1,0 +1,55 @@
+{
+  "path": "create/addBurritoBooks",
+  "kind": "command",
+  "net": null,
+  "request": {
+    "request": "2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d",
+    "project": "kr_ulb",
+    "upload": "00112233445566778899aabbccddeeff",
+    "review": "0000000000000000000000000000000000000000000000000000000000000000",
+    "books": [
+      "TIT"
+    ]
+  },
+  "reply": {
+    "type": "ok",
+    "value": {
+      "type": "added",
+      "value": {
+        "rows": [
+          {
+            "name": "57-TIT.usfm",
+            "outcome": {
+              "type": "added",
+              "value": {
+                "book": "TIT"
+              }
+            }
+          },
+          {
+            "name": "old-TIT.usfm",
+            "outcome": {
+              "type": "refused",
+              "value": {
+                "type": "twoFiles",
+                "value": {
+                  "book": "TIT",
+                  "first": "57-TIT.usfm"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}
