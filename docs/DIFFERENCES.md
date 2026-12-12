@@ -23,6 +23,10 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
 
 ## Where the rebuild differs from tC4 4.0 on purpose
 
+- Add a book accepts the missing books of a Scripture Burrito after a review of language,
+  identity, versification and sources. The receiving project keeps its own details and existing
+  books; Import explains the New Bible and Add a book paths (#952, J34).
+
 - Bible Translate's verse editor stays open until Save or Cancel (#1061, Birch's answer in
   #1060, 2026-11-18). Blur, Escape and idle preserve a draft without storing the verse; a reload
   reopens its card. tC4 4.0 (`d25b7871:src/views/Draft.jsx`) saves and closes on blur.

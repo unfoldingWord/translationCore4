@@ -39,7 +39,7 @@ replace a local draft on input (keystroke capture, foreign run, mirror write)	-	
 # Share the match predicate across displayed and projected versions.
 match check text to a drafted verse or exact bridge (selection, decision, reevaluation)	-	let inside = match v.number(),chapter.ends.get(&first)?	crates/tc-journal/src/fold/project.rs,crates/tc-app/src/check/item.rs,crates/tc-store/src/commands.rs	crate::fold::project::verse_content (crates/tc-journal/src/fold/project.rs)
 # Share the usable pin lookup in tc-journal for opening, saving and reviewing alignments.
-resolve the original-language pin for an alignment (testament, OT, NT, source version)	-	dcs::{tail}@,group(PinGroup::OriginalLanguage)	crates/tc-app/src/align/open.rs,crates/tc-store/src/commands.rs	crate::align::open::original_language (crates/tc-app/src/align/open.rs)
+resolve the original-language pin for an alignment (testament, OT, NT, source version)	-	dcs::{tail}@,group(PinGroup::OriginalLanguage)	crates/tc-app/src/align/open.rs,crates/tc-app/src/burrito_review.rs,crates/tc-store/src/commands.rs	crate::align::open::original_language (crates/tc-app/src/align/open.rs)
 # Share common fields while keeping alignment handling in storage.
 project a saved field to draft text (recovery, words, layout, frames, comments)	-	fn field_text(field: &DraftField,fn field_text(kind: DraftKind	crates/tc-store/src/drafts.rs,crates/tc-app/src/drafts.rs	crate::drafts::field_text (crates/tc-store/src/drafts.rs)
 # Share record selection for OutsideFile, preserving unknown and empty bases.

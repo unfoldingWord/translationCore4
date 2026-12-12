@@ -187,6 +187,26 @@ const GROUP_ORDER: [PinGroup; 5] = [
 ];
 
 impl FoldState {
+    /// The project context a foreign book review must keep. Indexed project keys only;
+    /// book text, book presence and history do not contribute to this comparison.
+    pub fn book_import_context(&self) -> Vec<Record> {
+        let mut records: BTreeMap<RecordKey, Record> = self
+            .project_meta_keys
+            .iter()
+            .chain(self.setting_keys.iter())
+            .chain(self.pin_keys.iter())
+            .filter_map(|k| {
+                self.count(Counter::RecordsProjected, 1);
+                self.projected(&self.entry(*k).key)
+                    .map(|record| (record.key(), record))
+            })
+            .collect();
+        self.count(Counter::RecordsProjected, 1);
+        if let Some(record) = self.projected(&RecordKey::Versification) {
+            records.insert(record.key(), record);
+        }
+        records.into_values().collect()
+    }
     fn meta_choice(&self, k: KeyIdx) -> MetaChoice {
         let kind = burrito_kind(self.kind);
         match &self.entry(k).key {

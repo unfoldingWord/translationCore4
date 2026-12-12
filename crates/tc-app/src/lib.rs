@@ -15,6 +15,7 @@ mod app_update;
 pub mod backend;
 pub mod bundle;
 mod burrito;
+mod burrito_review;
 mod check;
 pub mod clock;
 mod comments;

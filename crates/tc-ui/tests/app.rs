@@ -12,6 +12,7 @@ mod app {
     mod account;
     mod app_update;
     mod buffer;
+    mod burrito_books;
     mod cache;
     mod check_words;
     mod client;

@@ -469,6 +469,7 @@ impl Store {
         for text in &new.texts {
             handle
                 .submit(Command::AddBookText {
+                    burrito: None,
                     book: text.book,
                     scope: text.scope.clone(),
                     usfm: text.usfm.clone(),

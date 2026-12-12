@@ -80,6 +80,7 @@ pub enum Command {
         scope: Scope,
         usfm: String,
         file_name: String,
+        burrito: Option<BurritoBookImport>,
     },
     /// "Update a book from USFM" with a file chosen from anywhere (§13.6, H20): the
     /// file's bytes as read, compared with the project with no base. Two batches, one per
@@ -193,6 +194,48 @@ pub enum Command {
         draft: Draft,
         section: Vec<(ShownToken, Option<SectionValue>)>,
     },
+}
+
+/// Only book work can accompany a Burrito book. Project records are comparison guards,
+/// never changes to apply to the receiving project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BurritoBookImport {
+    pub reviewed: Vec<Record>,
+    pub sidecars: Vec<BookSidecar>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BookSidecar {
+    Alignment {
+        chapter: crate::ChapterNo,
+        verse: crate::VerseNo,
+        value: crate::record::AlignmentValue,
+    },
+    Check {
+        key: CheckKey,
+        value: crate::record::CheckValue,
+    },
+}
+
+impl BookSidecar {
+    pub fn record(&self, book: BookId) -> Record {
+        match self {
+            Self::Alignment {
+                chapter,
+                verse,
+                value,
+            } => Record::Alignment {
+                book,
+                chapter: *chapter,
+                verse: *verse,
+                value: value.clone(),
+            },
+            Self::Check { key, value } => Record::Check {
+                key: key.clone(),
+                value: value.clone(),
+            },
+        }
+    }
 }
 
 /// Unsaved editor text (§5.14).

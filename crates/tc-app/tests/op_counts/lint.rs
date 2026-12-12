@@ -124,6 +124,7 @@ const COSTS_LESS: &[(&str, &[&str])] = &[
             "anomalies",
             "detached",
             "carried_files",
+            "book_import_context",
             "metadata_source_nfc",
             "metadata_scope_digest",
         ],

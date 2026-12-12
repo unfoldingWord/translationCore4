@@ -500,3 +500,28 @@ fn a_conflict_walks_its_key_history_once() {
         long.changes_visited
     );
 }
+
+#[test]
+fn burrito_review_context_cost_does_not_grow_with_books_or_history() {
+    let costs: Vec<_> = [psalms(), larger()]
+        .into_iter()
+        .map(|state| {
+            let state = fork(state);
+            let before = state.counters();
+            let context = state.book_import_context();
+            let counts = state.counters().since(&before);
+            assert!(!context.is_empty());
+            assert!(context.iter().all(|r| matches!(
+                r,
+                Record::ProjectMeta { .. }
+                    | Record::Setting { .. }
+                    | Record::Pins { .. }
+                    | Record::ResourcesExtra { .. }
+                    | Record::Versification { .. }
+            )));
+            assert!(counts.records_projected > 0);
+            counts
+        })
+        .collect();
+    assert_no_growth("Burrito review context", costs[0], costs[1]);
+}

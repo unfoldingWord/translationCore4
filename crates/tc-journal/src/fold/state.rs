@@ -474,6 +474,7 @@ pub struct FoldState {
     /// text places that story's records again, and no other story's.
     pub(crate) story_attached: Arc<BTreeMap<StoryNo, BTreeSet<KeyIdx>>>,
     pub(crate) setting_keys: Arc<BTreeSet<KeyIdx>>,
+    pub(crate) project_meta_keys: Arc<BTreeSet<KeyIdx>>,
     /// Keys whose resolution met a value the source could not read (§2.6); judged again
     /// by [`FoldState::retry_unreadable`].
     pub(crate) unreadable: CowMap<KeyIdx, ()>,
@@ -550,6 +551,7 @@ impl FoldState {
             story_keys: Arc::new(BTreeSet::new()),
             story_attached: Arc::new(BTreeMap::new()),
             setting_keys: Arc::new(BTreeSet::new()),
+            project_meta_keys: Arc::new(BTreeSet::new()),
             unreadable: CowMap::default(),
             conflicts: im::OrdMap::new(),
             conflict_ids: im::HashMap::new(),
@@ -955,6 +957,9 @@ impl FoldState {
             }
             RecordKey::Setting(_) => {
                 Arc::make_mut(&mut self.setting_keys).insert(k);
+            }
+            RecordKey::ProjectMeta(_) => {
+                Arc::make_mut(&mut self.project_meta_keys).insert(k);
             }
             RecordKey::Check(CheckKey {
                 target: CheckTarget::Frame { story, .. },

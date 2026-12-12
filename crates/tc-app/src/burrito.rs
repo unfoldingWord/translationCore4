@@ -39,7 +39,8 @@ pub(crate) struct Burrito {
     pub found: BurritoFound,
     /// The Burrito's records but its books' text and its carried files: its metadata fields,
     /// versification, pins, settings, alignments and decisions.
-    records: Vec<Record>,
+    pub(crate) records: Vec<Record>,
+    pub(crate) digest: ring::digest::Digest,
     pub texts: Vec<tc_store::BookText>,
     pub carried: Vec<(String, Vec<u8>)>,
 }
@@ -154,6 +155,7 @@ pub(crate) fn read(bytes: &[u8], file_name: &str) -> Result<Burrito, CreateRefus
         carried: carried.iter().map(|(path, _)| path.clone()).collect(),
     };
     Ok(Burrito {
+        digest: ring::digest::digest(&ring::digest::SHA256, bytes),
         found,
         records,
         texts,

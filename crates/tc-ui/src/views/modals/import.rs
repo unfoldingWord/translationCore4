@@ -312,6 +312,7 @@ fn footer(
 fn kind_step(actions: &Actions) -> impl IntoView + use<> {
     let kinds = ImportKind::ALL
         .into_iter()
+        .filter(|kind| *kind != ImportKind::Burrito)
         .map(|kind| {
             let actions = actions.clone();
             let live = kind.has_importer();
@@ -342,6 +343,7 @@ fn kind_step(actions: &Actions) -> impl IntoView + use<> {
     view! {
         <div data-testid="import-kind" style="display: flex; flex-direction: column; gap: 10px;">
             {kinds}
+            <Callout tone=CalloutTone::Info attrs=Attrs::from([("data-testid", "import-burrito-paths")])>{move || t(keys::importer::BURRITO_PATHS, &[])}</Callout>
             <Text role=TextRole::Caption tone=TextTone::Muted style=crate::css! { "padding-top": 6 }>
                 {move || t(keys::importer::kind::NOTE, &[])}
             </Text>

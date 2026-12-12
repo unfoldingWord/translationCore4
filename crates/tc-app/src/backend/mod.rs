@@ -410,10 +410,27 @@ impl StoreCommand {
     pub fn add_book_text(book: BookId, usfm: String, file_name: String) -> Self {
         Self::new(
             Command::AddBookText {
+                burrito: None,
                 book,
                 scope: tc_journal::record::Scope::Whole,
                 usfm,
                 file_name,
+            },
+            Vec::new(),
+        )
+    }
+
+    pub fn add_burrito_book(
+        text: tc_store::BookText,
+        import: tc_journal::command::BurritoBookImport,
+    ) -> Self {
+        Self::new(
+            Command::AddBookText {
+                book: text.book,
+                scope: text.scope,
+                usfm: text.usfm,
+                file_name: text.file_name,
+                burrito: Some(import),
             },
             Vec::new(),
         )
