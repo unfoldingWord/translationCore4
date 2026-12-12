@@ -222,6 +222,7 @@
   "newObs.startBlankDesc": "سمِّ المشروع، ثم ترجم القصص الخمسين من إطارات فارغة.",
   "newObs.startMarkdown": "من ملفات Markdown",
   "newObs.startMarkdownDesc": "استورد ملفات قصص (NN.md) من مجلد أو ملفات فردية أو أرشيف .zip.",
+  "newObs.startMarkdownIcon": "MD",
   "open.changeFiles": "{done} من أصل {total} ملفات",
   "openDoor43.alreadyHere": "لديك هذا المشروع بالفعل على هذا الحاسوب. يحتفظ المشروع بنسخة واحدة على كل حاسوب.",
   "openDoor43.cancelled": "تم إلغاء الفتح. لم تتم إضافة أي مشروع إلى هذا الحاسوب.",

@@ -33,6 +33,8 @@ browserTest('J9c 1. New Bible asks how to start: blank, from USFM files, or from
     await page.getByTestId('add-project').click();
     await page.getByTestId('add-project-bible').click();
     for (const way of ['blank', 'usfm', 'burrito']) await page.getByTestId(`nb-start-${way}`).waitFor();
+    assert.equal(await page.getByTestId('nb-start-usfm').getByText(en['importer.kind.usfm.icon'], { exact: true }).count(), 1, 'New Bible USFM card keeps its USFM badge');
+    assert.equal(await page.getByTestId('nb-start-burrito').getByText(en['importer.kind.burrito.icon'], { exact: true }).count(), 1, 'New Bible Burrito card keeps its SB badge');
     assert.equal(await page.getByLabel(en['newBible.name']).count(), 0, 'the fields come after the choice');
     assert.equal(await page.getByTestId('nb-start-burrito').isDisabled(), false, 'J9d brings its importer');
     // From USFM files, then Back: the choice again.

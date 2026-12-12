@@ -397,6 +397,33 @@ fn new_obs_from_markdown_files_checks_stories_duplicates_and_back() {
     assert_eq!(form.step, NewStep::Details);
 }
 
+#[test]
+fn new_start_cards_show_format_icons_without_usfm_on_markdown() {
+    use tc_ui::i18n::{keys, t};
+
+    assert_eq!(NewStart::Blank.icon_key(), None);
+    assert_eq!(
+        NewStart::Usfm.icon_key(),
+        Some(keys::importer::kind::usfm::ICON)
+    );
+    assert_eq!(
+        NewStart::Burrito.icon_key(),
+        Some(keys::importer::kind::burrito::ICON)
+    );
+    assert_eq!(
+        NewStart::Markdown.icon_key(),
+        Some(keys::new_obs::START_MARKDOWN_ICON)
+    );
+    assert_ne!(
+        NewStart::Markdown.icon_key(),
+        Some(keys::importer::kind::usfm::ICON)
+    );
+
+    assert_eq!(t(NewStart::Usfm.icon_key().unwrap(), &[]), "USFM");
+    assert_eq!(t(NewStart::Burrito.icon_key().unwrap(), &[]), "SB");
+    assert_eq!(t(NewStart::Markdown.icon_key().unwrap(), &[]), "MD");
+}
+
 /// J9d: from a Scripture Burrito, a refused file stays on the Burrito step with its words; a
 /// read one fills the fields, keeps the Burrito's own versification with no choice (H13), and
 /// a name that makes the folder of a listed project is flagged (#436). Back drops the Burrito.

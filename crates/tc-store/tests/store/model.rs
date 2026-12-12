@@ -4988,3 +4988,37 @@ fn a_put_back_after_the_apps_own_bytes_is_not_retired_as_taken_in() {
     assert!(!put.retired);
     run.finish().unwrap();
 }
+
+/// Found by the nightly model on 2026-12-11 (#1181): a book revert after a killed save, a cut
+/// pending file, a held book file and a kill past its rename.
+fn a_book_revert_after_a_cut_pending_file_and_a_held_book() -> Vec<Step> {
+    let cut = || Step::Cut {
+        journal: Journal::Pending,
+        which: 0,
+        keep: 0,
+        at_line: false,
+    };
+    vec![
+        killed(Act::Save(3), 25),
+        cut(),
+        lock(Holdable::File(File::Usfm), true),
+        Step::Open,
+        act(Act::Leave),
+        lock(Holdable::File(File::Usfm), false),
+        lock(Holdable::File(File::Meta), true),
+        killed(Act::Close, 0),
+        cut(),
+        Step::KillAfterRename { file: File::Usfm },
+        act(Act::Section(2)),
+        Step::Revert {
+            file: File::Usfm,
+            back: 0,
+            told: false,
+        },
+    ]
+}
+
+#[test]
+fn a_book_revert_after_a_cut_pending_file_and_a_held_book_is_kept() {
+    assert_kept(&a_book_revert_after_a_cut_pending_file_and_a_held_book());
+}

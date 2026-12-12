@@ -1274,6 +1274,33 @@ fn a_failed_write_while_keeping_lost_work_never_makes_it_dismissable() {
     assert!(reached > 0, "no fail point left the save only in a copy");
 }
 
+/// Lost work found again before the book file is written from the project (another program
+/// holds `metadata.json`, which that write needs): the copy its entry lists keeps it, and a
+/// later open makes no second copy (#1181).
+#[test]
+fn lost_work_found_again_while_its_write_waits_is_copied_once() {
+    let (rig, folder) = lost_work();
+    let meta = folder.join("metadata.json");
+    rig.fs.set_unreadable(&meta, true);
+    rig.fs.set_busy(&meta, true);
+    open(&rig, &folder).close().ok();
+    let saved = "saved before the file was deleted";
+    let in_file =
+        || String::from_utf8_lossy(&rig.fs.peek(&usfm_path(&folder)).unwrap()).contains(saved);
+    assert!(in_file(), "the write waits for metadata.json");
+    let later = in_a_later_month(|| rig_as(rig.fs.clone(), APP, "host-1"));
+    open(&later, &folder).close().ok();
+    assert!(in_file(), "the write still waits");
+    let copies: Vec<PathBuf> = rig
+        .fs
+        .files_under(&folder.join(".tc/external"))
+        .into_iter()
+        .filter(|(_, bytes)| String::from_utf8_lossy(bytes).contains(saved))
+        .map(|(path, _)| path)
+        .collect();
+    assert_eq!(copies.len(), 1, "{copies:?}");
+}
+
 /// H22 part 1, row N4: a save the journal lost (its pending file deleted before a crash) that
 /// the book file the app wrote still shows. The text is kept in a copy listed with
 /// `why: lost` and asked about once; nothing comes back on its own; the file is written from

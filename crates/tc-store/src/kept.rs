@@ -491,11 +491,25 @@ impl Writer {
         bytes: &[u8],
         base: &ledger::Base,
     ) -> Result<Next, StoreError> {
+        let md5 = Md5::of(bytes).to_hex();
+        // Found again before the file is written from the project (another program holds a
+        // file that write needs): the entry and its copy keep these bytes already.
+        if self.manifest.kept.iter().any(|k| {
+            k.path == rel
+                && k.md5 == md5
+                && k.why == KeptWhy::Lost
+                && self
+                    .vfs
+                    .read(&self.folder.path(&k.copy))
+                    .is_ok_and(|kept| kept == bytes)
+        }) {
+            self.pin_lost_base(rel, &md5)?;
+            return Ok(Next::Write);
+        }
         let copy = self.copy_external(rel, bytes)?;
         // The mark is what keeps the copy undismissable after a manifest loss, so a failed one
         // stops here, before the entry: the open finds the lost save again.
         self.mark(&copy, LOST)?;
-        let md5 = Md5::of(bytes).to_hex();
         let same = self
             .manifest
             .kept
@@ -529,11 +543,16 @@ impl Writer {
     }
 
     /// The base of a `why: lost` entry, fixed now: a record every head of which in the
-    /// placement is a change the journal lost stands on the heads the fold holds for it at this
+    /// placement is a change the journal lost also names the heads the fold holds for it at this
     /// moment, when an earlier placement of the file named those same heads (what the lost save
-    /// was made over), with no digest so it is compared. *Bring it back* then restores the save
-    /// while the project still holds those heads, and a save made since makes it a conflict. Written after the entry: a crash before this leaves the lost heads,
-    /// which compare as no base (a conflict, nothing lost), and the next open pins them.
+    /// was made over). For bytes that show the record as placed (the copy), `read_base` drops
+    /// the lost heads and the digest, so the record stands on those heads and is compared.
+    /// *Bring it back* then restores the save while the project still holds those heads, and a
+    /// save made since makes it a conflict. The lost heads and the digest stay (L105): the file
+    /// in the folder may still be these bytes, and an edit of it back to the version the save
+    /// was made over is a change (#1181). Written after the entry: a crash before this leaves
+    /// the lost heads alone, which compare as no base (a conflict, nothing lost), and the next
+    /// open pins them.
     fn pin_lost_base(&mut self, rel: &str, md5: &str) -> Result<(), StoreError> {
         // While a journal file cannot be read, a head that looks lost may only be unreadable:
         // pinned, the placement would name a version the file never showed, and a later put of
@@ -588,8 +607,7 @@ impl Writer {
             if now.is_empty() || !earlier {
                 continue;
             }
-            record.heads = now;
-            record.shown = None;
+            record.heads.extend(now);
             changed = true;
         }
         if !changed {

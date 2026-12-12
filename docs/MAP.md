@@ -42,6 +42,7 @@ Work itself is tracked in GitHub issues and lands by pull request (`AGENTS.md` "
 | `docs/FUNNEL.md` | work | rule | The enforcement funnel (code, checks, prose, human), the funnel section, the review gate |
 | `docs/GLOSSARY.md` | work | rule | Every word this repository uses |
 | `docs/rulings/` | rulings | rule | One file per owner ruling since 2026-10-21 |
+| `docs/rulings/2026-12-10-reach.md` | rulings | rule | AGENTS owns reach; removes FUNNEL's dormant-fault exception (#1001) |
 | `scripts/tools/cards.json` | work | record | The retired tracker's cards and their last states, for the `pending:` markers documents still carry |
 
 ## Records

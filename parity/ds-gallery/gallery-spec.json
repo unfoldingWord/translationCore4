@@ -248,7 +248,7 @@
     {
       "name": "Switcher",
       "file": "components/primitives/Switcher.jsx",
-      "cases": 19
+      "cases": 25
     },
     {
       "name": "Table",
@@ -20003,6 +20003,372 @@
           }
         ],
         "value": "read",
+        "onChange": {
+          "$fn": "noop"
+        }
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": true
+    },
+    {
+      "id": "Switcher/helps-names",
+      "component": "Switcher",
+      "state": "helps-names",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 480,
+        "height": 84,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "en",
+        "dir": "ltr"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "Notes",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "Words",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "Questions",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "Comments",
+            "icon": "comments"
+          },
+          {
+            "value": "btServant",
+            "label": "BT Servant",
+            "icon": "btServant"
+          }
+        ],
+        "value": "words",
+        "onChange": {
+          "$fn": "noop"
+        }
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": false
+    },
+    {
+      "id": "Switcher/helps-icons",
+      "component": "Switcher",
+      "state": "helps-icons",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 312,
+        "height": 84,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "en",
+        "dir": "ltr"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "Notes",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "Words",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "Questions",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "Comments",
+            "icon": "comments"
+          },
+          {
+            "value": "btServant",
+            "label": "BT Servant",
+            "icon": "btServant"
+          }
+        ],
+        "value": "words",
+        "onChange": {
+          "$fn": "noop"
+        }
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": false
+    },
+    {
+      "id": "Switcher/helps-icons-hover",
+      "component": "Switcher",
+      "state": "helps-icons-hover",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 312,
+        "height": 120,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "en",
+        "dir": "ltr"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "Notes",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "Words",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "Questions",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "Comments",
+            "icon": "comments"
+          },
+          {
+            "value": "btServant",
+            "label": "BT Servant",
+            "icon": "btServant"
+          }
+        ],
+        "value": "words",
+        "onChange": {
+          "$fn": "noop"
+        }
+      },
+      "steps": [
+        {
+          "do": "hover",
+          "target": "[role=\"tab\"][aria-selected=\"false\"]"
+        }
+      ],
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": true
+    },
+    {
+      "id": "Switcher/helps-icons-cut",
+      "component": "Switcher",
+      "state": "helps-icons-cut",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 312,
+        "height": 84,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "fr",
+        "dir": "ltr"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "Notes",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "Mots",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "Questions",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "UST",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "Commentaires",
+            "icon": "comments"
+          },
+          {
+            "value": "btServant",
+            "label": "BT Servant",
+            "icon": "btServant"
+          }
+        ],
+        "value": "comments",
+        "onChange": {
+          "$fn": "noop"
+        }
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": true
+    },
+    {
+      "id": "Switcher/helps-names-rtl",
+      "component": "Switcher",
+      "state": "helps-names-rtl",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 480,
+        "height": 84,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "ar",
+        "dir": "rtl"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "ملاحظات",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "كلمات",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "أسئلة",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "مبسّط",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "تعليقات",
+            "icon": "comments"
+          },
+          {
+            "value": "btServant",
+            "label": "BT Servant",
+            "icon": "btServant"
+          }
+        ],
+        "value": "words",
+        "onChange": {
+          "$fn": "noop"
+        }
+      },
+      "needs": {
+        "callbacks": [
+          "onChange"
+        ]
+      },
+      "isolate": true
+    },
+    {
+      "id": "Switcher/helps-icons-rtl",
+      "component": "Switcher",
+      "state": "helps-icons-rtl",
+      "file": "components/primitives/Switcher.jsx",
+      "frame": {
+        "width": 312,
+        "height": 84,
+        "padding": 16,
+        "background": "#F7FAFC"
+      },
+      "document": {
+        "lang": "ar",
+        "dir": "rtl"
+      },
+      "props": {
+        "options": [
+          {
+            "value": "notes",
+            "label": "ملاحظات",
+            "icon": "notes"
+          },
+          {
+            "value": "words",
+            "label": "كلمات",
+            "icon": "words"
+          },
+          {
+            "value": "questions",
+            "label": "أسئلة",
+            "icon": "questions"
+          },
+          {
+            "value": "simplified",
+            "label": "مبسّط",
+            "icon": "simplified"
+          },
+          {
+            "value": "comments",
+            "label": "تعليقات",
+            "icon": "comments"
+          },
+          {
+            "value": "btServant",
+            "label": "BT Servant",
+            "icon": "btServant"
+          }
+        ],
+        "value": "words",
         "onChange": {
           "$fn": "noop"
         }

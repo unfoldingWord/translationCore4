@@ -26,6 +26,7 @@ pub mod keyed;
 pub mod quotation;
 pub mod roving;
 pub mod scrim;
+pub mod tab_form;
 pub mod text;
 pub mod tokens;
 

@@ -350,9 +350,12 @@ fn start_step(actions: &Actions, bible: bool) -> impl IntoView + use<> {
         .copied()
         .map(|start| {
             let actions = actions.clone();
-            let (icon, title, desc): (crate::ds::Content, _, _) = match start {
+            let icon: crate::ds::Content = match start.icon_key() {
+                Some(key) => (move || t(key, &[])).into(),
+                None => "+".into(),
+            };
+            let (title, desc) = match start {
                 NewStart::Blank => (
-                    "+".into(),
                     keys::new_bible::START_BLANK,
                     if bible {
                         keys::new_bible::START_BLANK_DESC
@@ -361,17 +364,14 @@ fn start_step(actions: &Actions, bible: bool) -> impl IntoView + use<> {
                     },
                 ),
                 NewStart::Usfm => (
-                    (move || t(keys::importer::kind::usfm::ICON, &[])).into(),
                     keys::new_bible::START_USFM,
                     keys::importer::kind::usfm::DESC,
                 ),
                 NewStart::Burrito => (
-                    (move || t(keys::importer::kind::burrito::ICON, &[])).into(),
                     keys::new_bible::START_BURRITO,
                     keys::importer::kind::burrito::DESC,
                 ),
                 NewStart::Markdown => (
-                    (move || t(keys::importer::kind::usfm::ICON, &[])).into(),
                     keys::new_obs::START_MARKDOWN,
                     keys::new_obs::START_MARKDOWN_DESC,
                 ),

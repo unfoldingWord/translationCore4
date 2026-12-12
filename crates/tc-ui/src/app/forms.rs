@@ -396,6 +396,16 @@ impl NewStart {
             Self::Markdown => "markdown",
         }
     }
+
+    /// The catalog key of the card's icon badge, or `None` for the literal `+` of Blank.
+    pub fn icon_key(self) -> Option<crate::i18n::Key> {
+        match self {
+            Self::Blank => None,
+            Self::Usfm => Some(crate::i18n::keys::importer::kind::usfm::ICON),
+            Self::Burrito => Some(crate::i18n::keys::importer::kind::burrito::ICON),
+            Self::Markdown => Some(crate::i18n::keys::new_obs::START_MARKDOWN_ICON),
+        }
+    }
 }
 
 impl NewProjectForm {

@@ -72,6 +72,14 @@ pub(super) fn Q9(name: String) -> impl IntoView {
     view! { <div data-testid="q9" data-screen=name>{screen}</div> }
 }
 
+/// #1052: a journey measures the helps row with six tabs before #1116 adds BT Servant's.
+const SIXTH_HELPS_TAB: &str = "tc4.test.sixthHelpsTab";
+
+/// The helps panel draws a sixth tab, BT Servant's icon and name, that opens nothing.
+pub(crate) fn sixth_helps_tab() -> bool {
+    js::session_get(SIXTH_HELPS_TAB).is_some()
+}
+
 /// A boot that panics, for the recovery tests: `run_app` calls this first.
 #[expect(clippy::panic, reason = "a test-hooks panic the recovery tests need")]
 pub(super) fn panic_at_boot() {

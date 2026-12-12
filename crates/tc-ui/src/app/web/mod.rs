@@ -24,7 +24,7 @@ mod leave;
 mod outside;
 mod panic;
 #[cfg(feature = "test-hooks")]
-mod probe;
+pub(crate) mod probe;
 mod query;
 mod question;
 mod review;
