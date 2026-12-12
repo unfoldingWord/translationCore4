@@ -244,7 +244,9 @@ fn text(p: Props) -> AnyView {
         role: p.keyword("role").unwrap_or_default(),
         tag: p.str("as").map(Into::into),
         tone: p.keyword("tone").unwrap_or_default(),
-        script: p.keyword("script"),
+        look: p
+            .keyword("script")
+            .map(|script| ScriptureLook::of_script(script, None)),
         align: p.str("align"),
         truncate: p.flag("truncate"),
         trim: p.bool("trim"),
@@ -1190,12 +1192,13 @@ fn scripture_passage(p: Props) -> AnyView {
             text: field_of(o, "text").unwrap_or_default(),
         })
         .collect();
-    let d = ScripturePassageProps::default();
     let props = ScripturePassageProps {
         verses,
-        dir: p.str("dir"),
-        script: p.keyword("script").unwrap_or_default(),
-        step: p.keyword("step").unwrap_or(d.step),
+        look: ScriptureLook::of_script(
+            p.keyword("script").unwrap_or_default(),
+            p.str("dir").as_deref(),
+        ),
+        step: p.keyword("step").unwrap_or(Size::Lg),
         size: css_value(p.value("size")),
         highlight: strings(&p, "highlight"),
         style: p.css("style"),
@@ -1221,6 +1224,7 @@ fn verse_marker(p: Props) -> AnyView {
 
 fn word_chip(p: Props) -> AnyView {
     WordChip(WordChipProps {
+        look: ScriptureLook::of_script(Script::Latin, None),
         state: p.keyword("state").unwrap_or_default(),
         style: p.css("style"),
         children: p.children("children"),

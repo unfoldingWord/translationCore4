@@ -4,47 +4,31 @@
 use leptos::prelude::*;
 use tc_api::check::StoryPane;
 
-use crate::ds::Overline;
+use crate::ds::{Overline, ScriptureLook};
 use crate::i18n::{keys, t};
-
-const SCRIPTURE: &str = "var(--font-scripture)";
 
 /// The compare card's gateway story card (tC4 `StoryPane`, `sourceCardStyle` since #762).
 pub(super) fn story_pane(pane: &StoryPane) -> AnyView {
     let body = match pane {
-        StoryPane::Text { tokens, lit } => {
-            let text = crate::css! {
-                "text-align": "start",
-                "font-family": SCRIPTURE,
-                "font-size": "var(--fs-verse)",
-                "line-height": "var(--lh-verse-md)",
-                "color": "var(--text-scripture)",
-                "white-space": "pre-wrap",
-                "margin": "8px 0 0",
-                "max-width": "80ch",
-            };
-            let mark = crate::css! {
-                "background": "var(--tc-highlight-soft)",
-                "color": "var(--text-heading)",
-                "border-radius": "var(--radius-xs)",
-                "padding": "0 .06em",
-            };
-            let parts = tokens
+        StoryPane::Text {
+            tokens,
+            lit,
+            dir,
+            lang,
+        } => {
+            // The gateway story reads in its own direction, language and face (#1166).
+            let sample = tokens
                 .iter()
-                .enumerate()
-                .map(|(at, token)| {
-                    let token = token.clone();
-                    let on = u32::try_from(at).is_ok_and(|at| lit.contains(&at));
-                    if on {
-                        view! { <mark data-testid="story-hl" style=mark.to_style()>{token}</mark> }
-                            .into_any()
-                    } else {
-                        token.into_any()
-                    }
-                })
-                .collect_view();
-            view! { <p data-testid="story-pane-text" dir="auto" style=text.to_style()>{parts}</p> }
-                .into_any()
+                .find(|t| t.chars().any(char::is_alphabetic))
+                .map_or("", String::as_str);
+            super::detail::source_text(
+                ScriptureLook::of(*dir, lang.as_deref(), sample),
+                tokens,
+                lit,
+                true,
+                "story-pane-text",
+                "story-hl",
+            )
         }
         StoryPane::Missing => {
             let style = crate::css! {

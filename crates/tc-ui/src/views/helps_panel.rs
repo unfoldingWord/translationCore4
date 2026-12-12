@@ -16,7 +16,7 @@ use tc_api::story::FrameComment;
 use super::panel_icons::helps_icon;
 use crate::app::load::Load;
 use crate::app::understand::{
-    HelpFocus, HelpsTab, PREVIEW_CHARS, TextLook, blocks_len, drag_width, in_focus, preview_blocks,
+    HelpFocus, HelpsTab, PREVIEW_CHARS, blocks_len, drag_width, in_focus, preview_blocks,
     simplified_label, slot_state, word_panes,
 };
 use crate::app::web::understand::ArticleState;
@@ -29,7 +29,8 @@ use crate::ds::helps_icons::{
 };
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, HelpCard, HelpKind, IconButton, Indicator,
-    Overline, Size, Switcher, SwitcherOption,
+    Overline, ScriptureLook, ScriptureStep, ScriptureText, Size, Switcher, SwitcherOption,
+    VerseNumber, scripture_family_plain,
 };
 use crate::i18n::{keys, t};
 
@@ -878,57 +879,49 @@ fn simplified_tab(
         .map(|v| v.text.as_str())
         .find(|t| t.chars().any(char::is_alphabetic))
         .unwrap_or_default();
-    let look = TextLook::of(ready.dir.unwrap_or(TextDir::Ltr), lang, sample);
-    let mut p = crate::css! {
-        "text-align": "start",
-        "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-verse)",
-        "line-height": "var(--lh-verse)",
-        "color": "var(--text-scripture)",
-        "margin": "10px 0 0",
-    };
-    p.extend(&look.face());
-    let lang = (!verses.is_empty()).then(|| look.lang.clone()).flatten();
-    // #621: the verse numbers are superscript, as in the main passage.
-    let sup = crate::css! {
-        "font-size": "var(--fs-label)",
-        "letter-spacing": "var(--track-11)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--text-tertiary)",
-        "margin-inline-end": 3,
-        "vertical-align": "super",
-    }
-    .to_style();
-    let dir = (!verses.is_empty()).then(|| dir_str(ready.dir)).flatten();
+    let look = ScriptureLook::of(ready.dir.unwrap_or(TextDir::Ltr), lang, sample);
+    let margin = crate::css! { "margin": "10px 0 0" };
     let body = if verses.is_empty() {
-        t(
+        // An interface line, in the face the Bible's verses take here: it carries neither the
+        // Bible's direction nor its language.
+        let line = crate::css! {
+            "text-align": "start",
+            "font-family": scripture_family_plain(),
+            "font-size": "var(--fs-verse)",
+            "line-height": "var(--lh-verse)",
+            "color": "var(--text-scripture)",
+        }
+        .merge(&margin);
+        let text = t(
             if focus.is_some() {
                 keys::understand::NONE_IN_FOCUS
             } else {
                 keys::understand::NONE_FOR_CHAPTER
             },
             &[],
-        )
-        .into_any()
+        );
+        view! { <p style=line.to_style()>{text}</p> }.into_any()
     } else {
-        verses
+        let verses = verses
             .into_iter()
             .map(|v| {
                 // In another numbering, the source verse's place (tC4's `simplifiedVerses`).
+                // #621: the verse numbers are superscript, as in the main passage.
                 let n = v
                     .source
                     .clone()
                     .unwrap_or_else(|| v.key.as_str().to_owned());
-                view! { <sup style=sup.clone()>{n}</sup>{v.text.clone()}" " }
+                view! { <VerseNumber n=n />{v.text.clone()}" " }
             })
-            .collect_view()
+            .collect_view();
+        view! { <ScriptureText look=look step=ScriptureStep::Verse style=margin>{verses}</ScriptureText> }
             .into_any()
     };
     view! {
         {banners(ready)}
         <div style=boxed.to_style() data-testid="understand-simplified">
             <Overline>{t(keys::understand::SIMPLIFIED_TITLE, &[])}</Overline>
-            <p dir=dir lang=lang style=p.to_style()>{body}</p>
+            {body}
         </div>
     }
     .into_any()

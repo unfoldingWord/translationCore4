@@ -36,7 +36,7 @@ use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
     Badge, BadgeSize, BadgeTone, Button, ButtonVariant, Callout, CalloutTone, IconButton, Overline,
-    OverlineTone, Size,
+    OverlineTone, ScriptureLook, ScriptureText, Size, scripture_family_plain,
 };
 use crate::i18n::{keys, t};
 
@@ -409,6 +409,7 @@ fn unit_row(
     shown: &Shown,
     view: Memo<Option<Arc<StoryView>>>,
 ) -> AnyView {
+    let gateway = Memo::new(move |_| view.with(|view| gateway_look(view.as_deref())));
     let live_unit = {
         let unit = unit.clone();
         Memo::new(move |_| {
@@ -444,15 +445,29 @@ fn unit_row(
             style=row.to_style()
             on:click=on_click
         >
-            {move || source_cell(&live_unit.get(), dir)}
+            {move || source_cell(&live_unit.get(), dir, gateway.get())}
             {target_cell(s, actions, shown, live_unit, dir, view)}
         </div>
     }
     .into_any()
 }
 
+/// How the gateway story reads: the direction and language the server gives for it, and the
+/// script of its first frame with words (#1166). With no gateway story, nothing is known.
+pub(super) fn gateway_look(view: Option<&StoryView>) -> ScriptureLook {
+    view.and_then(|view| view.gateway.as_ref())
+        .map_or_else(ScriptureLook::unknown, |gateway| {
+            let sample = std::iter::once(&gateway.title)
+                .chain(&gateway.frames)
+                .map(String::as_str)
+                .find(|t| t.chars().any(char::is_alphabetic))
+                .unwrap_or_default();
+            ScriptureLook::of(gateway.dir, gateway.lang.as_deref(), sample)
+        })
+}
+
 /// The unit's label, its picture (a frame only) and the gateway text or the unavailable notice.
-fn source_cell(unit: &StoryUnit, dir: &'static str) -> AnyView {
+fn source_cell(unit: &StoryUnit, dir: &'static str, gateway: ScriptureLook) -> AnyView {
     let style = cell().merge(&crate::css! { "border-inline-end": HAIR });
     let image = unit.image.clone().map(|uri| {
         let style = crate::css! {
@@ -470,25 +485,39 @@ fn source_cell(unit: &StoryUnit, dir: &'static str) -> AnyView {
         );
         view! { <img src=uri alt=alt style=style.to_style() /> }
     });
-    let text = unit.gateway.clone().filter(|g| !g.is_empty());
-    let mut p = read();
-    match &text {
-        Some(_) => {
-            p.extend(&crate::css! { "color": "var(--text-scripture)", "font-style": "normal" })
+    let text = match unit.gateway.clone().filter(|g| !g.is_empty()) {
+        Some(text) => view! {
+            <ScriptureText
+                look=gateway
+                pre_wrap=true
+                style=crate::css! { "margin": 0, "font-style": "normal" }
+            >
+                {text}
+            </ScriptureText>
         }
-        None => p.extend(&crate::css! {
-            "color": "var(--uw-haze)",
-            "font-style": "italic",
-            "font-size": "var(--fs-ui-sm)",
-        }),
-    }
-    let text = text.unwrap_or_else(|| t(keys::story_draft::SOURCE_MISSING, &[]));
+        .into_any(),
+        // An interface line where the gateway text would be: it reads as the project does.
+        None => {
+            let style = crate::css! {
+                "font-family": scripture_family_plain(),
+                "font-size": "var(--fs-ui-sm)",
+                "line-height": "var(--lh-verse-lg)",
+                "margin": 0,
+                "white-space": "pre-wrap",
+                "text-align": "start",
+                "color": "var(--uw-haze)",
+                "font-style": "italic",
+            };
+            view! { <p dir=dir style=style.to_style()>{t(keys::story_draft::SOURCE_MISSING, &[])}</p> }
+                .into_any()
+        }
+    };
     let label = unit.label.clone();
     view! {
         <div style=style.to_style()>
             <Overline tone=OverlineTone::Muted style=crate::css! { "margin-bottom": 6 }>{label}</Overline>
             {image}
-            <p dir=dir style=p.to_style()>{text}</p>
+            {text}
         </div>
     }
     .into_any()
@@ -541,6 +570,7 @@ fn target_cell(
     let style = cell().merge(&crate::css! { "position": "relative" });
     let gap = crate::css! { "min-height": 14, "margin-bottom": 6 };
     let body = {
+        let app = s.clone();
         let (actions, key, at) = (actions.clone(), key.clone(), open.at.clone());
         move || {
             if editing.get() {
@@ -557,25 +587,28 @@ fn target_cell(
             };
             let unit = unit.get();
             if is_frame_drafted(&unit.draft) {
-                let mut p = read();
-                p.extend(&crate::css! { "color": "var(--text-scripture)", "cursor": "text" });
+                let hint = t(keys::story_draft::EDIT_UNIT, &[]);
+                let draft = unit.draft.clone();
                 view! {
-            <p
-                dir=dir
-                title=t(keys::story_draft::EDIT_UNIT, &[])
-                role="button"
-                tabindex="0"
-                data-testid="story-unit-text"
-                style=p.to_style()
-                on:click={let edit = edit.clone(); move |_| edit()}
-                on:keydown=move |event: web_sys::KeyboardEvent| {
-                    if event.key() == "Enter" || event.key() == " " { event.prevent_default(); edit(); }
+                    <ScriptureText
+                        look=app.target_look(&draft)
+                        pre_wrap=true
+                        style=crate::css! { "margin": 0, "cursor": "text" }
+                        attrs=Attrs::from([
+                            ("title", hint.as_str()),
+                            ("role", "button"),
+                            ("tabindex", "0"),
+                            ("data-testid", "story-unit-text"),
+                        ])
+                        on:click={let edit = edit.clone(); move |_| edit()}
+                        on:keydown=move |event: web_sys::KeyboardEvent| {
+                            if event.key() == "Enter" || event.key() == " " { event.prevent_default(); edit(); }
+                        }
+                    >
+                        {draft}
+                    </ScriptureText>
                 }
-            >
-                {unit.draft.clone()}
-            </p>
-        }
-        .into_any()
+                .into_any()
             } else {
                 let pill = crate::css! {
                     "border": "var(--stroke-selected) dashed var(--border-strong)",

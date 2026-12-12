@@ -143,7 +143,6 @@ props_default!(
     ProgressBarProps,
     ProgressProps,
     RuleProps,
-    ScripturePassageProps,
     SearchFieldProps,
     SpinnerProps,
     StackProps,

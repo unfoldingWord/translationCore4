@@ -28,16 +28,17 @@ use crate::app::load::Load;
 use crate::app::outside::{KeptOffer, kept_import_label, kept_line, kept_offer, with_kept};
 use crate::app::q9::{Q9Body, Q9Question, Q9Review, Q9Row, Q9Screen};
 use crate::app::review::{
-    BackTo, Choices, KeepOutcome, Owner, RestorePrompt, back_label, cause_label, choices,
+    BackTo, Choices, KeepOutcome, LineKind, Owner, RestorePrompt, back_label, cause_label, choices,
     consequence, edited_kept_name, group_others, keep_all_label, keep_passage_label, kept_all_text,
-    kept_name, made_by, notice_text, persons, place_label, restore_prompt, tab_label, tabs_shown,
-    version_text,
+    kept_name, line_kind, made_by, notice_text, persons, place_label, restore_prompt, tab_label,
+    tabs_shown, version_text,
 };
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, ConfirmDialog, ConfirmDialogProps, IconButton,
-    IconButtonVariant, InputVariant, Overline, OverlineTone, Size, TextArea,
+    IconButtonVariant, InputVariant, Overline, OverlineTone, ScriptureLook, ScriptureStep,
+    ScriptureText, ScriptureTone, Size, TextArea, scripture_plain_css,
 };
 use crate::i18n::{keys, t};
 
@@ -849,6 +850,8 @@ fn ult_reference(s: &AppState, at: &Scope, place: &ReviewPlace) -> Option<AnyVie
                 .find(|v| v.key.as_str() == key)
                 .map(|v| v.text.clone())
                 .filter(|t| !t.is_empty())
+                // The verse reads as the Bible it comes from does (#1166).
+                .map(|text| (text, ScriptureLook::of_pane(pane)))
         })
     });
     let card = crate::css! {
@@ -860,15 +863,9 @@ fn ult_reference(s: &AppState, at: &Scope, place: &ReviewPlace) -> Option<AnyVie
         "flex-direction": "column",
         "gap": 4,
     };
-    let verse_style = crate::css! {
-        "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-verse-sm)",
-        "line-height": "var(--lh-verse-sm)",
-        "color": "var(--text-scripture)",
-    };
     Some(
         (move || {
-            text.get().map(|text| {
+            text.get().map(|(text, look)| {
                 let source = format!(
                     "{} · {}",
                     t(keys::source::ULT, &[]),
@@ -877,7 +874,7 @@ fn ult_reference(s: &AppState, at: &Scope, place: &ReviewPlace) -> Option<AnyVie
                 view! {
                     <div data-testid="conflict-ult" style=card.to_style()>
                         <Overline tone=OverlineTone::Muted>{source}</Overline>
-                        <span lang="en" style=verse_style.to_style()>{text}</span>
+                        <ScriptureText tag="span" look=look step=ScriptureStep::Sm>{text}</ScriptureText>
                     </div>
                 }
             })
@@ -1252,19 +1249,21 @@ fn version_card(
             "font-weight": "var(--fw-bold)",
             "color": "var(--uw-ink)",
         };
-        let text_style = move || {
-            let faded = faded.get();
-            crate::css! {
-                "font-family": "var(--font-scripture)",
-                "font-size": if faded { "var(--fs-verse)" } else { "var(--fs-verse-md)" },
-                "line-height": if faded { "var(--lh-verse)" } else { "var(--lh-verse-md)" },
-                "color": if faded { "var(--uw-slate)" } else { "var(--text-scripture)" },
-                "white-space": "pre-wrap",
-            }
-            .to_style()
-        };
+        // The project's own text reads in the project's look (#1166); a sentence about the
+        // version, or a comment, keeps the Latin scripture face (#1175).
+        let look = (RecordText::of(entry.kind) == RecordText::Project
+            && line_kind(&version.value) == LineKind::Text)
+            .then(|| version_text(&version.value).map(|text| s_for_edit.target_look(&text)))
+            .flatten();
         let text = version_text(&version.value).map(|text| {
-            view! { <span data-testid="conflict-text" dir=dir style=text_style>{text}</span> }
+            move || {
+                let (step, tone) = if faded.get() {
+                    (ScriptureStep::Verse, ScriptureTone::Faded)
+                } else {
+                    (ScriptureStep::Md, ScriptureTone::Scripture)
+                };
+                version_line(look.clone(), text.clone(), step, tone, dir, Some("conflict-text"))
+            }
         });
         let clock = version.clock_ahead.then(|| {
             let style = crate::css! {
@@ -1727,11 +1726,65 @@ fn history_list(
         at: at.clone(),
         record: entry.record.clone(),
     });
+    let holds = RecordText::of(entry.kind);
     let (actions, entry) = (actions.clone(), entry.clone());
     let restore = Callback::new(move |from| {
         actions.restore_version(entry.clone(), position, from);
     });
-    Some(history_section(read, reference.to_owned(), restore, busy))
+    Some(history_section(
+        read,
+        reference.to_owned(),
+        restore,
+        busy,
+        holds,
+    ))
+}
+
+/// What the text versions of a record hold: the project's own text (a verse, a heading, a
+/// frame), or other text (a comment), which #1175 leaves as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RecordText {
+    Project,
+    Other,
+}
+
+impl RecordText {
+    fn of(kind: tc_api::conflicts::ConflictKind) -> Self {
+        match kind {
+            tc_api::conflicts::ConflictKind::Comment => Self::Other,
+            _ => Self::Project,
+        }
+    }
+}
+
+/// One version's line. With a look it is the project's own text, drawn as scripture; with none
+/// it is a sentence about the version or a comment, which keeps the face and the `dir` it has
+/// today.
+fn version_line(
+    look: Option<ScriptureLook>,
+    text: String,
+    step: ScriptureStep,
+    tone: ScriptureTone,
+    dir: &'static str,
+    testid: Option<&'static str>,
+) -> AnyView {
+    match look {
+        Some(look) => {
+            let attrs = testid.map_or_else(Attrs::new, |id| Attrs::from([("data-testid", id)]));
+            view! {
+                <ScriptureText tag="span" look=look step=step tone=tone pre_wrap=true attrs=attrs>
+                    {text}
+                </ScriptureText>
+            }
+            .into_any()
+        }
+        None => {
+            let style =
+                scripture_plain_css(step, tone).merge(&crate::css! { "white-space": "pre-wrap" });
+            view! { <span data-testid=testid dir=dir style=style.to_style()>{text}</span> }
+                .into_any()
+        }
+    }
 }
 
 /// Every version of a record, newest first, each with *Restore this version* but the one shown
@@ -1742,7 +1795,14 @@ pub(crate) fn history_section(
     reference: String,
     restore: Callback<ChangeRef>,
     busy: Signal<bool>,
+    holds: RecordText,
 ) -> AnyView {
+    // The look of the project's text, for the versions that are its text.
+    let look_of = move |value: &tc_api::conflicts::VersionValue, text: &str| {
+        (holds == RecordText::Project && line_kind(value) == LineKind::Text)
+            .then(|| use_app().map(|AppCtx { s, .. }| s.target_look(text)))
+            .flatten()
+    };
     let title = t(keys::review::HISTORY_OF, &[("ref", &reference)]);
     let label = title.clone();
     let asking = RwSignal::new(None::<ChangeRef>);
@@ -1774,11 +1834,19 @@ pub(crate) fn history_section(
                             }
                         });
                         let text = version_text(&v.version.value).unwrap_or_default();
+                        let line = version_line(
+                            look_of(&v.version.value, &text),
+                            text,
+                            ScriptureStep::Verse,
+                            ScriptureTone::Scripture,
+                            "auto",
+                            None,
+                        );
                         view! {
                             <li data-testid="history-version" data-shown=v.version.shown.to_string()
                                 style="display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: var(--stroke-hair) solid var(--border-hair);">
                                 <span style="font-size: var(--fs-caption); font-weight: var(--fw-bold); color: var(--uw-slate);">{meta}</span>
-                                <span dir="auto" style="font-family: var(--font-scripture); font-size: var(--fs-verse); line-height: var(--lh-verse); color: var(--text-scripture); white-space: pre-wrap;">{text}</span>
+                                {line}
                                 {restore}
                             </li>
                         }
@@ -1797,7 +1865,7 @@ pub(crate) fn history_section(
         <section data-testid="conflict-history-list" aria-label=label style=style.to_style()>
             <Overline tone=OverlineTone::Muted>{title}</Overline>
             <ul style="list-style: none; margin: 6px 0 0; padding: 0;">{rows}</ul>
-            {move || prompt.get().map(|p| restore_modal(&reference, p, asking, restore, busy))}
+            {move || prompt.get().map(|p| restore_modal(&reference, p, asking, restore, busy, holds))}
         </section>
     }
     .into_any()
@@ -1811,6 +1879,7 @@ fn restore_modal(
     asking: RwSignal<Option<ChangeRef>>,
     restore: Callback<ChangeRef>,
     busy: Signal<bool>,
+    holds: RecordText,
 ) -> AnyView {
     let title = t(keys::review::restore_confirm::TITLE, &[("ref", &reference)]);
     let meta = format!(
@@ -1820,8 +1889,19 @@ fn restore_modal(
         prompt.cause
     );
     let RestorePrompt {
-        text, consequence, ..
+        text,
+        kind,
+        consequence,
+        ..
     } = prompt;
+    // The look of the project's text, when the version is its text.
+    let look = (holds == RecordText::Project && kind == LineKind::Text).then(|| {
+        |text: &str| {
+            use_app().map_or_else(ScriptureLook::unknown, |AppCtx { s, .. }| {
+                s.target_look(text)
+            })
+        }
+    });
     let footer: ChildrenFn = Arc::new(move || {
         let confirm = Callback::new(move |_| {
             if let Some(from) = asking.try_update(Option::take).flatten() {
@@ -1842,9 +1922,14 @@ fn restore_modal(
     let children: ChildrenFn = Arc::new(move || {
         let (meta, text, consequence) = (meta.clone(), text.clone(), consequence.clone());
         let text = text.map(|text| {
-            view! {
-                <span data-testid="history-restore-text" dir="auto" style="font-family: var(--font-scripture); font-size: var(--fs-verse); line-height: var(--lh-verse); color: var(--text-scripture); white-space: pre-wrap;">{text}</span>
-            }
+            version_line(
+                look.clone().map(|look| look(&text)),
+                text,
+                ScriptureStep::Verse,
+                ScriptureTone::Scripture,
+                "auto",
+                Some("history-restore-text"),
+            )
         });
         view! {
             <div data-testid="history-restore-preview"

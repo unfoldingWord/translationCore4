@@ -799,6 +799,22 @@ pub fn tabs_shown(tabs: &[TabCount], shown: ReviewTab) -> Vec<TabCount> {
         .collect()
 }
 
+/// What a version's line is made of: the record's own text, or a sentence the app writes about
+/// the version (joined, absent, a check's choices, an alignment's pairs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineKind {
+    Text,
+    Sentence,
+}
+
+/// The kind of line [`version_text`] gives for `value`.
+pub fn line_kind(value: &VersionValue) -> LineKind {
+    match value {
+        VersionValue::Text(_) => LineKind::Text,
+        _ => LineKind::Sentence,
+    }
+}
+
 /// What a version of History holds, as its row draws it; nothing for a value no row draws.
 pub fn version_text(value: &VersionValue) -> Option<String> {
     use keys::review::value as v;
@@ -890,6 +906,7 @@ pub struct RestorePrompt {
     pub at: WallMs,
     pub cause: String,
     pub text: Option<String>,
+    pub kind: LineKind,
     pub consequence: String,
 }
 
@@ -913,6 +930,7 @@ pub fn restore_prompt(view: &HistoryView, from: &ChangeRef) -> Option<RestorePro
         at: entry.version.at,
         cause: cause_label(entry.cause),
         text: version_text(&entry.version.value),
+        kind: line_kind(&entry.version.value),
         consequence,
     })
 }

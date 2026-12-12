@@ -303,6 +303,18 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// The look of the project's own text: the project's direction and language tag, and the
+    /// script of `sample`. For a text with no letters yet, give the first drafted text the
+    /// screen holds.
+    pub fn target_look(&self, sample: &str) -> crate::ds::ScriptureLook {
+        self.project.with_untracked(|p| {
+            p.as_ref()
+                .map_or_else(crate::ds::ScriptureLook::unknown, |p| {
+                    crate::ds::ScriptureLook::target(p, sample)
+                })
+        })
+    }
+
     /// The form of the dialog that shows, when `pick` finds it there.
     fn form<T: Clone + Send + Sync + 'static>(
         &self,

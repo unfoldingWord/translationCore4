@@ -1,11 +1,21 @@
-//! tC4's `components/translation`: ScripturePassage, VerseMarker, WordChip.
+//! tC4's `components/translation`: ScripturePassage, VerseMarker, WordChip, and the pieces
+//! every screen draws scripture text with (#1166).
 
 use leptos::ev::{KeyboardEvent, PointerEvent};
 use leptos::prelude::*;
 
 use crate::css::{CssValue, js_number};
-use crate::ds::{Attrs, ChipState, Css, MarkerState, Script, Size, spread};
+use crate::ds::{Attrs, ChipState, Css, MarkerState, Size, spread};
 use crate::text::runs;
+
+mod look;
+mod text;
+
+pub use look::{
+    Original, PhraseDir, ScriptureLook, ScriptureStep, ScriptureTone, scripture_family_plain,
+    scripture_plain_css,
+};
+pub use text::{Lit, Paragraph, ScriptureRef, ScriptureText, VerseNumber};
 
 /// One verse of a ScripturePassage.
 #[derive(Debug, Clone, PartialEq)]
@@ -14,15 +24,13 @@ pub struct Verse {
     pub text: String,
 }
 
-/// ScripturePassage.jsx: continuous scripture prose. Verses run on; a highlight marks each
-/// contiguous run of a phrase's words. Size and leading travel together as a step; `size`
-/// is an escape hatch that breaks the pairing.
-/// One owner: draw scripture text: its face, direction and language (Bible text, verse, passage, source text, gateway Bible, Hebrew, Greek, Arabic, font)
+/// ScripturePassage.jsx: continuous scripture prose, built from the scripture pieces. Verses
+/// run on; a highlight marks each contiguous run of a phrase's words. Size and leading travel
+/// together as a step; `size` is an escape hatch that breaks the pairing.
 #[component]
 pub fn ScripturePassage(
+    look: ScriptureLook,
     #[prop(optional)] verses: Vec<Verse>,
-    #[prop(optional, into)] dir: Option<String>,
-    #[prop(optional)] script: Script,
     #[prop(default = Size::Lg)] step: Size,
     #[prop(optional, into)] size: Option<CssValue>,
     /// Phrases to mark.
@@ -30,47 +38,16 @@ pub fn ScripturePassage(
     highlight: Vec<String>,
     #[prop(optional)] style: Css,
 ) -> impl IntoView {
-    let nastaliq = script == Script::Nastaliq;
-    let d = dir.unwrap_or_else(|| if script.is_rtl() { "rtl" } else { "ltr" }.to_string());
-    let (step_size, step_leading) = match step {
-        Size::Lg => ("var(--fs-verse-lg)", "var(--lh-verse-lg)"),
-        Size::Md => ("var(--fs-verse-md)", "var(--lh-verse-md)"),
-        Size::Sm => ("var(--fs-verse-sm)", "var(--lh-verse-sm)"),
+    let step = match step {
+        Size::Lg => ScriptureStep::Lg,
+        Size::Md => ScriptureStep::Md,
+        Size::Sm => ScriptureStep::Sm,
     };
     let phrases: Vec<String> = highlight.into_iter().filter(|p| !p.is_empty()).collect();
-    let mut s = css! { "text-align": "start", "font-family": script.family() };
-    s.set_opt(
-        "font-size-adjust",
-        script
-            .is_size_adjusted()
-            .then_some("var(--fs-adjust-scripture)"),
-    );
-    s.set(
-        "font-size",
-        size.unwrap_or_else(|| {
-            if nastaliq {
-                "var(--fs-verse-nastaliq)"
-            } else {
-                step_size
-            }
-            .into()
-        }),
-    );
-    s.extend(&css! {
-        "line-height": if nastaliq { "var(--lh-nastaliq)" } else { step_leading },
-        "color": "var(--text-scripture)",
-        "margin": "0 0 10px",
-    });
+    let mut s = Css::new();
+    s.set_opt("font-size", size);
+    s.set("margin", "0 0 10px");
     s.extend(&style);
-    let sup = css! {
-        "font-size": "var(--fs-label)",
-        "letter-spacing": "var(--track-11)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--text-tertiary)",
-        "margin-inline-end": 3,
-        "vertical-align": "super",
-    }
-    .to_style();
     let mark = css! {
         "border-radius": "var(--radius-xs)",
         "padding": "0 .08em",
@@ -109,13 +86,13 @@ pub fn ScripturePassage(
                 })
                 .collect_view();
             view! {
-                <sup style=sup.clone()>{v.n}</sup>
+                <VerseNumber n=v.n />
                 {segs}
                 " "
             }
         })
         .collect_view();
-    view! { <p dir=d style=s.to_style()>{body}</p> }
+    view! { <ScriptureText look=look step=step style=s>{body}</ScriptureText> }
 }
 
 const PIN: &str = "M320 64C214 64 128 148.4 128 252.6C128 371.9 248.2 514.9 298.4 569.4C310.2 582.2 329.8 582.2 341.6 569.4C391.8 514.9 512 371.9 512 252.6C512 148.4 426 64 320 64z";
@@ -204,16 +181,18 @@ pub fn VerseMarker(
     }
 }
 
-/// WordChip.jsx: a draggable word token in the alignment editor.
+/// WordChip.jsx: a draggable word token in the alignment editor, a word of the text `look`
+/// describes.
 #[component]
 pub fn WordChip(
+    look: ScriptureLook,
     #[prop(optional)] state: ChipState,
     #[prop(optional)] style: Css,
     #[prop(optional)] attrs: Attrs,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     let placed = state == ChipState::Placed;
-    let look = match state {
+    let chip = match state {
         ChipState::Default | ChipState::Placed => css! {
             "background": "#fff",
             "color": "var(--text-scripture)",
@@ -233,22 +212,23 @@ pub fn WordChip(
             "box-shadow": "none",
         },
     };
-    let s = css! {
-        "font-family": "var(--font-scripture)",
-        "font-size": if placed { "var(--fs-ui-md)" } else { "var(--fs-body)" },
-        "line-height": 1.2,
-        "border-radius": if placed { "var(--radius-chip)" } else { "var(--radius-sm)" },
-        "padding": if placed { "3px 9px" } else { "5px 11px" },
-        "cursor": "pointer",
-        "white-space": "nowrap",
-        "display": "inline-flex",
-        "align-items": "center",
-        "gap": 5,
-    }
-    .merge(&look)
-    .merge(&style);
+    let s = look
+        .face()
+        .merge(&css! {
+            "font-size": if placed { "var(--fs-ui-md)" } else { "var(--fs-body)" },
+            "line-height": 1.2,
+            "border-radius": if placed { "var(--radius-chip)" } else { "var(--radius-sm)" },
+            "padding": if placed { "3px 9px" } else { "5px 11px" },
+            "cursor": "pointer",
+            "white-space": "nowrap",
+            "display": "inline-flex",
+            "align-items": "center",
+            "gap": 5,
+        })
+        .merge(&chip)
+        .merge(&style);
     view! {
-        <span draggable="true" style=s.to_style() {..spread(&attrs)}>
+        <span draggable="true" dir=look.dir_attr() lang=look.lang().map(str::to_owned) style=s.to_style() {..spread(&attrs)}>
             {children.map(|c| c())}
         </span>
     }

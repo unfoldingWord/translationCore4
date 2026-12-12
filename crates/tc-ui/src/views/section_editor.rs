@@ -26,11 +26,11 @@ use super::draft_chrome::{CardHeight, FooterPress, editing_card};
 use crate::app::save::{FieldSave, FieldScope, Pair, Source, View};
 use crate::app::section::{CancelState, can_save, hints, word_title};
 use crate::app::translate::{card_tokens, card_verses, range_span};
-use crate::app::web::{Actions, use_runtime};
+use crate::app::web::{Actions, AppCtx, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
-    Button, ButtonVariant, Indicator, MarkerState, Overline, OverlineTone, Size, Switcher,
-    SwitcherOption, Tone, VerseMarker,
+    Button, ButtonVariant, Indicator, MarkerState, Overline, OverlineTone, ScriptureLook,
+    ScriptureStep, ScriptureText, Size, Switcher, SwitcherOption, Tone, VerseMarker, VerseNumber,
 };
 use crate::i18n::{keys, t};
 
@@ -124,19 +124,6 @@ pub(super) fn explicit_card(
         saving,
         cancel_state,
     }
-}
-
-/// tC4's `SUP`: a verse number.
-fn sup() -> String {
-    crate::css! {
-        "font-size": "var(--fs-label)",
-        "letter-spacing": "var(--track-11)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--text-tertiary)",
-        "margin-inline-end": 3,
-        "vertical-align": "super",
-    }
-    .to_style()
 }
 
 /// tC4's `editType`: the translation's type one step down from the reading step, at the
@@ -696,9 +683,10 @@ fn place_view(
             return view! { <span style=quiet.clone()>{t(keys::draft::MARKER_EMPTY, &[])}</span> }
                 .into_any();
         }
-        let mut style = crate::css! { "text-align": "start" };
-        style.extend(&edit_type());
-        style.extend(&crate::css! { "color": "var(--text-scripture)", "margin": 0 });
+        // The section's words read as the project does, in the face of their script (#1166).
+        let look = use_app().map_or_else(ScriptureLook::unknown, |AppCtx { s, .. }| {
+            s.target_look(&list.join(" "))
+        });
         let preview = move |i: usize| {
             let (held, hover) = (held.get(), hover.get());
             held.zip(hover)
@@ -724,17 +712,23 @@ fn place_view(
                 }
             })
             .collect_view();
-        let select = move || {
+        // While a pin is held, a drag over the words selects no text.
+        let style = Signal::derive(move || {
+            let mut style = crate::css! { "margin": 0 };
             if held.with(Option::is_some) {
-                "user-select: none;"
-            } else {
-                ""
+                style.set("user-select", "none");
             }
-        };
+            style
+        });
         view! {
-            <p dir=dir data-testid="place-words" style=move || format!("{}{}", style.to_style(), select())>
+            <ScriptureText
+                look=look
+                step=ScriptureStep::Edit
+                style=style
+                attrs=Attrs::from([("data-testid", "place-words")])
+            >
                 {body}
-            </p>
+            </ScriptureText>
         }
         .into_any()
     };
@@ -819,7 +813,7 @@ fn place_word(
             .map(|pin| {
                 if pin == first() {
                     let title = t(keys::draft::FIRST_FIXED, &[("n", &pin)]);
-                    view! { <sup title=title style=sup()>{pin}</sup> }.into_any()
+                    view! { <VerseNumber n=pin title=title /> }.into_any()
                 } else {
                     let id = format!("pin-{pin}");
                     let n = pin.parse::<u32>().unwrap_or(0);

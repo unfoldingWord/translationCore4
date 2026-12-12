@@ -26,14 +26,14 @@ use super::source_verse::source_verse;
 use crate::app::load::Load;
 use crate::app::save::{Pair, View};
 use crate::app::understand::{
-    HelpFocus, TextLook, Unit, UnitMode, UnitNotice, bible_long_name, bible_name, frame_units,
-    paragraphs, shown_comment, shown_source_tab, units,
+    HelpFocus, Unit, UnitMode, UnitNotice, bible_long_name, bible_name, frame_units, paragraphs,
+    shown_comment, shown_source_tab, units,
 };
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
-    Button, ButtonVariant, Callout, CalloutTone, FilterChip, IconButton, Indicator, Overline, Size,
-    Status, StatusDot, Switcher, SwitcherOption, Tone,
+    Button, ButtonVariant, Callout, CalloutTone, FilterChip, IconButton, Indicator, Overline,
+    Paragraph, ScriptureLook, Size, Status, StatusDot, Switcher, SwitcherOption, Tone, VerseNumber,
 };
 use crate::i18n::{book_name, keys, t};
 
@@ -207,8 +207,7 @@ fn chapter_view(
         panes.with(|p| {
             p.as_ref()
                 .and_then(|v| v.panes.iter().find(|pane| Some(&pane.id) == id.as_ref()))
-                .map(TextLook::of_pane)
-                .unwrap_or_default()
+                .map_or_else(ScriptureLook::unknown, ScriptureLook::of_pane)
         })
     });
     // tC4's `crossFrame`: the project numbers its verses otherwise, or its numbering is not
@@ -696,7 +695,7 @@ fn understand_unit(
     unit: &Unit,
     text: &PaneChapter,
     pane: &str,
-    look: &TextLook,
+    look: &ScriptureLook,
     focus: Memo<Option<HelpFocus>>,
     focused_key: Memo<Option<String>>,
     active_key: RwSignal<Option<String>>,
@@ -774,32 +773,9 @@ fn understand_unit(
         "padding-bottom": 8,
         "border-bottom": "var(--stroke-hair) solid var(--border)",
     };
-    let sup = crate::css! {
-        "font-size": "var(--fs-label)",
-        "letter-spacing": "var(--track-11)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--text-tertiary)",
-        "margin-inline-end": 3,
-        "vertical-align": "super",
-    }
-    .to_style();
     let paras = paragraphs(unit, text)
         .into_iter()
         .map(|(verses, level)| {
-            let mut p = crate::css! {
-                "direction": look.dir_attr(),
-                "text-align": "start",
-                "font-size": "var(--fs-verse-lg)",
-                "line-height": "var(--lh-verse-lg)",
-                "color": "var(--text-scripture)",
-                "margin": "10px 0",
-            };
-            p.extend(&look.face());
-            match level {
-                1 => p.set("padding-inline-start", "1.5em"),
-                2 => p.set("padding-inline-start", "3em"),
-                _ => {}
-            }
             let body = verses
                 .into_iter()
                 .map(|v| {
@@ -810,13 +786,13 @@ fn understand_unit(
                         .clone()
                         .unwrap_or_else(|| v.key.as_str().to_owned());
                     view! {
-                        <sup style=sup.clone()>{number}</sup>
+                        <VerseNumber n=number />
                         {move || focus.with(|f| source_verse(&verse, &pane, f.as_ref()))}
                         " "
                     }
                 })
                 .collect_view();
-            view! { <p dir=look.dir_attr() lang=look.lang.clone() style=p.to_style()>{body}</p> }
+            view! { <Paragraph look=look.clone() level=level style=crate::css! { "margin": "10px 0" }>{body}</Paragraph> }
         })
         .collect_view();
     let on_focus = {

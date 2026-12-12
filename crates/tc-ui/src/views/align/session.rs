@@ -13,14 +13,14 @@ use crate::app::align::{
     Drag, Lens, armed, bank_click, bank_key, card_key_places, drop_on_bank, drop_on_card,
     effective_lens, nav, occurrence, occurrence_name,
 };
-use crate::app::understand::{TextLook, bible_name};
+use crate::app::understand::bible_name;
 use crate::app::web::align::{Rail, Screen};
 use crate::app::web::{Actions, AppState, WriteCap};
 use crate::attrs::Attrs;
 use crate::css::Css;
 use crate::ds::{
-    Button, ButtonVariant, Callout, CalloutTone, ChipState, Overline, OverlineTone, Script, Size,
-    WordChip,
+    Button, ButtonVariant, Callout, CalloutTone, ChipState, Overline, OverlineTone, ScriptureLook,
+    ScriptureStep, ScriptureText, ScriptureTone, Size, WordChip, scripture_family_plain,
 };
 use crate::i18n::{book_name, keys, t, t_dyn};
 use crate::views::item_nav::{Which, item_nav_button};
@@ -333,15 +333,9 @@ fn card_header(
     cap: Option<WriteCap>,
     card: &Card,
     lens: Lens,
-    rtl_orig: bool,
-    gateway_look: Option<&TextLook>,
+    original: &ScriptureLook,
+    gateway_look: Option<&ScriptureLook>,
 ) -> impl IntoView + use<> {
-    // The original is right to left only in the Old Testament, which is Hebrew.
-    let (orig_lang, orig_font) = if rtl_orig {
-        ("hbo", "var(--font-hebrew)")
-    } else {
-        ("el", "var(--font-greek)")
-    };
     let index = card.index;
     let gateway = (lens == Lens::Gateway)
         .then(|| card.gateway.clone())
@@ -369,25 +363,25 @@ fn card_header(
         "align-items": "center",
         "gap": 2,
     };
-    // A gateway word reads in its Bible's direction, language and face (#1137).
-    let look = gateway_look.cloned().unwrap_or_default();
+    // A gateway word reads in its Bible's direction, language and face (#1137); the original
+    // word in Hebrew's or Greek's.
+    let look = if using_gateway {
+        gateway_look.cloned().unwrap_or_else(ScriptureLook::unknown)
+    } else {
+        original.clone()
+    };
     let mut label = crate::css! {
-        "font-family": orig_font,
         "font-size": "var(--fs-title)",
         "letter-spacing": "var(--track-17)",
         "font-weight": "var(--fw-bold)",
         "color": "var(--text-heading)",
         "white-space": "nowrap",
     };
-    if using_gateway {
-        label.extend(&look.face());
-        if look.script == Script::Arabic {
-            // Tracking pulls an Arabic word's joined letters apart.
-            label.set("letter-spacing", "normal");
-        }
+    if using_gateway && look.joins_letters() {
+        // Tracking pulls an Arabic word's joined letters apart.
+        label.set("letter-spacing", "normal");
     }
     let sub = crate::css! {
-        "font-family": orig_font,
         "font-size": "var(--fs-meta)",
         "letter-spacing": "var(--track-11-5)",
         "color": "var(--text-tertiary)",
@@ -414,11 +408,17 @@ fn card_header(
             </Button>
         }
     });
-    let first_line = if let Some(text) = gateway.clone() {
-        view! { <span dir=look.dir_attr() lang=look.lang.clone() style=label.to_style()>{text}</span> }.into_any()
-    } else {
-        view! { <span lang=orig_lang style=label.to_style()>{orig_label()}</span> }.into_any()
+    let first_line = match gateway.clone() {
+        Some(text) => text.into_any(),
+        None => orig_label().into_any(),
     };
+    let first_line = view! {
+        <ScriptureText tag="span" look=look step=ScriptureStep::Inherit tone=ScriptureTone::Inherit style=label>
+            {first_line}
+        </ScriptureText>
+    };
+    let sub_hint = t(keys::align::SUB_HINT, &[]);
+    let original = original.clone();
     view! {
         <div
             draggable=draggable(cap)
@@ -434,7 +434,16 @@ fn card_header(
                 {split}
             </span>
             {using_gateway.then(|| view! {
-                <span lang=orig_lang title=t(keys::align::SUB_HINT, &[]) style=sub.to_style()>{orig_label()}</span>
+                <ScriptureText
+                    tag="span"
+                    look=original
+                    step=ScriptureStep::Inherit
+                    tone=ScriptureTone::Inherit
+                    style=sub
+                    attrs=Attrs::from([("title", sub_hint.as_str())])
+                >
+                    {orig_label()}
+                </ScriptureText>
             })}
         </div>
     }
@@ -452,9 +461,10 @@ fn word_card(
     card: &Card,
     armed_now: bool,
     lens: Lens,
-    rtl_orig: bool,
+    original: &ScriptureLook,
     target_dir: Direction,
-    gateway_look: Option<&TextLook>,
+    target: &ScriptureLook,
+    gateway_look: Option<&ScriptureLook>,
 ) -> impl IntoView + use<> {
     let index = card.index;
     let armed_now = armed_now && cap.is_some();
@@ -498,7 +508,6 @@ fn word_card(
         "align-content": "flex-start",
     };
     let placed_style = crate::css! {
-        "font-family": "var(--font-scripture)",
         "font-size": "var(--fs-ui-md)",
         "color": "var(--text-scripture)",
         "background": "var(--surface-card)",
@@ -517,15 +526,20 @@ fn word_card(
             let (word, from) = (w.clone(), index);
             let drag_word = w.clone();
             let click_actions = actions.clone();
+            let (shown, raised) = (w.word.clone(), occurrence_sup(w, true));
             view! {
-                <button
-                    type="button"
-                    draggable=draggable(cap)
-                    disabled=cap.is_none()
-                    title=cap.map(|_| t(keys::align::CLICK_TO_UNALIGN, &[]))
-                    aria-label=occurrence_name(w)
-                    data-word=w.word.clone()
-                    style=placed_style.to_style()
+                <ScriptureText
+                    tag="button"
+                    look=target.clone()
+                    step=ScriptureStep::Inherit
+                    tone=ScriptureTone::Inherit
+                    style=placed_style.clone()
+                    attr:r#type="button"
+                    attr:draggable=draggable(cap)
+                    attr:disabled=cap.is_none()
+                    attr:title=cap.map(|_| t(keys::align::CLICK_TO_UNALIGN, &[]))
+                    attr:aria-label=occurrence_name(w)
+                    attr:data-word=w.word.clone()
                     on:dragstart=move |e: web_sys::DragEvent| {
                         set_drag(&e, &Drag::Placed { from, word: drag_word.clone() });
                     }
@@ -536,8 +550,8 @@ fn word_card(
                         }
                     }
                 >
-                    {w.word.clone()}{occurrence_sup(w, true)}
-                </button>
+                    {shown}{raised}
+                </ScriptureText>
             }
             .into_any()
         })
@@ -555,6 +569,7 @@ fn word_card(
             );
             view! {
                 <WordChip
+                    look=target.clone()
                     state=ChipState::Suggested
                     attrs=Attrs::from([
                         ("data-testid", testid.as_str()),
@@ -590,7 +605,7 @@ fn word_card(
         };
         view! { <span style=s.to_style()></span> }
     });
-    let header = card_header(actions, cap, card, lens, rtl_orig, gateway_look);
+    let header = card_header(actions, cap, card, lens, original, gateway_look);
     let (click, key, drop_actions) = (actions.clone(), actions.clone(), actions.clone());
     view! {
         <div
@@ -764,9 +779,7 @@ fn mode_bar(
 struct RefBandData {
     label: String,
     text: String,
-    dir: &'static str,
-    lang: Option<String>,
-    face: crate::css::Css,
+    look: ScriptureLook,
 }
 
 /// The anchor language's full verse (mockup's reference band).
@@ -785,66 +798,50 @@ fn ref_band(screen: &ArcRwSignal<Screen>, shown: Memo<Lens>) -> impl IntoView + 
                 if text.is_empty() {
                     return None;
                 }
-                let (orig_lang, orig_font) = match view.testament {
-                    Testament::Ot => ("hbo", "var(--font-hebrew)"),
-                    Testament::Nt => ("el", "var(--font-greek)"),
-                };
-                // The gateway verse reads in its own direction and face (#1137).
-                let look = gateway.map(|g| TextLook::of(g.dir, g.lang.as_deref(), &g.text));
-                let (dir, lang, face) = match &look {
-                    Some(look) => (look.dir_attr(), look.lang.clone(), look.face()),
-                    None => (
-                        dir_name(view.orig_dir),
-                        Some(orig_lang.to_owned()),
-                        crate::css! { "font-family": orig_font },
-                    ),
-                };
+                // The gateway verse reads in its own direction and face (#1137); the original
+                // in Hebrew's or Greek's.
+                let look = gateway.map_or_else(
+                    || ScriptureLook::original(view.testament),
+                    |g| ScriptureLook::of(g.dir, g.lang.as_deref(), &g.text),
+                );
                 let label = match (lens, view.testament) {
                     (Lens::Gateway, _) => gateway_name(view),
                     (Lens::Original, Testament::Nt) => t(keys::check::orig_label::NT, &[]),
                     (Lens::Original, Testament::Ot) => t(keys::check::orig_label::OT, &[]),
                 };
-                Some(RefBandData {
-                    label,
-                    text,
-                    dir,
-                    lang,
-                    face,
-                })
+                Some(RefBandData { label, text, look })
             })
         })
     };
-    let has_ref = Memo::new(move |_| ref_data.with(Option::is_some));
     let outer = crate::css! {
         "padding": "13px 20px",
         "border-bottom": "var(--stroke-hair) solid var(--border-hair)",
     };
+    // The band stays mounted while the verse changes (INV-ALIGN-SWITCH-NO-FLICKER); only its
+    // label and its text follow the verse.
+    let has_ref = Memo::new(move |_| ref_data.with(Option::is_some));
     move || {
         has_ref.get().then(|| {
             let label =
                 move || ref_data.with(|d| d.as_ref().map(|d| d.label.clone()).unwrap_or_default());
-            let dir = move || ref_data.with(|d| d.as_ref().map_or("ltr", |d| d.dir));
-            let lang = move || ref_data.with(|d| d.as_ref().and_then(|d| d.lang.clone()));
-            let p_style = move || {
-                let mut style = crate::css! {
-                    "text-align": "start",
-                    "font-size": "var(--fs-verse)",
-                    "line-height": "var(--lh-verse)",
-                    "color": "var(--text-secondary)",
-                    "margin": "6px 0 0",
-                };
-                ref_data.with(|d| match d {
-                    Some(d) => style.extend(&d.face),
-                    None => style.set("font-family", "var(--font-scripture)"),
-                });
-                style.to_style()
+            let text = move || {
+                ref_data.get().map(|d| {
+                    view! {
+                        <ScriptureText
+                            look=d.look
+                            step=ScriptureStep::Verse
+                            tone=ScriptureTone::Secondary
+                            style=crate::css! { "margin": "6px 0 0" }
+                        >
+                            {d.text}
+                        </ScriptureText>
+                    }
+                })
             };
-            let text =
-                move || ref_data.with(|d| d.as_ref().map(|d| d.text.clone()).unwrap_or_default());
             view! {
                 <div data-testid="align-ref-text" style=outer.to_style()>
                     <Overline>{label}</Overline>
-                    <p dir=dir lang=lang style=p_style>{text}</p>
+                    {text}
                 </div>
             }
         })
@@ -1033,6 +1030,7 @@ struct BankData {
     total: u32,
     standing: u32,
     target_dir: Direction,
+    target: ScriptureLook,
     armed: bool,
 }
 
@@ -1053,7 +1051,6 @@ fn bank_chips(
             let on = u32::try_from(i).is_ok_and(|i| selected.contains(&i));
             let style = {
                 let mut css = crate::css! {
-                    "font-family": "var(--font-scripture)",
                     "font-size": "var(--fs-body)",
                     "border-radius": "var(--radius-sm)",
                     "padding": "5px 11px",
@@ -1078,16 +1075,21 @@ fn bank_chips(
             let word = w.clone();
             let (click, key, drag_screen) = (actions.clone(), actions.clone(), screen.clone());
             let (click_word, key_word) = (word.clone(), word.clone());
+            let (shown, raised) = (w.word.clone(), occurrence_sup(w, true));
             view! {
-                <button
-                    type="button"
-                    draggable=draggable(cap)
-                    disabled=cap.is_none()
-                    title=cap.map(|_| t(if b.armed { keys::align::HINT_ARMED } else { keys::align::HINT_IDLE }, &[]))
-                    data-armed=if on { "1" } else { "0" }
-                    aria-label=occurrence_name(w)
-                    data-word=w.word.clone()
-                    style=style.to_style()
+                <ScriptureText
+                    tag="button"
+                    look=b.target.clone()
+                    step=ScriptureStep::Inherit
+                    tone=ScriptureTone::Inherit
+                    style=style
+                    attr:r#type="button"
+                    attr:draggable=draggable(cap)
+                    attr:disabled=cap.is_none()
+                    attr:title=cap.map(|_| t(if b.armed { keys::align::HINT_ARMED } else { keys::align::HINT_IDLE }, &[]))
+                    attr:data-armed=if on { "1" } else { "0" }
+                    attr:aria-label=occurrence_name(w)
+                    attr:data-word=w.word.clone()
                     on:dragstart=move |e: web_sys::DragEvent| {
                         let words = drag_screen.with_untracked(|s| {
                             s.view()
@@ -1114,8 +1116,8 @@ fn bank_chips(
                         }
                     }
                 >
-                    {w.word.clone()}{occurrence_sup(w, true)}
-                </button>
+                    {shown}{raised}
+                </ScriptureText>
             }
             .into_any()
         })
@@ -1125,15 +1127,17 @@ fn bank_chips(
 /// The word bank: the target words not yet placed, on the paper tint. A word with a standing
 /// suggestion shows on its card as a dashed chip instead (tC4 #1).
 fn bank(
+    s: &AppState,
     screen: &ArcRwSignal<Screen>,
     actions: &Actions,
     edit_cap: Memo<Option<WriteCap>>,
 ) -> impl IntoView + use<> {
     let bank_data = {
-        let screen = screen.clone();
+        let (app, screen) = (s.clone(), screen.clone());
         Memo::new(move |_| {
             screen.with(|s| {
                 s.view().map(|v| BankData {
+                    target: app.target_look(target_sample(v)),
                     words: v.bank.clone(),
                     selection: v.selection.clone(),
                     placed: v.placed,
@@ -1425,7 +1429,7 @@ fn header(
         "white-space": "nowrap",
     };
     let h1 = crate::css! {
-        "font-family": "var(--font-scripture)",
+        "font-family": scripture_family_plain(),
         "font-size": "var(--fs-h1)",
         "font-weight": "var(--fw-bold)",
         "color": "var(--text-heading)",
@@ -1531,7 +1535,24 @@ struct CardsData {
     orig_dir: Direction,
     target_dir: Direction,
     /// How the gateway lens's words read, when the lens is available (#1137).
-    gateway: Option<TextLook>,
+    gateway: Option<ScriptureLook>,
+    original: ScriptureLook,
+    target: ScriptureLook,
+}
+
+/// A word of the verse's translation that has a letter: it says which script the project is
+/// written in. None when the verse is not drafted.
+fn target_sample(view: &tc_api::align::AlignerView) -> &str {
+    view.bank
+        .iter()
+        .chain(
+            view.cards
+                .iter()
+                .flat_map(|c| c.placed.iter().chain(&c.suggested)),
+        )
+        .map(|w| w.word.as_str())
+        .find(|w| w.chars().any(char::is_alphabetic))
+        .unwrap_or_default()
 }
 
 /// The verse itself, mounted once per session so switching verses updates in place without
@@ -1595,7 +1616,7 @@ fn ready_session(
         }
     });
     let cards_data = Memo::new({
-        let screen = screen.clone();
+        let (app, screen) = (s.clone(), screen.clone());
         move |_| {
             screen.with(|s| {
                 s.view().map(|v| CardsData {
@@ -1606,7 +1627,9 @@ fn ready_session(
                     gateway: v
                         .gateway
                         .as_ref()
-                        .map(|g| TextLook::of(g.dir, g.lang.as_deref(), &g.text)),
+                        .map(|g| ScriptureLook::of(g.dir, g.lang.as_deref(), &g.text)),
+                    original: ScriptureLook::original(v.testament),
+                    target: app.target_look(target_sample(v)),
                 })
             })
         }
@@ -1657,8 +1680,9 @@ fn ready_session(
                             card,
                             c.armed,
                             lens,
-                            c.orig_dir == Direction::Rtl,
+                            &c.original,
                             c.target_dir,
+                            &c.target,
                             c.gateway.as_ref(),
                         )
                         .into_any()
@@ -1698,7 +1722,7 @@ fn ready_session(
                 {mode_bar(s, shown_lens, gateway_available, gateway_name_val, testament)}
                 {ref_band(&screen, shown_lens)}
                 {suggestions_row(s, actions, edit_cap, switching)}
-                {bank(&screen, actions, edit_cap)}
+                {bank(s, &screen, actions, edit_cap)}
                 <div
                     style=cards_style.to_style()
                     dir=move || cards_data.with(|c| c.as_ref().map_or("ltr", |c| dir_name(c.orig_dir)))
