@@ -6,6 +6,8 @@
 //! [`ScriptureEditor`](super::scripture_editor::ScriptureEditor) and
 //! [`CommentField`](super::comment_field::CommentField).
 
+use std::sync::Arc;
+
 use leptos::ev::{CompositionEvent, FocusEvent, KeyboardEvent};
 use leptos::prelude::*;
 use send_wrapper::SendWrapper;
@@ -16,11 +18,8 @@ use wasm_bindgen::JsCast;
 use tc_api::shown::PersonLabel;
 
 use crate::app::save::{FieldSave, FieldScope, Notice, Pair, Source};
-use crate::app::web::Saves;
-use std::sync::Arc;
-
 use crate::app::typed::Typeable;
-
+use crate::app::web::Saves;
 use crate::ds::{FieldEvents, FieldNode, Handler};
 
 /// One open field of the save machine. It lives apart from its element: the card or box that
@@ -34,17 +33,8 @@ pub struct TypedField {
     node: FieldNode,
 }
 
-/// The handlers run on the browser's one thread; the wrapper says so to the types, as
-/// `SendWrapper<Saves>` does for the machine.
-fn handler<E: 'static>(run: impl Fn(E) + 'static) -> Handler<E> {
-    let run = SendWrapper::new(run);
-    Arc::new(move |event| {
-        let run = &*run;
-        run(event)
-    })
-}
-
-/// A hook from a closure of the owner's view.
+/// A hook or a handler from a closure of a view. It runs on the browser's one thread; the
+/// wrapper says so to the types, as `SendWrapper<Saves>` does for the machine.
 pub fn hook<In: 'static, Out: 'static>(run: impl Fn(In) -> Out + 'static) -> Hook<In, Out> {
     let run = SendWrapper::new(run);
     Arc::new(move |input| {
@@ -289,10 +279,10 @@ impl TypedField {
     /// it), the blur, and the start of a composition, which counts as input (AD37).
     pub fn events(&self, hooks: Hooks) -> FieldEvents {
         let on_change = {
-            let (field, hook) = (self.clone(), hooks.before_input);
-            handler(move |event: web_sys::Event| {
+            let (field, before) = (self.clone(), hooks.before_input);
+            hook(move |event: web_sys::Event| {
                 let text = event_target_value(&event);
-                let typing = hook
+                let typing = before
                     .as_ref()
                     .map_or(Typing::Take, |hook| hook(text.clone()));
                 if typing == Typing::Take {
@@ -302,7 +292,7 @@ impl TypedField {
         };
         let on_focus = {
             let field = self.clone();
-            handler(move |event: FocusEvent| {
+            hook(move |event: FocusEvent| {
                 if let Some(element) = event
                     .target()
                     .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
@@ -312,9 +302,9 @@ impl TypedField {
             })
         };
         let on_blur = {
-            let (field, hook) = (self.clone(), hooks.before_blur);
-            handler(move |event: FocusEvent| {
-                let leaving = hook
+            let (field, before) = (self.clone(), hooks.before_blur);
+            hook(move |event: FocusEvent| {
+                let leaving = before
                     .as_ref()
                     .map_or(Leaving::Blur, |hook| hook(event_target_value(&event)));
                 if leaving == Leaving::Blur {
@@ -324,7 +314,7 @@ impl TypedField {
         };
         let on_composition_start = {
             let field = self.clone();
-            handler(move |_: CompositionEvent| field.saves.composition(&field.key))
+            hook(move |_: CompositionEvent| field.saves.composition(&field.key))
         };
         FieldEvents {
             on_change: Some(on_change),

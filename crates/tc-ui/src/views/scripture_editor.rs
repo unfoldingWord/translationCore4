@@ -22,7 +22,7 @@ pub fn tidy(field: &TypedField, format: &ScriptureFormat, typed: &str) {
 /// The caret's line one level in or out: the element takes the new text and the caret
 /// together, before any signal writes the same text again. The new text, when it changed.
 fn indent(node: crate::ds::FieldNode, format: &ScriptureFormat, delta: i32) -> Option<String> {
-    let el = node.get_untracked()?;
+    let el = node.try_get_untracked()??;
     let area = el.dyn_ref::<web_sys::HtmlTextAreaElement>()?;
     let caret = area.selection_start().ok().flatten().unwrap_or(0) as usize;
     let now = area.value();
@@ -93,7 +93,7 @@ pub fn ScriptureEditor(
                     event.prevent_default();
                     if let Some(next) = indent(field.node(), &format, delta) {
                         if let Some(mirror) = mirror {
-                            mirror.set(next.clone());
+                            mirror.try_set(next.clone());
                         }
                         field.write(&next);
                     }
