@@ -12,7 +12,6 @@
 
 use std::sync::Arc;
 
-use leptos::html;
 use leptos::prelude::*;
 use send_wrapper::SendWrapper;
 use tc_api::buffer::BufferKey;
@@ -23,7 +22,6 @@ use tc_api::editor::{
 use tc_api::event::{ChangeScope, Event, SessionEvent};
 use tc_api::helps::Passage;
 use tc_api::ids::{Scope, ViewSeq};
-use tc_api::model::section::indent_verse_line;
 use tc_api::shown::{Direction as TextDir, PersonLabel};
 use tc_core::{BookId, Testament};
 use wasm_bindgen::JsCast;
@@ -35,15 +33,18 @@ use super::draft_chrome::{
 };
 use super::helps_panel::{HelpsPanel, HelpsToggleButton};
 use super::panel_icons::rail_icon;
+use super::scripture_editor::ScriptureEditor;
 use super::section_editor::{ExplicitCard, SectionEditor, explicit_card};
 use super::source_verse::source_verse;
-use crate::app::save::{FieldScope, Pair, Source, View};
+use super::typed_field::{FocusOnOpen, TypedField};
+use crate::app::save::{FieldScope, Pair, View};
 use crate::app::section::CancelState;
 use crate::app::shell::Editing;
 use crate::app::translate::{
     PickedUnit, SourcePlace, box_text, changed_while_typing, editing_focus, editing_section,
     editing_verse, range_span, sections, shown_words, source_place, source_unit, target_paragraphs,
 };
+use crate::app::typed::ScriptureFormat;
 use crate::app::understand::{
     HelpFocus, UnitMode, bible_long_name, bible_name, literal_pane, shown_source_tab,
 };
@@ -61,15 +62,6 @@ use crate::i18n::{book_name, keys, t, t_dyn};
 struct Open {
     at: Scope,
     book: BookId,
-}
-
-/// The translation's type at the design's reading step (tC4's `targetTypeFor(s, 'lg')`).
-pub(super) fn target_type() -> crate::css::Css {
-    crate::css! {
-        "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-verse-lg)",
-        "line-height": "var(--lh-verse-lg)",
-    }
 }
 
 fn dir_of(s: &AppState) -> &'static str {
@@ -1097,7 +1089,7 @@ fn target_cell(
                 _ => None,
             })?;
             Some(view! {
-                <VerseEditor key=key verse=verse text=text at=open.at.clone() chapter=chapter dir=dir actions=actions.clone() />
+                <VerseEditor key=key verse=verse text=text at=open.at.clone() chapter=chapter look=target_look.get_untracked() actions=actions.clone() />
             })
         }
     };
@@ -1109,7 +1101,7 @@ fn target_cell(
                 _ => None,
             })?;
             Some(view! {
-                <SectionEditor key=key keys=keys text=text at=open.at.clone() chapter=chapter dir=dir actions=actions.clone() />
+                <SectionEditor key=key keys=keys text=text at=open.at.clone() chapter=chapter dir=dir look=target_look.get_untracked() actions=actions.clone() />
             })
         }
     };
@@ -1309,7 +1301,7 @@ fn VerseEditor(
     text: Memo<Option<Arc<ChaptersView>>>,
     at: Scope,
     chapter: u16,
-    dir: &'static str,
+    look: ScriptureLook,
     actions: Actions,
 ) -> impl IntoView {
     let (Some(runtime), Some((row, view))) = (
@@ -1328,9 +1320,9 @@ fn VerseEditor(
         }
     };
     // The card opens on the pair of the read its row came from (AD37).
-    let before = box_text(&row.words.value).to_owned();
     let opened = (row.words.value.clone(), row.words.token.clone());
-    let shown = saves.open(
+    let field = TypedField::open(
+        &saves,
         &key,
         FieldScope::Project(Some(at.clone())),
         pair(&row, view),
@@ -1339,8 +1331,7 @@ fn VerseEditor(
     // A refresh of the chapter's read: the machine swaps the pair, keeps it back, or shows the
     // notice (6.3).
     {
-        let saves = SendWrapper::new(saves.clone());
-        let key = key.clone();
+        let field = field.clone();
         let current = Memo::new(move |_| text.with(|t| row_of(t, chapter, &verse)));
         Effect::new(move |_| {
             let Some((row, view)) = current.get() else {
@@ -1349,60 +1340,12 @@ fn VerseEditor(
             if (row.words.value.clone(), row.words.token.clone()) == opened {
                 return;
             }
-            saves.refresh(&key, pair(&row, view), by.get_value());
+            field.refresh(pair(&row, view), by.get_value());
         });
     }
-    let changes = saves.changes();
     let notice = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = key.clone();
-        Memo::new(move |_| {
-            changes.get();
-            saves
-                .notice(&key)
-                .map(|n| changed_while_typing(n.by.as_ref()))
-        })
-    };
-    let area = NodeRef::<html::Textarea>::new();
-    {
-        crate::views::each_frame(1, move || {
-            if let Some(el) = area.get_untracked() {
-                // As tC4's field, whose text is its default value: the caret at the start.
-                let _ = el.set_selection_range(0, 0);
-                el.set_scroll_top(0);
-                let _ = el.focus();
-            }
-            false
-        });
-    }
-    {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        on_cleanup(move || saves.close(&key));
-    }
-    let on_input = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        move |event: leptos::ev::Event| {
-            saves.typed(&key, &event_target_value(&event), Source::Input)
-        }
-    };
-    let on_focus = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        move |event: leptos::ev::FocusEvent| {
-            if let Some(element) = event
-                .target()
-                .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
-            {
-                saves.focus(&key, &element);
-            }
-        }
-    };
-    let on_composition = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        move |_: leptos::ev::CompositionEvent| saves.composition(&key)
+        let notice = field.notice();
+        Memo::new(move |_| notice.get().map(|n| changed_while_typing(n.by.as_ref())))
     };
     let close = {
         let actions = actions.clone();
@@ -1414,57 +1357,30 @@ fn VerseEditor(
         saving,
         cancel_state,
     } = explicit_card(&saves, &key, close);
-    let on_key = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        move |event: leptos::ev::KeyboardEvent| {
-            if event.key() == "Escape" && !event.is_composing() {
-                if let Some(button) = area
-                    .get_untracked()
-                    .and_then(|el| el.owner_document())
-                    .and_then(|doc| {
-                        doc.query_selector("[data-testid='verse-save']")
-                            .ok()
-                            .flatten()
-                    })
-                    .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok())
-                {
-                    let _ = button.focus();
-                }
-                return;
+    // Escape moves the focus to Save, and neither saves nor closes.
+    let to_save = {
+        let node = field.node();
+        Callback::new(move |()| {
+            if let Some(button) = node
+                .get_untracked()
+                .and_then(|el| el.owner_document())
+                .and_then(|doc| {
+                    doc.query_selector("[data-testid='verse-save']")
+                        .ok()
+                        .flatten()
+                })
+                .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = button.focus();
             }
-            if let Some(next) = crate::views::section_editor::tab_indent(
-                &event,
-                area.get_untracked(),
-                indent_verse_line,
-            ) {
-                saves.typed(&key, &next, Source::Program);
-            }
-        }
+        })
     };
-    let on_blur = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        move |_: leptos::ev::FocusEvent| saves.blur(&key)
-    };
-    let initial = before;
     let n = row.key.as_str().to_owned();
-    let mut field = crate::css! {
-        "width": "100%",
-        "box-sizing": "border-box",
-        "border": 0,
-        "outline": "none",
-        "resize": "vertical",
-        "tab-size": "2ch",
-    };
-    field.extend(&target_type());
-    field.extend(&crate::css! { "color": "var(--text-scripture)", "background": "transparent" });
     let label = t(keys::draft::VERSE_LABEL, &[("n", &n)]);
     let header = view! {
         <Overline tone=OverlineTone::Accent>{t(keys::draft::DRAFTING, &[])}" "{n}</Overline>
     }
     .into_any();
-    let value = move || shown.get();
     let notice_view = move || {
         notice.get().map(|text| {
             view! {
@@ -1475,22 +1391,15 @@ fn VerseEditor(
         })
     };
     let textarea = view! {
-        <textarea
-            node_ref=area
-            aria-label=label
-            dir=dir
-            prop:value=value
+        <ScriptureEditor
+            field=field
+            format=ScriptureFormat::Verse
+            look=look
+            label=label
             placeholder=t(keys::draft::PLACEHOLDER, &[])
-            rows="3"
-            style=field.to_style()
-            on:input=on_input
-            on:focus=on_focus
-            on:blur=on_blur
-            on:compositionstart=on_composition
-            on:keydown=on_key
-        >
-            {initial}
-        </textarea>
+            focus=FocusOnOpen::AtStart
+            on_escape=to_save
+        />
         {notice_view}
     }
     .into_any();

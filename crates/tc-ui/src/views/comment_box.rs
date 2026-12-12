@@ -5,9 +5,10 @@ use leptos::prelude::*;
 use send_wrapper::SendWrapper;
 use tc_api::editor::CommentTarget;
 use tc_api::ids::Scope;
-use wasm_bindgen::JsCast;
 
-use crate::app::save::{FieldScope, Pair, Source};
+use super::comment_field::{CommentField, CommentLook};
+use super::typed_field::{Hooks, Locked, TypedField, Typing};
+use crate::app::save::{FieldScope, Pair};
 use crate::app::shell::js_trim;
 use crate::app::translate::comment_key;
 use crate::app::web::{use_app, use_runtime};
@@ -31,7 +32,8 @@ pub fn CommentBox(
         return ().into_any();
     };
     let saves = runtime.saves().clone();
-    let shown = saves.open_comment(
+    let field = TypedField::open_comment(
+        &saves,
         &key,
         FieldScope::Project(Some(at.clone())),
         current.get_untracked(),
@@ -44,77 +46,45 @@ pub fn CommentBox(
             saves.write_cap(&at).is_some()
         })
     };
-    {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        Effect::new(move |_| {
-            if let Some(pair) = current.get() {
-                saves.refresh(&key, pair, None);
-            }
-        });
-    }
-    {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        on_cleanup(move || saves.close(&key));
-    }
+    field.follow(current);
     let emptied = RwSignal::new(false);
     let clear_refused = RwSignal::new(false);
-    let input = {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        move |event: leptos::ev::Event| {
-            let text = event_target_value(&event);
+    // Emptying a saved comment is refused: the input that leaves only spaces is not typed,
+    // and the text comes back on blur with the message.
+    let before_input = {
+        let field = field.clone();
+        Callback::new(move |text: String| {
             clear_refused.set(false);
             emptied.set(js_trim(&text).is_empty());
             if emptied.get_untracked() {
-                saves.revert_comment(&key);
+                field.revert_comment();
+                Typing::Skip
             } else {
-                saves.typed(&key, &text, Source::Input);
+                Typing::Take
             }
-        }
+        })
     };
-    let focus = {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        move |event: leptos::ev::FocusEvent| {
-            if let Some(element) = event
-                .target()
-                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
-            {
-                saves.focus(&key, &element);
-            }
-        }
-    };
-    let blur = {
-        let (saves, key, shown) = (SendWrapper::new(saves.clone()), key.clone(), shown.clone());
-        move |_: leptos::ev::FocusEvent| {
-            let Some(is_emptied) = emptied.try_get_untracked() else {
-                return;
-            };
-            if is_emptied {
-                let text = saves.revert_comment(&key);
+    let before_blur = {
+        let field = field.clone();
+        Callback::new(move |_: String| {
+            if emptied.try_get_untracked() == Some(true) {
+                let text = field.revert_comment();
                 clear_refused.try_set(!js_trim(&text).is_empty());
-                shown.try_set(text);
+                field.shown().try_set(text);
                 emptied.try_set(false);
             }
-            saves.blur(&key);
-        }
-    };
-    let composition = {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        move |_: leptos::ev::CompositionEvent| saves.composition(&key)
+        })
     };
     let history = comment_history(&at, &target, &key, current, &saves, &runtime);
-    let style = crate::css! {
-        "width": "100%", "box-sizing": "border-box", "margin-top": 4,
-        "border": "var(--stroke) solid var(--border-input)",
-        "border-radius": "var(--radius-md)", "padding": "11px 13px", "outline": "none",
-        "resize": "vertical", "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-verse)", "line-height": "var(--lh-verse)",
-        "color": "var(--text-scripture)", "background": "var(--surface-app)",
+    let locked = Locked::Disabled(Signal::derive(move || !writable.get()));
+    let hooks = Hooks {
+        before_input: Some(before_input),
+        before_blur: Some(before_blur),
+        on_key: None,
     };
     view! {
-        <textarea data-i="field" rows="3" dir=dir disabled=move || !writable.get()
-            prop:value=move || shown.get() style=style.to_style() placeholder=placeholder
-            on:input=input on:focus=focus on:blur=blur on:compositionstart=composition
-        ></textarea>
+        <CommentField field=field look=CommentLook::Passage { dir } name=placeholder.clone()
+            placeholder=placeholder locked=locked hooks=hooks />
         {move || clear_refused.get().then(|| view! {
             <p data-testid="understand-clear-refused" style="font-size: var(--fs-caption); letter-spacing: var(--track-12); color: var(--tc-warn-text); margin: 6px 0 0;">
                 {t(keys::understand::CANNOT_CLEAR, &[])}

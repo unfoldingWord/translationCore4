@@ -430,6 +430,7 @@ fn input(p: Props) -> AnyView {
         children: p.children("children"),
         live_attrs: Vec::new(),
         attrs: p.rest(),
+        ..d
     })
     .into_any()
 }
@@ -971,6 +972,7 @@ fn text_area(p: Props) -> AnyView {
         input_style: p.css("inputStyle"),
         style: p.css("style"),
         attrs: p.rest(),
+        ..d
     })
     .into_any()
 }
