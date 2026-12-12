@@ -29,6 +29,8 @@ tc-door43 = { path = "../tc-door43" }
 tc-export = { path = "../tc-export" }
 # The helps the Understand screen shows: blocks and highlights (B3).
 tc-helps = { path = "../tc-helps" }
+# BT Servant client (#1117: conversation threads).
+tc-bts = { path = "../tc-bts" }
 # Import of translationCore 3 projects (F1).
 tc-import = { path = "../tc-import" }
 tc-journal = { path = "../tc-journal" }
@@ -60,6 +62,8 @@ tc-app = { path = ".", features = ["test-hooks", "fixture-backend"] }
 tc-api = { path = "../tc-api", features = ["server", "test-hooks", "proptest"] }
 # The scale corpus of docs/PERFORMANCE.md for the operation-count tests (§8.1, AD32).
 tc-corpus = { path = "../tc-corpus" }
+# The fake BT Servant for conversation history tests (#1117).
+tc-bts-fake = { path = "../tc-bts-fake" }
 # The Door43 account's tests sign in to a fake Door43 on loopback (A8); tests never touch the
 # network.
 tc-door43-fake = { path = "../tc-door43-fake" }

@@ -21,6 +21,15 @@ pub struct Pair {
 }
 
 impl Pair {
+    /// One finished turn as BT Servant stores and expects it in `history`:
+    /// `user_message` is formatted with the leading place, matching `Ask`.
+    pub fn from_turn(place: &crate::Place, question: &crate::Question, answer: String) -> Self {
+        Self {
+            question: crate::message::message(place, question),
+            answer,
+        }
+    }
+
     fn units(&self) -> usize {
         units(&self.question) + units(&self.answer)
     }
