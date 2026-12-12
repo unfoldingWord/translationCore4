@@ -242,6 +242,8 @@ impl TypedField {
         });
     }
 
+    /// One owner: a field a person types project text into, wired to the save machine (typing, keystroke, input event, draft buffer, focus, blur, composition, verse editor, comment field)
+    ///
     /// The wiring of an element to the field: every input to the draft buffer, the focus
     /// (which registers the element, so `boot.js` writes each keystroke before the app sees
     /// it), the blur, and the start of a composition, which counts as input (AD37).
