@@ -1,6 +1,7 @@
 //! JavaScript's whitespace, which the ports of tC4's rules depend on: one table, so every
 //! crate trims and splits as tC4 does.
 
+/// One owner: recognize JavaScript whitespace (ECMAScript trim, TSV, regex, UTF-16)
 /// ECMAScript's `WhiteSpace` and `LineTerminator`: what `\s` matches, what
 /// `String.prototype.trim` removes and what `parseInt` skips. Rust's `char::is_whitespace`
 /// differs: it treats U+0085 as whitespace and U+FEFF as not.

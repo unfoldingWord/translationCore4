@@ -569,6 +569,7 @@ pub enum MetaField {
 }
 
 impl MetaField {
+    /// One owner: map project metadata to Scripture Burrito (field paths, project kind, scope ranges)
     /// The dotted `metadata.json` path of the field (§3.4): `identification.name`,
     /// `languages`, or the path an `Extra` field names.
     pub fn path(&self) -> String {

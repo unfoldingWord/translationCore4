@@ -32,6 +32,7 @@ pub fn chip_style(active: bool) -> Css {
     style
 }
 
+/// One owner: show the button for an undrafted unit (draft pill, verse, story frame)
 /// tC4's `DraftPill`: the inline dashed pill of an undrafted unit, "Draft verse N".
 pub fn draft_pill(label: String, aria: String, style: Css, on_click: Callback<()>) -> AnyView {
     let mut css = crate::css! {

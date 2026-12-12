@@ -1369,6 +1369,7 @@ fn version_card(
     .into_any()
 }
 
+/// One owner: show which conflict version will be kept (review, consequence, orphan)
 /// tC4's `KeepBar`: the hint, or what Keep this version does with the selected or edited version.
 fn keep_bar(
     actions: &Actions,

@@ -41,6 +41,7 @@ pub fn unit_key(
     })
 }
 
+/// One owner: decide whether a story frame is drafted (OBS progress, print, blank text)
 /// tC4's `isFrameDrafted`: the paragraph is not empty once JavaScript's `trim` has run.
 pub fn is_frame_drafted(text: &str) -> bool {
     text.chars().any(|c| !js_space(c))

@@ -16,6 +16,7 @@ pub enum Which {
     Next,
 }
 
+/// One owner: draw Previous and Next buttons for a tool (Check, Align, item navigation)
 /// `ItemNavButton`: `testid` is the test id (`align-prev`, `check-next`).
 pub fn item_nav_button(
     which: Which,

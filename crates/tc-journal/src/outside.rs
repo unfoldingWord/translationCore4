@@ -865,6 +865,7 @@ impl FoldState {
         plan
     }
 
+    /// One owner: find records for a file edited outside the app (metadata, derived files, heads)
     /// The base an unknown-base examination compares with: the records the project reads for
     /// `file`, with their current heads.
     fn current_base(&self, file: &OutsideFile) -> Vec<BaseRecord> {

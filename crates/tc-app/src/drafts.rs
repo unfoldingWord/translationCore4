@@ -152,6 +152,7 @@ fn identity(kind: DraftKind, key: Option<&RecordKey>, place: &FieldPlace) -> Str
     }
 }
 
+/// One owner: locate the record a comment targets (draft recovery, sync, verse, check, frame)
 /// The record a comment's target names, for its place.
 fn comment_place(target: &tc_journal::record::CommentTarget) -> RecordKey {
     use tc_journal::record::CommentTarget;

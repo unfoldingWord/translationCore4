@@ -136,6 +136,7 @@ fn js_slice(text: &str, units: usize) -> &str {
     text
 }
 
+/// One owner: shorten an article by UTF-16 length (preview, spans, JavaScript slice)
 /// The first `length` UTF-16 code units of `spans`, with each span's style kept (tC4's
 /// `takeSpans`, `tC4:src/data/articles.ts:127-136`). A character outside the Basic
 /// Multilingual Plane is never split in two: it is left out whole.

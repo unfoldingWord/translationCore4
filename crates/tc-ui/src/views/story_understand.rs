@@ -65,6 +65,7 @@ fn status_line(test_id: &'static str, text: String) -> impl IntoView {
     view! { <main data-testid=test_id style=style.to_style()>{text}</main> }
 }
 
+/// One owner: load an open story and its helps (OBS, Understand, Draft, loading and errors)
 fn screen(s: &AppState, actions: &Actions, shown: Shown) -> AnyView {
     let Some(runtime) = use_runtime() else {
         return ().into_any();

@@ -162,6 +162,7 @@ fn screen(
     .into_any()
 }
 
+/// One owner: load chapter sources and helps and bind the selected pane (Understand, Translate)
 /// `main` (the header and the passage of one chapter) and the helps panel beside it.
 fn chapter_view(
     s: &AppState,
@@ -530,6 +531,7 @@ fn shown_tab(view: &SourcesView, tab: &str) -> Option<String> {
     shown_source_tab(&ids, tab)
 }
 
+/// One owner: draw the Understand header (Bible chapter, story, explanatory note)
 fn header(actions: &Actions, book: BookId, chapter: u16) -> impl IntoView + use<> {
     let bar = crate::css! {
         "display": "flex",
@@ -690,6 +692,7 @@ fn activate_first_help(
     clippy::too_many_arguments,
     reason = "a view's inputs: the state, handles and signals it reads"
 )]
+/// One owner: activate an Understand card by mouse or keyboard (verse, section, story frame)
 fn understand_unit(
     s: &AppState,
     chapter: u16,

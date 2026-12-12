@@ -195,6 +195,7 @@ impl Actions {
         }
     }
 
+    /// One owner: apply a resource plan and handle replanning (upgrade, gateway change, stale plan)
     /// "Upgrade" (tC4 `confirmUpgrade`): the plan the person read is confirmed by its id.
     pub fn confirm_upgrade(&self) {
         let Some(at) = self.project_scope() else {

@@ -184,6 +184,7 @@ impl LoadedBook {
     }
 }
 
+/// One owner: choose the literal gateway Bible pane (ULT, GLT, fallback)
 /// The pane whose words title a help or a check: the literal Bible (`ult`, else `glt`), else
 /// the first pane (tC4's `literalPaneId`).
 pub(crate) fn literal_pane(ids: &[String]) -> Option<String> {

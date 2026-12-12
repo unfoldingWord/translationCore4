@@ -71,6 +71,7 @@ impl fmt::Display for Timestamp {
     }
 }
 
+/// One owner: convert UTC calendar dates to and from epoch days (civil date, timestamp)
 /// Days since 1970-01-01 to a proleptic Gregorian date (Howard Hinnant's algorithm).
 fn civil_from_days(days: u64) -> (u64, u64, u64) {
     let z = days + 719_468;

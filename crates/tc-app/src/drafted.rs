@@ -32,6 +32,7 @@ impl BookDraft {
     }
 }
 
+/// One owner: count drafted and total Bible verses (draft progress, bridges, spans, import review, Home, book rail)
 /// The drafted count of a book's verse parts.
 pub fn book_draft(parts: &BookParts) -> BookDraft {
     let mut draft = BookDraft {

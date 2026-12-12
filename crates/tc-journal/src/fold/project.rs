@@ -1821,6 +1821,7 @@ pub(crate) fn target_content(text: &BookText, check: &CheckKey) -> Option<String
     verse_content(text, &check.target)
 }
 
+/// One owner: match check text to a drafted verse or exact bridge (selection, decision, reevaluation)
 fn verse_content(text: &BookText, target: &CheckTarget) -> Option<String> {
     let CheckTarget::Verse { chapter, verse, .. } = target else {
         return None;

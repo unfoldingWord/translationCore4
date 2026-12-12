@@ -155,6 +155,7 @@ fn row_button(
     }
 }
 
+/// One owner: draw the tool rail header and filters (Check, Align, filter chips)
 /// tC4's `AlignRail`.
 fn align_rail(s: &AppState, actions: &Actions, book: BookId) -> impl IntoView + use<> {
     let a = s.a.clone();

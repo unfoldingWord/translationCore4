@@ -592,6 +592,7 @@ fn run_queued(state: AccountState, queued: Queued) -> (AccountState, Vec<Account
     }
 }
 
+/// One owner: ignore obsolete Door43 resume replies (account, pending token)
 fn step(state: AccountState, event: AccountEvent) -> (AccountState, Vec<AccountEffect>, bool) {
     match event {
         AccountEvent::State => {

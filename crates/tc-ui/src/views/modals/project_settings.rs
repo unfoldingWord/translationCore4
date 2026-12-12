@@ -123,6 +123,7 @@ pub fn ProjectSettings() -> impl IntoView {
     .into_any()
 }
 
+/// One owner: choose the project writing direction (LTR, RTL, new project, settings)
 /// The direction chips.
 fn direction(actions: &Actions, st: &Signal<Option<SettingsForm>>) -> impl IntoView + use<> {
     let chip = |dir: Direction, label: crate::i18n::Key| {

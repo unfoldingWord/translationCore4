@@ -318,6 +318,7 @@ impl Handle<SaveLayout> for App {
 }
 
 impl App {
+    /// One owner: record the last edit for Home (snippet, resume, translation, comment, story)
     /// The token identifies where typing happened. The caller supplies the keystroke's
     /// original timestamp for a draft, or the completed store time for a confirmed save.
     pub(crate) fn record_translate_edit(
