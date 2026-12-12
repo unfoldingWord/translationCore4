@@ -2,7 +2,7 @@
 //! of the text it edits. The rules of the text itself have their own tests
 //! (`crates/tc-api/tests/section.rs`, `crates/tc-usfm/tests/poem.rs`).
 
-use tc_ui::app::typed::{KeyAct, ScriptureFormat};
+use tc_ui::app::typed::{KeyAct, Pressed, ScriptureFormat, Typeable};
 use tc_ui::ds::ScriptureStep;
 
 fn section() -> ScriptureFormat {
@@ -14,31 +14,55 @@ fn section() -> ScriptureFormat {
 #[test]
 fn tab_sets_a_poetry_level_in_a_verse_and_a_section_and_leaves_a_story_field() {
     for format in [ScriptureFormat::Verse, section()] {
-        assert_eq!(format.key("Tab", false, false, true), KeyAct::Indent(1));
-        assert_eq!(format.key("Tab", true, false, true), KeyAct::Indent(-1));
-        assert_eq!(format.key("Enter", false, false, true), KeyAct::Pass);
+        assert_eq!(
+            format.key(Pressed::of("Tab", false, false), Typeable::Open),
+            KeyAct::Indent(1)
+        );
+        assert_eq!(
+            format.key(Pressed::of("Tab", true, false), Typeable::Open),
+            KeyAct::Indent(-1)
+        );
+        assert_eq!(
+            format.key(Pressed::of("Enter", false, false), Typeable::Open),
+            KeyAct::Pass
+        );
     }
     for format in [ScriptureFormat::Frame, ScriptureFormat::Line] {
-        assert_eq!(format.key("Tab", false, false, true), KeyAct::Pass);
-        assert_eq!(format.key("Tab", true, false, true), KeyAct::Pass);
+        assert_eq!(
+            format.key(Pressed::of("Tab", false, false), Typeable::Open),
+            KeyAct::Pass
+        );
+        assert_eq!(
+            format.key(Pressed::of("Tab", true, false), Typeable::Open),
+            KeyAct::Pass
+        );
     }
 }
 
 #[test]
 fn tab_is_the_input_methods_while_it_composes() {
     for format in [ScriptureFormat::Verse, section()] {
-        assert_eq!(format.key("Tab", false, true, true), KeyAct::Pass);
-        assert_eq!(format.key("Tab", true, true, true), KeyAct::Pass);
+        assert_eq!(
+            format.key(Pressed::of("Tab", false, true), Typeable::Open),
+            KeyAct::Pass
+        );
+        assert_eq!(
+            format.key(Pressed::of("Tab", true, true), Typeable::Open),
+            KeyAct::Pass
+        );
     }
 }
 
 #[test]
 fn tab_stays_and_changes_nothing_in_a_field_that_takes_no_typing() {
     for format in [ScriptureFormat::Verse, section()] {
-        assert_eq!(format.key("Tab", false, false, false), KeyAct::Hold);
+        assert_eq!(
+            format.key(Pressed::of("Tab", false, false), Typeable::Held),
+            KeyAct::Hold
+        );
     }
     assert_eq!(
-        ScriptureFormat::Frame.key("Tab", false, false, false),
+        ScriptureFormat::Frame.key(Pressed::of("Tab", false, false), Typeable::Held),
         KeyAct::Pass
     );
 }

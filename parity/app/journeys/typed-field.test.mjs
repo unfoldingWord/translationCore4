@@ -32,19 +32,19 @@ const recordTracked = (page) => page.evaluate(() => {
 });
 const isTracked = (field) => field.evaluate((el) => window.__tracked.includes(el));
 
-for (const [name, { open, teammate }] of Object.entries(FIELDS)) {
+for (const [name, { open, teammate, scripture }] of Object.entries(FIELDS)) {
   const slug = name.replace(/[^a-z]+/gi, '_').toLowerCase();
 
   browserTest(`typing_in_${slug}_is_named_registered_and_kept`, async () => {
     await withApp(async ({ page, env }) => {
+      await recordTracked(page);
       const { field, like } = await open(page, env);
       await field.waitFor();
       assert.equal(await field.getAttribute('dir'), like.dir, `${name}: dir`);
       assert.equal(await field.getAttribute('lang'), like.lang, `${name}: lang`);
+      if (scripture) assert.ok(like.lang, `${name}: the project's text has a lang to compare with`);
       assert.ok((await field.getAttribute('aria-label'))?.trim(), `${name}: an accessible name`);
 
-      await recordTracked(page);
-      await field.blur();
       await field.focus();
       await field.pressSequentially('q');
       assert.equal(await isTracked(field), true, `${name}: the focus registers the field with boot.js`);

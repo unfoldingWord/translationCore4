@@ -7,7 +7,7 @@ use tc_api::editor::CommentTarget;
 use tc_api::ids::Scope;
 
 use super::comment_field::{CommentField, CommentLook};
-use super::typed_field::{Hooks, Locked, TypedField, Typing};
+use super::typed_field::{Hooks, Leaving, Locked, TypedField, Typing, hook};
 use crate::app::save::{FieldScope, Pair};
 use crate::app::shell::js_trim;
 use crate::app::translate::comment_key;
@@ -53,10 +53,10 @@ pub fn CommentBox(
     // and the text comes back on blur with the message.
     let before_input = {
         let field = field.clone();
-        Callback::new(move |text: String| {
-            clear_refused.set(false);
-            emptied.set(js_trim(&text).is_empty());
-            if emptied.get_untracked() {
+        hook(move |text: String| {
+            clear_refused.try_set(false);
+            emptied.try_set(js_trim(&text).is_empty());
+            if emptied.try_get_untracked() == Some(true) {
                 field.revert_comment();
                 Typing::Skip
             } else {
@@ -66,13 +66,17 @@ pub fn CommentBox(
     };
     let before_blur = {
         let field = field.clone();
-        Callback::new(move |_: String| {
-            if emptied.try_get_untracked() == Some(true) {
+        hook(move |_: String| {
+            let Some(is_emptied) = emptied.try_get_untracked() else {
+                return Leaving::Gone;
+            };
+            if is_emptied {
                 let text = field.revert_comment();
                 clear_refused.try_set(!js_trim(&text).is_empty());
                 field.shown().try_set(text);
                 emptied.try_set(false);
             }
+            Leaving::Blur
         })
     };
     let history = comment_history(&at, &target, &key, current, &saves, &runtime);

@@ -40,6 +40,7 @@ const storyWrite = (pick) => async (env, text) => {
 
 export const FIELDS = {
   'the verse card': {
+    scripture: true,
     async open(page) {
       await openTitusTranslate(page);
       await page.getByRole('tab', { name: 'Verse', exact: true }).click();
@@ -55,6 +56,7 @@ export const FIELDS = {
     },
   },
   'the section card': {
+    scripture: true,
     async open(page) {
       await openTitusTranslate(page);
       const reads = page.getByTestId('draft-target-text').first();
@@ -64,6 +66,7 @@ export const FIELDS = {
     },
   },
   'a story frame': {
+    scripture: true,
     async open(page) {
       await openStoryTranslate(page);
       return storyUnit(page, 'story-frame-1');
@@ -71,6 +74,7 @@ export const FIELDS = {
     teammate: storyWrite((story) => story.frames[0].token),
   },
   'a story title': {
+    scripture: true,
     async open(page) {
       await openStoryTranslate(page);
       return storyUnit(page, 'story-title');

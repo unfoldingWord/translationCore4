@@ -34,7 +34,7 @@ use crate::app::save::indicator::Worst;
 use crate::app::save::{FieldSave, FieldScope, Pair};
 use crate::attrs::Attrs;
 use crate::ds::{InputFrame, TextArea};
-use crate::views::typed_field::{Hooks, TypedField, Typing};
+use crate::views::typed_field::{Hooks, TypedField, Typing, hook};
 
 /// The folder and project id of the test fields: they have no project, and a buffer key needs
 /// one.
@@ -341,7 +341,7 @@ fn ProbeField(place: &'static str) -> impl IntoView {
             None => open(),
         }));
     });
-    let before_input = Callback::new(|_: String| {
+    let before_input = hook(|_: String| {
         if js::session_get(PANIC_ON_INPUT).as_deref() == Some("1") {
             js::session_remove(PANIC_ON_INPUT);
             input_panic();
@@ -354,7 +354,7 @@ fn ProbeField(place: &'static str) -> impl IntoView {
         let field = field.get()?;
         let shown = field.shown();
         let events = field.events(Hooks {
-            before_input: Some(before_input),
+            before_input: Some(before_input.clone()),
             ..Hooks::default()
         });
         Some(view! {

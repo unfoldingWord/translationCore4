@@ -17,7 +17,11 @@ use tc_api::shown::PersonLabel;
 
 use crate::app::save::{FieldSave, FieldScope, Notice, Pair, Source};
 use crate::app::web::Saves;
-use crate::ds::{FieldEvents, FieldNode};
+use std::sync::Arc;
+
+use crate::app::typed::Typeable;
+
+use crate::ds::{FieldEvents, FieldNode, Handler};
 
 /// One open field of the save machine. It lives apart from its element: the card or box that
 /// opens it closes it when it leaves, and the element may leave and come back meanwhile (the
@@ -30,6 +34,25 @@ pub struct TypedField {
     node: FieldNode,
 }
 
+/// The handlers run on the browser's one thread; the wrapper says so to the types, as
+/// `SendWrapper<Saves>` does for the machine.
+fn handler<E: 'static>(run: impl Fn(E) + 'static) -> Handler<E> {
+    let run = SendWrapper::new(run);
+    Arc::new(move |event| {
+        let run = &*run;
+        run(event)
+    })
+}
+
+/// A hook from a closure of the owner's view.
+pub fn hook<In: 'static, Out: 'static>(run: impl Fn(In) -> Out + 'static) -> Hook<In, Out> {
+    let run = SendWrapper::new(run);
+    Arc::new(move |input| {
+        let run = &*run;
+        run(input)
+    })
+}
+
 /// What the field does with an input its owner saw first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Typing {
@@ -38,15 +61,28 @@ pub enum Typing {
     Skip,
 }
 
+/// What the field does with a blur its owner saw first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leaving {
+    Blur,
+    /// The owner is gone (its box left the screen with the focus in it): the machine is not
+    /// told.
+    Gone,
+}
+
+/// A hook of a field's owner. It outlives the owner's view (see [`Handler`]), so it reads the
+/// owner's signals with `try_…`.
+pub type Hook<In, Out = ()> = Arc<dyn Fn(In) -> Out + Send + Sync>;
+
 /// What the owner of a field adds to its wiring.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub struct Hooks {
     /// Sees each input's text before it is typed.
-    pub before_input: Option<Callback<String, Typing>>,
+    pub before_input: Option<Hook<String, Typing>>,
     /// Sees the element's text as the focus leaves, before the machine's blur. The text comes
     /// from the event: a card that closes blurs its field after the element is gone.
-    pub before_blur: Option<Callback<String>>,
-    pub on_key: Option<Callback<KeyboardEvent>>,
+    pub before_blur: Option<Hook<String, Leaving>>,
+    pub on_key: Option<Handler<KeyboardEvent>>,
 }
 
 /// When the field takes no typing: while its card's save runs, or while the project cannot be
@@ -77,10 +113,14 @@ impl Locked {
     }
 
     /// Whether the field takes typing now.
-    pub fn takes_typing(self) -> bool {
+    pub fn typeable(self) -> Typeable {
         match self {
-            Self::Never => true,
-            Self::ReadOnly(when) | Self::Disabled(when) => !when.get_untracked(),
+            Self::Never => Typeable::Open,
+            // A key can arrive after the card that owns the signal is gone.
+            Self::ReadOnly(when) | Self::Disabled(when) => match when.try_get_untracked() {
+                Some(false) => Typeable::Open,
+                Some(true) | None => Typeable::Held,
+            },
         }
     }
 }
@@ -90,6 +130,8 @@ impl Locked {
 pub enum FocusOnOpen {
     #[default]
     No,
+    /// With the caret after the text, where the browser left it when the field's text was set
+    /// on an empty element.
     Yes,
     /// With the caret at the start and the text scrolled to its top, as tC4's verse field.
     AtStart,
@@ -230,11 +272,14 @@ impl TypedField {
         let node = self.node;
         super::each_frame(1, move || {
             if let Some(el) = node.get_untracked() {
-                if how == FocusOnOpen::AtStart
-                    && let Some(area) = el.dyn_ref::<web_sys::HtmlTextAreaElement>()
-                {
-                    let _ = area.set_selection_range(0, 0);
-                    area.set_scroll_top(0);
+                if let Some(area) = el.dyn_ref::<web_sys::HtmlTextAreaElement>() {
+                    if how == FocusOnOpen::AtStart {
+                        let _ = area.set_selection_range(0, 0);
+                        area.set_scroll_top(0);
+                    } else {
+                        let end = area.text_length();
+                        let _ = area.set_selection_range(end, end);
+                    }
                 }
                 let _ = el.focus();
             }
@@ -249,12 +294,12 @@ impl TypedField {
     /// it), the blur, and the start of a composition, which counts as input (AD37).
     pub fn events(&self, hooks: Hooks) -> FieldEvents {
         let on_change = {
-            let field = self.clone();
-            Callback::new(move |event: web_sys::Event| {
+            let (field, hook) = (self.clone(), hooks.before_input);
+            handler(move |event: web_sys::Event| {
                 let text = event_target_value(&event);
-                let typing = hooks
-                    .before_input
-                    .map_or(Typing::Take, |hook| hook.run(text.clone()));
+                let typing = hook
+                    .as_ref()
+                    .map_or(Typing::Take, |hook| hook(text.clone()));
                 if typing == Typing::Take {
                     field.saves.typed(&field.key, &text, Source::Input);
                 }
@@ -262,7 +307,7 @@ impl TypedField {
         };
         let on_focus = {
             let field = self.clone();
-            Callback::new(move |event: FocusEvent| {
+            handler(move |event: FocusEvent| {
                 if let Some(element) = event
                     .target()
                     .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
@@ -272,17 +317,19 @@ impl TypedField {
             })
         };
         let on_blur = {
-            let field = self.clone();
-            Callback::new(move |event: FocusEvent| {
-                if let Some(hook) = hooks.before_blur {
-                    hook.run(event_target_value(&event));
+            let (field, hook) = (self.clone(), hooks.before_blur);
+            handler(move |event: FocusEvent| {
+                let leaving = hook
+                    .as_ref()
+                    .map_or(Leaving::Blur, |hook| hook(event_target_value(&event)));
+                if leaving == Leaving::Blur {
+                    field.blur();
                 }
-                field.blur();
             })
         };
         let on_composition_start = {
             let field = self.clone();
-            Callback::new(move |_: CompositionEvent| field.saves.composition(&field.key))
+            handler(move |_: CompositionEvent| field.saves.composition(&field.key))
         };
         FieldEvents {
             on_change: Some(on_change),

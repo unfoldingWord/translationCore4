@@ -31,19 +31,47 @@ pub enum KeyAct {
     Indent(i32),
 }
 
+/// The key of a keydown, as the editor's rule reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pressed {
+    Tab,
+    ShiftTab,
+    /// Any other key, and every key while an input method composes.
+    Other,
+}
+
+impl Pressed {
+    /// From the event's `key`, `shiftKey` and `isComposing`.
+    pub fn of(key: &str, shift: bool, composing: bool) -> Self {
+        match (key, composing, shift) {
+            ("Tab", false, false) => Self::Tab,
+            ("Tab", false, true) => Self::ShiftTab,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// Whether the field takes typing now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Typeable {
+    Open,
+    /// Its card's save runs, or the project cannot be written.
+    Held,
+}
+
 impl ScriptureFormat {
     /// Tab and Shift+Tab (#54, tC4 #829). In a verse or a section every Tab stays in the field;
     /// in a story Tab leaves it. An input method may pick a candidate with Tab, so the key is
     /// its own until the composition ends. A field that takes no typing (the section card while
     /// its save runs, D7) keeps the key and changes nothing.
-    pub fn key(&self, key: &str, shift: bool, composing: bool, takes_typing: bool) -> KeyAct {
+    pub fn key(&self, pressed: Pressed, typing: Typeable) -> KeyAct {
         let indents = matches!(self, Self::Verse | Self::Section { .. });
-        if !indents || key != "Tab" || composing {
-            KeyAct::Pass
-        } else if !takes_typing {
-            KeyAct::Hold
-        } else {
-            KeyAct::Indent(if shift { -1 } else { 1 })
+        match (pressed, typing) {
+            (Pressed::Other, _) => KeyAct::Pass,
+            _ if !indents => KeyAct::Pass,
+            (_, Typeable::Held) => KeyAct::Hold,
+            (Pressed::Tab, Typeable::Open) => KeyAct::Indent(1),
+            (Pressed::ShiftTab, Typeable::Open) => KeyAct::Indent(-1),
         }
     }
 

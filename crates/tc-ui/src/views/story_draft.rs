@@ -716,7 +716,9 @@ fn UnitEditor(
             placeholder=t(keys::story_draft::PLACEHOLDER, &[])
             locked=Locked::Disabled(saving.into())
             focus=FocusOnOpen::Yes
-            on_leave=Callback::new(move |()| finishing.set(true))
+            on_leave=Callback::new(move |()| {
+                finishing.try_set(true);
+            })
         />
     }
     .into_any();

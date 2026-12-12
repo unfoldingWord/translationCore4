@@ -44,7 +44,7 @@ use crate::views::helps_panel::{
     block_text, expandable_note, list_indent, number_mark, quoted, with_tables,
 };
 use crate::views::off_look;
-use crate::views::typed_field::{FocusOnOpen, Hooks, Locked, TypedField, Typing};
+use crate::views::typed_field::{FocusOnOpen, Hooks, Locked, TypedField, Typing, hook};
 
 fn dir_attr(dir: TextDir) -> &'static str {
     match dir {
@@ -1572,7 +1572,7 @@ fn comment_editor(
     }
     let before_input = {
         let draft = draft.clone();
-        Callback::new(move |typed: String| {
+        hook(move |typed: String| {
             draft.try_set(typed);
             Typing::Take
         })

@@ -10,14 +10,14 @@ pub use suggest::*;
 use std::sync::Arc;
 
 use leptos::either::Either;
-use leptos::ev::{CompositionEvent, FocusEvent, KeyboardEvent, MouseEvent};
+use leptos::ev::{FocusEvent, KeyboardEvent, MouseEvent};
 use leptos::prelude::*;
 
 use crate::ds::{
     Attrs, Badge, BadgeSize, BadgeTone, Choice, ChoiceProps, Content, Css, Direction, Field,
-    FieldNode, FieldProps, Fill, InputFrame, InputVariant, Interactive, Mark, NativeInput,
-    OptionControl, Placement, ScriptureLook, ScriptureStep, ScriptureTone, Size, Stack, Surface,
-    Text, TextRole, TextTone, Tone, Weight, fixed, present,
+    FieldEvents, FieldNode, FieldProps, Fill, InputFrame, InputVariant, Interactive, Mark,
+    NativeInput, OptionControl, Placement, ScriptureLook, ScriptureStep, ScriptureTone, Size,
+    Stack, Surface, Text, TextRole, TextTone, Tone, Weight, fixed, present,
 };
 use crate::tokens::{Align, Corner, Edge};
 
@@ -477,16 +477,6 @@ pub fn SearchField(
     })
 }
 
-/// What a typing field passes on from its native element, for a field a save machine owns.
-#[derive(Clone, Copy, Default)]
-pub struct FieldEvents {
-    pub on_change: Option<Callback<web_sys::Event>>,
-    pub on_key_down: Option<Callback<KeyboardEvent>>,
-    pub on_focus: Option<Callback<FocusEvent>>,
-    pub on_blur: Option<Callback<FocusEvent>>,
-    pub on_composition_start: Option<Callback<CompositionEvent>>,
-}
-
 /// The native attributes and style a typing field takes from its direction, its accessible
 /// name and its look. A look sets `dir`, `lang` and the face of the script at `step`; the
 /// caller's `input_style` is laid over it.
@@ -546,7 +536,7 @@ pub fn TextArea(
     #[prop(optional, into)] placeholder: Option<String>,
     #[prop(optional)] on_change: Option<Callback<web_sys::Event>>,
     #[prop(optional)] on_blur: Option<Callback<FocusEvent>>,
-    /// Focus, composition and key events, and `on_change` and `on_blur` when those are unset.
+    /// The events of a field a save machine owns.
     #[prop(optional)]
     events: FieldEvents,
     #[prop(optional)] node_ref: Option<FieldNode>,
@@ -570,11 +560,9 @@ pub fn TextArea(
             shown,
             default_value,
             placeholder,
-            on_change: on_change.or(events.on_change),
-            on_blur: on_blur.or(events.on_blur),
-            on_key_down: events.on_key_down,
-            on_focus: events.on_focus,
-            on_composition_start: events.on_composition_start,
+            on_change,
+            on_blur,
+            events,
             node_ref,
             input_style,
             attrs: native,
@@ -612,11 +600,7 @@ pub fn TextLine(
         disabled,
         shown: Some(shown),
         placeholder,
-        on_change: events.on_change,
-        on_blur: events.on_blur,
-        on_key_down: events.on_key_down,
-        on_focus: events.on_focus,
-        on_composition_start: events.on_composition_start,
+        events,
         node_ref,
         input_style,
         attrs: native,

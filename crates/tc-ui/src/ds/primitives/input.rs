@@ -13,6 +13,21 @@ use crate::ds::{
     spread,
 };
 
+/// A handler of a typing field's native event that outlives the view that made it: a card that
+/// closes takes its focused field away, and the field's blur arrives after the card's own
+/// reactive values are gone. A `Callback` would be gone with them.
+pub type Handler<E> = std::sync::Arc<dyn Fn(E) + Send + Sync>;
+
+/// What a typing field passes on from its native element, for a field a save machine owns.
+#[derive(Clone, Default)]
+pub struct FieldEvents {
+    pub on_change: Option<Handler<web_sys::Event>>,
+    pub on_key_down: Option<Handler<KeyboardEvent>>,
+    pub on_focus: Option<Handler<FocusEvent>>,
+    pub on_blur: Option<Handler<FocusEvent>>,
+    pub on_composition_start: Option<Handler<CompositionEvent>>,
+}
+
 /// A handle to an Input's native element: its text as typed, its caret and its focus.
 pub type FieldNode = NodeRef<Custom<Tag>>;
 
@@ -84,9 +99,10 @@ pub fn Input(
     #[prop(optional)] frame: InputFrame,
     #[prop(optional)] on_change: Option<Callback<web_sys::Event>>,
     #[prop(optional)] on_key_down: Option<Callback<KeyboardEvent>>,
-    #[prop(optional)] on_focus: Option<Callback<FocusEvent>>,
     #[prop(optional)] on_blur: Option<Callback<FocusEvent>>,
-    #[prop(optional)] on_composition_start: Option<Callback<CompositionEvent>>,
+    /// The events of a field a save machine owns, after the callbacks above.
+    #[prop(optional)]
+    events: FieldEvents,
     /// The caller's handle to the native element.
     #[prop(optional)]
     node_ref: Option<FieldNode>,
@@ -195,6 +211,13 @@ pub fn Input(
             }
         });
     }
+    let FieldEvents {
+        on_change: on_field_change,
+        on_key_down: on_key,
+        on_focus,
+        on_blur: on_field_blur,
+        on_composition_start,
+    } = events;
     let native = element(tag.as_str())
         .node_ref(node)
         .attr("id", f.as_ref().map(|f| f.id.clone()))
@@ -217,7 +240,10 @@ pub fn Input(
                 .target()
                 .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok());
             if let Some(cb) = on_change {
-                cb.run(e);
+                cb.run(e.clone());
+            }
+            if let Some(handler) = &on_field_change {
+                handler(e);
             }
             if let (Some(v), Some(el)) = (value, el) {
                 set_value(&el, &v.get_untracked());
@@ -225,22 +251,28 @@ pub fn Input(
         })
         .on(ev::keydown, move |e| {
             if let Some(cb) = on_key_down {
-                cb.run(e);
+                cb.run(e.clone());
+            }
+            if let Some(handler) = &on_key {
+                handler(e);
             }
         })
         .on(ev::focus, move |e| {
-            if let Some(cb) = on_focus {
-                cb.run(e);
+            if let Some(handler) = &on_focus {
+                handler(e);
             }
         })
         .on(ev::blur, move |e| {
             if let Some(cb) = on_blur {
-                cb.run(e);
+                cb.run(e.clone());
+            }
+            if let Some(handler) = &on_field_blur {
+                handler(e);
             }
         })
         .on(ev::compositionstart, move |e| {
-            if let Some(cb) = on_composition_start {
-                cb.run(e);
+            if let Some(handler) = &on_composition_start {
+                handler(e);
             }
         })
         .child(text)

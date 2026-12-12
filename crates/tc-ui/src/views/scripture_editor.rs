@@ -7,8 +7,8 @@ use leptos::ev::KeyboardEvent;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
-use super::typed_field::{FocusOnOpen, Hooks, Locked, TypedField, Typing};
-use crate::app::typed::{KeyAct, ScriptureFormat};
+use super::typed_field::{FocusOnOpen, Hooks, Leaving, Locked, TypedField, Typing, hook};
+use crate::app::typed::{KeyAct, Pressed, ScriptureFormat};
 use crate::ds::{InputFrame, ScriptureLook, TextArea, TextLine};
 
 /// Puts the typed text in the form it is stored in, where the format tidies before a save, so
@@ -60,35 +60,33 @@ pub fn ScriptureEditor(
 ) -> impl IntoView {
     field.focus_on_open(focus);
     let before_input = mirror.map(|mirror| {
-        Callback::new(move |text: String| {
-            mirror.set(text);
+        hook(move |text: String| {
+            mirror.try_set(text);
             Typing::Take
         })
     });
     let before_blur = {
         let (field, format) = (field.clone(), format.clone());
-        Callback::new(move |typed: String| {
+        hook(move |typed: String| {
             tidy(&field, &format, &typed);
             if let Some(leave) = on_leave {
-                leave.run(());
+                leave.try_run(());
             }
+            Leaving::Blur
         })
     };
     let on_key = {
         let (field, format) = (field.clone(), format.clone());
-        Callback::new(move |event: KeyboardEvent| {
-            if event.key() == "Escape" && !event.is_composing() {
-                if let Some(escape) = on_escape {
-                    escape.run(());
-                    return;
-                }
+        hook(move |event: KeyboardEvent| {
+            if event.key() == "Escape"
+                && !event.is_composing()
+                && let Some(escape) = on_escape
+            {
+                escape.try_run(());
+                return;
             }
-            match format.key(
-                &event.key(),
-                event.shift_key(),
-                event.is_composing(),
-                locked.takes_typing(),
-            ) {
+            let pressed = Pressed::of(&event.key(), event.shift_key(), event.is_composing());
+            match format.key(pressed, locked.typeable()) {
                 KeyAct::Pass => {}
                 KeyAct::Hold => event.prevent_default(),
                 KeyAct::Indent(delta) => {

@@ -184,12 +184,25 @@ browserTest('an_arabic_story_project_reads_right_to_left_in_arabic', async () =>
     await page.getByTestId('story-title').getByRole('button').click();
     await editor.waitFor();
     const title = page.getByTestId('story-title').getByRole('textbox');
+    const cancelEditor = async () => {
+      await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await editor.waitFor({ state: 'detached' });
+    };
     await each([
       () => typesArabic(title, 'ar', 'story title editor'),
+      cancelEditor,
       async () => {
-        await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
-        await editor.waitFor({ state: 'detached' });
+        await page.getByTestId('story-ref').getByRole('button').click();
+        await editor.waitFor();
       },
+      () => typesArabic(page.getByTestId('story-ref').getByRole('textbox'), 'ar', 'story reference editor'),
+      cancelEditor,
+      async () => {
+        await row.getByTestId('story-unit-text').click();
+        await editor.waitFor();
+      },
+      () => typesArabic(row.getByRole('textbox'), 'ar', 'story frame editor'),
+      cancelEditor,
       () => readsArabic(row.getByTestId('story-unit-text'), 'ar', 'Story Translate frame'),
       async () => {
         await page.getByTestId('mode-switch').getByRole('tab', { name: 'Check' }).click();
