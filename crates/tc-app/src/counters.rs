@@ -391,6 +391,12 @@ impl CountingSnapshot {
         self.snapshot.fold().projected_books()
     }
 
+    pub fn book_import_context(&self) -> Vec<Record> {
+        let records = self.snapshot.fold().book_import_context();
+        self.count(AppCounter::RecordsRead, records.len());
+        records
+    }
+
     /// Kept up to date by every fold step: per book and kind, never a walk.
     pub fn conflict_counts(&self) -> &ConflictCounts {
         self.snapshot.fold().conflict_counts()

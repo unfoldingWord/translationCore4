@@ -314,6 +314,12 @@ hex_id!(
     "upload id"
 );
 hex_id!(
+    /// SHA-256 of a Burrito upload and the receiving project's reviewed context.
+    BurritoReviewId,
+    64,
+    "Burrito review id"
+);
+hex_id!(
     /// A finished export the UI can download once (§5.5).
     DownloadId,
     32,

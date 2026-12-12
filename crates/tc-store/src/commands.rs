@@ -214,7 +214,8 @@ pub(crate) fn plan(ctx: &Ctx<'_>, command: &Command) -> R<Plan> {
             scope,
             usfm,
             file_name,
-        } => add_book_text(ctx, *book, scope, usfm, file_name)?,
+            burrito,
+        } => add_book_text(ctx, *book, scope, usfm, file_name, burrito.as_ref())?,
         Command::RemoveBook {
             book,
             presence_shown,
@@ -1102,12 +1103,18 @@ fn add_book_text(
     scope: &Scope,
     usfm: &str,
     file_name: &str,
+    burrito: Option<&tc_journal::command::BurritoBookImport>,
 ) -> R<Vec<PlannedChange>> {
     use tc_journal::alignment::split_aligned;
     use tc_journal::{ImportSource, VerseNo};
     use tc_usfm::codec::{self, VersePart};
 
     ctx.require_kind(ProjectKind::Bible)?;
+    if let Some(import) = burrito
+        && ctx.fold.book_import_context() != import.reviewed
+    {
+        return Err(CommandError::PlanStale);
+    }
     if !ctx.fold.heads(&RecordKey::BookPresence(book)).is_empty() {
         return Err(refused(Refusal::Book(format!(
             "{} is already in the project, or was removed: restore it instead",
@@ -1117,9 +1124,14 @@ fn add_book_text(
     check_scope(ctx, book, scope)?;
     let mut parts = codec::decompose(usfm)
         .map_err(|e| refused(Refusal::Book(format!("the file does not read: {e}"))))?;
-    let cause = Cause::Import(ImportSource::Usfm {
-        file_name: file_name.into(),
-        unknown_base: false,
+    let cause = Cause::Import(match burrito {
+        Some(_) => ImportSource::Burrito {
+            file_name: file_name.into(),
+        },
+        None => ImportSource::Usfm {
+            file_name: file_name.into(),
+            unknown_base: false,
+        },
     });
     if parts.chapters.is_empty() {
         return Err(refused(Refusal::Book(
@@ -1169,6 +1181,27 @@ fn add_book_text(
         .chain(alignments)
     {
         out.push(change(record, &[], cause.clone()));
+    }
+    if let Some(import) = burrito {
+        let mut sidecars = BTreeMap::new();
+        for sidecar in &import.sidecars {
+            let record = sidecar.record(book);
+            let key = record.key();
+            if key.book() != Some(book) || !ctx.fold.heads(&key).is_empty() {
+                return Err(refused(Refusal::Book(
+                    "the sidecar belongs to existing work or another book".into(),
+                )));
+            }
+            if sidecars.insert(key, record).is_some() {
+                return Err(refused(Refusal::TwoChangesOfOneRecord));
+            }
+        }
+        out.retain(|planned| !sidecars.contains_key(&planned.record.key()));
+        out.extend(
+            sidecars
+                .into_values()
+                .map(|record| change(record, &[], cause.clone())),
+        );
     }
     Ok(out)
 }

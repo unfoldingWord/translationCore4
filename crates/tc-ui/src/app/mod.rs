@@ -20,6 +20,7 @@ pub mod align;
 pub mod app_update;
 pub mod boot;
 pub mod buffer;
+pub mod burrito_books;
 pub mod cache;
 pub mod check;
 pub mod check_item;
