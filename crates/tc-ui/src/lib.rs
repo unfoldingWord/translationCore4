@@ -33,6 +33,18 @@ pub mod tokens;
 #[cfg(target_arch = "wasm32")]
 pub mod ds;
 
+/// The design system's part that needs no browser: how a scripture text reads. The components
+/// compile for `wasm32` only; this compiles everywhere, so its rules are tested on the host.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod ds {
+    #[path = "translation/look.rs"]
+    mod look;
+    pub use look::{
+        Original, PhraseDir, ScriptureLook, ScriptureStep, ScriptureTone, first_with_letters,
+        scripture_family_plain, scripture_plain_css,
+    };
+}
+
 #[cfg(all(target_arch = "wasm32", feature = "gallery"))]
 pub mod gallery;
 

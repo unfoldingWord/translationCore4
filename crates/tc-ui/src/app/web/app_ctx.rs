@@ -303,6 +303,18 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// The look of the project's own text: the project's direction and language tag, and the
+    /// script of `sample`. For a text with no letters yet, give the first drafted text the
+    /// screen holds.
+    pub fn target_look(&self, sample: &str) -> crate::ds::ScriptureLook {
+        self.project.with_untracked(|p| {
+            p.as_ref()
+                .map_or_else(crate::ds::ScriptureLook::unknown, |p| {
+                    crate::ds::ScriptureLook::target(p, sample)
+                })
+        })
+    }
+
     /// The form of the dialog that shows, when `pick` finds it there.
     fn form<T: Clone + Send + Sync + 'static>(
         &self,
@@ -545,6 +557,14 @@ pub struct AppCtx {
 /// The app the page provides, from the reactive context.
 pub fn use_app() -> Option<AppCtx> {
     use_context::<AppCtx>()
+}
+
+/// The look of the open project's own text, from the app the page provides
+/// ([`AppState::target_look`]); a text that did not load when no app is provided.
+pub fn project_look(sample: &str) -> crate::ds::ScriptureLook {
+    use_app().map_or_else(crate::ds::ScriptureLook::unknown, |AppCtx { s, .. }| {
+        s.target_look(sample)
+    })
 }
 
 /// Puts `ctx` in the reactive context of the current owner.

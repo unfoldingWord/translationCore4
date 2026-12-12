@@ -933,6 +933,9 @@ pub enum StoryPane {
         tokens: Vec<String>,
         #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
         lit: Vec<u32>,
+        /// The direction and language tag of the gateway story, as a Bible pane's (#1166).
+        dir: Direction,
+        lang: Option<String>,
     },
     /// The gateway story is not on this computer, or has no text for the frame
     /// (`storyDraft.sourceMissing`).

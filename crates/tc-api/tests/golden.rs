@@ -2955,6 +2955,8 @@ impl Example for story::StoryView {
                 title: "The Creation".into(),
                 reference: "A Bible story from: Genesis 1-2".into(),
                 frames: vec!["This is how God made everything.".into(), String::new()],
+                dir: tc_api::shown::Direction::Ltr,
+                lang: Some("en".into()),
             }),
             source: Some(story::SourceNotice::Mismatch {
                 message: "the gateway story has 15 frames, the project's has 16".into(),

@@ -178,6 +178,11 @@ async fn the_pinned_gateway_story_sits_beside_the_project_s() {
     assert_eq!(gateway.title, "The Creation");
     assert_eq!(gateway.reference, "A Bible story from: Genesis 1-2");
     assert_eq!(gateway.frames.len(), 16);
+    assert_eq!(
+        (gateway.dir, gateway.lang.as_deref()),
+        (tc_api::shown::Direction::Ltr, Some("en")),
+        "#1166: the story reads as its stories' language does"
+    );
     assert!(gateway.frames[0].starts_with("This is how God made everything"));
     assert_eq!(view.source, None, "it was read and matches");
     assert_eq!(view.source_version.as_deref(), Some("v9"));
@@ -667,16 +672,27 @@ async fn a_story_check_shows_the_gateway_frame_with_its_quote_lit_and_the_projec
         Some(tc_api::shown::Direction::Ltr),
         "the English set's notes read left to right"
     );
-    let StoryPane::Text { tokens, lit } = pane(&title) else {
+    let StoryPane::Text {
+        tokens,
+        lit,
+        dir,
+        lang,
+    } = pane(&title)
+    else {
         panic!("{:?}", title.sources)
     };
+    // #1166: the story's text comes with the direction and language of its stories.
+    assert_eq!(
+        (dir, lang.as_deref()),
+        (tc_api::shown::Direction::Ltr, Some("en"))
+    );
     assert_eq!(tokens.concat(), "The Creation");
     let lit_text: Vec<&str> = lit.iter().map(|i| tokens[*i as usize].as_str()).collect();
     assert_eq!(lit_text, ["The", "Creation"]);
     // A frame's check: only the quote's own words are lit.
     let frame = ok(&t.app, &item(1)).await;
     assert_eq!(frame.title, "the beginning");
-    let StoryPane::Text { tokens, lit } = pane(&frame) else {
+    let StoryPane::Text { tokens, lit, .. } = pane(&frame) else {
         panic!("{:?}", frame.sources)
     };
     assert!(

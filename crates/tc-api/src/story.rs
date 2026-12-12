@@ -10,7 +10,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{RequestId, Scope, StoryNo, ViewSeq, WallMs};
-use crate::shown::Known;
+use crate::shown::{Direction, Known};
 use crate::token::ShownToken;
 
 /// `story/list`: the stories the project holds, as the story rail lists them.
@@ -111,6 +111,11 @@ pub struct GatewayStory {
     /// One text per frame, as many as the gateway story holds.
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub frames: Vec<String>,
+    /// The direction of the gateway story's text: its metadata's, else its package's, as a
+    /// Bible pane's (#1166).
+    pub dir: Direction,
+    /// The language tag of the gateway story (`ar`), when it is known: the text's `lang`.
+    pub lang: Option<String>,
 }
 
 /// Why the gateway story is absent or unusable (tC4's `ObsSourceState`). Only `NotInstalled`

@@ -35,12 +35,13 @@ use crate::app::print::{
     frame_gap_text, page_number_style, producer_of, sheet_style, story_gap_text,
 };
 use crate::app::shell::{ProjectFlavor, View};
-use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
+use crate::app::web::{Actions, AppCtx, AppState, project_look, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::css::Css;
 use crate::ds::{
-    Button, ButtonVariant, Callout, CalloutTone, FilterChip, Menu, MenuItem, Overline, Toast,
-    ToastProps, Toggle,
+    Button, ButtonVariant, Callout, CalloutTone, FilterChip, Menu, MenuItem, Overline,
+    ScriptureStep, ScriptureText, ScriptureTone, Toast, ToastProps, Toggle, first_with_letters,
+    scripture_family_plain, scripture_plain_css,
 };
 use crate::i18n::{Key, book_name, keys, t};
 use crate::tokens::Size;
@@ -871,7 +872,7 @@ fn stories_screen(
 
 fn gap_line() -> Css {
     crate::css! {
-        "font-family": "var(--font-scripture)",
+        "font-family": scripture_family_plain(),
         "font-size": "var(--fs-verse-md)",
         "line-height": "var(--lh-verse-md)",
         "color": "var(--text-tertiary)",
@@ -905,11 +906,18 @@ fn story_page(story: &PrintStory, setup: &PageSetup, dir: Direction) -> impl Int
     };
     let h1 = crate::css! {
         "text-align": "center",
-        "font-family": "var(--font-scripture)",
         "font-size": "var(--fs-display)",
         "font-weight": "var(--fw-bold)",
-        "color": "var(--text-heading)",
         "margin": "0 0 6px",
+    };
+    // The story's own words read as the project does, in the face of their script (#1166).
+    let look = {
+        let frames = story.frames.iter().filter_map(|frame| match frame {
+            PrintFrame::Drafted(frame) => Some(frame.text.as_str()),
+            PrintFrame::Gap(_) => None,
+        });
+        let sample = first_with_letters(std::iter::once(story.title.as_str()).chain(frames));
+        project_look(sample)
     };
     let rule = crate::css! {
         "height": 1,
@@ -930,22 +938,29 @@ fn story_page(story: &PrintStory, setup: &PageSetup, dir: Direction) -> impl Int
         "border-radius": "var(--radius-md)",
         "background": "var(--surface-sunken)",
     });
-    let text_style = crate::css! {
-        "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-verse-md)",
-        "line-height": "var(--lh-verse-md)",
-        "color": "var(--text-scripture)",
-        "text-align": "justify",
-        "white-space": "pre-wrap",
-        "margin": 0,
-    };
+    let text_style = crate::css! { "text-align": "justify", "margin": 0 };
+    // A story with no title yet is named by its number, an interface line in the same face.
     let title = if story.title.is_empty() {
-        t(
+        let style = scripture_plain_css(ScriptureStep::Inherit, ScriptureTone::Heading).merge(&h1);
+        let text = t(
             keys::story_draft::STORY_NUMBER,
             &[("n", &story.story.get().to_string())],
-        )
+        );
+        view! { <h1 style=style.to_style() dir=d>{text}</h1> }.into_any()
     } else {
-        story.title.clone()
+        let words = story.title.clone();
+        view! {
+            <ScriptureText
+                tag="h1"
+                look=look.clone()
+                step=ScriptureStep::Inherit
+                tone=ScriptureTone::Heading
+                style=h1
+            >
+                {words}
+            </ScriptureText>
+        }
+        .into_any()
     };
     let frames = story
         .frames
@@ -973,10 +988,13 @@ fn story_page(story: &PrintStory, setup: &PageSetup, dir: Direction) -> impl Int
                         />
                     }
                 });
+                let words = frame.text.clone();
                 view! {
                     <div data-testid=format!("cc-frame-{n}") style=box_style.to_style()>
                         {picture}
-                        <p dir=d style=text_style.to_style()>{frame.text.clone()}</p>
+                        <ScriptureText look=look.clone() step=ScriptureStep::Md pre_wrap=true style=text_style.clone()>
+                            {words}
+                        </ScriptureText>
                     </div>
                 }
                 .into_any()
@@ -984,7 +1002,7 @@ fn story_page(story: &PrintStory, setup: &PageSetup, dir: Direction) -> impl Int
         })
         .collect_view();
     let reference_style = crate::css! {
-        "font-family": "var(--font-scripture)",
+        "font-family": scripture_family_plain(),
         "font-size": "var(--fs-verse-md)",
         "font-style": "italic",
         "color": "var(--text-secondary)",
@@ -1004,7 +1022,7 @@ fn story_page(story: &PrintStory, setup: &PageSetup, dir: Direction) -> impl Int
             data-layout=if wrapped { "wrapped" } else { "above" }
         >
             <p style=eyebrow.to_style()>{t(keys::cc::EYEBROW, &[])}</p>
-            <h1 style=h1.to_style() dir=d>{title}</h1>
+            {title}
             <div style=rule.to_style()></div>
             {frames}
             {reference}

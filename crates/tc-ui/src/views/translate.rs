@@ -45,13 +45,14 @@ use crate::app::translate::{
     editing_verse, range_span, sections, shown_words, source_place, source_unit, target_paragraphs,
 };
 use crate::app::understand::{
-    HelpFocus, TextLook, UnitMode, bible_long_name, bible_name, literal_pane, shown_source_tab,
+    HelpFocus, UnitMode, bible_long_name, bible_name, literal_pane, shown_source_tab,
 };
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, FilterChip, IconButton, Indicator, Overline,
-    OverlineTone, Size, Switcher, SwitcherOption, Tone,
+    OverlineTone, Paragraph, ScriptureLook, Size, Switcher, SwitcherOption, Tone, VerseNumber,
+    first_with_letters,
 };
 use crate::i18n::{book_name, keys, t, t_dyn};
 
@@ -60,19 +61,6 @@ use crate::i18n::{book_name, keys, t, t_dyn};
 struct Open {
     at: Scope,
     book: BookId,
-}
-
-/// tC4's `SUP`: a verse number.
-fn sup() -> String {
-    crate::css! {
-        "font-size": "var(--fs-label)",
-        "letter-spacing": "var(--track-11)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--text-tertiary)",
-        "margin-inline-end": 3,
-        "vertical-align": "super",
-    }
-    .to_style()
 }
 
 /// The translation's type at the design's reading step (tC4's `targetTypeFor(s, 'lg')`).
@@ -303,8 +291,7 @@ fn chapter_view(
         panes.with(|p| {
             p.as_ref()
                 .and_then(|v| id.as_deref().and_then(|id| chosen_pane(v, id)))
-                .map(TextLook::of_pane)
-                .unwrap_or_default()
+                .map_or_else(ScriptureLook::unknown, ScriptureLook::of_pane)
         })
     });
     let frame = Memo::new(move |_| {
@@ -773,7 +760,7 @@ fn target_head(
 fn source_cell(
     book: BookId,
     pane: &str,
-    look: &TextLook,
+    look: &ScriptureLook,
     text: Option<&PaneText>,
     keys: &[String],
     label: &str,
@@ -846,7 +833,7 @@ fn source_cell(
 fn source_paragraphs(
     book: BookId,
     pane: &str,
-    look: &TextLook,
+    look: &ScriptureLook,
     chapter: &PaneChapter,
     keys: &[String],
     number: Option<&str>,
@@ -854,26 +841,13 @@ fn source_paragraphs(
     pick: Callback<Option<String>>,
 ) -> AnyView {
     let number = number.map(str::to_owned);
-    let orig = pane == "orig";
-    let ot = book.testament() == Testament::Old;
-    // The original keeps tC4's faces; a gateway Bible is set in its script's (#1137).
-    let face = match (orig, ot) {
-        (true, true) => crate::css! { "font-family": "var(--font-hebrew)" },
-        (true, false) => crate::css! { "font-family": "var(--font-greek)" },
-        _ => look.face(),
+    // The original is Hebrew or Greek by its book's testament; a gateway Bible reads as its
+    // pane says (#1137).
+    let look = if pane == "orig" {
+        ScriptureLook::original(book.testament())
+    } else {
+        look.clone()
     };
-    let lang = look.lang.clone();
-    let dir = look.dir_attr();
-    let mut style = crate::css! {
-        "direction": dir,
-        "text-align": "start",
-        "font-size": "var(--fs-verse-lg)",
-        "line-height": "var(--lh-verse-lg)",
-        "color": "var(--text-scripture)",
-        "margin": "0 0 10px",
-    };
-    style.extend(&face);
-    let style = style.to_style();
     let waiting = crate::css! {
         "font-size": "var(--fs-ui-sm)",
         "color": "var(--uw-haze)",
@@ -914,11 +888,20 @@ fn source_paragraphs(
                         None => view! { <span style=waiting.clone()>{t(keys::draft::SOURCES_LOAD, &[])}</span> }.into_any(),
                     };
                     let shown = number.clone().unwrap_or_else(|| k.clone());
-                    view! { <span data-verse=k><sup style=sup()>{shown}</sup>{text}</span> }
+                    view! { <span data-verse=k><VerseNumber n=shown />{text}</span> }
                 })
                 .collect_view();
             let on_click = move |e: web_sys::MouseEvent| pick.run(clicked_verse(&e));
-            view! { <p data-testid="draft-source-text" dir=dir lang=lang.clone() style=style.clone() on:click=on_click>{body}</p> }
+            view! {
+                <Paragraph
+                    look=look.clone()
+                    style=crate::css! { "margin": "0 0 10px" }
+                    attrs=Attrs::from([("data-testid", "draft-source-text")])
+                    on:click=on_click
+                >
+                    {body}
+                </Paragraph>
+            }
         })
         .collect_view()
         .into_any()
@@ -1056,31 +1039,50 @@ fn target_cell(
             }
         }
     };
+    let target_look = {
+        let s = s.clone();
+        Memo::new(move |_| {
+            text.with(|v| {
+                let texts = v
+                    .iter()
+                    .flat_map(|v| v.chapters.iter())
+                    .filter(|c| c.chapter == chapter)
+                    .flat_map(|c| c.verses.iter())
+                    .map(|v| v.text.as_str());
+                s.target_look(first_with_letters(texts))
+            })
+        })
+    };
     let paras = {
         let actions = actions.clone();
         move || {
             rows.with(|rows| {
                 let refs: Vec<&VerseRow> = rows.iter().collect();
+                // An undrafted verse has no letters: the chapter's first drafted text says
+                // which script the project is written in.
+                let look = target_look.get();
                 target_paragraphs(&refs)
                     .into_iter()
                     .map(|(verses, level)| {
-                        let mut p = crate::css! { "direction": dir, "text-align": "start" };
-                        p.extend(&target_type());
-                        p.extend(
-                            &crate::css! { "color": "var(--text-scripture)", "margin": "0 0 10px" },
-                        );
-                        match level {
-                            1 => p.set("padding-inline-start", "1.5em"),
-                            2 => p.set("padding-inline-start", "3em"),
-                            _ => {}
-                        }
                         let body = verses
                             .into_iter()
                             .map(|v| {
-                                target_verse(&actions, book, chapter, v, mode, open_verse, off, picked)
+                                target_verse(
+                                    &actions, book, chapter, v, mode, open_verse, off, picked,
+                                )
                             })
                             .collect_view();
-                        view! { <p data-testid="draft-target-text" style=p.to_style() on:click=pick.clone()>{body}</p> }
+                        view! {
+                            <Paragraph
+                                look=look.clone()
+                                level=level
+                                style=crate::css! { "margin": "0 0 10px" }
+                                attrs=Attrs::from([("data-testid", "draft-target-text")])
+                                on:click=pick.clone()
+                            >
+                                {body}
+                            </Paragraph>
+                        }
                     })
                     .collect_view()
             })
@@ -1160,7 +1162,7 @@ fn target_verse(
             actions.start_verse(chapter, &key);
         }
     };
-    let number = view! { <sup style=sup()>{key.clone()}</sup> }.into_any();
+    let number = view! { <VerseNumber n=key.clone() /> }.into_any();
     // One memo per verse: a keystroke redraws only the verse whose unsaved text it changes.
     let unsaved = {
         let (actions, key) = (SendWrapper::new(actions.clone()), key.clone());
