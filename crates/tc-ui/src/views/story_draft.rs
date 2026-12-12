@@ -36,7 +36,7 @@ use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
     Badge, BadgeSize, BadgeTone, Button, ButtonVariant, Callout, CalloutTone, IconButton, Overline,
-    OverlineTone, ScriptureLook, ScriptureText, Size, scripture_family_plain,
+    OverlineTone, ScriptureLook, ScriptureText, Size, first_with_letters, scripture_family_plain,
 };
 use crate::i18n::{keys, t};
 
@@ -409,7 +409,10 @@ fn unit_row(
     shown: &Shown,
     view: Memo<Option<Arc<StoryView>>>,
 ) -> AnyView {
-    let gateway = Memo::new(move |_| view.with(|view| gateway_look(view.as_deref())));
+    let gateway = Memo::new(move |_| {
+        view.with(|view| gateway_look(view.as_deref()))
+            .unwrap_or_else(ScriptureLook::unknown)
+    });
     let live_unit = {
         let unit = unit.clone();
         Memo::new(move |_| {
@@ -454,16 +457,12 @@ fn unit_row(
 
 /// How the gateway story reads: the direction and language the server gives for it, and the
 /// script of its first frame with words (#1166). With no gateway story, nothing is known.
-pub(super) fn gateway_look(view: Option<&StoryView>) -> ScriptureLook {
-    view.and_then(|view| view.gateway.as_ref())
-        .map_or_else(ScriptureLook::unknown, |gateway| {
-            let sample = std::iter::once(&gateway.title)
-                .chain(&gateway.frames)
-                .map(String::as_str)
-                .find(|t| t.chars().any(char::is_alphabetic))
-                .unwrap_or_default();
-            ScriptureLook::of(gateway.dir, gateway.lang.as_deref(), sample)
-        })
+pub(super) fn gateway_look(view: Option<&StoryView>) -> Option<ScriptureLook> {
+    view.and_then(|view| view.gateway.as_ref()).map(|gateway| {
+        let texts = std::iter::once(&gateway.title).chain(&gateway.frames);
+        let sample = first_with_letters(texts.map(String::as_str));
+        ScriptureLook::of(gateway.dir, gateway.lang.as_deref(), sample)
+    })
 }
 
 /// The unit's label, its picture (a frame only) and the gateway text or the unavailable notice.

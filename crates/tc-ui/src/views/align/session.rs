@@ -20,7 +20,8 @@ use crate::attrs::Attrs;
 use crate::css::Css;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, ChipState, Overline, OverlineTone, ScriptureLook,
-    ScriptureStep, ScriptureText, ScriptureTone, Size, WordChip, scripture_family_plain,
+    ScriptureStep, ScriptureText, ScriptureTone, Size, WordChip, first_with_letters,
+    scripture_family_plain,
 };
 use crate::i18n::{book_name, keys, t, t_dyn};
 use crate::views::item_nav::{Which, item_nav_button};
@@ -817,8 +818,8 @@ fn ref_band(screen: &ArcRwSignal<Screen>, shown: Memo<Lens>) -> impl IntoView + 
         "padding": "13px 20px",
         "border-bottom": "var(--stroke-hair) solid var(--border-hair)",
     };
-    // The band stays mounted while the verse changes (INV-ALIGN-SWITCH-NO-FLICKER); only its
-    // label and its text follow the verse.
+    // The band stays mounted while the verse changes (INV-ALIGN-SWITCH-NO-FLICKER); its label
+    // follows the verse, and its paragraph is drawn again with the verse's text and look.
     let has_ref = Memo::new(move |_| ref_data.with(Option::is_some));
     move || {
         has_ref.get().then(|| {
@@ -1543,16 +1544,12 @@ struct CardsData {
 /// A word of the verse's translation that has a letter: it says which script the project is
 /// written in. None when the verse is not drafted.
 fn target_sample(view: &tc_api::align::AlignerView) -> &str {
-    view.bank
-        .iter()
-        .chain(
-            view.cards
-                .iter()
-                .flat_map(|c| c.placed.iter().chain(&c.suggested)),
-        )
-        .map(|w| w.word.as_str())
-        .find(|w| w.chars().any(char::is_alphabetic))
-        .unwrap_or_default()
+    let words = view.bank.iter().chain(
+        view.cards
+            .iter()
+            .flat_map(|c| c.placed.iter().chain(&c.suggested)),
+    );
+    first_with_letters(words.map(|w| w.word.as_str()))
 }
 
 /// The verse itself, mounted once per session so switching verses updates in place without

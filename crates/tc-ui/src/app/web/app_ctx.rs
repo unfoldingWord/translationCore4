@@ -559,6 +559,14 @@ pub fn use_app() -> Option<AppCtx> {
     use_context::<AppCtx>()
 }
 
+/// The look of the open project's own text, from the app the page provides
+/// ([`AppState::target_look`]); a text that did not load when no app is provided.
+pub fn project_look(sample: &str) -> crate::ds::ScriptureLook {
+    use_app().map_or_else(crate::ds::ScriptureLook::unknown, |AppCtx { s, .. }| {
+        s.target_look(sample)
+    })
+}
+
 /// Puts `ctx` in the reactive context of the current owner.
 pub(crate) fn provide_app(ctx: AppCtx) {
     provide_context(ctx);

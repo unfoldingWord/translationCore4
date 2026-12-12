@@ -4,7 +4,7 @@
 use leptos::prelude::*;
 use tc_api::check::StoryPane;
 
-use crate::ds::{Overline, ScriptureLook};
+use crate::ds::{Overline, ScriptureLook, first_with_letters};
 use crate::i18n::{keys, t};
 
 /// The compare card's gateway story card (tC4 `StoryPane`, `sourceCardStyle` since #762).
@@ -17,10 +17,7 @@ pub(super) fn story_pane(pane: &StoryPane) -> AnyView {
             lang,
         } => {
             // The gateway story reads in its own direction, language and face (#1166).
-            let sample = tokens
-                .iter()
-                .find(|t| t.chars().any(char::is_alphabetic))
-                .map_or("", String::as_str);
+            let sample = first_with_letters(tokens.iter().map(String::as_str));
             super::detail::source_text(
                 ScriptureLook::of(*dir, lang.as_deref(), sample),
                 tokens,

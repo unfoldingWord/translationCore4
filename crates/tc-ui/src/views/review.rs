@@ -33,7 +33,7 @@ use crate::app::review::{
     kept_name, line_kind, made_by, notice_text, persons, place_label, restore_prompt, tab_label,
     tabs_shown, version_text,
 };
-use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
+use crate::app::web::{Actions, AppCtx, AppState, project_look, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, ConfirmDialog, ConfirmDialogProps, IconButton,
@@ -1800,8 +1800,7 @@ pub(crate) fn history_section(
     // The look of the project's text, for the versions that are its text.
     let look_of = move |value: &tc_api::conflicts::VersionValue, text: &str| {
         (holds == RecordText::Project && line_kind(value) == LineKind::Text)
-            .then(|| use_app().map(|AppCtx { s, .. }| s.target_look(text)))
-            .flatten()
+            .then(|| project_look(text))
     };
     let title = t(keys::review::HISTORY_OF, &[("ref", &reference)]);
     let label = title.clone();
@@ -1895,13 +1894,7 @@ fn restore_modal(
         ..
     } = prompt;
     // The look of the project's text, when the version is its text.
-    let look = (holds == RecordText::Project && kind == LineKind::Text).then(|| {
-        |text: &str| {
-            use_app().map_or_else(ScriptureLook::unknown, |AppCtx { s, .. }| {
-                s.target_look(text)
-            })
-        }
-    });
+    let look = (holds == RecordText::Project && kind == LineKind::Text).then_some(project_look);
     let footer: ChildrenFn = Arc::new(move || {
         let confirm = Callback::new(move |_| {
             if let Some(from) = asking.try_update(Option::take).flatten() {
@@ -1923,7 +1916,7 @@ fn restore_modal(
         let (meta, text, consequence) = (meta.clone(), text.clone(), consequence.clone());
         let text = text.map(|text| {
             version_line(
-                look.clone().map(|look| look(&text)),
+                look.map(|look| look(&text)),
                 text,
                 ScriptureStep::Verse,
                 ScriptureTone::Scripture,

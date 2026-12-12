@@ -53,7 +53,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise, spawn_local};
 
 pub use api::Api;
-pub use app_ctx::{Actions, AppCtx, AppState, Dialog, Layers, use_app};
+pub use app_ctx::{Actions, AppCtx, AppState, Dialog, Layers, project_look, use_app};
 pub use panic::set_context;
 pub use query::QueryCache;
 pub use saves::{FieldWriter, GateHook, GateHookId, LocalBoxFuture, Saves, WriteCap};

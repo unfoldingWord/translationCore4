@@ -37,7 +37,7 @@ use crate::css::Css;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, Drawer, Lit, Overline, OverlineTone, PhraseDir,
     ScriptureLook, ScriptureRef, ScriptureStep, ScriptureText, ScriptureTone, Size,
-    scripture_family_plain,
+    first_with_letters, scripture_family_plain,
 };
 use crate::i18n::{Key, TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t};
 use crate::views::helps_panel::{
@@ -195,10 +195,7 @@ fn gateway_verse(
     testid: &'static str,
     lit_testid: &'static str,
 ) -> AnyView {
-    let sample = tokens
-        .iter()
-        .find(|t| t.chars().any(char::is_alphabetic))
-        .map_or("", String::as_str);
+    let sample = first_with_letters(tokens.iter().map(String::as_str));
     source_text(
         ScriptureLook::of(dir, lang, sample),
         tokens,

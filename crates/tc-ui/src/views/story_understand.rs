@@ -361,7 +361,7 @@ fn story_unit(
         match text {
             Some(text) => view! {
                 <ScriptureText
-                    look=gateway_look.get()
+                    look=gateway_look.get().unwrap_or_else(ScriptureLook::unknown)
                     tone=ScriptureTone::Secondary
                     pre_wrap=true
                     style=margin.clone()
@@ -423,7 +423,7 @@ fn story_unit(
                 <div style="flex: 1;"></div>
                 {dot}
             </div>
-            <div dir=move || gateway_look.with(ScriptureLook::dir_attr) style=crate::css! { "margin-top": 10 }.to_style()>
+            <div dir=move || gateway_look.with(|look| look.as_ref().map_or(dir, ScriptureLook::dir_attr)) style=crate::css! { "margin-top": 10 }.to_style()>
                 <Overline tone=OverlineTone::Muted style=crate::css! { "margin-bottom": 6 }>
                     {t(keys::story_draft::SOURCE, &[])}
                 </Overline>

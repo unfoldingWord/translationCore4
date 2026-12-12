@@ -12,8 +12,8 @@ mod look;
 mod text;
 
 pub use look::{
-    Original, PhraseDir, ScriptureLook, ScriptureStep, ScriptureTone, scripture_family_plain,
-    scripture_plain_css,
+    Original, PhraseDir, ScriptureLook, ScriptureStep, ScriptureTone, first_with_letters,
+    scripture_family_plain, scripture_plain_css,
 };
 pub use text::{Lit, Paragraph, ScriptureRef, ScriptureText, VerseNumber};
 
@@ -45,7 +45,10 @@ pub fn ScripturePassage(
     };
     let phrases: Vec<String> = highlight.into_iter().filter(|p| !p.is_empty()).collect();
     let mut s = Css::new();
-    s.set_opt("font-size", size);
+    // A size of the caller's replaces the step's; with none the step's stays.
+    if let Some(size) = size {
+        s.set("font-size", size);
+    }
     s.set("margin", "0 0 10px");
     s.extend(&style);
     let mark = css! {

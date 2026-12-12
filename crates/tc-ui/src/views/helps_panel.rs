@@ -30,7 +30,7 @@ use crate::ds::helps_icons::{
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, HelpCard, HelpKind, IconButton, Indicator,
     Overline, ScriptureLook, ScriptureStep, ScriptureText, Size, Switcher, SwitcherOption,
-    VerseNumber, scripture_family_plain,
+    VerseNumber, first_with_letters, scripture_family_plain,
 };
 use crate::i18n::{keys, t};
 
@@ -874,11 +874,7 @@ fn simplified_tab(
     };
     // The Bible reads in its own language and face (#1139), judged by its first verse with
     // words, as the source panes are (#1137).
-    let sample = verses
-        .iter()
-        .map(|v| v.text.as_str())
-        .find(|t| t.chars().any(char::is_alphabetic))
-        .unwrap_or_default();
+    let sample = first_with_letters(verses.iter().map(|v| v.text.as_str()));
     let look = ScriptureLook::of(ready.dir.unwrap_or(TextDir::Ltr), lang, sample);
     let margin = crate::css! { "margin": "10px 0 0" };
     let body = if verses.is_empty() {

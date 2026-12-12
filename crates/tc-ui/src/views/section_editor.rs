@@ -26,11 +26,11 @@ use super::draft_chrome::{CardHeight, FooterPress, editing_card};
 use crate::app::save::{FieldSave, FieldScope, Pair, Source, View};
 use crate::app::section::{CancelState, can_save, hints, word_title};
 use crate::app::translate::{card_tokens, card_verses, range_span};
-use crate::app::web::{Actions, AppCtx, use_app, use_runtime};
+use crate::app::web::{Actions, project_look, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
-    Button, ButtonVariant, Indicator, MarkerState, Overline, OverlineTone, ScriptureLook,
-    ScriptureStep, ScriptureText, Size, Switcher, SwitcherOption, Tone, VerseMarker, VerseNumber,
+    Button, ButtonVariant, Indicator, MarkerState, Overline, OverlineTone, ScriptureStep,
+    ScriptureText, Size, Switcher, SwitcherOption, Tone, VerseMarker, VerseNumber,
 };
 use crate::i18n::{keys, t};
 
@@ -684,9 +684,7 @@ fn place_view(
                 .into_any();
         }
         // The section's words read as the project does, in the face of their script (#1166).
-        let look = use_app().map_or_else(ScriptureLook::unknown, |AppCtx { s, .. }| {
-            s.target_look(&list.join(" "))
-        });
+        let look = project_look(&list.join(" "));
         let preview = move |i: usize| {
             let (held, hover) = (held.get(), hover.get());
             held.zip(hover)

@@ -35,12 +35,12 @@ use crate::app::print::{
     frame_gap_text, page_number_style, producer_of, sheet_style, story_gap_text,
 };
 use crate::app::shell::{ProjectFlavor, View};
-use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
+use crate::app::web::{Actions, AppCtx, AppState, project_look, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::css::Css;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, FilterChip, Menu, MenuItem, Overline,
-    ScriptureLook, ScriptureStep, ScriptureText, ScriptureTone, Toast, ToastProps, Toggle,
+    ScriptureStep, ScriptureText, ScriptureTone, Toast, ToastProps, Toggle, first_with_letters,
     scripture_family_plain, scripture_plain_css,
 };
 use crate::i18n::{Key, book_name, keys, t};
@@ -912,16 +912,12 @@ fn story_page(story: &PrintStory, setup: &PageSetup, dir: Direction) -> impl Int
     };
     // The story's own words read as the project does, in the face of their script (#1166).
     let look = {
-        let sample = std::iter::once(story.title.as_str())
-            .chain(story.frames.iter().filter_map(|frame| match frame {
-                PrintFrame::Drafted(frame) => Some(frame.text.as_str()),
-                PrintFrame::Gap(_) => None,
-            }))
-            .find(|t| t.chars().any(char::is_alphabetic))
-            .unwrap_or_default();
-        use_app().map_or_else(ScriptureLook::unknown, |AppCtx { s, .. }| {
-            s.target_look(sample)
-        })
+        let frames = story.frames.iter().filter_map(|frame| match frame {
+            PrintFrame::Drafted(frame) => Some(frame.text.as_str()),
+            PrintFrame::Gap(_) => None,
+        });
+        let sample = first_with_letters(std::iter::once(story.title.as_str()).chain(frames));
+        project_look(sample)
     };
     let rule = crate::css! {
         "height": 1,

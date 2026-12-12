@@ -129,12 +129,9 @@ impl ScriptureLook {
     /// A pane's text, judged by its chapter's first verse that has words.
     pub fn of_pane(pane: &SourcePane) -> Self {
         let sample = match &pane.text {
-            PaneText::Ready(chapter) => chapter
-                .verses
-                .iter()
-                .map(|v| v.text.as_str())
-                .find(|t| t.chars().any(char::is_alphabetic))
-                .unwrap_or_default(),
+            PaneText::Ready(chapter) => {
+                first_with_letters(chapter.verses.iter().map(|v| v.text.as_str()))
+            }
             _ => "",
         };
         Self::of(pane.dir, pane.lang.as_deref(), sample)
@@ -281,6 +278,15 @@ impl ScriptureLook {
         );
         s
     }
+}
+
+/// The first of `texts` that has a letter, or nothing: the sample a look judges a text's script
+/// by. An empty verse, a number or a mark does not decide.
+pub fn first_with_letters<'a>(texts: impl IntoIterator<Item = &'a str>) -> &'a str {
+    texts
+        .into_iter()
+        .find(|t| t.chars().any(char::is_alphabetic))
+        .unwrap_or_default()
 }
 
 /// The Latin scripture face for text that is not scripture and keeps that face today (a

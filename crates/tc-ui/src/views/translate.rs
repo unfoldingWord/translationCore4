@@ -52,6 +52,7 @@ use crate::attrs::Attrs;
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, FilterChip, IconButton, Indicator, Overline,
     OverlineTone, Paragraph, ScriptureLook, Size, Switcher, SwitcherOption, Tone, VerseNumber,
+    first_with_letters,
 };
 use crate::i18n::{book_name, keys, t, t_dyn};
 
@@ -1042,15 +1043,13 @@ fn target_cell(
         let s = s.clone();
         Memo::new(move |_| {
             text.with(|v| {
-                let sample = v
+                let texts = v
                     .iter()
                     .flat_map(|v| v.chapters.iter())
                     .filter(|c| c.chapter == chapter)
                     .flat_map(|c| c.verses.iter())
-                    .map(|v| v.text.as_str())
-                    .find(|t| t.chars().any(char::is_alphabetic))
-                    .unwrap_or_default();
-                s.target_look(sample)
+                    .map(|v| v.text.as_str());
+                s.target_look(first_with_letters(texts))
             })
         })
     };
