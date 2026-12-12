@@ -130,8 +130,6 @@ impl Locked {
 pub enum FocusOnOpen {
     #[default]
     No,
-    /// With the caret after the text, where the browser left it when the field's text was set
-    /// on an empty element.
     Yes,
     /// With the caret at the start and the text scrolled to its top, as tC4's verse field.
     AtStart,
@@ -272,14 +270,11 @@ impl TypedField {
         let node = self.node;
         super::each_frame(1, move || {
             if let Some(el) = node.get_untracked() {
-                if let Some(area) = el.dyn_ref::<web_sys::HtmlTextAreaElement>() {
-                    if how == FocusOnOpen::AtStart {
-                        let _ = area.set_selection_range(0, 0);
-                        area.set_scroll_top(0);
-                    } else {
-                        let end = area.text_length();
-                        let _ = area.set_selection_range(end, end);
-                    }
+                if how == FocusOnOpen::AtStart
+                    && let Some(area) = el.dyn_ref::<web_sys::HtmlTextAreaElement>()
+                {
+                    let _ = area.set_selection_range(0, 0);
+                    area.set_scroll_top(0);
                 }
                 let _ = el.focus();
             }

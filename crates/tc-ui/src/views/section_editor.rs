@@ -334,7 +334,7 @@ pub fn SectionEditor(
                     label=t(keys::draft::SECTION_LABEL, &[("span", &span)])
                     placeholder=t(keys::draft::SECTION_PLACEHOLDER, &[])
                     locked=Locked::ReadOnly(saving.into())
-                    focus=FocusOnOpen::AtStart
+                    focus=FocusOnOpen::Yes
                     mirror=typed
                 />
             }

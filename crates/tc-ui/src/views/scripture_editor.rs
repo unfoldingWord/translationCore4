@@ -127,6 +127,10 @@ pub fn ScriptureEditor(
             Signal::derive(move || shown.get())
         }
     };
+    // The verse and section cards hold their opening text as the element's own text, as
+    // tC4's cards do, so the caret starts before it; a story's text is set on an empty
+    // element, which leaves the caret after it.
+    let opening = format.draws_tabs().then(|| shown.get_untracked());
     if format.multiline() {
         view! {
             <TextArea
@@ -135,7 +139,7 @@ pub fn ScriptureEditor(
                 look=look
                 step=format.step()
                 shown=shown
-                default_value=shown.get_untracked()
+                default_value=opening
                 placeholder=placeholder
                 read_only=locked.read_only()
                 disabled=locked.disabled()

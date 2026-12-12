@@ -532,7 +532,7 @@ pub fn TextArea(
     /// The value of a field a save machine owns (Input's `shown`).
     #[prop(optional, into)]
     shown: Option<Signal<String>>,
-    #[prop(optional, into)] default_value: Option<String>,
+    #[prop(optional_no_strip, into)] default_value: Option<String>,
     #[prop(optional, into)] placeholder: Option<String>,
     #[prop(optional)] on_change: Option<Callback<web_sys::Event>>,
     #[prop(optional)] on_blur: Option<Callback<FocusEvent>>,

@@ -67,14 +67,12 @@ pub fn CommentField(
         ),
     };
     let shown = field.shown();
-    let opening = shown.get_untracked();
     view! {
         <TextArea
             frame=InputFrame::Bare
             name=name
             dir=dir
             shown=Signal::derive(move || shown.get())
-            default_value=opening
             placeholder=placeholder
             read_only=locked.read_only()
             disabled=locked.disabled()
