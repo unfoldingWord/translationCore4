@@ -12,36 +12,15 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { REPO } from '../env-rust.mjs';
 import { browserTest, catalog, until, withApp } from './kit.mjs';
+import { filesOf, zipped } from './burrito-fixtures.mjs';
 
 const en = { ...catalog('en'), ...JSON.parse(fs.readFileSync(path.join(REPO, 'crates', 'tc-ui', 'assets', 'i18n-rebuild', 'en.json'), 'utf8')) };
 const SAMPLE = path.join(REPO, 'fixtures', 'tc4', 'sample-burrito');
 const listed = (env) => fs.readdirSync(env.projectsDir).sort();
 const read = (env, ...parts) => fs.readFileSync(path.join(env.projectsDir, ...parts));
-
-/** Every file of a folder, by its path inside it. */
-function filesOf(root, rel = '') {
-  const out = {};
-  for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
-    const at = rel ? `${rel}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) Object.assign(out, filesOf(root, at));
-    else out[at] = fs.readFileSync(path.join(root, at));
-  }
-  return out;
-}
-
-/** The files zipped, as a picked file. */
-function zipped(name, files) {
-  // Resolved here, not at load: CI's node job installs nothing, and the file must still load there.
-  // fflate sits beside Playwright: in this checkout's tc4-baseline, or next to PLAYWRIGHT_MODULE.
-  const modules = process.env.PLAYWRIGHT_MODULE ? path.dirname(process.env.PLAYWRIGHT_MODULE) : path.join(REPO, 'parity', 'tc4-baseline', 'node_modules');
-  const fflate = createRequire(import.meta.url)(path.join(modules, 'fflate'));
-  const entries = Object.fromEntries(Object.entries(files).map(([at, bytes]) => [at, new Uint8Array(bytes)]));
-  return { name, mimeType: 'application/zip', buffer: Buffer.from(fflate.zipSync(entries)) };
-}
 
 async function pick(page, file) {
   await page.getByTestId('add-project').click();

@@ -24,7 +24,7 @@ traces up to the commitment it protects, and any commitment traces down to its p
 | Layer | Answers | Where | Ids |
 |---|---|---|---|
 | Vision | Why, for whom, how to choose | `docs/VISION.md` | V1–V8 |
-| Journeys | What a person does; the end state | `docs/JOURNEYS.md` | J1–J31 |
+| Journeys | What a person does; the end state | `docs/JOURNEYS.md` | J1–J34 |
 | Promises | What is always true | `docs/PLAN.md` | P1–P10 |
 | Design | How it works | `docs/STORAGE.md`, `docs/ARCHITECTURE.md`, `docs/APP-DESIGN.md`, `docs/PERFORMANCE.md` | `INV-…`, sections |
 | Checks | The proof | tests named after invariants; `parity/app/journeys/coverage.json` (journeys); `docs/P-LEDGER.md` (promises); `scripts/gates.sh` | `INV-…` |
@@ -124,7 +124,8 @@ down the tower (GitHub issues and pull requests, built by the method in `docs/FU
 - A journey is proven by an end-to-end test in `parity/app/journeys/`, mapped under its id in
   `coverage.json`.
 - While you build, run the tests of the crates and journeys you touched. Before you open a
-  pull request, run `scripts/gates.sh --touched`. `scripts/gates.sh` (`--list` prints its
+  pull request, run `scripts/gates.sh --touched` with `PR_BODY_FILE=<file>`, the description you
+  will open it with. `scripts/gates.sh` (`--list` prints its
   steps) is the list CI runs; `--step <name>` runs one step.
 
 ## Performance

@@ -28,7 +28,14 @@ async function openTranslate(page) {
 async function openVerse(page, n) {
   await page.getByRole('tab', { name: 'Verse', exact: true }).click();
   await page.getByTitle('Edit this verse').nth(n - 1).click();
-  await box(page, n).waitFor();
+  await boxReady(page, n);
+}
+
+/** Waits for the frame after an open, which puts the caret at the start and focuses the box:
+ * a select-all before that frame is collapsed by it, which no person can reach, as the box is
+ * first painted in that frame. */
+async function boxReady(page, n) {
+  await until(`verse ${n} takes the focus`, () => box(page, n).evaluate((el) => el === document.activeElement));
 }
 
 /** The open session's scope, as `app/hello` names it. */
@@ -128,6 +135,7 @@ browserTest('a_verse_stays_open_until_save_or_cancel', async () => {
     await box(page, 2).waitFor({ state: 'detached' });
     assert.equal((await verse(env, 2)).words.value, original, 'Cancel leaves the stored verse alone');
     await page.getByTitle('Edit this verse').nth(1).click();
+    await boxReady(page, 2);
     await box(page, 2).fill(wanted);
     await page.getByRole('button', { name: 'Save verse' }).click();
     await box(page, 2).waitFor({ state: 'detached' });

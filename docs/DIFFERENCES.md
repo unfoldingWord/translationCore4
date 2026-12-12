@@ -27,6 +27,10 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
   CLDR collation, in Bible and OBS checks (#1044). The title reads in its own direction,
   without letter spacing. tC4 4.0 labels and sorts these groups by their English slugs.
 
+- Add a book accepts the missing books of a Scripture Burrito after a review of language,
+  identity, versification and sources. The receiving project keeps its own details and existing
+  books; Import explains the New Bible and Add a book paths (#952, J34).
+
 - Bible Translate's verse editor stays open until Save or Cancel (#1061, Birch's answer in
   #1060, 2026-11-18). Blur, Escape and idle preserve a draft without storing the verse; a reload
   reopens its card. tC4 4.0 (`d25b7871:src/views/Draft.jsx`) saves and closes on blur.
@@ -677,9 +681,12 @@ And this (#965):
   the repository read "Other". About and the License dialog show the repository's own `LICENSE`,
   not a copy of tC4's, and `crates/tc-ui/tests/license.rs` keeps the file in that shape (#965).
 
-The helps tabs wrap to another row when the panel is narrow. The reference's `HelpsPanel`
-uses a single row (`d25b7871:src/views/HelpsPanel.jsx`). Wrapping keeps every tab reachable
-without pushing the panel sideways when its cards fit (#993).
+The helps tabs show icons when their names do not fit one row; the current tab shows its icon
+and its name, cut with "…" when even that does not fit (owner, 2026-12-11), and each icon
+has its tab's name for screen readers and as a tooltip. The
+reference's `HelpsPanel` always shows the names in a single row
+(`d25b7871:src/views/HelpsPanel.jsx`), which went off the edge of a narrow panel. The row
+stays one row at every panel width, in every app language (#993, #1052).
 
 And this (#991, owner 2026-11-10):
 

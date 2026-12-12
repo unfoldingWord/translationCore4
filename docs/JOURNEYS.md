@@ -73,6 +73,7 @@ Check, Exchange, Deliver.
 | J31 | translator | Start | Update translationCore itself | V2, V1 | rebuild |
 | J32 | facilitator | Start | Create an OBS project from Markdown files | V6, V1 | rebuild |
 | J33 | translator | Understand | Ask BT Servant about the verse or frame in front of you | V4, V7, V2 | rebuild |
+| J34 | facilitator | Exchange | Add books from a Scripture Burrito to an existing project | V6, V1 | rebuild |
 
 Retired: J9b (x-tcore import: no data exists), J10 (right to left is an axis of J2, J4, J5 and
 J7, not a journey), J14 (project isolation is a "must not" of J1 and J2), J15 (a slow open is a
@@ -131,8 +132,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   DIFFERENCES). A source Bible's tab and name show the abbreviation in its metadata (`TPL`,
   `AVD`) where tC4 shows GLT or GST, the name under the tabs is the full name in its metadata
   ("Texto Puente Literal"), and the helps' simplified tab shows its own (#1045, DIFFERENCES).
-  The helps tabs wrap at narrow panel widths so they do not push the panel sideways (#993,
-  DIFFERENCES). A note card's phrase has the interface language's quotation marks, as in J16
+  The helps tabs stay in one row: when their names do not fit, every tab shows an icon and the
+  current tab its name too (#1052, DIFFERENCES). A note card's phrase has the interface language's quotation marks, as in J16
   (#1075, DIFFERENCES). The heading, the book rail and each verse's reference name the book in
   the interface language, with Western digits (#1043, DIFFERENCES). `Ctrl+1`, `Ctrl+2` and
   `Ctrl+3` (`Cmd` on macOS) switch between Understand, Translate and Check (#569, DIFFERENCES).
@@ -344,7 +345,8 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   a note on one verse of a gateway verse span lights and titles only the gateway words whose
   `x-ref` names that verse, where tC4 reads the whole span (#409, DIFFERENCES); the helps stay
   filtered to the unit clicked, also after a comment is saved (#991, DIFFERENCES). The helps
-  tabs wrap at narrow panel widths so they do not push the panel sideways (#993, DIFFERENCES).
+  tabs stay in one row: when their names do not fit, every tab shows an icon and the current
+  tab its name too (#1052, DIFFERENCES).
   A note card's phrase has the interface language's quotation marks, at its two ends whichever
   way it reads (#1075, DIFFERENCES). The heading and each unit's reference name the book in the
   interface language (#1043, DIFFERENCES). When the open source pane marks no `\ts\*` sections in
@@ -606,3 +608,22 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   question; show a cut-off answer as a whole one; need BT Servant for any other part of the app.
 - Work: epic #651. No end-to-end test yet; `coverage.json` marks it pending on #1116, which
   builds the tab and adds the test.
+
+### J34 Add books from a Scripture Burrito to an existing project
+
+- Actor: facilitator. Activity: Exchange. Serves V6, V1. Issue #952.
+- Steps: Add a book · From a Scripture Burrito · pick the ZIP · review its language, name and
+  identity, versification and affected references, source versions, books and other metadata ·
+  explicitly select missing books (none are selected at first) · Add.
+- End state: the selected books and their alignments and check decisions are in the existing
+  project, one whole batch per book. The project keeps its metadata, versification, pins and
+  settings. Existing or removed books are refused, never replaced. The result is a valid
+  Scripture Burrito.
+- The review starts with book choices and a brief comparison. Full metadata, source stamps and
+  reference details remain available in an expandable comparison, with readable resource names,
+  versions and preferences rather than JSON fields or revision hashes. Add shows the selected count.
+- Must not: select a book on the person’s behalf; write before Add; omit a meaningful difference; add against a context the person
+  did not review; leave half a book or its sidecars after a failure or stop. Back during review
+  writes nothing. A request already sent finishes its per-book writes even if the dialog closes.
+- Differs from tC4: Add a book gains the Scripture Burrito path; Import explains both Burrito
+  entry points instead of showing a disabled importer card.

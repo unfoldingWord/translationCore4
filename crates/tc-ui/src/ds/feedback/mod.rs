@@ -263,6 +263,12 @@ pub fn Tooltip(
     #[prop(optional)]
     placement: Side,
     #[prop(optional)] style: Css,
+    /// Keeps the label from showing while true: a Switcher tab whose name is drawn as text (#1052).
+    #[prop(optional, into)]
+    hidden: Signal<bool>,
+    /// Added to the anchor's style: a Switcher tab that may shrink in its row (#1052).
+    #[prop(optional, into)]
+    anchor_style: Signal<Css>,
     children: Children,
 ) -> impl IntoView {
     let anchor = NodeRef::<leptos::html::Span>::new();
@@ -283,7 +289,7 @@ pub fn Tooltip(
     view! {
         <span
             node_ref=anchor
-            style="display: inline-flex;"
+            style=move || css! { "display": "inline-flex" }.merge(&anchor_style.get()).to_style()
             on:mouseenter=move |_| on.set(true)
             on:mouseleave=move |_| on.set(false)
             on:focusin=move |_| on.set(true)
@@ -292,7 +298,7 @@ pub fn Tooltip(
             {children()}
         </span>
         {crate::ds::Layer(crate::ds::LayerProps {
-            open: Some(on.into()),
+            open: Some(Signal::derive(move || on.get() && !hidden.get())),
             level: Level::Tooltip,
             placement: LayerPlacement::Anchor,
             anchor_to: Some(anchor_to),
