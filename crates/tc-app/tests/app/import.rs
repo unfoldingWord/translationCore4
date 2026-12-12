@@ -1255,6 +1255,44 @@ async fn an_import_marks_invalid_a_decision_whose_check_the_installed_pin_lacks(
     }
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inv_bridged_verse_counts_import_review_agrees_with_home() {
+    let (dir, t, _world) = app().await;
+    let name = "en_kjv_luk_bridged.zip";
+    let bytes = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/tc3")
+            .join(name),
+    )
+    .unwrap();
+    let file = upload(dir.path(), 1, name, &bytes);
+    let review = post(
+        &t.app,
+        &Review {
+            files: vec![file],
+            details: None,
+            use_installed: None,
+            versification: None,
+        },
+    )
+    .await
+    .unwrap();
+    let book = &review.found.books[0];
+    assert_eq!(book.book, BookId::Luke);
+    assert_eq!(
+        (book.verses, book.drafted),
+        (1151, 1143),
+        "INV-BRIDGED-VERSE-COUNTS: Luke 1:1-2 contributes two drafted verses"
+    );
+    let import = tc_import::tc3::read(&[tc_import::SourceFile {
+        name: name.to_owned(),
+        bytes,
+    }])
+    .unwrap();
+    let home = tc_app::drafted::usfm_draft(&import.books[0].usfm).unwrap();
+    assert_eq!((book.verses, book.drafted), (home.total, home.drafted));
+}
+
 /// tC4 j09 :219 and `alignedVerses`: the Titus project keeps an alignment record for each of
 /// its 46 verses, none with an aligned word, so the review counts 0 aligned verses; and it
 /// names the slots its versions are for before any lookup (tC4 `NOT_LOOKED_UP`).

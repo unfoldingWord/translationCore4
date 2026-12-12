@@ -119,6 +119,14 @@ browserTest('all or nothing: a write failure leaves no project and says import.w
   }, { editState: sideloadBundledHelps });
 });
 
+browserTest('J9a INV-BRIDGED-VERSE-COUNTS counts both verses of Luke 1:1-2 in the review and total', async () => {
+  await withApp(async ({ page }) => {
+    await review(page, [path.join(REPO, 'fixtures', 'tc3', 'en_kjv_luk_bridged.zip')]);
+    assert.match(await page.getByTestId('import-book-LUK').innerText(), /\b1151 verses · 1143 drafted\b/);
+    assert.match(await page.getByTestId('import-carried').innerText(), /\bVerses\s+1151\b/i);
+  });
+});
+
 browserTest('tC3 offline: the review page shows what carries over; Use installed versions; one new project', async () => {
   await withApp(async ({ page, env }) => {
     const name = 'Tita tC3';

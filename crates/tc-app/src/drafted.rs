@@ -1,4 +1,4 @@
-//! How much of a book is drafted (tC4 #572): one rule for Home's book tiles and the book rail.
+//! How much of a book is drafted (tC4 #572): one rule for Home, Import review and the book rail.
 //!
 //! A verse is drafted when its words, trimmed as JavaScript trims, are neither empty nor the
 //! stub `___`. A span such as `\v 2-3` counts every verse it covers, drafted or not, so joining
@@ -14,7 +14,7 @@ use tc_usfm::codec::{BookParts, DecomposeError, VersePart, decompose};
 use crate::js;
 
 /// The verses of a book, and how many of them are drafted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BookDraft {
     pub drafted: u32,
     pub total: u32,
@@ -32,23 +32,17 @@ impl BookDraft {
     }
 }
 
+/// One owner: count drafted and total Bible verses (draft progress, bridges, spans, import review, Home, book rail)
 /// The drafted count of a book's verse parts.
 pub fn book_draft(parts: &BookParts) -> BookDraft {
-    let mut draft = BookDraft {
-        drafted: 0,
-        total: 0,
-    };
+    let mut draft = BookDraft::default();
     for chapter in parts.chapters.values() {
         for (verse, part) in &chapter.verses {
             // A covered verse is counted by the span that covers it.
             let VersePart::Text(text) = part else {
                 continue;
             };
-            let covered = u32::from(text.last.max(*verse) - verse) + 1;
-            draft.total += covered;
-            if words_drafted(&text.words) {
-                draft.drafted += covered;
-            }
+            count_span(&mut draft, *verse, text.last, &text.words);
         }
     }
     draft
@@ -60,7 +54,11 @@ pub fn count_verse(draft: &mut BookDraft, verse: u16, value: &tc_journal::record
     let tc_journal::record::VerseValue::Text { words, last, .. } = value else {
         return;
     };
-    let covered = u32::from(last.get().max(verse) - verse) + 1;
+    count_span(draft, verse, last.get(), words);
+}
+
+fn count_span(draft: &mut BookDraft, first: u16, last: u16, words: &str) {
+    let covered = u32::from(last.saturating_sub(first)) + 1;
     draft.total += covered;
     if words_drafted(words) {
         draft.drafted += covered;

@@ -400,6 +400,7 @@
       "tests": [
         "refuse: a damaged file is refused on the review page and nothing is written",
         "all or nothing: a write failure leaves no project and says import.write-failed",
+        "J9a INV-BRIDGED-VERSE-COUNTS counts both verses of Luke 1:1-2 in the review and total",
         "tC3 offline: the review page shows what carries over; Use installed versions; one new project",
         "tC3 multi-zip: three books of one language are one project; the license is chosen on the review page",
         "tC3 online: each version Door43 has is a full pin; the project opens and the guided fix lists the en_tn v87 this computer lacks",
