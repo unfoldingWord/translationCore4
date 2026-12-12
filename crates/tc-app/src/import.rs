@@ -102,24 +102,6 @@ fn imported_details(details: &ImportDetails, import: &Tc3Import) -> Details {
     form
 }
 
-/// The verses of a book and those with words, as Home's drafted test counts them.
-fn verse_counts(parts: &BookParts) -> (u32, u32) {
-    let mut verses = 0;
-    let mut drafted = 0;
-    for chapter in parts.chapters.values() {
-        for part in chapter.verses.values() {
-            if let VersePart::Text(verse) = part {
-                verses += 1;
-                let words = tc_core::js::trim(&verse.words);
-                if !words.is_empty() && words != "___" {
-                    drafted += 1;
-                }
-            }
-        }
-    }
-    (verses, drafted)
-}
-
 /// A book's chapters as its verse markers number them, for the versification guess.
 pub(crate) fn shape(book: BookId, parts: &BookParts) -> tc_versification::BookShape {
     tc_versification::BookShape {
@@ -187,12 +169,15 @@ pub fn found(import: &Tc3Import) -> ImportFound {
             .map(|book| {
                 let parts = tc_usfm::codec::decompose(&book.usfm).ok();
                 shapes.extend(parts.as_ref().map(|p| shape(book.book, p)));
-                let (verses, drafted) = parts.as_ref().map(verse_counts).unwrap_or_default();
+                let draft = parts
+                    .as_ref()
+                    .map(crate::drafted::book_draft)
+                    .unwrap_or_default();
                 FoundBook {
                     book: book.book,
                     chapters: count(parts.map_or(0, |p| p.chapters.len())),
-                    verses,
-                    drafted,
+                    verses: draft.total,
+                    drafted: draft.drafted,
                     aligned: count(
                         book.alignments()
                             .iter()
