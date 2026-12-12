@@ -518,8 +518,8 @@ pub struct ThreadStore {
 }
 
 impl ThreadStore {
-    /// Starts the thread store over `files`. Must run inside a tokio runtime.
-    pub fn start(files: Arc<dyn AppDataFiles>) -> Self {
+    /// Opens the thread store over `files`. Must run inside a tokio runtime.
+    pub fn open(files: Arc<dyn AppDataFiles>) -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
         tokio::spawn(Task::new(files).run(rx));
         Self { tx }

@@ -29,6 +29,7 @@ use tc_store::vfs::{DirEntry, FileMeta, LockHandle, ReadHandle, WriteHandle};
 
 use super::common::{Parts, TestApp};
 use super::store::{OnDisk, files_on_disk, make_project};
+use crate::store_world::assert_valid_burrito_files;
 
 fn project(n: u8) -> ProjectId {
     ProjectId::parse(&format!("{n:08x}-0000-4000-8000-000000000000")).unwrap()
@@ -59,7 +60,7 @@ fn q(text: &str) -> Question {
 
 fn disk_store(fs: &FaultFs, root: &Path) -> ThreadStore {
     let files = Arc::new(DiskFiles::open(Arc::new(fs.clone()), root));
-    ThreadStore::start(files)
+    ThreadStore::open(files)
 }
 
 fn temporary(name: &str) -> bool {
@@ -137,7 +138,7 @@ async fn inv_bts_threads_stay_here_nothing_enters_an_exchange_file() {
     let app_data = disk.dir.path().join("app-data");
     let folder = make_project(&app_data, &disk.projects, "titus");
     let files = Arc::new(DiskFiles::open(Arc::new(tc_store::StdFs), &app_data));
-    let threads = ThreadStore::start(files);
+    let threads = ThreadStore::open(files);
 
     let key = ThreadKey::book(project(7), book("TIT"));
     let added = threads
@@ -174,6 +175,7 @@ async fn inv_bts_threads_stay_here_nothing_enters_an_exchange_file() {
         .unwrap()
         .path;
     handle.close().unwrap();
+    assert_valid_burrito_files(&files_on_disk(&folder));
 
     let mut zip = zip::ZipArchive::new(std::fs::File::open(&exported).unwrap()).unwrap();
     for i in 0..zip.len() {
@@ -202,7 +204,7 @@ async fn inv_bts_threads_stay_here_nothing_enters_a_sync_commit() {
     let app_data = disk.dir.path().join("app-data");
     let folder = make_project(&app_data, &disk.projects, "titus");
     let files = Arc::new(DiskFiles::open(Arc::new(tc_store::StdFs), &app_data));
-    let threads = ThreadStore::start(files);
+    let threads = ThreadStore::open(files);
 
     let key = ThreadKey::book(project(8), book("TIT"));
     let added = threads
@@ -237,6 +239,7 @@ async fn inv_bts_threads_stay_here_nothing_enters_a_sync_commit() {
         .wait()
         .unwrap();
     handle.close().unwrap();
+    assert_valid_burrito_files(&files_on_disk(&folder));
 
     let repo = git2::Repository::open(&folder).unwrap();
     let head_tree = repo.head().unwrap().peel_to_tree().unwrap();
@@ -444,7 +447,7 @@ async fn inv_bts_history_is_ours_the_body_has_the_kept_answered_pairs() {
     .unwrap();
 
     let files = Arc::new(MemoryFiles::new());
-    let store = ThreadStore::start(files);
+    let store = ThreadStore::open(files);
     let key = ThreadKey::book(project(2), book("TIT"));
 
     // Empty thread sends history: [].
@@ -561,7 +564,7 @@ async fn inv_bts_history_is_ours_the_body_has_the_kept_answered_pairs() {
 #[tokio::test]
 async fn inv_bts_thread_has_one_owner() {
     let files = Arc::new(MemoryFiles::new());
-    let store = ThreadStore::start(files.clone());
+    let store = ThreadStore::open(files.clone());
 
     let p1 = project(1);
     let p2 = project(2);
@@ -617,7 +620,7 @@ async fn inv_bts_thread_has_one_owner() {
         .await;
 
     // Restart over the same backing files.
-    let restarted = ThreadStore::start(files.clone());
+    let restarted = ThreadStore::open(files.clone());
     assert_eq!(
         restarted.load(&k_p1_tit).await.thread.turns()[0]
             .question()
@@ -752,14 +755,14 @@ async fn app_stop_mid_answer_keeps_question_as_asked() {
     let files = Arc::new(MemoryFiles::new());
     let key = ThreadKey::book(project(4), book("TIT"));
     {
-        let store = ThreadStore::start(files.clone());
+        let store = ThreadStore::open(files.clone());
         let _ticket = store
             .add(&key, verse("TIT", 1, 5), q("Interrupted?"))
             .await
             .unwrap();
         store.flush().await;
     }
-    let restarted = ThreadStore::start(files);
+    let restarted = ThreadStore::open(files);
     let loaded = restarted.load(&key).await;
     assert_eq!(loaded.thread.len(), 1);
     assert_eq!(loaded.thread.turns()[0].outcome(), &Outcome::Asked);
@@ -809,7 +812,7 @@ async fn corrupt_file_is_set_aside_never_deleted_and_caller_is_told() {
 
     // Wrong book inside TIT.json is also rejected and set aside.
     let gen_key = ThreadKey::book(pid.clone(), book("GEN"));
-    let store_mem = ThreadStore::start(Arc::new(MemoryFiles::new()));
+    let store_mem = ThreadStore::open(Arc::new(MemoryFiles::new()));
     let a = store_mem
         .add(&gen_key, verse("GEN", 1, 1), q("Genesis"))
         .await
@@ -856,7 +859,7 @@ async fn corrupt_file_is_set_aside_never_deleted_and_caller_is_told() {
 #[tokio::test]
 async fn full_disk_keeps_previous_thread_and_returns_answer_as_not_kept() {
     let files = Arc::new(MemoryFiles::new());
-    let store = ThreadStore::start(files.clone());
+    let store = ThreadStore::open(files.clone());
     let key = ThreadKey::book(project(6), book("TIT"));
 
     let a1 = store
@@ -895,7 +898,7 @@ async fn full_disk_keeps_previous_thread_and_returns_answer_as_not_kept() {
 
     // Reloading from disk still has the previous readable thread (Saved Q/A + Second Q Asked).
     files.fail_writes(false);
-    let restarted = ThreadStore::start(files);
+    let restarted = ThreadStore::open(files);
     let loaded = restarted.load(&key).await;
     assert_eq!(loaded.thread.len(), 2);
     assert_eq!(
@@ -908,7 +911,7 @@ async fn full_disk_keeps_previous_thread_and_returns_answer_as_not_kept() {
 #[tokio::test]
 async fn clear_removes_file_and_discards_in_flight_finish() {
     let files = Arc::new(MemoryFiles::new());
-    let store = ThreadStore::start(files.clone());
+    let store = ThreadStore::open(files.clone());
     let key = ThreadKey::book(project(9), book("TIT"));
 
     let a1 = store
@@ -936,7 +939,7 @@ async fn clear_removes_file_and_discards_in_flight_finish() {
 #[tokio::test]
 async fn concurrent_adds_on_one_thread_serialize_without_loss() {
     let files = Arc::new(MemoryFiles::new());
-    let store = ThreadStore::start(files);
+    let store = ThreadStore::open(files);
     let key = ThreadKey::book(project(10), book("TIT"));
 
     let mut handles = Vec::new();
@@ -1061,7 +1064,7 @@ fn a_held_bts_thread_write_never_stalls_the_runtime() {
                     Arc::new(held.clone()),
                     Path::new("/app-data"),
                 ));
-                let store = ThreadStore::start(files);
+                let store = ThreadStore::open(files);
                 let key = ThreadKey::book(project(11), book("TIT"));
                 let saving =
                     tokio::spawn(
@@ -1102,7 +1105,7 @@ async fn restart_preserves_bible_and_story_places_and_all_outcomes() {
 
     {
         let files = Arc::new(DiskFiles::open(Arc::new(tc_store::StdFs), &app_data));
-        let store = ThreadStore::start(files);
+        let store = ThreadStore::open(files);
 
         let a1 = store
             .add(&key_bible, verse("TIT", 1, 3), q("Verse Q1"))
@@ -1169,7 +1172,7 @@ async fn restart_preserves_bible_and_story_places_and_all_outcomes() {
     );
 
     let files = Arc::new(DiskFiles::open(Arc::new(tc_store::StdFs), &app_data));
-    let restarted = ThreadStore::start(files);
+    let restarted = ThreadStore::open(files);
     let bible = restarted.load(&key_bible).await;
     assert_eq!(bible.notice, None);
     assert_eq!(bible.thread.len(), 7);

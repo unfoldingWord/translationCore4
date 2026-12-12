@@ -479,7 +479,7 @@ impl App {
         }
         let seed_start = seed::plan(&resources, config.bundle.as_deref());
 
-        let bts_threads = crate::bts_threads::ThreadStore::start(files.clone());
+        let bts_threads = crate::bts_threads::ThreadStore::open(files.clone());
         let prefs = PrefsWriter::start(files, reports.clone(), clock.clone());
         let jobs = JobRegistry::new(bus.clone(), reports.clone(), clock.clone());
         let counters = Arc::new(AppCounters::default());
