@@ -466,7 +466,7 @@ fn note_blocks(cell: &str) -> Vec<tc_api::model::ArticleBlock> {
 }
 
 /// The article a check links to: a note's Translation Academy article, a word's article.
-fn link_of(item: &CheckItem) -> ArticleLink {
+pub(super) fn link_of(item: &CheckItem) -> ArticleLink {
     match item.category {
         tc_check::Category::Note(_) => ArticleLink::Academy {
             slug: item.group_id.clone(),

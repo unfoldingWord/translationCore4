@@ -12,6 +12,40 @@ use crate::js;
 use crate::key::ToolId;
 use crate::status::{CheckState, UserStatus};
 
+/// CLDR ordering for a checking package's titles, independent of the interface language.
+pub struct Collation(icu_collator::CollatorBorrowed<'static>);
+
+impl Collation {
+    fn root() -> &'static Self {
+        static ROOT: std::sync::LazyLock<Collation> = std::sync::LazyLock::new(|| {
+            // Compiled ICU data always includes the root locale.
+            #[expect(
+                clippy::expect_used,
+                reason = "ICU compiled data includes the root locale"
+            )]
+            Collation::new("und").expect("compiled root collation")
+        });
+        &ROOT
+    }
+
+    pub fn new(language: &str) -> Result<Self, crate::Error> {
+        let error = |reason: String| crate::Error::Collation {
+            language: language.to_owned(),
+            reason,
+        };
+        let locale = language
+            .parse::<icu_locale_core::Locale>()
+            .map_err(|e| error(e.to_string()))?;
+        icu_collator::Collator::try_new(locale.into(), Default::default())
+            .map(Self)
+            .map_err(|e| error(e.to_string()))
+    }
+
+    pub fn compare(&self, a: &str, b: &str) -> Ordering {
+        self.0.compare(a, b)
+    }
+}
+
 /// Decided checks over the checks on the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Progress {
@@ -118,6 +152,26 @@ pub fn groups(
     filter: Filter,
     mode: SortMode,
 ) -> Vec<RailGroup> {
+    groups_with_titles(
+        items,
+        states,
+        filter,
+        mode,
+        Collation::root(),
+        str::to_owned,
+    )
+}
+
+/// The same groups with the resolving gateway's collation and article titles. Labels keep
+/// their slugs so folding and check identities do not change when a title changes.
+pub fn groups_with_titles(
+    items: &[CheckItem],
+    states: &[CheckState],
+    filter: Filter,
+    mode: SortMode,
+    collation: &Collation,
+    title: impl Fn(&str) -> String,
+) -> Vec<RailGroup> {
     let mut rows: Vec<usize> = (0..items.len())
         .filter(|&i| states.get(i).is_some_and(|s| filter.matches(s)))
         .collect();
@@ -134,7 +188,13 @@ pub fn groups(
                     terms.push(&items[i].group_id);
                 }
             }
-            terms.sort_by(|a, b| locale_cmp(a, b));
+            let titles: std::collections::BTreeMap<_, _> =
+                terms.iter().map(|&term| (term, title(term))).collect();
+            terms.sort_by(|a, b| {
+                collation
+                    .compare(&titles[a], &titles[b])
+                    .then_with(|| a.cmp(b))
+            });
             terms
                 .into_iter()
                 .map(|term| RailGroup {
@@ -216,41 +276,9 @@ fn ref_number(part: &str) -> f64 {
     if n.is_finite() { n } else { -1.0 }
 }
 
-/// `String.prototype.localeCompare` in the root locale, for the slugs tW terms are:
-/// letters compare without case first (`a` < `B` < `c`), digits come before letters,
-/// and ASCII punctuation and symbols come before digits in the root collation's order.
-/// Lower case sorts before upper case when the letters are equal. Characters outside
-/// ASCII sort after ASCII letters, by code point.
+/// CLDR root ordering for callers with no gateway language.
 pub fn locale_cmp(a: &str, b: &str) -> Ordering {
-    let primary = |s: &str| s.chars().map(primary_weight).collect::<Vec<u32>>();
-    let tertiary = |s: &str| {
-        s.chars()
-            .map(|c| u8::from(c.is_ascii_uppercase()))
-            .collect::<Vec<u8>>()
-    };
-    primary(a)
-        .cmp(&primary(b))
-        .then_with(|| tertiary(a).cmp(&tertiary(b)))
-        .then_with(|| a.cmp(b))
-}
-
-/// ASCII punctuation and symbols in the order of the CLDR root collation.
-const PUNCTUATION: &str = "_-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
-
-fn primary_weight(c: char) -> u32 {
-    if js::is_whitespace(c) {
-        return u32::from(c);
-    }
-    if let Some(i) = PUNCTUATION.find(c) {
-        return 0x1000 + i as u32;
-    }
-    if c.is_ascii_digit() {
-        return 0x2000 + u32::from(c);
-    }
-    if c.is_ascii_alphabetic() {
-        return 0x3000 + u32::from(c.to_ascii_lowercase());
-    }
-    0x10_0000 + u32::from(c)
+    Collation::root().compare(a, b)
 }
 
 /// Where the checker last was in a tool: the check's place, group id and occurrence

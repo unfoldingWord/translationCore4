@@ -1,6 +1,9 @@
 /// Every way this crate refuses input.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
+    #[error("cannot collate check headings in {language}: {reason}")]
+    Collation { language: String, reason: String },
+
     /// A check id or reference part that a check key cannot hold (STORAGE.md §2.2).
     #[error(transparent)]
     Identity(#[from] tc_journal::keys::IdentityError),

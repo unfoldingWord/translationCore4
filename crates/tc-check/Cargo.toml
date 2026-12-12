@@ -16,6 +16,8 @@ tc-burrito = { path = "../tc-burrito" }
 tc-journal = { path = "../tc-journal" }
 serde_json.workspace = true
 thiserror.workspace = true
+icu_collator.workspace = true
+icu_locale_core.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
