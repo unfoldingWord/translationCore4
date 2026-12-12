@@ -1,15 +1,44 @@
 //! Input.jsx: the box a value is typed or picked in. It is the box only: the label, the hint
 //! and the error belong to the enclosing Field, which it reads through context.
 
-use leptos::ev::{self, FocusEvent, KeyboardEvent};
+use leptos::either::Either;
+use leptos::ev::{self, CompositionEvent, FocusEvent, KeyboardEvent};
 use leptos::prelude::*;
 use leptos::tachys::html::element::Custom;
 use wasm_bindgen::JsCast;
 
 use super::field::use_field;
 use crate::ds::{
-    Attrs, Css, InputVariant, MaybeView, NativeInput, Size, Slot, Tag, element, live, spread,
+    Attrs, Css, InputFrame, InputVariant, MaybeView, NativeInput, Size, Slot, Tag, element, live,
+    spread,
 };
+
+/// A handler of a typing field's native event that outlives the view that made it: a card that
+/// closes takes its focused field away, and the field's blur arrives after the card's own
+/// reactive values are gone. A `Callback` would be gone with them.
+pub type Handler<E> = std::sync::Arc<dyn Fn(E) + Send + Sync>;
+
+/// What a typing field passes on from its native element, for a field a save machine owns.
+#[derive(Clone, Default)]
+pub struct FieldEvents {
+    pub on_change: Option<Handler<web_sys::Event>>,
+    pub on_key_down: Option<Handler<KeyboardEvent>>,
+    pub on_focus: Option<Handler<FocusEvent>>,
+    pub on_blur: Option<Handler<FocusEvent>>,
+    pub on_composition_start: Option<Handler<CompositionEvent>>,
+}
+
+/// A handle to an Input's native element: its text as typed, its caret and its focus.
+pub type FieldNode = NodeRef<Custom<Tag>>;
+
+/// `node.value = v`, whatever it holds: how a field a save machine owns follows its signal.
+fn write_value(el: &web_sys::HtmlElement, want: &str) {
+    let _ = js_sys::Reflect::set(
+        el,
+        &wasm_bindgen::JsValue::from_str("value"),
+        &wasm_bindgen::JsValue::from_str(want),
+    );
+}
 
 /// `node.defaultValue = v` when it differs, as React's `updateWrapper` keeps a controlled
 /// textarea's text in step with its value. The text a person typed stays: the textarea's value
@@ -59,11 +88,24 @@ pub fn Input(
     #[prop(optional, into)] invalid: MaybeProp<bool>,
     #[prop(optional, into)] disabled: MaybeProp<bool>,
     #[prop(optional, into)] value: Option<Signal<String>>,
+    /// The value of a field a save machine owns (AD37): the element takes it each time the
+    /// signal is written, and is never written back on input, so what a person types stays as
+    /// typed until the machine says otherwise. Not with `value`.
+    #[prop(optional, into)]
+    shown: Option<Signal<String>>,
     #[prop(optional, into)] default_value: Option<String>,
     #[prop(optional, into)] placeholder: Option<String>,
+    #[prop(optional, into)] read_only: MaybeProp<bool>,
+    #[prop(optional)] frame: InputFrame,
     #[prop(optional)] on_change: Option<Callback<web_sys::Event>>,
     #[prop(optional)] on_key_down: Option<Callback<KeyboardEvent>>,
     #[prop(optional)] on_blur: Option<Callback<FocusEvent>>,
+    /// The events of a field a save machine owns, after the callbacks above.
+    #[prop(optional)]
+    events: FieldEvents,
+    /// The caller's handle to the native element.
+    #[prop(optional)]
+    node_ref: Option<FieldNode>,
     /// The outer box's style.
     #[prop(optional)]
     style: Css,
@@ -110,7 +152,11 @@ pub fn Input(
         .merge(&style)
         .to_style()
     };
+    let bare = frame == InputFrame::Bare;
     let native_style = move || {
+        if bare {
+            return input_style.to_style();
+        }
         css! {
             "flex": 1,
             "min-width": 0,
@@ -139,13 +185,21 @@ pub fn Input(
     let initial = value.map(|v| v.get_untracked()).or(default_value);
     let text = multiline.then(|| initial.clone()).flatten();
     let value_attr = move || {
-        if multiline {
+        if multiline || shown.is_some() {
             None
         } else {
             value.map(|v| v.get()).or_else(|| initial.clone())
         }
     };
-    let node = NodeRef::<Custom<Tag>>::new();
+    let node = node_ref.unwrap_or_default();
+    if let Some(shown) = shown {
+        Effect::new(move |_| {
+            let want = shown.get();
+            if let Some(el) = node.get() {
+                write_value(&el, &want);
+            }
+        });
+    }
     if let Some(v) = value {
         Effect::new(move |_| {
             let want = v.get();
@@ -157,12 +211,20 @@ pub fn Input(
             }
         });
     }
+    let FieldEvents {
+        on_change: on_field_change,
+        on_key_down: on_key,
+        on_focus,
+        on_blur: on_field_blur,
+        on_composition_start,
+    } = events;
     let native = element(tag.as_str())
         .node_ref(node)
         .attr("id", f.as_ref().map(|f| f.id.clone()))
         .attr("name", f.as_ref().and_then(|f| f.name.clone()))
         .attr("rows", multiline.then(|| rows.to_string()))
         .attr("disabled", disabled)
+        .attr("readonly", move || read_only.get().unwrap_or(false))
         .attr(
             "aria-describedby",
             f.as_ref().and_then(|f| f.described_by.clone()),
@@ -178,7 +240,10 @@ pub fn Input(
                 .target()
                 .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok());
             if let Some(cb) = on_change {
-                cb.run(e);
+                cb.run(e.clone());
+            }
+            if let Some(handler) = &on_field_change {
+                handler(e);
             }
             if let (Some(v), Some(el)) = (value, el) {
                 set_value(&el, &v.get_untracked());
@@ -186,17 +251,36 @@ pub fn Input(
         })
         .on(ev::keydown, move |e| {
             if let Some(cb) = on_key_down {
-                cb.run(e);
+                cb.run(e.clone());
+            }
+            if let Some(handler) = &on_key {
+                handler(e);
+            }
+        })
+        .on(ev::focus, move |e| {
+            if let Some(handler) = &on_focus {
+                handler(e);
             }
         })
         .on(ev::blur, move |e| {
             if let Some(cb) = on_blur {
-                cb.run(e);
+                cb.run(e.clone());
+            }
+            if let Some(handler) = &on_field_blur {
+                handler(e);
+            }
+        })
+        .on(ev::compositionstart, move |e| {
+            if let Some(handler) = &on_composition_start {
+                handler(e);
             }
         })
         .child(text)
         .child(children.map(|c| c()));
 
+    if bare {
+        return Either::Left(native);
+    }
     let leading = leading.map(|l| {
         view! { <span aria-hidden="true" style="display: flex; flex: none; color: var(--fg-muted);">{l()}</span> }
     });
@@ -206,11 +290,11 @@ pub fn Input(
             .and_then(|t| t())
             .map(|t| view! { <span style="display: flex; flex: none;">{t}</span> })
     };
-    view! {
+    Either::Right(view! {
         <div data-i=move || (!disabled()).then_some("field") aria-invalid=move || invalid().then_some("true") style=outer>
             {leading}
             {native}
             {trailing}
         </div>
-    }
+    })
 }

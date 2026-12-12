@@ -33,6 +33,15 @@ async function readsArabic(locator, lang, where) {
   assert.match(await font(locator), /^["']?Amiri/, `${where}: the Arabic face`);
 }
 
+/** `locator` is a field for typing scripture right to left, under `lang`, in the Arabic face
+ * (#1167). */
+async function typesArabic(locator, lang, where) {
+  await locator.waitFor();
+  assert.equal(await locator.getAttribute('dir'), 'rtl', `${where}: dir`);
+  assert.equal(await locator.getAttribute('lang'), lang, `${where}: lang`);
+  assert.match(await font(locator), /^["']?Amiri/, `${where}: the Arabic face`);
+}
+
 /** Every failed reading of `steps`, so one run names each screen that is wrong. */
 async function each(steps) {
   const failed = [];
@@ -74,13 +83,15 @@ browserTest('an_arabic_project_reads_right_to_left_in_arabic_on_every_screen', a
     const project = await createArabicTitus(page, env);
     const tile = page.getByTestId(`project-${project}`).getByTestId('book-tile-TIT');
     const failed = [];
-    const reads = async (locator, where) => {
+    const noting = (check) => async (locator, where) => {
       try {
-        await readsArabic(locator, 'ar', where);
+        await check(locator, 'ar', where);
       } catch (error) {
         failed.push(error.message.split('\n')[0]);
       }
     };
+    const reads = noting(readsArabic);
+    const types = noting(typesArabic);
 
     // J2: Translate's own column, by verse.
     await tile.click();
@@ -92,6 +103,7 @@ browserTest('an_arabic_project_reads_right_to_left_in_arabic_on_every_screen', a
     // J18: a teammate changes verse 2 under an open card; the save is a second version.
     await page.getByTitle(en['draft.editVerse']).nth(1).click();
     const verse = page.getByLabel(en['draft.verseLabel'].replace('{n}', '2'), { exact: true });
+    await types(verse, 'verse editor');
     await verse.fill('على رجاء الحياة');
     const at = await scope(env);
     const stored = (await env.call('editor/chapters', { at, book: 'TIT' })).chapters[0].verses.find((v) => v.key === '2');
@@ -110,6 +122,7 @@ browserTest('an_arabic_project_reads_right_to_left_in_arabic_on_every_screen', a
     // J2: the section card's words, where verse numbers are placed.
     await page.getByRole('tab', { name: 'Section', exact: true }).click();
     await page.getByRole('button', { name: /Draft section/ }).last().click();
+    await types(page.getByTestId('section-editor').getByRole('textbox'), 'section editor');
     await page.getByRole('tab', { name: 'Place verse numbers' }).click();
     await reads(page.getByTestId('place-words'), 'section card words');
     await page.getByTestId('section-editor').getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -167,7 +180,29 @@ browserTest('an_arabic_story_project_reads_right_to_left_in_arabic', async () =>
     await editor.getByRole('button', { name: 'Save', exact: true }).click();
     await editor.waitFor({ state: 'detached' });
     await until('saved', async () => (await indicator(page).getAttribute('data-state')) === 'saved');
+    // An empty unit takes its script from the story's drafted text on the screen.
+    await page.getByTestId('story-title').getByRole('button').click();
+    await editor.waitFor();
+    const title = page.getByTestId('story-title').getByRole('textbox');
+    const cancelEditor = async () => {
+      await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await editor.waitFor({ state: 'detached' });
+    };
     await each([
+      () => typesArabic(title, 'ar', 'story title editor'),
+      cancelEditor,
+      async () => {
+        await page.getByTestId('story-ref').getByRole('button').click();
+        await editor.waitFor();
+      },
+      () => typesArabic(page.getByTestId('story-ref').getByRole('textbox'), 'ar', 'story reference editor'),
+      cancelEditor,
+      async () => {
+        await row.getByTestId('story-unit-text').click();
+        await editor.waitFor();
+      },
+      () => typesArabic(row.getByRole('textbox'), 'ar', 'story frame editor'),
+      cancelEditor,
       () => readsArabic(row.getByTestId('story-unit-text'), 'ar', 'Story Translate frame'),
       async () => {
         await page.getByTestId('mode-switch').getByRole('tab', { name: 'Check' }).click();

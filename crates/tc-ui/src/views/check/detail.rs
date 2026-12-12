@@ -28,7 +28,6 @@ use super::icons;
 use super::rail::category_name;
 use crate::app::check::{draft_target, place_parts};
 use crate::app::check_item::{self, MarkFailure, WordKey, WordNav, WordStep};
-use crate::app::save::Source;
 use crate::app::understand::{bible_name, simplified_label};
 use crate::app::web::check::{Academy, Detail, Marking};
 use crate::app::web::{Actions, AppState, WriteCap};
@@ -40,10 +39,12 @@ use crate::ds::{
     first_with_letters, scripture_family_plain,
 };
 use crate::i18n::{Key, TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t};
+use crate::views::comment_field::{CommentField, CommentLook};
 use crate::views::helps_panel::{
     block_text, expandable_note, list_indent, number_mark, quoted, with_tables,
 };
 use crate::views::off_look;
+use crate::views::typed_field::{FocusOnOpen, Hooks, Locked, TypedField, Typing, hook};
 
 fn dir_attr(dir: TextDir) -> &'static str {
     match dir {
@@ -1559,13 +1560,8 @@ fn comment_editor(
     };
     let cap = write_cap(actions);
     let stored = pair.value.clone();
-    let saves = send_wrapper::SendWrapper::new(actions.runtime().saves().clone());
-    let text = saves.open(&key, scope, pair);
-    // The editor leaving saves what is typed in it (A-10), whatever closed it.
-    {
-        let (saves, key) = (saves.clone(), key.clone());
-        on_cleanup(move || saves.close(&key));
-    }
+    let field = TypedField::open(actions.runtime().saves(), &key, scope, pair);
+    let text = field.shown();
     // What is in the box now, for the Delete button; the machine's own text follows the reads.
     let draft = ArcRwSignal::new(text.get_untracked());
     {
@@ -1574,32 +1570,12 @@ fn comment_editor(
             draft.try_set(text.get());
         });
     }
-    let on_input = {
-        let (actions, key, draft) = (actions.clone(), key.clone(), draft.clone());
-        move |e: leptos::ev::Event| {
-            let typed = event_target_value(&e);
-            draft.try_set(typed.clone());
-            actions.comment_typed(&key, &typed);
-        }
-    };
-    let on_focus = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |e: leptos::ev::FocusEvent| {
-            if let Some(element) = e
-                .target()
-                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
-            {
-                saves.focus(&key, &element);
-            }
-        }
-    };
-    let on_blur = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |_: leptos::ev::FocusEvent| saves.blur(&key)
-    };
-    let on_composition = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |_: leptos::ev::CompositionEvent| saves.composition(&key)
+    let before_input = {
+        let draft = draft.clone();
+        hook(move |typed: String| {
+            draft.try_set(typed);
+            Typing::Take
+        })
     };
     let close = {
         let c = actions.clone();
@@ -1613,42 +1589,28 @@ fn comment_editor(
             });
         }
     };
-    // What is typed is in the box: the field's signal holds only what the machine put there.
-    let area_ref: NodeRef<html::Textarea> = NodeRef::new();
-    if initial_focus == OpenFocus::Textarea {
-        request_animation_frame(move || {
-            if let Some(area) = area_ref.get_untracked() {
-                let _ = area.focus();
-            }
-        });
-    }
-    let typed_now = move || {
-        area_ref
-            .get_untracked()
-            .map(|a| a.value())
-            .unwrap_or_default()
-    };
     let done = {
-        let (saves, key, stored, close) =
-            (saves.clone(), key.clone(), stored.clone(), close.clone());
+        let (field, stored, close) = (field.clone(), stored.clone(), close.clone());
         move |_| {
-            let draft = typed_now();
+            // What is typed is in the box: the field's signal holds only what the machine put
+            // there.
+            let draft = field.typed_now().unwrap_or_default();
             match check_item::done_text(&draft, Some(stored.as_str()).filter(|s| !s.is_empty())) {
                 Some(trimmed) => {
-                    saves.typed(&key, &trimmed, Source::Program);
-                    saves.save(&key);
+                    field.write(&trimmed);
+                    field.save();
                 }
                 // Nothing to save: only spaces were typed, or the text is the stored one.
-                None => saves.typed(&key, &stored, Source::Program),
+                None => field.write(&stored),
             }
             close();
         }
     };
     let delete = {
-        let (saves, key, close) = (saves.clone(), key.clone(), close.clone());
+        let (field, close) = (field.clone(), close.clone());
         move |_| {
-            saves.typed(&key, "", Source::Program);
-            saves.save(&key);
+            field.write("");
+            field.save();
             close();
         }
     };
@@ -1656,24 +1618,19 @@ fn comment_editor(
         let (draft, stored) = (draft.clone(), stored.clone());
         move || stored.is_empty() && draft.get().is_empty()
     };
+    let focus = match initial_focus {
+        OpenFocus::Textarea => FocusOnOpen::Yes,
+        OpenFocus::KeepToggle => FocusOnOpen::No,
+    };
+    let locked = Locked::ReadOnly(Signal::derive(move || cap.get().is_none()));
+    let hooks = Hooks {
+        before_input: Some(before_input),
+        ..Hooks::default()
+    };
     let boxed = crate::css! {
         "margin-top": 12,
         "padding-top": 12,
         "border-top": "var(--stroke) solid var(--accent-ring)",
-    };
-    let area = crate::css! {
-        "width": "100%",
-        "box-sizing": "border-box",
-        "margin-top": 8,
-        "border": "var(--stroke) solid var(--border-input)",
-        "border-radius": "var(--radius-md)",
-        "padding": "10px 12px",
-        "font-family": "inherit",
-        "font-size": "var(--fs-ui-md)",
-        "line-height": "var(--lh-body)",
-        "color": "var(--text-body)",
-        "background": "var(--surface-card)",
-        "resize": "vertical",
     };
     let actions_row =
         crate::css! { "display": "flex", "align-items": "center", "gap": 8, "margin-top": 10 };
@@ -1681,20 +1638,15 @@ fn comment_editor(
     view! {
         <div data-testid="comment-editor" style=boxed.to_style()>
             <Overline tone=OverlineTone::Accent>{t(keys::check::comment::TITLE, &[])}</Overline>
-            <textarea
-                node_ref=area_ref
-                data-testid="comment-text"
-                rows="3"
-                dir="auto"
-                prop:value=move || text.get()
-                readonly=move || cap.get().is_none()
+            <CommentField
+                field=field
+                look=CommentLook::Check
+                name=t(keys::check::comment::TITLE, &[])
                 placeholder=t(keys::check::comment::PLACEHOLDER, &[])
-                on:input=on_input
-                on:focus=on_focus
-                on:blur=on_blur
-                on:compositionstart=on_composition
-                style=area.to_style()
-            ></textarea>
+                locked=locked
+                focus=focus
+                hooks=hooks
+            />
             <div style=actions_row.to_style()>
                 <Button size=Size::Sm attrs=Attrs::from([("data-testid", "comment-done")]) on_click=Callback::new(done)>
                     {t(keys::check::comment::DONE, &[])}

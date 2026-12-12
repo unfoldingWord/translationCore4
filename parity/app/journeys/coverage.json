@@ -180,6 +180,14 @@
           "an_arabic_project_reads_right_to_left_in_arabic_on_every_screen",
           "a_help_card_title_that_quotes_an_arabic_phrase_is_in_the_arabic_face"
         ]
+      },
+      {
+        "file": "parity/app/journeys/typed-field.test.mjs",
+        "tests": [
+          "typing_in_the_verse_card_is_named_registered_and_kept",
+          "a_change_under_the_verse_card_waits_and_a_composition_keeps_the_typed_text",
+          "typing_in_the_section_card_is_named_registered_and_kept"
+        ]
       }
     ],
     "J3": [
@@ -542,6 +550,12 @@
           "the_greek_of_a_verse_is_sized_the_same_on_five_screens",
           "the_hebrew_of_a_verse_is_sized_the_same_on_five_screens"
         ]
+      },
+      {
+        "file": "parity/app/journeys/typed-field.test.mjs",
+        "tests": [
+          "typing_in_understand_s_comment_box_is_named_registered_and_kept"
+        ]
       }
     ],
     "J17": [
@@ -605,6 +619,15 @@
           "an_arabic_story_project_reads_right_to_left_in_arabic",
           "an_arabic_gateway_story_reads_right_to_left_in_a_left_to_right_project"
         ]
+      },
+      {
+        "file": "parity/app/journeys/typed-field.test.mjs",
+        "tests": [
+          "typing_in_a_story_frame_is_named_registered_and_kept",
+          "a_change_under_a_story_frame_waits_and_a_composition_keeps_the_typed_text",
+          "typing_in_a_story_title_is_named_registered_and_kept",
+          "a_change_under_a_story_title_waits_and_a_composition_keeps_the_typed_text"
+        ]
       }
     ],
     "J22": [
@@ -630,6 +653,12 @@
         "file": "parity/app/journeys/scripture-look.test.mjs",
         "tests": [
           "an_arabic_gateway_story_reads_right_to_left_in_a_left_to_right_project"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/typed-field.test.mjs",
+        "tests": [
+          "typing_in_check_s_comment_editor_is_named_registered_and_kept"
         ]
       }
     ],

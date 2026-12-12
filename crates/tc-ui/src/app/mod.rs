@@ -56,6 +56,7 @@ pub mod story;
 pub mod submit;
 pub mod sync;
 pub mod translate;
+pub mod typed;
 pub mod understand;
 pub mod update_book;
 pub mod upgrades;

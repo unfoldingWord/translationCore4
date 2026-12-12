@@ -31,7 +31,10 @@ use super::saves::{FieldWriter, LocalBoxFuture, Saves};
 use super::{SaveIndicatorView, js, panic, use_app, use_runtime};
 use crate::app::client::{CallError, Transport};
 use crate::app::save::indicator::Worst;
-use crate::app::save::{FieldSave, FieldScope, Pair, Source};
+use crate::app::save::{FieldSave, FieldScope, Pair};
+use crate::attrs::Attrs;
+use crate::ds::{InputFrame, TextArea};
+use crate::views::typed_field::{Hooks, TypedField, Typing, hook};
 
 /// The folder and project id of the test fields: they have no project, and a buffer key needs
 /// one.
@@ -315,78 +318,58 @@ fn ProbeField(place: &'static str) -> impl IntoView {
     let (Some(saves), Some(key), Some(runtime)) = (use_saves(), key(place), use_runtime()) else {
         return view! { <p>"no field"</p> }.into_any();
     };
-    let shown: ArcRwSignal<Option<ArcRwSignal<String>>> = ArcRwSignal::new(None);
-    {
-        let shown = shown.clone();
-        let saves = saves.clone();
-        let key = key.clone();
-        spawn_local(async move {
-            let Ok(log) = runtime
-                .api()
-                .call(&FieldLog {
-                    field: place.to_owned(),
-                })
-                .await
-            else {
-                return;
-            };
-            let pair = Pair {
-                value: log.current.value,
-                token: log.current.token,
-                view: None,
-            };
-            shown.try_set(Some(saves.open(&key, FieldScope::App, pair)));
+    let field: RwSignal<Option<TypedField>> = RwSignal::new(None);
+    let owner = Owner::current();
+    spawn_local(async move {
+        let Ok(log) = runtime
+            .api()
+            .call(&FieldLog {
+                field: place.to_owned(),
+            })
+            .await
+        else {
+            return;
+        };
+        let pair = Pair {
+            value: log.current.value,
+            token: log.current.token,
+            view: None,
+        };
+        let open = || TypedField::open_unclosed(&saves, &key, FieldScope::App, pair);
+        field.try_set(Some(match &owner {
+            Some(owner) => owner.with(open),
+            None => open(),
+        }));
+    });
+    let before_input = hook(|_: String| {
+        if js::session_get(PANIC_ON_INPUT).as_deref() == Some("1") {
+            js::session_remove(PANIC_ON_INPUT);
+            input_panic();
+        }
+        Typing::Take
+    });
+    let name = place.trim_start_matches("probe-");
+    // The field's element is the app's own: the design system's, wired by the one core.
+    (move || {
+        let field = field.get()?;
+        let shown = field.shown();
+        let events = field.events(Hooks {
+            before_input: Some(before_input.clone()),
+            ..Hooks::default()
         });
-    }
-    let value = {
-        let shown = shown.clone();
-        move || shown.get().map(|text| text.get()).unwrap_or_default()
-    };
-    let ready = move || shown.get().is_some();
-    let on_input = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        move |event: leptos::ev::Event| {
-            if js::session_get(PANIC_ON_INPUT).as_deref() == Some("1") {
-                js::session_remove(PANIC_ON_INPUT);
-                input_panic();
-            }
-            saves.typed(&key, &event_target_value(&event), Source::Input);
-        }
-    };
-    let on_focus = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        move |event: leptos::ev::FocusEvent| {
-            if let Some(element) = event
-                .target()
-                .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
-            {
-                saves.focus(&key, &element);
-            }
-        }
-    };
-    let on_blur = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        move |_: leptos::ev::FocusEvent| saves.blur(&key)
-    };
-    let on_composition = {
-        let saves = SendWrapper::new(saves);
-        let key = SendWrapper::new(key);
-        move |_: leptos::ev::CompositionEvent| saves.composition(&key)
-    };
-    view! {
-        <textarea
-            data-testid=format!("probe-field-{}", place.trim_start_matches("probe-"))
-            data-ready=move || ready().to_string()
-            prop:value=value
-            on:input=on_input
-            on:focus=on_focus
-            on:blur=on_blur
-            on:compositionstart=on_composition
-        ></textarea>
-    }
+        Some(view! {
+            <TextArea
+                frame=InputFrame::Bare
+                shown=Signal::derive(move || shown.get())
+                events=events
+                node_ref=field.node()
+                attrs=Attrs::from([
+                    ("data-testid", format!("probe-field-{name}").as_str()),
+                    ("data-ready", "true"),
+                ])
+            />
+        })
+    })
     .into_any()
 }
 

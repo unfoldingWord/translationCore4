@@ -44,7 +44,7 @@ use crate::app::check_item::{self, CheckWords, DecisionWrites, MarkFailure, Step
 use crate::app::client::{CallError, Transport};
 use crate::app::fix::{Fix, FixScreen};
 use crate::app::latest::{Attempt, Latest};
-use crate::app::save::{FieldScope, Pair, Source, View};
+use crate::app::save::{FieldScope, Pair, View};
 use crate::app::shell::{self, ProjectFlavor};
 
 /// An open tool's rail.
@@ -1212,10 +1212,5 @@ impl Actions {
             view: Some(View::of(Some(&project.at), view.view)),
         };
         Some((key, pair, FieldScope::Project(Some(project.at))))
-    }
-
-    /// The text the person typed went into the comment's field.
-    pub(crate) fn comment_typed(&self, key: &BufferKey, text: &str) {
-        self.runtime().saves().typed(key, text, Source::Input);
     }
 }

@@ -49,6 +49,7 @@ mod app {
     mod submit;
     mod sync;
     mod translate;
+    mod typed;
     mod understand;
     mod upgrades;
 }

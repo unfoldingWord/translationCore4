@@ -13,24 +13,25 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use leptos::html;
 use leptos::prelude::*;
 use send_wrapper::SendWrapper;
 use tc_api::buffer::BufferKey;
 use tc_api::editor::{ChaptersView, VerseRow};
 use tc_api::ids::{Scope, ViewSeq};
-use tc_api::model::section::{SectionBuffer, expand_keys, indent_line, initial_text};
-use wasm_bindgen::JsCast;
+use tc_api::model::section::{SectionBuffer, expand_keys, initial_text};
 
 use super::draft_chrome::{CardHeight, FooterPress, editing_card};
-use crate::app::save::{FieldSave, FieldScope, Pair, Source, View};
+use super::scripture_editor::ScriptureEditor;
+use super::typed_field::{FocusOnOpen, Locked, TypedField};
+use crate::app::save::{FieldSave, FieldScope, Pair, View};
 use crate::app::section::{CancelState, can_save, hints, word_title};
 use crate::app::translate::{card_tokens, card_verses, range_span};
+use crate::app::typed::ScriptureFormat;
 use crate::app::web::{Actions, project_look, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
-    Button, ButtonVariant, Indicator, MarkerState, Overline, OverlineTone, ScriptureStep,
-    ScriptureText, Size, Switcher, SwitcherOption, Tone, VerseMarker, VerseNumber,
+    Button, ButtonVariant, Indicator, MarkerState, Overline, OverlineTone, ScriptureLook,
+    ScriptureStep, ScriptureText, Size, Switcher, SwitcherOption, Tone, VerseMarker, VerseNumber,
 };
 use crate::i18n::{keys, t};
 
@@ -126,16 +127,6 @@ pub(super) fn explicit_card(
     }
 }
 
-/// tC4's `editType`: the translation's type one step down from the reading step, at the
-/// reading leading.
-fn edit_type() -> crate::css::Css {
-    crate::css! {
-        "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-verse-md)",
-        "line-height": "var(--lh-verse-lg)",
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Type,
@@ -168,6 +159,7 @@ pub fn SectionEditor(
     at: Scope,
     chapter: u16,
     dir: &'static str,
+    look: ScriptureLook,
     actions: Actions,
 ) -> impl IntoView {
     let (Some(runtime), Some((rows, view))) = (
@@ -188,7 +180,8 @@ pub fn SectionEditor(
     let span = range_span(&keys);
     // The card opens on the pair of the read its rows came from (AD37); a field the machine
     // already holds, a buffer restored after a reload, keeps its text and tokens.
-    let shown = saves.open_over(
+    let field = TypedField::open_over(
+        &saves,
         &key,
         FieldScope::Project(Some(at.clone())),
         Pair {
@@ -198,9 +191,10 @@ pub fn SectionEditor(
         },
         rest,
     );
-    let typed = RwSignal::new(shown.get_untracked());
+    // The card's own copy of the text: Place reads it, and the editor shows it.
+    let typed = RwSignal::new(field.shown().get_untracked());
     {
-        let shown = SendWrapper::new(shown);
+        let shown = field.shown();
         Effect::new(move |_| typed.set(shown.get()));
     }
     // tC4's Place session: Place reads the text once and a drop moves only the pins of that
@@ -228,35 +222,16 @@ pub fn SectionEditor(
         saving,
         cancel_state,
     } = explicit_card(&saves, &key, close);
-    {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
-        on_cleanup(move || saves.close(&key));
-    }
-    // A new text of the card: a drop in Place, a Tab in Type, or the Place-to-Type reading.
+    // A new text of the card: a drop in Place, or the Place-to-Type reading.
     let set_text = {
-        let (saves, key) = (
-            SendWrapper::new(saves.clone()),
-            SendWrapper::new(key.clone()),
-        );
+        let field = field.clone();
         Callback::new(move |next: String| {
             typed.set(next.clone());
-            saves.typed(&key, &next, Source::Program);
+            field.write(&next);
         })
     };
-    let area = NodeRef::<html::Textarea>::new();
-    let focus_area = move || {
-        crate::views::each_frame(1, move || {
-            if let Some(el) = area.get_untracked() {
-                let _ = el.focus();
-            }
-            false
-        });
-    };
-    focus_area();
     let switch = {
-        let saves = SendWrapper::new(saves.clone());
-        let key = SendWrapper::new(key.clone());
+        let field = field.clone();
         move |next: String| {
             let to = if next == "place" {
                 Mode::Place
@@ -274,10 +249,9 @@ pub fn SectionEditor(
                 if typed.with_untracked(|now| *now != written) {
                     set_text.run(written);
                 }
-                focus_area();
             } else {
                 session.set(Some(buffer.get_untracked()));
-                saves.blur(&key);
+                field.blur();
             }
             mode.set(to);
         }
@@ -346,26 +320,25 @@ pub fn SectionEditor(
         session.set(Some(next));
         set_text.run(written);
     });
-    let field = {
-        let (saves, key) = (
-            SendWrapper::new(saves.clone()),
-            SendWrapper::new(key.clone()),
-        );
+    // The editor comes back from Place as a new element on the same field, and takes the
+    // focus again.
+    let body = {
         let span = span.clone();
-        let pins = pins.clone();
+        let format = ScriptureFormat::Section { pins: pins.clone() };
         move || match mode.get() {
-            Mode::Type => type_field(
-                &saves,
-                &key,
-                typed,
-                set_text,
-                area,
-                dir,
-                &span,
-                &pins,
-                typed.get_untracked(),
-                saving,
-            ),
+            Mode::Type => view! {
+                <ScriptureEditor
+                    field=field.clone()
+                    format=format.clone()
+                    look=look.clone()
+                    label=t(keys::draft::SECTION_LABEL, &[("span", &span)])
+                    placeholder=t(keys::draft::SECTION_PLACEHOLDER, &[])
+                    locked=Locked::ReadOnly(saving.into())
+                    focus=FocusOnOpen::Yes
+                    mirror=typed
+                />
+            }
+            .into_any(),
             Mode::Place => place_view(buffer, place, dir, saving),
         }
     };
@@ -398,129 +371,13 @@ pub fn SectionEditor(
     };
     let card = editing_card(
         header,
-        view! { {field} }.into_any(),
+        view! { {body} }.into_any(),
         footer,
         FooterPress::TakesFocus,
         CardHeight::FillsCell,
         Attrs::from([("data-testid", "section-editor")]),
     );
     view! { {card} {question} }.into_any()
-}
-
-/// The Type field: the section as text, one verse a line; Tab and Shift+Tab indent the line for
-/// poetry (#54).
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a view's inputs: the state, handles and signals it reads"
-)]
-fn type_field(
-    saves: &SendWrapper<crate::app::web::Saves>,
-    key: &SendWrapper<BufferKey>,
-    typed: RwSignal<String>,
-    set_text: Callback<String>,
-    area: NodeRef<html::Textarea>,
-    dir: &'static str,
-    span: &str,
-    pins: &[String],
-    initial: String,
-    saving: Memo<bool>,
-) -> AnyView {
-    let pins = pins.to_vec();
-    let on_input = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |event: leptos::ev::Event| {
-            let value = event_target_value(&event);
-            typed.set(value.clone());
-            saves.typed(&key, &value, Source::Input);
-        }
-    };
-    let on_focus = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |event: leptos::ev::FocusEvent| {
-            if let Some(element) = event
-                .target()
-                .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
-            {
-                saves.focus(&key, &element);
-            }
-        }
-    };
-    let on_blur = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |_: leptos::ev::FocusEvent| saves.blur(&key)
-    };
-    let on_composition = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |_: leptos::ev::CompositionEvent| saves.composition(&key)
-    };
-    let on_key = move |event: leptos::ev::KeyboardEvent| {
-        // The card is read-only while its save runs (D7), and `readonly` stops only input.
-        let field = area.get_untracked().filter(|_| !saving.get_untracked());
-        if let Some(next) = tab_indent(&event, field, |text, caret, delta| {
-            indent_line(text, caret, delta, &pins)
-        }) {
-            set_text.run(next);
-        }
-    };
-    let mut style = crate::css! {
-        "width": "100%",
-        "box-sizing": "border-box",
-        "border": 0,
-        "outline": "none",
-        "resize": "vertical",
-        "tab-size": "2ch",
-    };
-    style.extend(&edit_type());
-    style.extend(&crate::css! { "color": "var(--text-scripture)", "background": "transparent" });
-    let value = move || typed.get();
-    view! {
-        <textarea
-            node_ref=area
-            aria-label=t(keys::draft::SECTION_LABEL, &[("span", &span)])
-            dir=dir
-            prop:value=value
-            readonly=move || saving.get()
-            placeholder=t(keys::draft::SECTION_PLACEHOLDER, &[])
-            rows="3"
-            style=style.to_style()
-            on:input=on_input
-            on:focus=on_focus
-            on:blur=on_blur
-            on:compositionstart=on_composition
-            on:keydown=on_key
-        >
-            {initial}
-        </textarea>
-    }
-    .into_any()
-}
-
-/// Tab and Shift+Tab in a poem field (#54, tC4 #829): every Tab stays in the field, and
-/// `indent` gives the caret's line one level more or less. The new text, when it changed; the
-/// field already shows it, with its caret.
-pub(crate) fn tab_indent(
-    event: &web_sys::KeyboardEvent,
-    field: Option<web_sys::HtmlTextAreaElement>,
-    indent: impl Fn(&str, usize, i32) -> (String, usize),
-) -> Option<String> {
-    // An IME may pick a candidate with Tab; the key is its own until the composition ends.
-    if event.key() != "Tab" || event.is_composing() {
-        return None;
-    }
-    event.prevent_default();
-    let el = field?;
-    let caret = el.selection_start().ok().flatten().unwrap_or(0) as usize;
-    let delta = if event.shift_key() { -1 } else { 1 };
-    let now = el.value();
-    let (next, at) = indent(&now, caret, delta);
-    if next == now {
-        return None;
-    }
-    // The value and the caret together, before the signal writes the same value again.
-    el.set_value(&next);
-    let at = u32::try_from(at).unwrap_or(0);
-    let _ = el.set_selection_range(at, at);
-    Some(next)
 }
 
 /// Place mode: the bank of unplaced pins, then the words with their pins.
