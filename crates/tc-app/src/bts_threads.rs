@@ -632,7 +632,6 @@ struct Slot {
     ids: Vec<TurnId>,
     generation: u64,
     next_id: u64,
-    loaded: bool,
 }
 
 impl Slot {
@@ -643,10 +642,9 @@ impl Slot {
     }
 
     fn replace_from_disk(&mut self, thread: Thread) {
-        // Keeps the ids of a slot whose reload failed and then read back the same thread, so
-        // an answer still in flight can finish.
+        // Keeps the ids when the file still holds the cached thread, so an answer still in
+        // flight can finish.
         if self.thread == thread && self.ids.len() == thread.len() {
-            self.loaded = true;
             return;
         }
         self.ids.clear();
@@ -655,7 +653,6 @@ impl Slot {
             self.ids.push(id);
         }
         self.thread = thread;
-        self.loaded = true;
     }
 }
 
@@ -777,11 +774,10 @@ impl Task {
         }
     }
 
+    /// Reads the thread file before every write, so bytes another program put there since the
+    /// last read are set aside (or the write is refused) instead of being overwritten by the
+    /// cached thread. Reading the thread's own file keeps the cost at the size of that thread.
     async fn ensure_loaded(&mut self, key: &ThreadKey) -> Option<LoadNotice> {
-        let already = self.slots.get(key).is_some_and(|s| s.loaded);
-        if already {
-            return None;
-        }
         let loaded = self.load_from_disk(key).await;
         if loaded
             .notice
@@ -805,10 +801,6 @@ impl Task {
         {
             let slot = self.slots.entry(key.clone()).or_default();
             slot.replace_from_disk(loaded.thread.clone());
-        } else if let Some(slot) = self.slots.get_mut(key) {
-            // The file may now hold bytes that were neither read nor set aside; writing the
-            // cached thread would overwrite them, so the next add or finish reloads first.
-            slot.loaded = false;
         }
         loaded
     }
@@ -847,7 +839,6 @@ impl Task {
                 let slot = self.slots.entry(key.clone()).or_default();
                 slot.thread = candidate_thread;
                 slot.ids = candidate_ids;
-                slot.loaded = true;
                 let kept = match written {
                     Written::Durable => KeepOutcome::Kept,
                     Written::NotDurable(reason) => KeepOutcome::NotDurable(reason),
@@ -928,7 +919,6 @@ impl Task {
                 let slot = self.slots.entry(ticket.key).or_default();
                 slot.thread = candidate_thread;
                 slot.ids = candidate_ids;
-                slot.loaded = true;
                 let kept = match written {
                     Written::Durable => KeepOutcome::Kept,
                     Written::NotDurable(reason) => KeepOutcome::NotDurable(reason),
@@ -947,7 +937,6 @@ impl Task {
         let slot = self.slots.entry(key.clone()).or_default();
         slot.thread = Thread::empty();
         slot.ids.clear();
-        slot.loaded = true;
         slot.generation += 1;
         Ok(match removed {
             Removed::Durable => ClearOutcome::Cleared,

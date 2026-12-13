@@ -1419,3 +1419,63 @@ async fn failed_reload_of_a_loaded_thread_never_lets_add_or_finish_overwrite_the
         Some(b"{changed elsewhere".as_slice())
     );
 }
+
+#[tokio::test]
+async fn file_another_program_replaced_is_set_aside_before_add_or_finish_writes_without_a_load() {
+    let root = PathBuf::from("/app-data");
+    let pid = project(25);
+    let key = ThreadKey::book(pid.clone(), book("TIT"));
+    let path = root.join(format!("bts/{}/TIT.json", pid.as_str()));
+    let aside = root.join(format!("bts/{}/TIT.json.unreadable", pid.as_str()));
+
+    // `finish`: the file is replaced while an answer streams; no `load` in between.
+    let fs = FaultFs::new();
+    let store = disk_store(&fs, &root);
+    let in_flight = store
+        .add(&key, verse("TIT", 1, 1), q("Streaming Q"))
+        .await
+        .unwrap();
+    assert!(in_flight.kept.is_kept());
+    fs.put(&path, b"{replaced elsewhere", None);
+    let finished = store
+        .finish(in_flight.ticket, FinalOutcome::Answered("Late A".into()))
+        .await;
+    assert!(
+        matches!(finished.kept, KeepOutcome::NotKept(_)),
+        "{:?}",
+        finished.kept
+    );
+    assert_eq!(
+        fs.peek(&aside).as_deref(),
+        Some(b"{replaced elsewhere".as_slice())
+    );
+    assert_eq!(fs.peek(&path), None);
+
+    // `add`: the file is replaced after a successful add; no `load` in between.
+    let fs = FaultFs::new();
+    let store = disk_store(&fs, &root);
+    let first = store
+        .add(&key, verse("TIT", 1, 1), q("First Q"))
+        .await
+        .unwrap();
+    store
+        .finish(first.ticket, FinalOutcome::Answered("First A".into()))
+        .await;
+    fs.put(&path, b"{replaced elsewhere", None);
+    let next = store
+        .add(&key, verse("TIT", 1, 2), q("Next Q"))
+        .await
+        .unwrap();
+    assert!(
+        matches!(next.notice, Some(LoadNotice::SetAside { .. })),
+        "{:?}",
+        next.notice
+    );
+    assert_eq!(
+        fs.peek(&aside).as_deref(),
+        Some(b"{replaced elsewhere".as_slice())
+    );
+    let reloaded = store.load(&key).await;
+    assert_eq!(reloaded.thread.len(), 1);
+    assert_eq!(reloaded.thread.turns()[0].question().as_str(), "Next Q");
+}
