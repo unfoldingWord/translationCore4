@@ -19,10 +19,10 @@ np() { if command -v cygpath > /dev/null; then cygpath -w "$1"; else printf '%s'
 mkdir -p smoke-logs
 manifest="$dist/BUILD-MANIFEST-$platform.json"
 
-# #1046: each step that waits on an installer, the uninstaller or the smoke test has its own limit
-# in minutes, 22 in all, under the job step's 25 (release.yml), so a stall says what it waited for
-# and the logs still upload. No retry: a person reruns the job.
-limit_previous_install=5 limit_install=5 limit_smoke=2 limit_uninstall=3 limit_reinstall=5
+# #1046: each step that waits on an installer, the app's start, the uninstaller or the smoke test
+# has its own limit in minutes, 26 in all, under the job step's 28 (release.yml), so a stall says
+# what it waited for and the logs still upload. No retry: a person reruns the job.
+limit_previous_install=5 limit_install=5 limit_start=2 limit_smoke=2 limit_uninstall=3 limit_reinstall=5
 
 # within <minutes> <output file> <the program's own log, or ''> <command...>: runs the command with
 # its output in the output file, and prints that file when the command ends. Past the limit it
@@ -139,7 +139,7 @@ upgrade_from=${TC4_UPGRADE_FROM:-}
 if [ -n "$upgrade_from" ]; then
   [ "$platform" != linux-x64 ] || { echo "smoke-installed.sh: Linux is unzipped by hand; there is no install over" >&2; exit 2; }
   within "$limit_previous_install" smoke-logs/install-previous.txt "$(install_log previous)" install "$upgrade_from" previous
-  "${start[@]}" --app-data "$(np "$appdata")" 2>&1 | tee smoke-logs/previous-starts.txt
+  within "$limit_start" smoke-logs/previous-starts.txt "$appdata/shell.log" "${start[@]}" --app-data "$(np "$appdata")"
   older=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).commit)' "$(np "$(find "$root" -name BUILD-MANIFEST.json | head -1)")")
   [ -d "$HOME/translationCore4/projects" ] || { echo "FAIL the_older_build_made_its_projects_folder"; exit 1; }
   # tc4 outlives the shell for a few seconds while it stops; its files are listed once it has.
@@ -224,7 +224,9 @@ if [ "$platform" = macos-arm64 ]; then
   echo "ok installed_app_seal_is_valid"
 fi
 
-"${start[@]}" --app-data "$(np "$appdata")" 2>&1 | tee smoke-logs/app-starts.txt
+# #1201: under a limit, as the other waits are: a start that stalled here on Windows held the step
+# past its own limit and the job's, and no log uploaded.
+within "$limit_start" smoke-logs/app-starts.txt "$appdata/shell.log" "${start[@]}" --app-data "$(np "$appdata")"
 exe=tc4; [ "$platform" = windows-x64 ] && exe=tc4.exe
 within "$limit_smoke" smoke-logs/smoke.txt '' node "$(np "$here/smoke.mjs")" --tc4 "$(np "$resources/tc4/$exe")" \
   --ui "$(np "$resources/tc4/ui")" --bundle "$(np "$resources/tc4/bundle")" --manifest "$(np "$manifest")"
