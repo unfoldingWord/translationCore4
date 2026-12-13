@@ -29,6 +29,81 @@ fn list(tool: Tool) -> CheckListRef {
     }
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn word_group_headings_carry_the_article_titles() {
+    let (_dir, t) = start("en-pins").await;
+    let at = opened(&t.app).await.session.at;
+    let session = open_tool(&t.app, &at, Tool::TranslationWords, None).await;
+    let paul = session.terms.iter().position(|s| s == "paul").unwrap();
+    assert_eq!(
+        session.group_titles[paul], "Paul, Saul",
+        "INV-TW-GATEWAY-TITLE"
+    );
+    assert!(
+        session
+            .group_titles
+            .windows(2)
+            .all(|pair| tc_check::rail::locale_cmp(&pair[0], &pair[1]).is_le()),
+        "INV-TW-GATEWAY-ORDER"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_changed_words_pin_rebuilds_the_heading_order() {
+    let fs = tc_store::fault::FaultFs::new();
+    let state = scenario("en-pins");
+    let (store, _, _watch) = super::store_scenario::scenario_state_on(&fs, state);
+    let dir = tempfile::tempdir().unwrap();
+    install_resources_into(&dir.path().join("app-data"), &state.resources().unwrap()).unwrap();
+    let t = super::store_scenario::app_over(dir.path(), Arc::new(store)).await;
+    let at = opened(&t.app).await.session.at;
+    let before = open_tool(&t.app, &at, Tool::TranslationWords, None).await;
+    let reader = t.app.sessions().reader(&at).unwrap();
+    let handle = reader.handle();
+    let snapshot = handle.snapshot();
+    // Received source sets no longer pin articles, but keep the same word links.
+    let changes = [
+        tc_journal::PinGroup::Primary,
+        tc_journal::PinGroup::Fallback,
+    ]
+    .into_iter()
+    .map(|group| {
+        let key = RecordKey::Pins(group);
+        let Some(tc_journal::Record::Pins { mut value, .. }) = snapshot.fold().projected(&key)
+        else {
+            panic!("the project has both sets");
+        };
+        value
+            .0
+            .remove(&tc_journal::keys::SlotName::parse("translationWords").unwrap());
+        tc_journal::command::PlannedChange::new(
+            tc_journal::Record::Pins { group, value },
+            snapshot.fold().heads(&key),
+            tc_journal::Cause::Edit,
+        )
+    })
+    .collect();
+    handle
+        .submit(tc_app::backend::StoreCommand::apply_upgrade(
+            tc_journal::command::UpgradePlan {
+                changes,
+                guards: Vec::new(),
+            },
+        ))
+        .await
+        .unwrap();
+    let after = open_tool(&t.app, &at, Tool::TranslationWords, None).await;
+    let paul = after.terms.iter().position(|s| s == "paul").unwrap();
+    assert_eq!(
+        after.group_titles[paul], "paul",
+        "INV-TW-GATEWAY-TITLE: no cached title from the old articles"
+    );
+    assert_ne!(
+        after.session, before.session,
+        "the list order changed with its articles"
+    );
+}
+
 fn fix_state(at: &Scope, tool: Tool) -> FixState {
     FixState {
         at: at.clone(),
@@ -342,6 +417,7 @@ async fn the_rail_groups_equal_tc_checks_on_titus() {
                 tool,
                 rows,
                 &session.terms,
+                &session.group_titles,
                 &items,
                 &states,
             );

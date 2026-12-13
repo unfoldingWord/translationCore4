@@ -477,8 +477,8 @@ pub struct CheckSessionView {
     /// order By word lists them; a row's `term` indexes it.
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub terms: Vec<String>,
-    /// Each term's heading By figure, parallel to `terms`: a tN figure's Translation Academy
-    /// title, else its slug (tC4 #769).
+    /// Each group's article title, parallel to `terms`: Translation Words for a term,
+    /// Translation Academy for a figure, else its slug (#769, #1044).
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub group_titles: Vec<String>,
     /// The groups this tool's rail has folded on this computer, by id (tC4 #769 `railFolded`).

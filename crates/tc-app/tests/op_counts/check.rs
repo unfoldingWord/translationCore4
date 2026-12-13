@@ -222,6 +222,7 @@ async fn the_rail_groups_equal_tc_checks_on_psalms() {
             tool,
             full(&view),
             &view.terms,
+            &view.group_titles,
             &items,
             &states,
         );

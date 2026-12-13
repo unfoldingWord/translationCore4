@@ -278,7 +278,11 @@ fn rail_row(
 fn group_label(label: GroupLabel, terms: &[String], titles: &[String], unit: &str) -> String {
     match label {
         GroupLabel::Unit => unit.to_owned(),
-        GroupLabel::Term(t) => terms.get(t as usize).cloned().unwrap_or_default(),
+        GroupLabel::Term(t) => titles
+            .get(t as usize)
+            .or_else(|| terms.get(t as usize))
+            .cloned()
+            .unwrap_or_default(),
         // A figure is headed by its Translation Academy title; a note with no article is under
         // "Other notes" (tC4 #769).
         GroupLabel::Figure(figure) => match terms.get(figure as usize).map(String::as_str) {
@@ -635,6 +639,7 @@ fn check_rail(
         })
     });
     let heading = {
+        let virtualized = rows.len() > VIRTUAL_FROM;
         let (terms, titles, unit, counts, actions) = (
             terms.clone(),
             titles.clone(),
@@ -645,6 +650,18 @@ fn check_rail(
         Arc::new(
             move |label: GroupLabel, open: bool, folds: bool, style: Css| {
                 let text = group_label(label, &terms, &titles, &unit);
+                let mut text_style =
+                    crate::css! { "flex": 1, "min-width": 0, "overflow-wrap": "anywhere" };
+                if matches!(label, GroupLabel::Term(_)) {
+                    text_style = text_style.merge(
+                        &crate::css! { "letter-spacing": "normal", "text-transform": "none" },
+                    );
+                    if virtualized {
+                        text_style = text_style.merge(&crate::css! {
+                            "white-space": "nowrap", "overflow": "hidden", "text-overflow": "ellipsis"
+                        });
+                    }
+                }
                 let Some(id) = rail::group_id(label, &terms)
                     .filter(|_| folds)
                     .map(str::to_owned)
@@ -702,7 +719,7 @@ fn check_rail(
                     style=button.to_style()
                 >
                     <span aria-hidden="true" style=chevron.to_style()>"›"</span>
-                    <Overline style=crate::css! { "flex": 1, "min-width": 0, "overflow-wrap": "anywhere" }>{text}</Overline>
+                    <Overline attrs=crate::attrs::Attrs::new().with("dir", "auto").with("title", text.clone()).with("data-testid", "rail-group-title") style=text_style>{text}</Overline>
                     <span data-testid="rail-group-count" style=count_style.to_style()>{count}</span>
                 </button>
             }
@@ -820,6 +837,7 @@ fn check_rail(
                 "top": y + 14.0,
                 "left": 14,
                 "right": 14,
+                "width": "auto",
                 "height": h,
             }
         };
