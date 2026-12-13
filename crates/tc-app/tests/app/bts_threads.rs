@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 use tc_api::ids::ProjectId;
 use tc_app::StoreChoice;
 use tc_app::bts_threads::{
-    AddError, FinalOutcome, KeepOutcome, LoadNotice, MAX_FILE_BYTES, Outcome, ThreadKey,
-    ThreadStore, TurnTicket, UnfinishedReason,
+    AddError, ClearOutcome, FinalOutcome, KeepOutcome, LoadNotice, MAX_FILE_BYTES, Outcome,
+    ThreadKey, ThreadStore, TurnTicket, UnfinishedReason,
 };
 use tc_app::config::ProjectsFolder;
 use tc_app::prefs::{DiskFiles, MemoryFiles};
@@ -1269,6 +1269,73 @@ async fn transient_read_failure_or_unpreserved_corrupt_file_is_never_overwritten
             .as_deref(),
         Some(b"{corrupt".as_slice())
     );
+}
+
+#[tokio::test]
+async fn clear_with_failed_dir_flush_reconciles_cache_and_discards_in_flight_ticket() {
+    let fs = FaultFs::new();
+    let root = PathBuf::from("/app-data");
+    let pid = project(23);
+    let key = ThreadKey::book(pid.clone(), book("TIT"));
+    let path = root.join(format!("bts/{}/TIT.json", pid.as_str()));
+
+    let store = disk_store(&fs, &root);
+    let a1 = store
+        .add(&key, verse("TIT", 1, 1), q("First Q"))
+        .await
+        .unwrap();
+    store
+        .finish(a1.ticket, FinalOutcome::Answered("First A".into()))
+        .await;
+    let in_flight = store
+        .add(&key, verse("TIT", 1, 2), q("Second Q"))
+        .await
+        .unwrap();
+
+    // Failure BEFORE removal: file and cached thread stay intact.
+    fs.fail_op(0, io::ErrorKind::PermissionDenied);
+    assert!(store.clear(&key).await.is_err());
+    assert!(fs.peek(&path).is_some());
+    assert_eq!(store.load(&key).await.thread.len(), 2);
+
+    // Failure AFTER removal, BEFORE directory flush (op 0 = remove_file, op 1 = sync_dir):
+    // file is gone, cache is reconciled, and outstanding ticket cannot resurrect it.
+    fs.fail_op(1, io::ErrorKind::Other);
+    let cleared = store.clear(&key).await.unwrap();
+    assert!(matches!(cleared, ClearOutcome::NotDurable(_)));
+    assert_eq!(fs.peek(&path), None);
+
+    let late = store
+        .finish(in_flight.ticket, FinalOutcome::Answered("Late".into()))
+        .await;
+    assert_eq!(late.kept, KeepOutcome::DiscardedByClear);
+    assert_eq!(fs.peek(&path), None);
+    assert!(store.load(&key).await.thread.is_empty());
+
+    // An immediate `add` without calling `load` first writes only the new turn.
+    let key2 = ThreadKey::book(project(24), book("GEN"));
+    let path2 = root.join(format!("bts/{}/GEN.json", project(24).as_str()));
+    let g1 = store
+        .add(&key2, verse("GEN", 1, 1), q("Old GEN"))
+        .await
+        .unwrap();
+    store
+        .finish(g1.ticket, FinalOutcome::Answered("Old GEN A".into()))
+        .await;
+    fs.fail_op(1, io::ErrorKind::Other);
+    assert!(matches!(
+        store.clear(&key2).await.unwrap(),
+        ClearOutcome::NotDurable(_)
+    ));
+    assert_eq!(fs.peek(&path2), None);
+    let g2 = store
+        .add(&key2, verse("GEN", 1, 2), q("Fresh GEN"))
+        .await
+        .unwrap();
+    assert!(g2.kept.is_kept());
+    let reloaded2 = store.load(&key2).await;
+    assert_eq!(reloaded2.thread.len(), 1);
+    assert_eq!(reloaded2.thread.turns()[0].question().as_str(), "Fresh GEN");
 }
 
 /// A loaded store whose thread file another program changed, reloaded while the disk is full:

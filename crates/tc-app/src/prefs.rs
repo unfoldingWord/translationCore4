@@ -151,13 +151,21 @@ pub enum Written {
     NotDurable(String),
 }
 
+/// How far a removal got: gone and flushed, or gone with the disk's error after the unlink,
+/// which a power cut could still undo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Removed {
+    Durable,
+    NotDurable(String),
+}
+
 /// The app-data folder. Writes are atomic: after a failure or a crash a file holds the old
 /// bytes or the new, never a mixture (AGENTS.md).
 pub trait AppDataFiles: Send + Sync + 'static {
     fn read(&self, path: &AppDataPath) -> Result<Option<Vec<u8>>, AppDataError>;
     fn write(&self, path: &AppDataPath, bytes: &[u8]) -> Result<Written, AppDataError>;
     /// Removes the file; one that is not there is removed already.
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError>;
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError>;
     /// Whether a write waits on a disk, so the writer runs it on the blocking pool.
     fn blocks(&self) -> bool;
 }
@@ -253,13 +261,22 @@ impl AppDataFiles for DiskFiles {
         }
     }
 
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError> {
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError> {
         let full = self.path(path);
-        if self.vfs.metadata(&full).is_err() {
-            return Ok(());
+        match self.vfs.metadata(&full) {
+            Ok(_) => {}
+            Err(e) if tc_store::vfs::is_not_found(&e) => return Ok(Removed::Durable),
+            Err(e) => return Err(AppDataError(format!("{}: {e}", full.display()))),
         }
-        tc_store::atomic_remove(self.vfs.as_ref(), &full, SyncDir::Now)
-            .map_err(|e| AppDataError(e.to_string()))
+        match tc_store::atomic_remove(self.vfs.as_ref(), &full, SyncDir::Now) {
+            Ok(()) => Ok(Removed::Durable),
+            Err(error) => match self.vfs.metadata(&full) {
+                Err(meta_err) if tc_store::vfs::is_not_found(&meta_err) => {
+                    Ok(Removed::NotDurable(error.to_string()))
+                }
+                _ => Err(AppDataError(error.to_string())),
+            },
+        }
     }
 
     fn blocks(&self) -> bool {
@@ -314,12 +331,12 @@ impl AppDataFiles for MemoryFiles {
         Ok(Written::Durable)
     }
 
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError> {
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError> {
         if self.failing.load(Ordering::SeqCst) {
             return Err(AppDataError("the disk is full".to_owned()));
         }
         lock(&self.files).remove(path);
-        Ok(())
+        Ok(Removed::Durable)
     }
 
     /// Memory never waits, so the paused-clock tests keep their exact times.
@@ -363,7 +380,7 @@ pub(crate) async fn write_file(
 pub(crate) async fn remove_file(
     files: &Arc<dyn AppDataFiles>,
     path: AppDataPath,
-) -> Result<(), AppDataError> {
+) -> Result<Removed, AppDataError> {
     if !files.blocks() {
         return files.remove(&path);
     }
@@ -1302,9 +1319,15 @@ impl Task {
             .collect();
         for folder in summaries {
             let path = AppDataPath::summary(&folder);
-            if let Err(error) = remove_file(&self.shared.files, path.clone()).await {
-                self.shared
-                    .report(&path, &format!("could not be removed: {error}"));
+            match remove_file(&self.shared.files, path.clone()).await {
+                Ok(Removed::Durable) => {}
+                Ok(Removed::NotDurable(reason)) => self.shared.report(
+                    &path,
+                    &format!("was removed, but the disk reported an error after it: {reason}"),
+                ),
+                Err(error) => self
+                    .shared
+                    .report(&path, &format!("could not be removed: {error}")),
             }
         }
         if self.shared.reports.version() != self.reports_written {

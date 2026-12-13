@@ -17,7 +17,7 @@ use tc_core::{BookId, ChapterNo, FrameNo, StoryNo, VerseNo};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::prefs::{
-    AppDataError, AppDataFiles, AppDataPath, Written, read_file, remove_file, write_file,
+    AppDataError, AppDataFiles, AppDataPath, Removed, Written, read_file, remove_file, write_file,
 };
 
 pub(crate) const BTS_DIR: &str = "bts";
@@ -451,6 +451,14 @@ impl KeepOutcome {
     }
 }
 
+/// How far [`ThreadStore::clear`] got once the file was removed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClearOutcome {
+    Cleared,
+    /// The file is gone, but flushing its folder failed (a power cut could undo it).
+    NotDurable(String),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct TurnId(u64);
 
@@ -503,7 +511,7 @@ enum Msg {
     },
     Clear {
         key: ThreadKey,
-        reply: oneshot::Sender<Result<(), AppDataError>>,
+        reply: oneshot::Sender<Result<ClearOutcome, AppDataError>>,
     },
     Flush {
         reply: oneshot::Sender<()>,
@@ -597,7 +605,7 @@ impl ThreadStore {
         })
     }
 
-    pub async fn clear(&self, key: &ThreadKey) -> Result<(), AppDataError> {
+    pub async fn clear(&self, key: &ThreadKey) -> Result<ClearOutcome, AppDataError> {
         let (reply, answer) = oneshot::channel();
         self.tx
             .send(Msg::Clear {
@@ -934,14 +942,17 @@ impl Task {
         }
     }
 
-    async fn handle_clear(&mut self, key: &ThreadKey) -> Result<(), AppDataError> {
-        remove_file(&self.files, key.path()).await?;
+    async fn handle_clear(&mut self, key: &ThreadKey) -> Result<ClearOutcome, AppDataError> {
+        let removed = remove_file(&self.files, key.path()).await?;
         let slot = self.slots.entry(key.clone()).or_default();
         slot.thread = Thread::empty();
         slot.ids.clear();
         slot.loaded = true;
         slot.generation += 1;
-        Ok(())
+        Ok(match removed {
+            Removed::Durable => ClearOutcome::Cleared,
+            Removed::NotDurable(reason) => ClearOutcome::NotDurable(reason),
+        })
     }
 }
 
