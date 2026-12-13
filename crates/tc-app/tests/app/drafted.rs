@@ -8,6 +8,27 @@ fn percent(usfm: &str) -> u8 {
 }
 
 #[test]
+fn inv_bridged_verse_counts_home_and_rail_count_each_verse_once() {
+    let parts = tc_usfm::codec::decompose(
+        "\\id TIT\n\\c 1\n\\p\n\\v 1 uno\n\\v 2-3 dos tres\n\\v 4-6 ___\n\\v 7 ___\n",
+    )
+    .unwrap();
+    let expected = BookDraft {
+        drafted: 3,
+        total: 7,
+    };
+    assert_eq!(tc_app::drafted::book_draft(&parts), expected);
+
+    let mut rail = BookDraft::default();
+    for record in tc_journal::fold::records_from_usfm(tc_core::BookId::Titus, &parts) {
+        if let tc_journal::Record::Verse { verse, value, .. } = record {
+            tc_app::drafted::count_verse(&mut rail, verse.get(), &value);
+        }
+    }
+    assert_eq!(rail, expected);
+}
+
+#[test]
 fn an_undrafted_span_counts_its_verses() {
     // tC4's vector (test/indexer.test.ts, #572): 1 of 4 verses.
     let usfm = "\\id TST\n\\c 1\n\\p\n\\v 1 uno\n\\v 2-3 ___\n\\v 4 ___\n";
