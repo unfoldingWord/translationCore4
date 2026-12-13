@@ -967,10 +967,7 @@ impl Handle<Book> for App {
         if chapters.is_empty() {
             return Err(not_found(req.book.code()));
         }
-        let mut draft = crate::drafted::BookDraft {
-            drafted: 0,
-            total: 0,
-        };
+        let mut draft = crate::drafted::BookDraft::default();
         for &chapter in &chapters {
             for key in read.chapter_keys(req.book, chapter).verses {
                 if let Some(Record::Verse { verse, value, .. }) = read.projected(&key) {

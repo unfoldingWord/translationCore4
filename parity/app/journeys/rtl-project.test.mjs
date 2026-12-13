@@ -10,26 +10,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { newRequestId } from '../env-rust.mjs';
 import { sideloadBundledHelps } from '../bundled-helps.mjs';
+import { createArabicTitus } from './arabic-project.mjs';
 import { browserTest, catalog, until, withApp } from './kit.mjs';
 
 const en = catalog('en');
 const SCENARIO = { scenario: 'en-pins' };
-const listed = (env) => fs.readdirSync(env.projectsDir).filter((name) => !name.startsWith('.')).sort();
 const json = (env, ...parts) => JSON.parse(fs.readFileSync(path.join(env.projectsDir, ...parts), 'utf8'));
 
-// Titus 1 in Arabic (Van Dyck), three verses: enough for a book the app takes whole.
-const TITUS = Buffer.from([
-  '\\id TIT',
-  '\\usfm 3.0',
-  '\\h تيطس',
-  '\\mt تيطس',
-  '\\c 1',
-  '\\p',
-  '\\v 1 بولس عبد الله',
-  '\\v 2 على رجاء الحياة الأبدية',
-  '\\v 3 وإنما أظهر كلمته في أوقاتها الخاصة',
-  '',
-].join('\n'));
 const TYPED = 'بولس، عبد الله ورسول يسوع المسيح';
 
 const indicator = (page) => page.getByTestId('save-indicator');
@@ -44,31 +31,6 @@ async function leave(page, env, project) {
   await page.getByTitle(/Switch project/).click();
   await page.getByTestId(`project-${project}`).waitFor();
   await env.call('settings/viewFromHome', { project });
-}
-
-/** A new Bible in Arabic, right to left, as J1 fills it, with Titus from `TITUS`. */
-async function createArabicTitus(page, env) {
-  const before = listed(env);
-  await page.getByTestId('add-project').click();
-  await page.getByTestId('add-project-bible').click();
-  await page.getByTestId('nb-start-blank').click();
-  await page.getByLabel(en['newBible.langName']).waitFor();
-  await page.getByLabel(en['newBible.name']).fill('Arabic Titus');
-  await page.getByLabel(en['newBible.langName']).fill('العربية');
-  await page.getByLabel(en['newBible.code'], { exact: true }).click(); // leaving the field closes its suggestions
-  await page.getByLabel(en['newBible.code'], { exact: true }).fill('ar');
-  await page.getByRole('button', { name: en['wizard.rtl'] }).click();
-  await page.getByRole('button', { name: en['newBible.create'] }).click();
-  await page.getByTestId('ab-usfm-option').click();
-  await page.getByTestId('ab-usfm-input').setInputFiles([{ name: 'TIT.usfm', mimeType: 'text/plain', buffer: TITUS }]);
-  const row = page.getByTestId('ab-usfm-file');
-  await until('the file is read as valid', async () => (await row.count()) === 1 && (await row.getAttribute('data-status')) === 'valid');
-  await page.getByTestId('ab-usfm-add').click();
-  await page.getByTestId('ab-usfm').waitFor({ state: 'detached' });
-  const [folder, ...more] = listed(env).filter((name) => !before.includes(name));
-  assert.deepEqual(more, [], 'exactly one new project folder');
-  await page.getByTestId(`project-${folder}`).getByTestId('book-tile-TIT').waitFor();
-  return folder;
 }
 
 browserTest('rtl_project_drafts_checks_and_aligns', async () => {

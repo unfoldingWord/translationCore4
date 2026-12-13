@@ -354,6 +354,8 @@ browserTest('an_arabic_bible_pane_reads_right_to_left_in_understand_and_translat
     assert.equal(await direction(source), 'rtl', 'Translate');
     assert.equal(await source.getAttribute('lang'), 'ar', 'Translate: the language of its Bible');
     assert.match(await font(source), /Amiri/, 'Translate: the Arabic face');
+    // The translation keeps its face only because this project's own text is Latin: a text in
+    // Arabic letters takes the Arabic face (#1166, `scripture-look.test.mjs`).
     assert.doesNotMatch(await font(page.getByTestId('draft-target-text').first()), /Amiri/, 'the translation keeps its face');
     assert.equal(await direction(page.getByTestId('draft-target-text').first()), 'ltr', 'the translation keeps its own');
     assert.equal(await page.evaluate(() => document.documentElement.dir || 'ltr'), 'ltr', 'the interface stays English');

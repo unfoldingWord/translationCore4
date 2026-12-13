@@ -528,6 +528,15 @@ keyword! {
     pub enum NativeInput { #[default] Input = "input", Textarea = "textarea", Select = "select" }
 }
 
+/// Whether an Input draws its box. A bare one is the native element alone, styled by
+/// `input_style`: a field inside an editing card, or one whose own look is its box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InputFrame {
+    #[default]
+    Boxed,
+    Bare,
+}
+
 keyword! {
     /// Input `variant`.
     #[derive(Default)]

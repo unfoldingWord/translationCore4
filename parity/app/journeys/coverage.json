@@ -173,6 +173,21 @@
         "tests": [
           "hindi_gateway_package_from_package_to_screen"
         ]
+      },
+      {
+        "file": "parity/app/journeys/scripture-look.test.mjs",
+        "tests": [
+          "an_arabic_project_reads_right_to_left_in_arabic_on_every_screen",
+          "a_help_card_title_that_quotes_an_arabic_phrase_is_in_the_arabic_face"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/typed-field.test.mjs",
+        "tests": [
+          "typing_in_the_verse_card_is_named_registered_and_kept",
+          "a_change_under_the_verse_card_waits_and_a_composition_keeps_the_typed_text",
+          "typing_in_the_section_card_is_named_registered_and_kept"
+        ]
       }
     ],
     "J3": [
@@ -288,6 +303,14 @@
         "tests": [
           "hindi_gateway_package_from_package_to_screen"
         ]
+      },
+      {
+        "file": "parity/app/journeys/scripture-look.test.mjs",
+        "tests": [
+          "an_arabic_project_reads_right_to_left_in_arabic_on_every_screen",
+          "the_greek_of_a_verse_is_sized_the_same_on_five_screens",
+          "the_hebrew_of_a_verse_is_sized_the_same_on_five_screens"
+        ]
       }
     ],
     "J5": [
@@ -317,6 +340,14 @@
         "file": "parity/app/journeys/hindi-gateway-package.test.mjs",
         "tests": [
           "hindi_gateway_package_from_package_to_screen"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/scripture-look.test.mjs",
+        "tests": [
+          "an_arabic_project_reads_right_to_left_in_arabic_on_every_screen",
+          "the_greek_of_a_verse_is_sized_the_same_on_five_screens",
+          "the_hebrew_of_a_verse_is_sized_the_same_on_five_screens"
         ]
       }
     ],
@@ -375,6 +406,7 @@
       "tests": [
         "refuse: a damaged file is refused on the review page and nothing is written",
         "all or nothing: a write failure leaves no project and says import.write-failed",
+        "J9a INV-BRIDGED-VERSE-COUNTS counts both verses of Luke 1:1-2 in the review and total",
         "tC3 offline: the review page shows what carries over; Use installed versions; one new project",
         "tC3 multi-zip: three books of one language are one project; the license is chosen on the review page",
         "tC3 online: each version Door43 has is a full pin; the project opens and the guided fix lists the en_tn v87 this computer lacks",
@@ -517,6 +549,20 @@
         "tests": [
           "hindi_gateway_package_from_package_to_screen"
         ]
+      },
+      {
+        "file": "parity/app/journeys/scripture-look.test.mjs",
+        "tests": [
+          "an_arabic_project_reads_right_to_left_in_arabic_on_every_screen",
+          "the_greek_of_a_verse_is_sized_the_same_on_five_screens",
+          "the_hebrew_of_a_verse_is_sized_the_same_on_five_screens"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/typed-field.test.mjs",
+        "tests": [
+          "typing_in_understand_s_comment_box_is_named_registered_and_kept"
+        ]
       }
     ],
     "J17": [
@@ -551,6 +597,12 @@
           "j18_edit_survives_candidate_replacement_and_keeps_after_look_again",
           "C7a. With two verses in conflict, Keep all of Teammate 1’s keeps their version in both with one request however often it is pressed, and says how many were left"
         ]
+      },
+      {
+        "file": "parity/app/journeys/scripture-look.test.mjs",
+        "tests": [
+          "an_arabic_project_reads_right_to_left_in_arabic_on_every_screen"
+        ]
       }
     ],
     "J20": {
@@ -559,14 +611,32 @@
         "J20: Open Bible Stories are created with fifty stories, and Home shows the project at 0%"
       ]
     },
-    "J21": {
-      "file": "parity/app/journeys/story-writes.test.mjs",
-      "tests": [
-        "j21_frame_title_and_reference_save_only_their_own_story_bytes_and_keep_the_rail",
-        "a_frame_editor_fills_the_row_its_source_sets_and_scrolls_inside",
-        "a_frame_editor_resize_handle_works_and_the_window_refits_it"
-      ]
-    },
+    "J21": [
+      {
+        "file": "parity/app/journeys/story-writes.test.mjs",
+        "tests": [
+          "j21_frame_title_and_reference_save_only_their_own_story_bytes_and_keep_the_rail",
+          "a_frame_editor_fills_the_row_its_source_sets_and_scrolls_inside",
+          "a_frame_editor_resize_handle_works_and_the_window_refits_it"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/scripture-look.test.mjs",
+        "tests": [
+          "an_arabic_story_project_reads_right_to_left_in_arabic",
+          "an_arabic_gateway_story_reads_right_to_left_in_a_left_to_right_project"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/typed-field.test.mjs",
+        "tests": [
+          "typing_in_a_story_frame_is_named_registered_and_kept",
+          "a_change_under_a_story_frame_waits_and_a_composition_keeps_the_typed_text",
+          "typing_in_a_story_title_is_named_registered_and_kept",
+          "a_change_under_a_story_title_waits_and_a_composition_keeps_the_typed_text"
+        ]
+      }
+    ],
     "J22": [
       {
         "file": "parity/app/journeys/check-writes.test.mjs",
@@ -590,6 +660,18 @@
         "file": "parity/app/journeys/arabic-gateway-package.test.mjs",
         "tests": [
           "j22_word_groups_use_the_arabic_gateway_titles_and_order"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/scripture-look.test.mjs",
+        "tests": [
+          "an_arabic_gateway_story_reads_right_to_left_in_a_left_to_right_project"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/typed-field.test.mjs",
+        "tests": [
+          "typing_in_check_s_comment_editor_is_named_registered_and_kept"
         ]
       }
     ],
@@ -638,6 +720,12 @@
         "file": "parity/app/journeys/quotation-marks.test.mjs",
         "tests": [
           "j25_a_number_in_a_note_card_title_stays_on_the_left_in_the_arabic_interface"
+        ]
+      },
+      {
+        "file": "parity/app/journeys/scripture-look.test.mjs",
+        "tests": [
+          "an_arabic_gateway_story_reads_right_to_left_in_a_left_to_right_project"
         ]
       }
     ],

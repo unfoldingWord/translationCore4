@@ -3,7 +3,7 @@
 use leptos::prelude::*;
 
 use crate::ds::{
-    Attrs, Css, Measure, MeasureToken, Script, Tag, TextRole, TextTone, element, spread,
+    Attrs, Css, Measure, MeasureToken, ScriptureLook, Tag, TextRole, TextTone, element, spread,
 };
 
 /// The role's declarations, in Text.jsx's key order, and whether it trims to cap height.
@@ -95,7 +95,7 @@ fn tone_color(tone: TextTone) -> Option<&'static str> {
 pub(crate) fn text_css(
     role: TextRole,
     tone: TextTone,
-    script: Option<Script>,
+    look: Option<&ScriptureLook>,
     align: Option<&str>,
     measure: Option<&Measure>,
     truncate: bool,
@@ -104,8 +104,8 @@ pub(crate) fn text_css(
     let (role_style, trim) = role_css(role);
     let mut s = css! { "font-family": "var(--font-ui)", "margin": 0 };
     s.extend(&role_style);
-    if let Some(sc) = script {
-        s.extend(&sc.face());
+    if let Some(look) = look {
+        s.extend(&look.face());
     }
     let role_color = role_style.get("color");
     s.set_opt("color", tone_color(tone).map(String::from).or(role_color));
@@ -133,7 +133,10 @@ pub fn Text(
     #[prop(optional)] role: TextRole,
     #[prop(optional, into)] tag: Option<Tag>,
     #[prop(optional)] tone: TextTone,
-    #[prop(optional)] script: Option<Script>,
+    /// A scripture role's text: its face, its `lang`, and `dir` when it reads right to left or
+    /// the browser is to judge.
+    #[prop(optional)]
+    look: Option<ScriptureLook>,
     #[prop(optional, into)] align: Option<String>,
     #[prop(optional)] truncate: bool,
     #[prop(optional)] trim: Option<bool>,
@@ -153,13 +156,19 @@ pub fn Text(
         }
     });
     let cap = trim.unwrap_or(role_css(role).1);
-    let dir = dir.or_else(|| script.filter(|s| s.is_rtl()).map(|_| "rtl".to_string()));
+    let dir = dir.or_else(|| {
+        look.as_ref()
+            .map(ScriptureLook::dir_attr)
+            .filter(|d| *d != "ltr")
+            .map(str::to_owned)
+    });
+    let lang = look.as_ref().and_then(|l| l.lang().map(str::to_owned));
     let s = move || {
         style.with(|st| {
             let (s, _) = text_css(
                 role,
                 tone,
-                script,
+                look.as_ref(),
                 align.as_deref(),
                 measure.as_ref(),
                 truncate,
@@ -171,6 +180,7 @@ pub fn Text(
     element(tag)
         .attr("data-trim", cap.then_some("cap"))
         .attr("dir", dir)
+        .attr("lang", lang)
         .attr("style", s)
         .add_any_attr(spread(&attrs))
         .child(children.map(|c| c()))

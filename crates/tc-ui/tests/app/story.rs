@@ -47,6 +47,8 @@ fn view() -> StoryView {
             title: "The Creation".into(),
             reference: "A Bible story from: Genesis 1-2".into(),
             frames: vec!["This is how.".into(), "Then God said.".into()],
+            dir: tc_api::shown::Direction::Ltr,
+            lang: Some("en".into()),
         }),
         source: None,
         source_version: Some("v9".into()),

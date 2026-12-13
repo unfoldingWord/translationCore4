@@ -21,10 +21,12 @@ use crate::app::load::Load;
 use crate::app::save::{Pair, View};
 use crate::app::story::{StoryUnit, frame_comment, story_label, understand_units};
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
-use crate::ds::{Callout, CalloutTone, IconButton, Overline, OverlineTone, Status, StatusDot};
+use crate::attrs::Attrs;
+use crate::ds::{
+    Callout, CalloutTone, IconButton, Overline, OverlineTone, ScriptureLook, ScriptureStep,
+    ScriptureText, ScriptureTone, Status, StatusDot, scripture_plain_css,
+};
 use crate::i18n::{keys, t};
-
-const READ_TEXT: &str = "var(--font-scripture)";
 
 /// The story the screen shows, once the page knows the project and its story.
 #[derive(Clone, PartialEq)]
@@ -348,20 +350,40 @@ fn story_unit(
             view! { <img src=uri alt=alt style=style.to_style() /> }
         })
     };
-    let text = crate::css! {
-        "font-family": READ_TEXT,
-        "font-size": "var(--fs-verse-lg)",
-        "line-height": "var(--lh-verse-lg)",
-        "margin": 0,
-        "white-space": "pre-wrap",
-        "color": "var(--text-secondary)",
-        "margin-bottom": 0,
-    };
+    // The gateway story reads in its own direction, language and face (#1166).
+    let gateway_look =
+        Memo::new(move |_| view.with(|view| super::story_draft::gateway_look(view.as_deref())));
+    let margin = crate::css! { "margin": 0, "margin-bottom": 0 };
     let gateway = move || {
-        live_unit
+        let text = live_unit
             .with(|unit| unit.gateway.clone())
-            .filter(|text| !text.is_empty())
-            .unwrap_or_else(|| t(keys::story_draft::SOURCE_MISSING, &[]))
+            .filter(|text| !text.is_empty());
+        match text {
+            Some(text) => view! {
+                <ScriptureText
+                    look=gateway_look.get().unwrap_or_else(ScriptureLook::unknown)
+                    tone=ScriptureTone::Secondary
+                    pre_wrap=true
+                    style=margin.clone()
+                    attrs=Attrs::from([("data-testid", "story-understand-gateway")])
+                >
+                    {text}
+                </ScriptureText>
+            }
+            .into_any(),
+            // An interface line where the gateway text would be: it reads as the project does.
+            None => {
+                let style = scripture_plain_css(ScriptureStep::Lg, ScriptureTone::Secondary)
+                    .merge(&crate::css! { "white-space": "pre-wrap" })
+                    .merge(&margin);
+                view! {
+                    <p dir=dir data-testid="story-understand-gateway" style=style.to_style()>
+                        {t(keys::story_draft::SOURCE_MISSING, &[])}
+                    </p>
+                }
+                .into_any()
+            }
+        }
     };
     let dot = move || {
         view.with(|view| {
@@ -401,12 +423,12 @@ fn story_unit(
                 <div style="flex: 1;"></div>
                 {dot}
             </div>
-            <div dir=dir style=crate::css! { "margin-top": 10 }.to_style()>
+            <div dir=move || gateway_look.with(|look| look.as_ref().map_or(dir, ScriptureLook::dir_attr)) style=crate::css! { "margin-top": 10 }.to_style()>
                 <Overline tone=OverlineTone::Muted style=crate::css! { "margin-bottom": 6 }>
                     {t(keys::story_draft::SOURCE, &[])}
                 </Overline>
                 {image}
-                <p dir=dir data-testid="story-understand-gateway" style=text.to_style()>{gateway}</p>
+                {gateway}
             </div>
             <div data-testid="story-understand-comment" style="clear: both;">
                 <super::comment_box::CommentBox at=at target=CommentTarget::Frame { story, frame: n } current=current dir=dir placeholder=t(keys::understand::COMMENTS_PLACEHOLDER_FRAME, &[]) />

@@ -38,6 +38,7 @@ mod app {
     pub mod save_kit;
     mod save_props;
     mod save_refresh;
+    mod scripture_look;
     mod section;
     mod share;
     mod shell;
@@ -48,6 +49,7 @@ mod app {
     mod submit;
     mod sync;
     mod translate;
+    mod typed;
     mod understand;
     mod upgrades;
 }

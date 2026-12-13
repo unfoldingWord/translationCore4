@@ -9,12 +9,14 @@ pub use suggest::*;
 
 use std::sync::Arc;
 
+use leptos::either::Either;
 use leptos::ev::{FocusEvent, KeyboardEvent, MouseEvent};
 use leptos::prelude::*;
 
 use crate::ds::{
     Attrs, Badge, BadgeSize, BadgeTone, Choice, ChoiceProps, Content, Css, Direction, Field,
-    FieldProps, Fill, InputVariant, Interactive, Mark, NativeInput, OptionControl, Placement, Size,
+    FieldEvents, FieldNode, FieldProps, Fill, InputFrame, InputVariant, Interactive, Mark,
+    NativeInput, OptionControl, Placement, ScriptureLook, ScriptureStep, ScriptureTone, Size,
     Stack, Surface, Text, TextRole, TextTone, Tone, Weight, fixed, present,
 };
 use crate::tokens::{Align, Corner, Edge};
@@ -475,53 +477,135 @@ pub fn SearchField(
     })
 }
 
+/// The native attributes and style a typing field takes from its direction, its accessible
+/// name and its look. A look sets `dir`, `lang` and the face of the script at `step`; the
+/// caller's `input_style` is laid over it.
+fn typing_native(
+    dir: Option<String>,
+    name: Option<String>,
+    look: Option<&ScriptureLook>,
+    step: ScriptureStep,
+    input_style: &Css,
+    attrs: &Attrs,
+) -> (Attrs, Css) {
+    let mut native = Attrs::new();
+    let mut style = Css::new();
+    if let Some(look) = look {
+        native.set("dir", look.dir_attr());
+        if let Some(lang) = look.lang() {
+            native.set("lang", lang.to_owned());
+        }
+        style = look.css(step, ScriptureTone::Scripture);
+    }
+    if let Some(d) = dir {
+        native.set("dir", d);
+    }
+    if let Some(name) = name {
+        native.set("aria-label", name);
+    }
+    native.extend(attrs);
+    (native, style.merge(input_style))
+}
+
 /// TextArea.jsx: multi-line entry for translator comments and draft text. An `id` goes to the
 /// Field, so the label reaches the control.
 /// One owner: a multi-line text field a person types into (textarea, text box, comment field, verse editor, draft editor)
 #[component]
 pub fn TextArea(
     #[prop(optional, into)] label: Option<Signal<String>>,
+    /// The accessible name of a field with no visible label.
+    #[prop(optional, into)]
+    name: Option<String>,
     #[prop(optional)] variant: InputVariant,
+    #[prop(optional)] frame: InputFrame,
     #[prop(optional, into)] dir: Option<String>,
+    /// The look of scripture typed here: its `dir`, `lang` and face, at `step`.
+    #[prop(optional)]
+    look: Option<ScriptureLook>,
+    #[prop(default = ScriptureStep::Lg)] step: ScriptureStep,
     #[prop(default = 3)] rows: u32,
     #[prop(optional, into)] id: Option<String>,
     #[prop(optional, into)] invalid: MaybeProp<bool>,
     #[prop(optional, into)] disabled: MaybeProp<bool>,
+    #[prop(optional, into)] read_only: MaybeProp<bool>,
     #[prop(optional, into)] value: Option<Signal<String>>,
-    #[prop(optional, into)] default_value: Option<String>,
+    /// The value of a field a save machine owns (Input's `shown`).
+    #[prop(optional, into)]
+    shown: Option<Signal<String>>,
+    #[prop(optional_no_strip, into)] default_value: Option<String>,
     #[prop(optional, into)] placeholder: Option<String>,
     #[prop(optional)] on_change: Option<Callback<web_sys::Event>>,
     #[prop(optional)] on_blur: Option<Callback<FocusEvent>>,
+    /// The events of a field a save machine owns.
+    #[prop(optional)]
+    events: FieldEvents,
+    #[prop(optional)] node_ref: Option<FieldNode>,
     #[prop(optional)] input_style: Css,
     #[prop(optional)] style: Css,
     /// Extra attributes of the native textarea.
     #[prop(optional)]
     attrs: Attrs,
 ) -> impl IntoView {
-    let mut native = Attrs::new();
-    if let Some(d) = dir {
-        native.set("dir", d);
-    }
-    native.extend(&attrs);
+    let (native, input_style) = typing_native(dir, name, look.as_ref(), step, &input_style, &attrs);
     let input = move || {
         crate::ds::Input(crate::ds::InputProps {
             tag: Some(NativeInput::Textarea),
             variant,
+            frame,
             rows,
             invalid,
             disabled,
+            read_only,
             value,
+            shown,
             default_value,
             placeholder,
             on_change,
             on_blur,
+            events,
+            node_ref,
             input_style,
             attrs: native,
             ..Default::default()
         })
         .into_any()
     };
-    field_around(label, None, id, style, input)
+    if frame == InputFrame::Bare {
+        return Either::Left(input());
+    }
+    Either::Right(field_around(label, None, id, style, input))
+}
+
+/// TextArea's single-line twin for a line of project text (a story's title or reference): the
+/// bare native input of a field a save machine owns.
+#[component]
+pub fn TextLine(
+    /// The accessible name.
+    #[prop(into)]
+    name: String,
+    look: ScriptureLook,
+    #[prop(default = ScriptureStep::Lg)] step: ScriptureStep,
+    #[prop(into)] shown: Signal<String>,
+    #[prop(optional, into)] disabled: MaybeProp<bool>,
+    #[prop(optional, into)] placeholder: Option<String>,
+    #[prop(optional)] events: FieldEvents,
+    #[prop(optional)] node_ref: Option<FieldNode>,
+    #[prop(optional)] input_style: Css,
+    #[prop(optional)] attrs: Attrs,
+) -> impl IntoView {
+    let (native, input_style) =
+        typing_native(None, Some(name), Some(&look), step, &input_style, &attrs);
+    crate::ds::Input(crate::ds::InputProps {
+        frame: InputFrame::Bare,
+        disabled,
+        shown: Some(shown),
+        placeholder,
+        events,
+        node_ref,
+        input_style,
+        attrs: native,
+        ..Default::default()
+    })
 }
 
 /// A Field above one control, with no disabled or error state of its own.

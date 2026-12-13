@@ -501,9 +501,12 @@ fn story_pane(loaded: &crate::story::LoadedObs, place: &CheckPlace, item: &Check
                 .into_iter()
                 .map(count)
                 .collect();
+            let (dir, lang) = crate::story::stories_language(loaded);
             StoryPane::Text {
                 tokens: tokens.into_iter().map(|t| t.text).collect(),
                 lit,
+                dir,
+                lang,
             }
         }
         None => StoryPane::Missing,

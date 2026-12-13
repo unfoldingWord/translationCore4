@@ -9,8 +9,8 @@ use crate::css::{CssValue, js_number};
 use crate::ds::feedback::close_button;
 use crate::ds::{
     Attrs, CalloutTone, CardVariant, Content, Css, Direction, Fill, HelpKind, Interactive, Justify,
-    Layer, LayerPlacement, LayerProps, Pad, Progress, Scrim, ScrimToken, Shape, Slot, Stack,
-    Surface, Text, TextRole, TextTone, TileLayout, Tone, Weight, present,
+    Layer, LayerPlacement, LayerProps, Pad, PhraseDir, Progress, Scrim, ScrimToken, ScriptureLook,
+    Shape, Slot, Stack, Surface, Text, TextRole, TextTone, TileLayout, Tone, Weight, present,
 };
 use crate::tokens::{Align, Border, Corner, Edge, Elevation, Inset, Radius, Shadow};
 
@@ -324,14 +324,17 @@ pub fn HelpCard(
         children: Some(Box::new(move || {
             let title = title.filter(|t| !t.is_empty()).map(|t| {
                 // A word reads its own way. A quoted phrase reads the way its marks were
-                // ordered for.
-                let (text, dir) = if word {
-                    (t, "auto")
+                // ordered for. Either is set in the face of its own script (#1166); its
+                // language is its card's.
+                let (text, look) = if word {
+                    let look = ScriptureLook::of_phrase(&t, None, PhraseDir::Auto);
+                    (t, look)
                 } else {
-                    let quoted = crate::quotation::quoted(&t);
-                    (quoted.text(), quoted.dir.as_str())
+                    let look = ScriptureLook::of_phrase(&t, None, PhraseDir::FirstLetter);
+                    (crate::quotation::quoted(&t).text(), look)
                 };
-                view! { <Text role=TextRole::Quote tag="p" dir=dir style=css! { "margin-bottom": 2 }>{text}</Text> }
+                let dir = look.dir_attr();
+                view! { <Text role=TextRole::Quote tag="p" look=look dir=dir style=css! { "margin-bottom": 2 }>{text}</Text> }
             });
             let action = on_action.map(|cb| {
                 crate::ds::Action(crate::ds::ActionProps {
