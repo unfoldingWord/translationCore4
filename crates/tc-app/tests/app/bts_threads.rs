@@ -1445,6 +1445,11 @@ async fn file_another_program_replaced_is_set_aside_before_add_or_finish_writes_
         "{:?}",
         finished.kept
     );
+    assert!(
+        matches!(finished.notice, Some(LoadNotice::SetAside { ref path }) if path.ends_with(".unreadable")),
+        "{:?}",
+        finished.notice
+    );
     assert_eq!(
         fs.peek(&aside).as_deref(),
         Some(b"{replaced elsewhere".as_slice())
@@ -1529,4 +1534,128 @@ async fn finishing_older_turn_that_trim_would_drop_returns_not_kept_and_leaves_t
     assert_eq!(after.thread.len(), 12);
     assert_eq!(after.thread.turns()[0].question().as_str(), "Old asked Q");
     assert_eq!(after.thread.turns()[0].outcome(), &Outcome::Asked);
+}
+
+#[tokio::test]
+async fn not_persisted_finish_reports_set_aside_when_corrupt_file_recovers() {
+    let fs = FaultFs::new();
+    let root = PathBuf::from("/app-data");
+    let pid = project(27);
+    let key = ThreadKey::book(pid.clone(), book("TIT"));
+    let path = root.join(format!("bts/{}/TIT.json", pid.as_str()));
+    let aside = root.join(format!("bts/{}/TIT.json.unreadable", pid.as_str()));
+
+    fs.put(&path, b"{corrupt before add", None);
+    fs.fail_writes(Some(io::ErrorKind::StorageFull));
+    let store = disk_store(&fs, &root);
+    let added = store
+        .add(&key, verse("TIT", 1, 1), q("Q during full disk"))
+        .await
+        .unwrap();
+    assert!(matches!(added.kept, KeepOutcome::NotKept(_)));
+    assert!(matches!(
+        added.notice,
+        Some(LoadNotice::UnreadableNotSaved { .. })
+    ));
+
+    // Disk space returns before `finish`; `finish` sets aside the corrupt file and reports it.
+    fs.fail_writes(None);
+    let finished = store
+        .finish(added.ticket, FinalOutcome::Answered("Recovered A".into()))
+        .await;
+    assert!(finished.kept.is_kept());
+    assert!(
+        matches!(finished.notice, Some(LoadNotice::SetAside { ref path }) if path.ends_with(".unreadable")),
+        "{:?}",
+        finished.notice
+    );
+    assert_eq!(
+        fs.peek(&aside).as_deref(),
+        Some(b"{corrupt before add".as_slice())
+    );
+    let reloaded = store.load(&key).await;
+    assert_eq!(reloaded.notice, None);
+    assert_eq!(reloaded.thread.len(), 1);
+    assert_eq!(
+        reloaded.thread.turns()[0].outcome(),
+        &Outcome::Answered("Recovered A".into())
+    );
+}
+
+#[tokio::test]
+async fn held_corrupt_file_that_cannot_be_removed_does_not_create_duplicate_unreadable_copies() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tc_app::prefs::{AppDataError, AppDataFiles, AppDataPath, Removed, Written};
+
+    struct FailRemoveFiles {
+        inner: Arc<DiskFiles>,
+        fail_remove: AtomicBool,
+    }
+    impl AppDataFiles for FailRemoveFiles {
+        fn read(&self, path: &AppDataPath) -> Result<Option<Vec<u8>>, AppDataError> {
+            self.inner.read(path)
+        }
+        fn write(&self, path: &AppDataPath, bytes: &[u8]) -> Result<Written, AppDataError> {
+            self.inner.write(path, bytes)
+        }
+        fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError> {
+            if self.fail_remove.load(Ordering::SeqCst) {
+                return Err(AppDataError("held by another program".to_owned()));
+            }
+            self.inner.remove(path)
+        }
+        fn blocks(&self) -> bool {
+            self.inner.blocks()
+        }
+    }
+
+    let fs = FaultFs::new();
+    let root = PathBuf::from("/app-data");
+    let pid = project(28);
+    let key = ThreadKey::book(pid.clone(), book("TIT"));
+    let path = root.join(format!("bts/{}/TIT.json", pid.as_str()));
+    let aside = root.join(format!("bts/{}/TIT.json.unreadable", pid.as_str()));
+    let aside2 = root.join(format!("bts/{}/TIT.json.unreadable.2", pid.as_str()));
+
+    fs.put(&path, b"{held corrupt", None);
+    let files = Arc::new(FailRemoveFiles {
+        inner: Arc::new(DiskFiles::open(Arc::new(fs.clone()), &root)),
+        fail_remove: AtomicBool::new(true),
+    });
+    let store = ThreadStore::open(files.clone());
+
+    let first = store.load(&key).await;
+    assert!(matches!(
+        first.notice,
+        Some(LoadNotice::UnreadableNotSaved { .. })
+    ));
+    assert_eq!(
+        fs.peek(&aside).as_deref(),
+        Some(b"{held corrupt".as_slice())
+    );
+    assert_eq!(fs.peek(&path).as_deref(), Some(b"{held corrupt".as_slice()));
+    assert_eq!(fs.peek(&aside2), None);
+
+    // Second load while remove still fails reuses `.unreadable` and creates no `.unreadable.2`.
+    let second = store.load(&key).await;
+    assert!(matches!(
+        second.notice,
+        Some(LoadNotice::UnreadableNotSaved { .. })
+    ));
+    assert_eq!(fs.peek(&aside2), None);
+
+    // Once removal succeeds, it reports `SetAside` for `.unreadable` and removes the original.
+    files.fail_remove.store(false, Ordering::SeqCst);
+    let third = store.load(&key).await;
+    assert!(
+        matches!(third.notice, Some(LoadNotice::SetAside { ref path }) if path.ends_with(".unreadable")),
+        "{:?}",
+        third.notice
+    );
+    assert_eq!(fs.peek(&path), None);
+    assert_eq!(fs.peek(&aside2), None);
+    assert_eq!(
+        fs.peek(&aside).as_deref(),
+        Some(b"{held corrupt".as_slice())
+    );
 }

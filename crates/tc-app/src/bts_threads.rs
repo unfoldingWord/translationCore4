@@ -392,6 +392,7 @@ fn encode_turns(turns: &[Turn]) -> Vec<u8> {
             })
             .collect(),
     };
+    // Plain data with derived `Serialize`: it always serializes.
     let mut bytes = serde_json::to_vec(&wire).unwrap_or_default();
     bytes.push(b'\n');
     bytes
@@ -408,7 +409,8 @@ pub enum AddError {
     Closed,
 }
 
-/// Something the caller should be told when loading a thread.
+/// Something the caller should be told when loading or writing a thread.
+#[must_use]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LoadNotice {
     /// The existing file could not be read as a thread and was moved aside; the thread starts empty.
@@ -491,6 +493,7 @@ pub struct AddedTurn {
 pub struct FinishedTurn {
     pub outcome: FinalOutcome,
     pub kept: KeepOutcome,
+    pub notice: Option<LoadNotice>,
 }
 
 enum Msg {
@@ -597,11 +600,13 @@ impl ThreadStore {
             return FinishedTurn {
                 outcome: fallback,
                 kept: KeepOutcome::NotKept(AppDataError("conversation store is closed".to_owned())),
+                notice: None,
             };
         }
         answer.await.unwrap_or_else(|_| FinishedTurn {
             outcome: fallback,
             kept: KeepOutcome::NotKept(AppDataError("conversation store is closed".to_owned())),
+            notice: None,
         })
     }
 
@@ -728,7 +733,7 @@ impl Task {
             };
         }
         // Unreadable or invalid thread file: preserve its exact bytes under a new name, never delete.
-        let aside = match self.find_unused_aside(&path).await {
+        let aside = match self.preserve_aside(&path, &bytes).await {
             Ok(aside) => aside,
             Err(err) => {
                 return LoadedThread {
@@ -739,43 +744,46 @@ impl Task {
                 };
             }
         };
-        match write_file(&self.files, aside.clone(), bytes).await {
-            Ok(_) => {
-                // Only remove the original once its bytes are safely written aside.
-                let notice = match remove_file(&self.files, path).await {
-                    Ok(_) => LoadNotice::SetAside {
-                        path: aside.as_str().to_owned(),
-                    },
-                    Err(err) => LoadNotice::UnreadableNotSaved {
-                        reason: err.to_string(),
-                    },
-                };
-                LoadedThread {
-                    thread: Thread::empty(),
-                    notice: Some(notice),
-                }
-            }
-            Err(err) => LoadedThread {
-                thread: Thread::empty(),
-                notice: Some(LoadNotice::UnreadableNotSaved {
-                    reason: err.to_string(),
-                }),
+        // Only remove the original once its bytes are safely written aside.
+        let notice = match remove_file(&self.files, path).await {
+            Ok(_) => LoadNotice::SetAside {
+                path: aside.as_str().to_owned(),
             },
+            Err(err) => LoadNotice::UnreadableNotSaved {
+                reason: err.to_string(),
+            },
+        };
+        LoadedThread {
+            thread: Thread::empty(),
+            notice: Some(notice),
         }
     }
 
-    async fn find_unused_aside(&self, path: &AppDataPath) -> Result<AppDataPath, AppDataError> {
+    async fn preserve_aside(
+        &self,
+        path: &AppDataPath,
+        bytes: &[u8],
+    ) -> Result<AppDataPath, AppDataError> {
         let first = path.unreadable_copy();
-        if read_file(&self.files, first.clone()).await?.is_none() {
-            return Ok(first);
+        match read_file(&self.files, first.clone()).await? {
+            None => {
+                write_file(&self.files, first.clone(), bytes.to_vec()).await?;
+                return Ok(first);
+            }
+            Some(existing) if existing == bytes => return Ok(first),
+            Some(_) => {}
         }
         let mut n = 2u32;
         loop {
             let candidate = path.with_suffix(&format!(".unreadable.{n}"));
-            if read_file(&self.files, candidate.clone()).await?.is_none() {
-                return Ok(candidate);
+            match read_file(&self.files, candidate.clone()).await? {
+                None => {
+                    write_file(&self.files, candidate.clone(), bytes.to_vec()).await?;
+                    return Ok(candidate);
+                }
+                Some(existing) if existing == bytes => return Ok(candidate),
+                Some(_) => n += 1,
             }
-            n += 1;
         }
     }
 
@@ -889,17 +897,15 @@ impl Task {
             return FinishedTurn {
                 outcome,
                 kept: KeepOutcome::DiscardedByClear,
+                notice: None,
             };
         }
-        if let Some(err) = self
-            .ensure_loaded(&ticket.key)
-            .await
-            .as_ref()
-            .and_then(LoadNotice::unresolved_error)
-        {
+        let notice = self.ensure_loaded(&ticket.key).await;
+        if let Some(err) = notice.as_ref().and_then(LoadNotice::unresolved_error) {
             return FinishedTurn {
                 outcome,
                 kept: KeepOutcome::NotKept(err),
+                notice,
             };
         }
         let (mut candidate_thread, mut candidate_ids) = {
@@ -914,6 +920,7 @@ impl Task {
                         kept: KeepOutcome::NotKept(AppDataError(
                             "turn was evicted before finishing".to_owned(),
                         )),
+                        notice,
                     };
                 };
                 candidate_thread.turns[pos].outcome = outcome.clone().into();
@@ -940,6 +947,7 @@ impl Task {
                 kept: KeepOutcome::NotKept(AppDataError(
                     "turn was evicted before finishing".to_owned(),
                 )),
+                notice,
             };
         }
         match write_file(&self.files, ticket.key.path(), bytes).await {
@@ -951,11 +959,16 @@ impl Task {
                     Written::Durable => KeepOutcome::Kept,
                     Written::NotDurable(reason) => KeepOutcome::NotDurable(reason),
                 };
-                FinishedTurn { outcome, kept }
+                FinishedTurn {
+                    outcome,
+                    kept,
+                    notice,
+                }
             }
             Err(err) => FinishedTurn {
                 outcome,
                 kept: KeepOutcome::NotKept(err),
+                notice,
             },
         }
     }
