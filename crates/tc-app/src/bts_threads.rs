@@ -742,12 +742,17 @@ impl Task {
         match write_file(&self.files, aside.clone(), bytes).await {
             Ok(_) => {
                 // Only remove the original once its bytes are safely written aside.
-                let _ = remove_file(&self.files, path).await;
+                let notice = match remove_file(&self.files, path).await {
+                    Ok(_) => LoadNotice::SetAside {
+                        path: aside.as_str().to_owned(),
+                    },
+                    Err(err) => LoadNotice::UnreadableNotSaved {
+                        reason: err.to_string(),
+                    },
+                };
                 LoadedThread {
                     thread: Thread::empty(),
-                    notice: Some(LoadNotice::SetAside {
-                        path: aside.as_str().to_owned(),
-                    }),
+                    notice: Some(notice),
                 }
             }
             Err(err) => LoadedThread {
@@ -834,6 +839,19 @@ impl Task {
         if dropped > 0 {
             candidate_ids.drain(..dropped);
         }
+        if !candidate_ids.contains(&turn_id) {
+            return AddedTurn {
+                ticket: TurnTicket {
+                    key: key.clone(),
+                    generation,
+                    state: TicketState::NotPersisted { place, question },
+                },
+                kept: KeepOutcome::NotKept(AppDataError(
+                    "turn does not fit within thread size limit".to_owned(),
+                )),
+                notice,
+            };
+        }
         match write_file(&self.files, key.path(), bytes).await {
             Ok(written) => {
                 let slot = self.slots.entry(key.clone()).or_default();
@@ -888,7 +906,7 @@ impl Task {
             let slot = self.slots.entry(ticket.key.clone()).or_default();
             (slot.thread.clone(), slot.ids.clone())
         };
-        match ticket.state {
+        let saved_id = match ticket.state {
             TicketState::Persisted(id) => {
                 let Some(pos) = candidate_ids.iter().position(|existing| *existing == id) else {
                     return FinishedTurn {
@@ -899,6 +917,7 @@ impl Task {
                     };
                 };
                 candidate_thread.turns[pos].outcome = outcome.clone().into();
+                id
             }
             TicketState::NotPersisted { place, question } => {
                 let id = self.slots.entry(ticket.key.clone()).or_default().alloc_id();
@@ -908,11 +927,20 @@ impl Task {
                     outcome: outcome.clone().into(),
                 });
                 candidate_ids.push(id);
+                id
             }
-        }
+        };
         let (dropped, bytes) = candidate_thread.trim_and_encode();
         if dropped > 0 {
             candidate_ids.drain(..dropped);
+        }
+        if !candidate_ids.contains(&saved_id) {
+            return FinishedTurn {
+                outcome,
+                kept: KeepOutcome::NotKept(AppDataError(
+                    "turn was evicted before finishing".to_owned(),
+                )),
+            };
         }
         match write_file(&self.files, ticket.key.path(), bytes).await {
             Ok(written) => {

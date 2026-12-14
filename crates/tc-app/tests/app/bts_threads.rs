@@ -1479,3 +1479,54 @@ async fn file_another_program_replaced_is_set_aside_before_add_or_finish_writes_
     assert_eq!(reloaded.thread.len(), 1);
     assert_eq!(reloaded.thread.turns()[0].question().as_str(), "Next Q");
 }
+
+#[tokio::test]
+async fn finishing_older_turn_that_trim_would_drop_returns_not_kept_and_leaves_thread_unchanged() {
+    let fs = FaultFs::new();
+    let root = PathBuf::from("/app-data");
+    let pid = project(26);
+    let key = ThreadKey::book(pid.clone(), book("TIT"));
+    let store = disk_store(&fs, &root);
+
+    // Older `Asked` turn at index 0.
+    let old_turn = store
+        .add(&key, verse("TIT", 1, 1), q("Old asked Q"))
+        .await
+        .unwrap();
+    assert!(old_turn.kept.is_kept());
+
+    // Fill the thread to ~1.98 MiB (11 * 180 KiB) so it fits under MAX_FILE_BYTES with index 0 intact.
+    for i in 1..=11u16 {
+        let added = store
+            .add(&key, verse("TIT", 1, i + 1), q(&format!("Pad Q{i}")))
+            .await
+            .unwrap();
+        assert!(added.kept.is_kept());
+        let fin = store
+            .finish(added.ticket, FinalOutcome::Answered("A".repeat(180 * 1024)))
+            .await;
+        assert!(fin.kept.is_kept());
+    }
+    let before = store.load(&key).await;
+    assert_eq!(before.thread.len(), 12);
+    assert_eq!(before.thread.turns()[0].question().as_str(), "Old asked Q");
+    assert_eq!(before.thread.turns()[0].outcome(), &Outcome::Asked);
+
+    // Finishing the oldest turn with 150 KiB crosses MAX_FILE_BYTES; trim would drop index 0.
+    let answer = "B".repeat(150 * 1024);
+    let finished = store
+        .finish(old_turn.ticket, FinalOutcome::Answered(answer.clone()))
+        .await;
+    assert_eq!(finished.outcome, FinalOutcome::Answered(answer));
+    assert!(
+        matches!(finished.kept, KeepOutcome::NotKept(_)),
+        "expected NotKept when trim drops the finished turn, got {:?}",
+        finished.kept
+    );
+
+    // Thread on disk and in cache stays unchanged.
+    let after = store.load(&key).await;
+    assert_eq!(after.thread.len(), 12);
+    assert_eq!(after.thread.turns()[0].question().as_str(), "Old asked Q");
+    assert_eq!(after.thread.turns()[0].outcome(), &Outcome::Asked);
+}
