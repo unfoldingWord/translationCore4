@@ -26,6 +26,7 @@ mod app {
     // The installers it downloads are the Linux x64 ones (the file's own note).
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     mod app_update;
+    mod bts_threads;
     mod check;
     mod check_item;
     mod check_story;

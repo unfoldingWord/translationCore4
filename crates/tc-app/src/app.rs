@@ -253,6 +253,7 @@ pub(crate) struct Inner {
     pub(crate) downloads: std::sync::OnceLock<crate::export::Downloads>,
     /// The print documents of print exports, served by `GET /print/{job}` (D2).
     pub(crate) prints: crate::export::Prints,
+    pub(crate) bts_threads: crate::bts_threads::ThreadStore,
     /// Calls in flight, for `test/quiet`.
     pub(crate) calls: AtomicUsize,
     quit: watch::Sender<bool>,
@@ -478,6 +479,7 @@ impl App {
         }
         let seed_start = seed::plan(&resources, config.bundle.as_deref());
 
+        let bts_threads = crate::bts_threads::ThreadStore::open(files.clone());
         let prefs = PrefsWriter::start(files, reports.clone(), clock.clone());
         let jobs = JobRegistry::new(bus.clone(), reports.clone(), clock.clone());
         let counters = Arc::new(AppCounters::default());
@@ -539,6 +541,7 @@ impl App {
             uploads: std::sync::OnceLock::new(),
             downloads: std::sync::OnceLock::new(),
             prints: crate::export::Prints::default(),
+            bts_threads,
             #[cfg(feature = "test-hooks")]
             scripted_resources: crate::upgrades::ScriptedResources::default(),
             calls: AtomicUsize::new(0),
@@ -624,6 +627,10 @@ impl App {
         &self.inner.prefs
     }
 
+    pub fn bts_threads(&self) -> &crate::bts_threads::ThreadStore {
+        &self.inner.bts_threads
+    }
+
     pub fn reports(&self) -> &ReportLog {
         &self.inner.reports
     }
@@ -691,6 +698,7 @@ impl App {
         self.stop_seed().await;
         self.inner.sessions.close_all().await;
         self.inner.prefs.flush().await;
+        self.inner.bts_threads.flush().await;
         self.inner.quit.send_replace(true);
     }
 
