@@ -1,0 +1,95 @@
+{
+  "path": "bts/thread",
+  "kind": "query",
+  "net": null,
+  "request": {
+    "at": {
+      "project": "kr_ulb",
+      "epoch": 3
+    },
+    "scope": {
+      "type": "book",
+      "value": {
+        "book": "TIT"
+      }
+    }
+  },
+  "reply": {
+    "type": "ok",
+    "value": {
+      "status": {
+        "available": true,
+        "told": true,
+        "storiesEnabled": false
+      },
+      "turns": [
+        {
+          "place": {
+            "type": "verse",
+            "value": {
+              "book": "TIT",
+              "chapter": 1,
+              "verse": 3
+            }
+          },
+          "question": "Who is speaking?",
+          "outcome": {
+            "type": "answered",
+            "value": {
+              "text": "Paul writes to Titus."
+            }
+          }
+        },
+        {
+          "place": {
+            "type": "verse",
+            "value": {
+              "book": "TIT",
+              "chapter": 1,
+              "verse": 4
+            }
+          },
+          "question": "What does common faith mean?",
+          "outcome": {
+            "type": "unfinished",
+            "value": {
+              "text": "Paul calls",
+              "why": "stopped"
+            }
+          }
+        }
+      ],
+      "active": {
+        "ask": 2,
+        "project": "6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50",
+        "scope": {
+          "type": "book",
+          "value": {
+            "book": "TIT"
+          }
+        },
+        "place": {
+          "type": "verse",
+          "value": {
+            "book": "TIT",
+            "chapter": 1,
+            "verse": 5
+          }
+        },
+        "question": "Why leave Titus in Crete?",
+        "soFar": "To set",
+        "queued": false
+      },
+      "notice": "setAside"
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}

@@ -282,6 +282,8 @@ impl Runtime {
             Effect::Internet(on) => state.internet.set(on),
             Effect::Account(account) => state.account.set(account),
             Effect::Startup(startup) => state.startup.set(startup),
+            // BT Servant UI state lands in Slice 2 of #1116.
+            Effect::Bts(_) => {}
             Effect::Job(view) => {
                 let mut active = 0;
                 state.jobs.update(|jobs| {

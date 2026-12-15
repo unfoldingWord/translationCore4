@@ -168,6 +168,11 @@ fn hello(instance: ServerInstance, sessions: Vec<OpenSession>) -> HelloView {
         },
         startup: StartupState::Ready,
         checkpoints: Vec::new(),
+        bts: tc_api::bts::BtsStatusView {
+            available: false,
+            told: false,
+            stories_enabled: false,
+        },
     }
 }
 

@@ -503,6 +503,10 @@ impl ProjectStore for MemoryBackend {
         Ok(CountingSnapshot::new(snapshot, Arc::default()).render(file))
     }
 
+    fn installation_secret(&self) -> [u8; 32] {
+        MEMORY_INSTALLATION_SECRET
+    }
+
     fn list(&self) -> Result<Listing, StoreError> {
         // By folder name: the map is ordered by it. A memory project is never unusable.
         Ok(Listing {

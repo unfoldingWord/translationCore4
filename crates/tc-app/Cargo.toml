@@ -52,6 +52,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
 unicode-general-category.workspace = true
 unicode-normalization.workspace = true
+url.workspace = true
 # The Story Markdown export is a zip of the stories (D2).
 zip.workspace = true
 

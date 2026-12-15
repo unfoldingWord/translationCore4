@@ -4,7 +4,7 @@
 use tc_api::app_update::ReleaseVersion;
 use tc_api::refusal::PinFailure;
 use tc_api::refusal::{
-    AppUpdateRefusal, CreateRefusal, ExchangeRefusal, ExportRefusal, FeedbackRefusal,
+    AppUpdateRefusal, BtsRefusal, CreateRefusal, ExchangeRefusal, ExportRefusal, FeedbackRefusal,
     ImportRefusal, LockHolder, NewerFormat, OpenDoor43Refusal, OpenRefusal, PrefsRefusal, Refusal,
     ResourceRefusal, SettingsRefusal, ShareRefusal, SignInRefusal, SyncBlock, SyncFailure,
     SyncRefusal, UploadRefusal,
@@ -320,6 +320,19 @@ pub fn app_update() -> Vec<AppUpdateRefusal> {
     ]
 }
 
+pub fn bts() -> Vec<BtsRefusal> {
+    vec![
+        BtsRefusal::NeedsNotice,
+        BtsRefusal::NotSetUp,
+        BtsRefusal::Busy,
+        BtsRefusal::StoriesDisabled,
+        BtsRefusal::WrongProjectKind,
+        BtsRefusal::ClearFailed {
+            reason: s("/home/ana/.local/share/translationCore4/bts: permission denied"),
+        },
+    ]
+}
+
 /// Every refusal of every family.
 pub fn refusals() -> Vec<Refusal> {
     let mut all = Vec::new();
@@ -338,6 +351,7 @@ pub fn refusals() -> Vec<Refusal> {
     all.extend(prefs().into_iter().map(Refusal::Prefs));
     all.extend(upload().into_iter().map(Refusal::Upload));
     all.extend(app_update().into_iter().map(Refusal::AppUpdate));
+    all.extend(bts().into_iter().map(Refusal::Bts));
     all
 }
 

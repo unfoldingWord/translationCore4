@@ -387,5 +387,48 @@
     "value": {
       "type": "ready"
     }
+  },
+  {
+    "type": "bts",
+    "value": {
+      "type": "noticeAccepted"
+    }
+  },
+  {
+    "type": "bts",
+    "value": {
+      "type": "piece",
+      "value": {
+        "ask": 1,
+        "project": "6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50",
+        "scope": {
+          "type": "book",
+          "value": {
+            "book": "TIT"
+          }
+        },
+        "text": "Paul writes."
+      }
+    }
+  },
+  {
+    "type": "bts",
+    "value": {
+      "type": "failed",
+      "value": {
+        "ask": 1,
+        "project": "6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50",
+        "scope": {
+          "type": "book",
+          "value": {
+            "book": "TIT"
+          }
+        },
+        "soFar": "Paul",
+        "reason": "offline",
+        "kept": true,
+        "notice": null
+      }
+    }
   }
 ]

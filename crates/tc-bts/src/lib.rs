@@ -38,6 +38,9 @@ use url::Url;
 pub const PRODUCTION_API: &str = "https://api.btservant.ai";
 /// The staging API, for a build with `TC_BTS_KEY_STAGING` (previews and development).
 pub const STAGING_API: &str = "https://staging-api.btservant.ai";
+/// Whether BT Servant is enabled for Open Bible Stories projects
+/// (INV-BTS-STORIES-WAIT-FOR-THE-GATE, #1116, #651).
+pub const STORIES_ENABLED: bool = false;
 
 /// BT Servant in this build, decided once from it.
 #[derive(Clone, Debug)]

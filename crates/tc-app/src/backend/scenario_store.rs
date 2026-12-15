@@ -466,6 +466,10 @@ fn write_project(
 }
 
 impl ProjectStore for ScenarioStore {
+    fn installation_secret(&self) -> [u8; 32] {
+        self.backend.installation_secret()
+    }
+
     fn list(&self) -> Result<Listing, StoreError> {
         self.backend.list()
     }

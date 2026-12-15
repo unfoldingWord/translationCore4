@@ -3718,6 +3718,7 @@ dependencies = [
  "tokio",
  "unicode-general-category",
  "unicode-normalization",
+ "url",
  "zip",
 ]
 

@@ -37,6 +37,12 @@ use tc_api::app_update::{
     AppUpdateOffer, AppUpdateStatus, AppUpdateView, CheckUpdate, DownloadUpdate, InstallerKind,
     ReadyUpdate, ReleaseVersion, Sha256Hex, UpdateStatusQuery,
 };
+use tc_api::bts::{
+    ActiveAskView, Ask as BtsAsk, AskStarted, BtsAskId, BtsEvent, BtsFailureKind, BtsPlace,
+    BtsQuestion, BtsScope, BtsStatusView, BtsTurn, BtsTurnOutcome, BtsUnfinishedReason,
+    Clear as BtsClear, ClearView as BtsClearView, Stop as BtsStop, StopView as BtsStopView,
+    ThreadNotice, ThreadQuery as BtsThreadQuery, ThreadView as BtsThreadView,
+};
 use tc_api::buffer::{
     BufferEntry, BufferKey, BufferLine, DraftCall, FieldKey, FieldKind, FieldPlace, SentSave,
 };
@@ -324,6 +330,11 @@ impl Example for HelloView {
                 reason: "the disk is full".into(),
                 code: None,
             }],
+            bts: BtsStatusView {
+                available: true,
+                told: false,
+                stories_enabled: false,
+            },
         }
     }
 }
@@ -397,6 +408,116 @@ impl Example for DownloadUpdate {
         DownloadUpdate {
             request: request(91),
             version: ReleaseVersion::parse("4.2.0").unwrap(),
+        }
+    }
+}
+
+impl Example for BtsThreadQuery {
+    fn example() -> Self {
+        Self {
+            at: scope(),
+            scope: BtsScope::Book {
+                book: "TIT".parse().unwrap(),
+            },
+        }
+    }
+}
+
+impl Example for BtsThreadView {
+    fn example() -> Self {
+        let project = ProjectId::parse("6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50").unwrap();
+        let tit = "TIT".parse().unwrap();
+        Self {
+            status: BtsStatusView {
+                available: true,
+                told: true,
+                stories_enabled: false,
+            },
+            turns: vec![
+                BtsTurn {
+                    place: BtsPlace::verse(tit, 1, 3).unwrap(),
+                    question: "Who is speaking?".into(),
+                    outcome: BtsTurnOutcome::Answered {
+                        text: "Paul writes to Titus.".into(),
+                    },
+                },
+                BtsTurn {
+                    place: BtsPlace::verse(tit, 1, 4).unwrap(),
+                    question: "What does common faith mean?".into(),
+                    outcome: BtsTurnOutcome::Unfinished {
+                        text: "Paul calls".into(),
+                        why: BtsUnfinishedReason::Stopped,
+                    },
+                },
+            ],
+            active: Some(ActiveAskView {
+                ask: BtsAskId::new(2),
+                project,
+                scope: BtsScope::Book { book: tit },
+                place: BtsPlace::verse(tit, 1, 5).unwrap(),
+                question: "Why leave Titus in Crete?".into(),
+                so_far: "To set".into(),
+                queued: false,
+            }),
+            notice: Some(ThreadNotice::SetAside),
+        }
+    }
+}
+
+impl Example for BtsAsk {
+    fn example() -> Self {
+        Self {
+            at: scope(),
+            request: request(92),
+            place: BtsPlace::verse("TIT".parse().unwrap(), 1, 3).unwrap(),
+            question: BtsQuestion::parse("Who is speaking?").unwrap(),
+            told: true,
+        }
+    }
+}
+
+impl Example for AskStarted {
+    fn example() -> Self {
+        Self {
+            ask: BtsAskId::new(1),
+            kept: true,
+            notice: None,
+        }
+    }
+}
+
+impl Example for BtsStop {
+    fn example() -> Self {
+        Self {
+            request: request(93),
+            ask: Some(BtsAskId::new(1)),
+        }
+    }
+}
+
+impl Example for BtsStopView {
+    fn example() -> Self {
+        Self { stopped: true }
+    }
+}
+
+impl Example for BtsClear {
+    fn example() -> Self {
+        Self {
+            at: scope(),
+            request: request(94),
+            scope: BtsScope::Book {
+                book: "TIT".parse().unwrap(),
+            },
+        }
+    }
+}
+
+impl Example for BtsClearView {
+    fn example() -> Self {
+        Self {
+            cleared: true,
+            durable: true,
         }
     }
 }
@@ -3965,6 +4086,8 @@ fn a_write_names_its_scope_exactly_when_its_json_has_at() {
             "editor/draft",
             "editor/discardDraft",
             "import/updateBook",
+            "bts/ask",
+            "bts/clear",
         ])
     );
 }
@@ -4283,6 +4406,26 @@ fn events() -> Vec<Event> {
             event: SessionEvent::Opened,
         },
         Event::Startup(StartupState::Ready),
+        Event::Bts(BtsEvent::NoticeAccepted),
+        Event::Bts(BtsEvent::Piece {
+            ask: BtsAskId::new(1),
+            project: ProjectId::parse("6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50").unwrap(),
+            scope: BtsScope::Book {
+                book: "TIT".parse().unwrap(),
+            },
+            text: "Paul writes.".into(),
+        }),
+        Event::Bts(BtsEvent::Failed {
+            ask: BtsAskId::new(1),
+            project: ProjectId::parse("6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50").unwrap(),
+            scope: BtsScope::Book {
+                book: "TIT".parse().unwrap(),
+            },
+            so_far: "Paul".into(),
+            reason: BtsFailureKind::Offline,
+            kept: true,
+            notice: None,
+        }),
     ]
 }
 

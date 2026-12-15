@@ -27,6 +27,7 @@ pub mod account;
 pub mod align;
 pub mod app;
 pub mod app_update;
+pub mod bts;
 pub mod buffer;
 pub mod check;
 pub mod conflicts;
@@ -255,6 +256,11 @@ macro_rules! endpoint_table {
                 => $crate::ids::JobId;
             job "import/run": $crate::import::Run => $crate::ids::JobId;
             job "import/updateBook": $crate::import::UpdateBook => $crate::ids::JobId;
+
+            query "bts/thread": $crate::bts::ThreadQuery => $crate::bts::ThreadView;
+            command [BtServant] "bts/ask": $crate::bts::Ask => $crate::bts::AskStarted;
+            command "bts/stop": $crate::bts::Stop => $crate::bts::StopView;
+            command "bts/clear": $crate::bts::Clear => $crate::bts::ClearView;
         }
     };
 }
