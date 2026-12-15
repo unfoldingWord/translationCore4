@@ -792,6 +792,7 @@ impl App {
                     tool: place.tool,
                 })
         });
+        self.inner.bts.cancel_other_projects(&session.id).await;
         Ok(Box::new(OpenedProject {
             draft_unit: self
                 .inner

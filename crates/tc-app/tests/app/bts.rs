@@ -874,3 +874,74 @@ async fn bts_surfaces_set_aside_notice_and_full_disk_kept_false() {
     post(&t.app, &Reset { request: rid(2) }).await.unwrap();
     assert!(!hello(&t.app).await.bts.told);
 }
+
+#[tokio::test]
+async fn session_open_of_another_project_cancels_active_bts_ask() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = FakeBts::start().await.unwrap();
+    let parts = Parts::new();
+    let project_b_id =
+        tc_journal::ProjectId::parse("33333333-3333-4333-8333-333333333333").unwrap();
+    parts
+        .store
+        .add(
+            ProjectRef::parse("project_b").unwrap(),
+            MemoryProject::empty(project_b_id, tc_journal::fold::ProjectKind::Bible),
+        )
+        .unwrap();
+
+    let t = start_with_bts(dir.path(), &parts, &fake, false).await;
+    let session_a = open_kr_ulb(&t.app).await;
+    set_internet(&t.app, true).await;
+
+    fake.reply(Reply::Silent);
+    let mut sub = t.app.events().subscribe(0);
+    post(
+        &t.app,
+        &ask_req(session_a.at, 1, titus_1_3(), "Stalled on A?", true),
+    )
+    .await
+    .unwrap();
+    until("fake received project A request", || {
+        fake.heard().len() == 1
+    })
+    .await;
+
+    // Switching directly via session/open without session/close must cancel project A's ask.
+    let job = post(
+        &t.app,
+        &tc_api::session::Open {
+            request: tc_api::ids::RequestId::from_bytes([99; 16]),
+            project: ProjectRef::parse("project_b").unwrap(),
+            unit: None,
+        },
+    )
+    .await
+    .unwrap();
+    let mut watch = t.app.jobs().watch(job).unwrap();
+    let ended = tokio::time::timeout(Duration::from_secs(15), async {
+        watch
+            .wait_for(tc_app::jobs::JobRegistry::is_ended)
+            .await
+            .unwrap()
+            .clone()
+    })
+    .await
+    .expect("session/open ended");
+    let session_b = match ended {
+        tc_api::jobs::JobState::Done(tc_api::jobs::JobOutcome::Opened(opened)) => opened.session,
+        other => panic!("unexpected session/open state: {other:?}"),
+    };
+    let events = drain_bts_until(&mut sub, is_terminal).await;
+    assert!(events.iter().any(|e| matches!(e, BtsEvent::Stopped { .. })));
+
+    fake.reply(Reply::answer("Answer on B."));
+    post(
+        &t.app,
+        &ask_req(session_b.at, 2, titus_1_3(), "Works on B?", false),
+    )
+    .await
+    .unwrap();
+    let events_b = drain_bts_until(&mut sub, is_terminal).await;
+    assert!(events_b.iter().any(|e| matches!(e, BtsEvent::Done { .. })));
+}

@@ -160,10 +160,21 @@ impl BtsService {
 
     /// Cancels an active ask if it belongs to `project` and waits for it to finish.
     pub async fn cancel_project(&self, project: &ProjectId) {
+        self.cancel_where(|active_project| active_project == project)
+            .await;
+    }
+
+    /// Cancels an active ask if it belongs to any project other than `keep` and waits for it to finish.
+    pub async fn cancel_other_projects(&self, keep: &ProjectId) {
+        self.cancel_where(|active_project| active_project != keep)
+            .await;
+    }
+
+    async fn cancel_where(&self, matches: impl FnOnce(&ProjectId) -> bool) {
         let done = {
             let mut active = lock(&self.state.active);
             match active.as_mut() {
-                Some(slot) if &slot.project == project => {
+                Some(slot) if matches(&slot.project) => {
                     if let Some(tx) = slot.cancel.take() {
                         let _ = tx.send(CancelReason::SessionClosed);
                     }
