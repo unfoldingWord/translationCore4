@@ -582,9 +582,6 @@ async fn finish_cancelled(
     };
 
     match cancel {
-        CancelReason::Clear => {
-            guard.release_slot();
-        }
         CancelReason::Offline => {
             let finished = bts
                 .threads
@@ -607,7 +604,12 @@ async fn finish_cancelled(
                 notice: finished.notice.as_ref().map(map_notice),
             }));
         }
-        CancelReason::Stop | CancelReason::SessionClosed | CancelReason::Quit => {
+        // Clear stops first (#1116): if removing the thread then fails, the partial answer is
+        // still under its question, marked Stopped, instead of a bare `Asked` turn.
+        CancelReason::Stop
+        | CancelReason::SessionClosed
+        | CancelReason::Quit
+        | CancelReason::Clear => {
             let finished = bts
                 .threads
                 .finish(
