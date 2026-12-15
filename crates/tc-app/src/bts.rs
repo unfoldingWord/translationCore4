@@ -30,7 +30,7 @@ use crate::bts_threads::{
 };
 use crate::clock::Clock;
 use crate::events::EventBus;
-use crate::prefs::{AppDataFiles, AppDataPath, remove_file, write_file};
+use crate::prefs::{AppDataFiles, AppDataPath, write_file};
 use crate::reports::{ReportLog, ReportOp, ReportOutcome, facts};
 
 const NOTICE_VERSION: u32 = 1;
@@ -209,7 +209,7 @@ impl BtsService {
     #[cfg(feature = "test-hooks")]
     pub(crate) async fn reset(&self) {
         self.cancel_and_wait_quit().await;
-        let _ = remove_file(&self.state.files, AppDataPath::bts_notice()).await;
+        let _ = crate::prefs::remove_file(&self.state.files, AppDataPath::bts_notice()).await;
         self.state.notice_told.store(false, Ordering::SeqCst);
     }
 }
