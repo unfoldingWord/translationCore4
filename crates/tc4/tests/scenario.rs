@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use common::{START, Tc4, http};
+use common::{Tc4, http};
 use tc_app::backend::scenario::ScenarioState;
 use tc_resources::ResourceStore;
 use tempfile::TempDir;
@@ -56,6 +56,14 @@ fn files_on_disk(folder: &Path) -> BTreeMap<String, Vec<u8>> {
     out
 }
 
+/// How long a scenario start gets to print its address line. Before it binds, it writes two
+/// projects through tc-store (about 10,000 file operations and 450 fsyncs, counted on Linux)
+/// and installs 12 resources (about 1,800 and 300): 0.5 s on Linux, but a file operation costs
+/// 0.5 to 1 ms on Windows (.config/nextest.toml). On the Windows nightlies of 2026-12-10 to
+/// 12-14 the whole test took 8.4 to 17.6 s, and on 12-15, beside a 118 s test, its start alone
+/// passed 20 s (#1205). Three times the worst seen still stops a hang.
+const SCENARIO_START: Duration = Duration::from_secs(60);
+
 /// Starts `tc4 serve --scenario` on the sample over an empty projects folder, with `extra`
 /// flags, and checks what every scenario start says: the two loaded projects, the installed
 /// resources, no session.
@@ -77,7 +85,7 @@ fn serve_sample(extra: &[&str]) -> (TempDir, PathBuf, PathBuf, String) {
     ];
     flags.extend_from_slice(extra);
     let mut tc4 = Tc4::spawn(&app_data, &ui, &flags);
-    tc4.address(START);
+    tc4.address(SCENARIO_START);
     let quiet = tc4.api("test/quiet", "{}");
     assert_eq!(quiet.status, 200, "{}", quiet.text());
     let hello = tc4.api("app/hello", "{}");
