@@ -2021,7 +2021,8 @@ impl Run {
             Step::Touch { file } => {
                 let fs = self.fs();
                 let _ = fs.set_mtime(&self.path(file.rel()), fs.now_ns());
-                Ok(())
+                // The watcher hears a touch: the store acts on it as on a told put.
+                self.settle_put(true)
             }
             Step::Cut {
                 journal,
@@ -5021,4 +5022,110 @@ fn a_book_revert_after_a_cut_pending_file_and_a_held_book() -> Vec<Step> {
 #[test]
 fn a_book_revert_after_a_cut_pending_file_and_a_held_book_is_kept() {
     assert_kept(&a_book_revert_after_a_cut_pending_file_and_a_held_book());
+}
+
+/// Found by the nightly model on 2026-12-15 (#1204): a touch the watcher hears, then a revert
+/// with its old time and a cut pending file while the project is open.
+fn a_touch_then_a_revert_with_its_old_time_while_open() -> Vec<Step> {
+    use Holdable::File as F;
+    let cut = |which, keep| Step::Cut {
+        journal: Journal::Pending,
+        which,
+        keep,
+        at_line: true,
+    };
+    vec![
+        Step::KillAfterRename { file: File::Usfm },
+        act(Act::Save(1)),
+        act(Act::Leave),
+        lock(F(File::Usfm), true),
+        Step::Open,
+        act(Act::Save(1)),
+        lock(F(File::Usfm), false),
+        act(Act::Save(1)),
+        lock(pending_held(251, true), true),
+        act(Act::Checkpoint),
+        act(Act::Save(2)),
+        lock(pending_held(251, true), false),
+        act(Act::Save(3)),
+        Step::Touch { file: File::Usfm },
+        Step::RevertKeepTime {
+            file: File::Usfm,
+            back: 0,
+        },
+        cut(249, 213),
+        Step::Open,
+        Step::Edit {
+            verse: 1,
+            told: false,
+        },
+        Step::DenyRead {
+            file: File::Usfm,
+            on: true,
+        },
+        crash(),
+        Step::Open,
+        act(Act::Name),
+        act(Act::Leave),
+        Step::DenyRead {
+            file: File::Usfm,
+            on: false,
+        },
+        Step::Advance,
+        Step::Focus,
+        Step::Act {
+            act: Act::Leave,
+            kill: Some(Kill {
+                at: 29,
+                power_cut: true,
+                torn: false,
+            }),
+        },
+        cut(75, 92),
+        act(Act::Save(1)),
+        act(Act::Save(1)),
+        Step::DeleteJournal {
+            journal: Journal::Pending,
+            which: 49,
+        },
+        act(Act::Checkpoint),
+        Step::KillAfterRename { file: File::Meta },
+        act(Act::Leave),
+        act(Act::Leave),
+        lock(F(File::Meta), true),
+        Step::Open,
+        act(Act::Save(1)),
+        lock(F(File::Meta), false),
+    ]
+}
+
+#[test]
+fn a_touch_then_a_revert_with_its_old_time_while_open_is_kept() {
+    assert_kept(&a_touch_then_a_revert_with_its_old_time_while_open());
+}
+
+/// #1204: the store writes a hold to the ledger before it raises the hold's notice, so a
+/// check made while it acts on a touch its watcher heard sees a hold no notice leads to.
+/// The touch step waits for the store, as a told put does.
+#[test]
+fn a_touch_the_watcher_hears_is_acted_on_before_the_next_step() {
+    let mut run = Run::new();
+    let steps = [
+        act(Act::Save(1)),
+        act(Act::Leave),
+        Step::RevertKeepTime {
+            file: File::Usfm,
+            back: 0,
+        },
+        Step::Touch { file: File::Usfm },
+    ];
+    for step in &steps {
+        run.step(step).unwrap();
+    }
+    let notices = run.handle().notices();
+    assert!(
+        notices.iter().any(|n| outside_notice(&n.notice)),
+        "no outside notice right after the touch: {notices:?}"
+    );
+    run.finish().unwrap();
 }
