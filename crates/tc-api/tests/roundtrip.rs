@@ -100,6 +100,24 @@ fn every_shared_type_round_trips() {
 
     with_big_stack(|| {
         types![
+            // BT Servant (J33)
+            tc_api::bts::BtsAskId,
+            tc_api::bts::BtsQuestion,
+            tc_api::bts::BtsScope,
+            tc_api::bts::BtsPlace,
+            tc_api::bts::BtsStatusView,
+            tc_api::bts::ThreadNotice,
+            tc_api::bts::BtsUnfinishedReason,
+            tc_api::bts::BtsFailureKind,
+            tc_api::bts::BtsTurnOutcome,
+            tc_api::bts::BtsTurn,
+            tc_api::bts::ActiveAskView,
+            tc_api::bts::ThreadView,
+            tc_api::bts::AskStarted,
+            tc_api::bts::StopView,
+            tc_api::bts::ClearView,
+            tc_api::bts::BtsEvent,
+            tc_api::refusal::BtsRefusal,
             // ids and tokens
             ProjectRef,
             ProjectId,

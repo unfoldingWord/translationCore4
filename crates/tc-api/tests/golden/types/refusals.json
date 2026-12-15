@@ -1849,5 +1849,80 @@
     "key": "appUpdate.error.versionUnknown",
     "vars": {},
     "detail": null
+  },
+  {
+    "wire": {
+      "type": "bts",
+      "value": {
+        "type": "needsNotice"
+      }
+    },
+    "code": null,
+    "key": "bts.refusal.needsNotice",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "bts",
+      "value": {
+        "type": "notSetUp"
+      }
+    },
+    "code": null,
+    "key": "bts.refusal.notSetUp",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "bts",
+      "value": {
+        "type": "busy"
+      }
+    },
+    "code": null,
+    "key": "bts.refusal.busy",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "bts",
+      "value": {
+        "type": "storiesDisabled"
+      }
+    },
+    "code": null,
+    "key": "bts.refusal.storiesDisabled",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "bts",
+      "value": {
+        "type": "wrongProjectKind"
+      }
+    },
+    "code": null,
+    "key": "bts.refusal.wrongProjectKind",
+    "vars": {},
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "bts",
+      "value": {
+        "type": "clearFailed",
+        "value": {
+          "reason": "/home/ana/.local/share/translationCore4/bts: permission denied"
+        }
+      }
+    },
+    "code": null,
+    "key": "bts.refusal.clearFailed",
+    "vars": {},
+    "detail": "/home/ana/.local/share/translationCore4/bts: permission denied"
   }
 ]

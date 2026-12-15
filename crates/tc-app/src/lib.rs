@@ -13,6 +13,7 @@ mod align;
 pub mod app;
 mod app_update;
 pub mod backend;
+pub mod bts;
 pub mod bts_threads;
 pub mod bundle;
 mod burrito;
@@ -66,7 +67,10 @@ mod upgrades;
 mod uploads;
 pub mod wire;
 
-pub use app::{Answer, App, AppDeps, CallFailure, FilesChoice, StartError, StoreChoice, Then};
+pub use app::{
+    Answer, App, AppDeps, BtsOverride, BtsSource, CallFailure, FilesChoice, StartError,
+    StoreChoice, Then,
+};
 pub use dispatch::Handle;
 pub use export::{DownloadFiles, Downloads};
 pub use fixes::{UploadedFile, UploadedFiles};

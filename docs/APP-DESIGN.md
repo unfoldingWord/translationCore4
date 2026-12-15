@@ -1883,6 +1883,10 @@ in Chromium against the real `tc4`, with the request filter of AD11
    It guards every destination: Door43, GitHub (Aquifer, the app update) and BT Servant
    (`tc-bts`, J33).
    `hello` and `Internet` events mirror it into the account menu's dot (`tC4:src/views/AccountMenu.jsx:67-68`).
+   For BT Servant (`bts/thread`, `bts/ask`, `bts/stop`, `bts/clear`; `Event::Bts`), the server
+   also enforces one-time consent (`bts/notice.json`): when no valid notice record is stored on
+   this installation, `bts/ask` requires `told: true` and refuses with `BtsRefusal::NeedsNotice`
+   before sending anything (`INV-BTS-TOLD-BEFORE-FIRST-SEND`).
 2. Before a request whose endpoint has `NET`, the UI opens M15 with `net.ask.<kind>` if the switch
    is off. "Not now" sends nothing. "Turn on internet" calls `net/set {on:true}` and then the
    request. A failed `net/set` shows "tC4 could not use the internet". Two quick presses share one

@@ -71,5 +71,12 @@
   "addBook.burritoVrsKeep",
   "addBook.burritoWordLinks",
   "addBook.burritoYes",
-  "importer.burritoPaths"
+  "bts.refusal.busy",
+  "bts.refusal.clearFailed",
+  "bts.refusal.needsNotice",
+  "bts.refusal.notSetUp",
+  "bts.refusal.storiesDisabled",
+  "bts.refusal.wrongProjectKind",
+  "importer.burritoPaths",
+  "net.ask.btServant"
 ]

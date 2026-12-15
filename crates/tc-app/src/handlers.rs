@@ -74,6 +74,7 @@ impl Handle<Hello> for App {
             },
             startup,
             checkpoints: inner.sessions.failed_checkpoints(),
+            bts: inner.bts.status(),
         })
     }
 }

@@ -319,6 +319,10 @@ impl Summaries {
 }
 
 impl ProjectStore for Summaries {
+    fn installation_secret(&self) -> [u8; 32] {
+        self.inner.installation_secret()
+    }
+
     fn list(&self) -> Result<Listing, StoreError> {
         self.inner.list()
     }

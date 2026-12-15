@@ -66,10 +66,12 @@ pub enum NetKind {
     /// The app update (J31): GitHub's list of translationCore's releases, and the download of
     /// the installer the translator chose.
     AppUpdate,
+    /// BT Servant in the helps panel (J33).
+    BtServant,
 }
 
 impl NetKind {
-    pub const ALL: [NetKind; 14] = [
+    pub const ALL: [NetKind; 15] = [
         Self::Share,
         Self::Upload,
         Self::SignIn,
@@ -84,6 +86,7 @@ impl NetKind {
         Self::Sync,
         Self::Open,
         Self::AppUpdate,
+        Self::BtServant,
     ];
 
     /// The catalog key of what the question says the step does.
@@ -103,6 +106,7 @@ impl NetKind {
             Self::Sync => "net.ask.sync",
             Self::Open => "net.ask.open",
             Self::AppUpdate => "net.ask.appUpdate",
+            Self::BtServant => "net.ask.btServant",
         }
     }
 }
@@ -217,6 +221,8 @@ scoped!(
     crate::conflicts::ResolveBulk,
     crate::export::RunExport,
     crate::import::UpdateBook,
+    crate::bts::Ask,
+    crate::bts::Clear,
 );
 unscoped!(
     crate::app::Quit,
@@ -245,6 +251,7 @@ unscoped!(
     crate::import::Versions,
     crate::import::Run,
     crate::app_update::DownloadUpdate,
+    crate::bts::Stop,
 );
 #[cfg(feature = "test-hooks")]
 unscoped!(

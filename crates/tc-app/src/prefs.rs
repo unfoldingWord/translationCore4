@@ -118,7 +118,11 @@ impl AppDataPath {
         Self(format!("{}.unreadable", self.0))
     }
 
-    pub(crate) fn bts_thread(project: &ProjectId, file_name: &str) -> Self {
+    pub fn bts_notice() -> Self {
+        Self(format!("{}/notice.json", crate::bts_threads::BTS_DIR))
+    }
+
+    pub fn bts_thread(project: &ProjectId, file_name: &str) -> Self {
         Self(format!(
             "{}/{}/{file_name}",
             crate::bts_threads::BTS_DIR,
@@ -190,6 +194,7 @@ impl DiskFiles {
         for (dir, only) in [
             (root.join(PREFS), None),
             (root.join(SUMMARIES), None),
+            (root.join(crate::bts_threads::BTS_DIR), Some("notice.json")),
             (root.to_owned(), Some(REPORTS_FILE)),
         ] {
             sweep_temp_files(files.vfs.as_ref(), &dir, only);

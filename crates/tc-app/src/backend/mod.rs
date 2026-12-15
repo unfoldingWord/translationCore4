@@ -1144,6 +1144,9 @@ pub enum CheckpointReason {
 
 /// The projects of this computer.
 pub trait ProjectStore: Send + Sync + 'static {
+    /// The 32-byte installation secret for deriving installation-scoped ids.
+    fn installation_secret(&self) -> [u8; 32];
+
     /// The projects this store holds, and the folders that hold a project's files but cannot
     /// be opened as one. No lock, no fold.
     fn list(&self) -> Result<Listing, StoreError>;

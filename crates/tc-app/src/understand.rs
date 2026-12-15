@@ -811,6 +811,9 @@ impl App {
 
 impl Handle<Close> for App {
     async fn handle(&self, req: Close) -> Result<(), ApiError> {
+        if let Ok(session) = self.read(&req.at) {
+            self.inner.bts.cancel_project(session.id()).await;
+        }
         self.inner
             .sessions
             .leave_screen(&req.at)

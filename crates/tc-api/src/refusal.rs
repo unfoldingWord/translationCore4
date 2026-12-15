@@ -58,6 +58,7 @@ pub enum Refusal {
     Prefs(PrefsRefusal),
     Upload(UploadRefusal),
     AppUpdate(AppUpdateRefusal),
+    Bts(#[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::boxed()"))] BtsRefusal),
 }
 
 impl Refusal {
@@ -78,6 +79,7 @@ impl Refusal {
             Self::Prefs(r) => r,
             Self::Upload(r) => r,
             Self::AppUpdate(r) => r,
+            Self::Bts(r) => r,
         }
     }
 }
@@ -1302,6 +1304,56 @@ impl Message for AppUpdateRefusal {
             | Self::Interrupted
             | Self::Disk { .. }
             | Self::VersionUnknown => Vec::new(),
+        }
+    }
+}
+
+/// Refusals for BT Servant requests (J33, #1116).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum BtsRefusal {
+    NeedsNotice,
+    NotSetUp,
+    Busy,
+    StoriesDisabled,
+    WrongProjectKind,
+    ClearFailed { reason: String },
+}
+
+impl Message for BtsRefusal {
+    fn code(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn key(&self) -> &'static str {
+        match self {
+            Self::NeedsNotice => "bts.refusal.needsNotice",
+            Self::NotSetUp => "bts.refusal.notSetUp",
+            Self::Busy => "bts.refusal.busy",
+            Self::StoriesDisabled => "bts.refusal.storiesDisabled",
+            Self::WrongProjectKind => "bts.refusal.wrongProjectKind",
+            Self::ClearFailed { .. } => "bts.refusal.clearFailed",
+        }
+    }
+
+    fn vars(&self) -> Vec<(&'static str, String)> {
+        Vec::new()
+    }
+
+    fn detail(&self) -> Option<&str> {
+        match self {
+            Self::ClearFailed { reason } => Some(reason.as_str()),
+            Self::NeedsNotice
+            | Self::NotSetUp
+            | Self::Busy
+            | Self::StoriesDisabled
+            | Self::WrongProjectKind => None,
         }
     }
 }

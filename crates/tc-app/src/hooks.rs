@@ -992,6 +992,7 @@ impl Handle<Reset> for App {
         // The log after anything that reports, and before the prefs reset, which writes
         // `reports.json` as the log then holds it.
         self.inner.reports.clear();
+        self.inner.bts.reset().await;
         self.inner.prefs.reset().await;
         self.set_internet(false);
         Ok(())

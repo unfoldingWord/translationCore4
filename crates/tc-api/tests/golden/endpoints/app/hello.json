@@ -92,7 +92,12 @@
           "project": "kr_ulb",
           "reason": "the disk is full"
         }
-      ]
+      ],
+      "bts": {
+        "available": true,
+        "told": false,
+        "storiesEnabled": false
+      }
     }
   },
   "error": {

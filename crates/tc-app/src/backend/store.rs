@@ -685,6 +685,10 @@ impl ProjectStore for StoreBackend {
             .any(|removed| removed.kind == Some(tc_store::StagingKind::Join))
     }
 
+    fn installation_secret(&self) -> [u8; 32] {
+        *self.store.app_data().secret()
+    }
+
     fn list(&self) -> Result<Listing, StoreError> {
         let mut listing = self.list_here()?;
         let beside = lock(&self.beside).clone();

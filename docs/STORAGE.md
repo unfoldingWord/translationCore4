@@ -1236,6 +1236,7 @@ would miss damage that keeps them.
 | `installation.json` | `{secret: 32 random bytes hex, created}`, written once |
 | `ledger.json` | per Local device: `{project, folder, lastSeq, lastAt}`, updated after every seal and at close (§6.3) |
 | `prefs/<projectId>.json` | pane layout and other per-person UI preferences |
+| `bts/notice.json` | `{v: 1, told: true, at}`, written once after the person has seen what BT Servant receives and keeps, and said yes (J33) |
 | `bts/<projectId>/<book>.json` | this person's BT Servant conversation for one book of a Bible project (at most 200 pairs and 2 MB, J33); removed with `bts/<projectId>/` when the project is removed from this computer |
 | `bts/<projectId>/obs.json` | this person's BT Servant conversation for a story project (at most 200 pairs and 2 MB, J33); removed with `bts/<projectId>/` when the project is removed from this computer |
 | `resources/dcs/<owner>/<repo>/<sha>/` | an installed Door43 resource at its full commit sha, with its `receipt.json` and `checked.json` and its files under `content/` (`tc-resources`, `ResourceStore`); owner and repository folders in lower case, as Door43 resolves names without regard to case (the receipt keeps the pin's casing); nested, not joined as `<owner>--<repo>`, because both names may hold `--` |
