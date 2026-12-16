@@ -221,6 +221,7 @@ impl Handle<FixFetch> for App {
                     Err(e) => return Err(JobEnd::Failed(fix_failed(e))),
                 }
                 // What was missing is here now: the book's panes and helps read again.
+                app.invalidate_home_resources();
                 session.books().forget().await;
                 Ok(())
             }))
@@ -251,6 +252,7 @@ impl Handle<FixSideload> for App {
         // Read once, whatever came of it: the page sends a new file for another try.
         file.used_up();
         installed?.map_err(fix_failed)?;
+        self.invalidate_home_resources();
         session.books().forget().await;
         Ok(())
     }

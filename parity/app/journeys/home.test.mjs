@@ -157,3 +157,50 @@ browserTest('a_language_preview_redraws_no_home_node', async () => {
     assert.ok(typeof (await focused(page)) === 'string');
   });
 });
+
+browserTest('book_tiles_show_draft_and_check_percent_with_computed_styles', async () => {
+  await withApp(async ({ page, env }) => {
+    await card(page).waitFor();
+    await until('Titus tile shows draft · check %', async () => /11%\s*·\s*\d+%/.test(await page.getByTestId('book-tile-TIT').textContent()));
+    await until('the server is quiet', async () => !(await env.call('test/quiet', {})).busy);
+    await quiet(page);
+    const tile = page.getByTestId('book-tile-TIT');
+    const text = await tile.textContent();
+    assert.match(text, /Titus11% · \d+%/);
+    const jonText = await page.getByTestId('book-tile-JON').textContent();
+    assert.match(jonText, /Jonah4% · —/);
+    const figure = await tile.evaluate((button) => {
+      const spans = [...button.querySelectorAll('span')];
+      const fig = spans.find((el) => /11%\s*·\s*\d+%/.test(el.textContent || ''));
+      if (!fig) return null;
+      const cs = getComputedStyle(fig);
+      const rect = fig.getBoundingClientRect();
+      return {
+        text: fig.textContent,
+        whiteSpace: cs.whiteSpace,
+        flexShrink: cs.flexShrink,
+        fontVariantNumeric: cs.fontVariantNumeric,
+        fontWeight: cs.fontWeight,
+        fontSize: cs.fontSize,
+        lineHeight: parseFloat(cs.lineHeight),
+        height: rect.height,
+      };
+    });
+    assert.ok(figure, 'figure span is rendered');
+    assert.equal(figure.whiteSpace, 'nowrap');
+    assert.equal(figure.flexShrink, '0');
+    assert.equal(figure.fontVariantNumeric, 'tabular-nums');
+    assert.equal(figure.fontWeight, '800');
+    assert.ok(figure.height <= figure.lineHeight * 1.5, `figure wrapped onto two lines: height=${figure.height}, lineHeight=${figure.lineHeight}`);
+  }, { scenario: 'en-pins' });
+});
+
+browserTest('book_tiles_show_dash_for_missing_check_resources_and_count_in_progress', async () => {
+  await withApp(async ({ page, env }) => {
+    await card(page).waitFor();
+    await until('Titus tile shows 11% · —', async () => (await page.getByTestId('book-tile-TIT').textContent()).includes('11% · —'));
+    await until('the server is quiet', async () => !(await env.call('test/quiet', {})).busy);
+    await quiet(page);
+    assert.match(await page.getByTestId('project-summary').textContent(), /2 in progress/);
+  });
+});

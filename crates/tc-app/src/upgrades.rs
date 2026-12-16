@@ -151,6 +151,8 @@ impl ScriptedResources {
 pub(crate) struct StoreSources<'a> {
     pub store: &'a ResourceStore,
     coverage: std::sync::Mutex<std::collections::HashMap<ResourceRef, Option<Coverage>>>,
+    articles:
+        std::sync::Mutex<std::collections::HashMap<ResourceRef, Option<BTreeSet<WordArticleId>>>>,
 }
 
 impl<'a> StoreSources<'a> {
@@ -158,6 +160,7 @@ impl<'a> StoreSources<'a> {
         Self {
             store,
             coverage: std::sync::Mutex::default(),
+            articles: std::sync::Mutex::default(),
         }
     }
 }
@@ -182,8 +185,13 @@ impl PlanSources for StoreSources<'_> {
     }
 
     fn articles(&self, resource: &ResourceRef) -> Option<BTreeSet<WordArticleId>> {
-        let installed = self.store.dcs(&pin_of(resource)?).ok()??;
-        Some(installed.metadata()?.word_articles())
+        lock(&self.articles)
+            .entry(resource.clone())
+            .or_insert_with(|| {
+                let installed = self.store.dcs(&pin_of(resource)?).ok()??;
+                Some(installed.metadata()?.word_articles())
+            })
+            .clone()
     }
 
     fn list(
@@ -937,6 +945,7 @@ impl Handle<PlanUpgrade> for App {
                 ctx.progress.phase(Phase::Plan { book: None }, None);
                 let view = app.plan_recipe(&session, recipe, Some(&ctx)).await;
                 // What was missing may be here now (tC4 bumps `installEpoch`).
+                app.invalidate_home_resources();
                 session.books().forget().await;
                 let view = view?.ok_or(JobEnd::Cancelled)?;
                 Ok(Box::new(view))

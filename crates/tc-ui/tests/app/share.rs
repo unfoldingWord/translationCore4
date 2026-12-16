@@ -269,6 +269,7 @@ fn card(kind: ProjectKind, tag: Known<String>) -> HomeCard {
     let tile = |book: BookId| BookTileView {
         book,
         drafted: Known::Unknown,
+        checked: Known::Unknown,
         conflicts: 0,
     };
     HomeCard {

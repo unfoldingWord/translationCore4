@@ -1971,11 +1971,13 @@ fn bible_card() -> HomeCard {
             BookTileView {
                 book: BookId::Titus,
                 drafted: Known::Known(11),
+                checked: Known::Known(24),
                 conflicts: 1,
             },
             BookTileView {
                 book: BookId::Jonah,
                 drafted: Known::Unknown,
+                checked: Known::Unknown,
                 conflicts: 0,
             },
         ]),

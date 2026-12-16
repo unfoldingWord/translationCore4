@@ -488,6 +488,18 @@ impl ProjectStore for MemoryBackend {
                     .render(&DerivedFile::Resources)
                     .ok_or_else(|| missing("resources.json")),
             );
+        } else if !books.is_empty() {
+            files.resources = reads.render(&DerivedFile::Resources).map(Ok);
+            files.versification = Ok(reads.render(&DerivedFile::Versification));
+            for book in books {
+                for tool in crate::plans::TOOLS {
+                    watch.cancel.check().map_err(|_| cancelled())?;
+                    files.check_decisions.insert(
+                        (*book, tool),
+                        Ok(reads.render(&DerivedFile::Decisions(tool, *book))),
+                    );
+                }
+            }
         }
         files.conflicts = Ok(reads.render(&DerivedFile::Conflicts));
         Ok(files)

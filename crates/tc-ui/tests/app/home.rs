@@ -10,15 +10,21 @@ use tc_api::prefs::PlaceMode;
 use tc_api::shown::{Direction, Known};
 use tc_core::BookId;
 use tc_ui::app::home::{
-    collapsed_stories, location, obs_line, resume_line, resume_place, share_button, shared_names,
-    shown_books, shows_book_toggle, story_tile_meta, story_tile_name, summary_line, where_line,
+    book_tile_meta, collapsed_stories, location, obs_line, resume_line, resume_place, share_button,
+    shared_names, shown_books, shows_book_toggle, story_tile_meta, story_tile_name, summary_line,
+    where_line,
 };
 use tc_ui::i18n::keys;
 
 fn tile(book: BookId, drafted: Option<u8>) -> BookTileView {
+    tile_checked(book, drafted, None)
+}
+
+fn tile_checked(book: BookId, drafted: Option<u8>, checked: Option<u8>) -> BookTileView {
     BookTileView {
         book,
         drafted: drafted.map_or(Known::Unknown, Known::Known),
+        checked: checked.map_or(Known::Unknown, Known::Known),
         conflicts: 0,
     }
 }
@@ -303,4 +309,51 @@ fn the_checkpoint_banner_says_checkpoint_not_saved() {
         (help.code.as_str(), help.text.as_str()),
         ("checkpoint.seal-failed", text.as_str())
     );
+}
+
+#[test]
+fn book_tile_meta_formats_draft_and_check_percentages() {
+    assert_eq!(
+        book_tile_meta(&tile_checked(BookId::Titus, Some(88), Some(24))).as_deref(),
+        Some("88% · 24%")
+    );
+    assert_eq!(
+        book_tile_meta(&tile_checked(BookId::Titus, Some(11), None)).as_deref(),
+        Some("11% · —")
+    );
+    assert_eq!(
+        book_tile_meta(&tile_checked(BookId::Titus, None, Some(24))).as_deref(),
+        Some("— · 24%")
+    );
+    assert_eq!(
+        book_tile_meta(&tile_checked(BookId::Titus, None, None)).as_deref(),
+        Some("—")
+    );
+}
+
+#[test]
+fn in_progress_counts_books_with_only_check_progress() {
+    let line = summary_line(&card(vec![
+        tile_checked(BookId::Ruth, Some(0), Some(0)),
+        tile_checked(BookId::Titus, Some(0), Some(24)),
+    ]));
+    assert_eq!(line, "en · 2 books · 1 in progress");
+
+    let mut books: Vec<BookTileView> = BookId::ALL[..13]
+        .iter()
+        .map(|b| tile_checked(*b, Some(0), Some(0)))
+        .collect();
+    books[3].checked = Known::Known(12);
+    assert!(shows_book_toggle(&books));
+    assert_eq!(shown_books(&books, false).len(), 1);
+    assert_eq!(shown_books(&books, false)[0].book, books[3].book);
+}
+
+#[test]
+fn summary_line_still_counts_when_checked_is_unknown() {
+    let line = summary_line(&card(vec![
+        tile_checked(BookId::Ruth, Some(0), None),
+        tile_checked(BookId::Titus, Some(40), None),
+    ]));
+    assert_eq!(line, "en · 2 books · 1 in progress");
 }

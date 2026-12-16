@@ -787,7 +787,7 @@ pub struct HomeView { pub cards: Vec<HomeCard>, pub unusable: Vec<UnusableCard>,
 pub struct HomeCard { pub project: ProjectRef, pub name: String, pub tag: Known<String>, pub dir: Direction,
                       pub kind: ProjectKind,                      // Bible | Stories
                       pub door43: Door43Card,                     // Local | Shared { place: RepoPlace { owner, name, server } } *(A-30, A1, B2 D5)*
-                      pub books: Known<Vec<BookTileView>>,        // { book, drafted: Known<u8>, conflicts: u32 }
+                      pub books: Known<Vec<BookTileView>>,        // { book, drafted: Known<u8>, checked: Known<u8>, conflicts: u32 }
                       pub stories: Option<StoriesView>,           // { drafted: Known<u8>, stories: Vec<StoryTileView>, recent }
                       pub conflicts: Known<u32> }                 // verse conflicts; Unknown or 0: no chip
 pub struct UnusableCard { pub name: String, pub reason: UnusableReason }  // implements Message: home.unusable.*
@@ -1403,12 +1403,15 @@ B1b).
   the store and the fold, owner ruling H12; a declared difference from tC4's `draftPercent` and
   `verseTextIndex`, which read a verse's body only up to its first paragraph marker, so tC4's
   Home, Check and aligner all show a poem verse whose words start on a `\q` line as not
-  drafted), the verse conflicts by book, and a story
+  drafted), per-book checked percentages (`checked`, pooled `decided / total` across ready
+  `TranslationWords` and `TranslationNotes` tools from derived files and installed resources,
+  #139), the verse conflicts by book, and a story
   project's stories (`tc_obs::obs_progress`) with each story's title: the drafted one, else the
   title of the pinned gateway story when it is on this computer (#328), kept in the summary so a
   later launch reads no resource for it. The in-progress count is the UI's, from the tiles *(B2)*.
 - The summary's stamp is SHA-256 over the sorted names in `.tc/pending/` (the saves not sealed
-  yet; content hashes, STORAGE §4.3) plus `.tc/materialized.json`'s size and mtime: one listing
+  yet; content hashes, STORAGE §4.3) plus `.tc/materialized.json`'s size and mtime, combined
+  with a fingerprint of the installed checking resources (`SummaryStamp::with_resources`): one listing
   and one stat per card, at any history *(C1a, D8: packs are not one folder, they are nested by
   sealer and month under `ingredients/tc/changes/`, so listing them grows with the history; and
   every seal, consolidation or intake rewrites `materialized.json`, which records the md5 of every
@@ -1417,10 +1420,11 @@ B1b).
   rewrites the manifest, so a summary is never invalidated by hand. The memory backend's stamp is
   its fold's version *(B2 D8)*. A folder with no `materialized.json` (copied or received without
   `.tc/`, which Door43 and Git leave out) would share one stamp with every such copy whatever it
-  holds, so its stamp also covers the name, size and mtime of `metadata.json`, `conflicts.json`
-  and each book and story file the summary reads: one more listing (two for stories), only for a
-  copy never opened here. A summary, of this launch or kept in app data, is used only when the
-  project id it names is the listed folder's *(B2 fix, C1a's D8)*.
+  holds, so its stamp also covers the name, size and mtime of `metadata.json`, `conflicts.json`,
+  `ingredients/vrs.json`, `ingredients/checking/resources.json`, each book and story file, and
+  derived `translationWords`/`translationNotes` decision files the summary reads: one more listing
+  (two for stories), only for a copy never opened here. A summary, of this launch or kept in app
+  data, is used only when the project id it names is the listed folder's *(B2 fix, C1a's D8)*.
 - Summaries are kept across launches *(C1a's D7; B2 built Home's half)*: a card with no summary of
   this launch reads the one app data keeps (`PrefsWriter::summary`) and uses it when its stamp is
   the card's; each new summary is kept with `record_summary`. A repeat launch with fresh summaries

@@ -446,6 +446,7 @@ impl Handle<Download> for App {
                 if fetched_any {
                     // The open book's panes and helps read again: what was missing may be here now
                     // (tC4 bumps `installEpoch`, which Understand's loader watches).
+                    app.invalidate_home_resources();
                     runtime.block_on(session.books().forget());
                 }
                 // tC4 counts a package for step 1 once any of its repositories is here.
