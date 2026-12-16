@@ -275,13 +275,19 @@ browserTest('J33: stop keeps partial answer with Ask again, focus change keeps a
       await page.getByTestId('bts-notice-confirm').click();
       await until('initial answer', async () => (await page.getByTestId('bts-answer-body').count()) === 1);
 
-      // Hold a streaming response on verse 1:3.
+      // Hold a streaming response on verse 1:1.
       fake.reply({ type: 'hold', pieces: ['Partial streaming chunk '] });
-      await page.getByTestId('bts-input').fill('Why verse 3?');
+      await page.getByTestId('bts-input').fill('Why verse 1?');
       await page.getByTestId('bts-send').click();
       await until('streaming chunk visible', async () => (await page.getByTestId('bts-answer-body').nth(1).innerText()).includes('Partial streaming chunk'));
       assert.equal(await page.getByTestId('bts-send').count(), 0, 'no Send button while streaming');
       await page.getByTestId('bts-stop').waitFor();
+
+      // Changing focused verse/section updates the placeholder while streaming stays under 1:1.
+      await page.locator('[data-testid^="understand-unit-"]').nth(1).click();
+      await until('placeholder follows new focused verse', async () => (await page.getByTestId('bts-input').getAttribute('placeholder')) !== 'Ask about verse 1:1');
+      assert.equal(await page.getByTestId('bts-place-heading').first().innerText(), '1:1');
+      assert.ok((await page.getByTestId('bts-answer-body').nth(1).innerText()).includes('Partial streaming chunk'));
 
       // Switch helps tab to Notes and back: streaming stays.
       await page.getByTestId('helps-panel').getByRole('tab', { name: 'Notes', exact: true }).click();

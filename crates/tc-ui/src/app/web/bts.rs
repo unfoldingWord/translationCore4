@@ -1,5 +1,8 @@
 //! Browser state and API actions for the BT Servant helps tab (J33, #1116).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use leptos::prelude::*;
 use tc_api::ApiError;
 use tc_api::bts::{
@@ -25,6 +28,7 @@ pub struct BtsState {
     pub clear_confirm: ArcRwSignal<bool>,
     pub not_kept_notice: ArcRwSignal<bool>,
     pub live_failures: ArcRwSignal<Vec<(usize, BtsFailureKind)>>,
+    event_seq: Arc<AtomicU64>,
 }
 
 struct CompletedTurn {
@@ -52,10 +56,23 @@ impl BtsState {
             clear_confirm: ArcRwSignal::new(false),
             not_kept_notice: ArcRwSignal::new(false),
             live_failures: ArcRwSignal::new(Vec::new()),
+            event_seq: Arc::new(AtomicU64::new(0)),
         }
     }
 
+    fn bump_seq(&self) {
+        self.event_seq.fetch_add(1, Ordering::Relaxed);
+    }
+
     pub fn on_event(&self, ev: &BtsEvent) {
+        let ev_thread = event_thread(ev);
+        if ev_thread
+            .as_ref()
+            .is_some_and(|t| self.thread_id.with_untracked(|cur| cur.as_ref() == Some(t)))
+        {
+            self.bump_seq();
+        }
+
         let mut completed_turn: Option<CompletedTurn> = None;
 
         self.flow.update(|flow| {
@@ -190,6 +207,22 @@ impl BtsState {
     }
 }
 
+fn event_thread(ev: &BtsEvent) -> Option<BtsThreadId> {
+    match ev {
+        BtsEvent::NoticeAccepted => None,
+        BtsEvent::Queued { project, scope, .. }
+        | BtsEvent::Working { project, scope, .. }
+        | BtsEvent::Piece { project, scope, .. }
+        | BtsEvent::Done { project, scope, .. }
+        | BtsEvent::Stopped { project, scope, .. }
+        | BtsEvent::Failed { project, scope, .. }
+        | BtsEvent::Cleared { project, scope } => Some(BtsThreadId {
+            project: project.clone(),
+            scope: *scope,
+        }),
+    }
+}
+
 fn failure_to_unfinished(reason: BtsFailureKind) -> BtsUnfinishedReason {
     match reason {
         BtsFailureKind::KeyRefused | BtsFailureKind::NotSetUp => BtsUnfinishedReason::Refused,
@@ -221,6 +254,7 @@ impl Actions {
             let cmd = self.bts_step(AskEvent::ThreadChanged(next_thread.clone()));
             self.run_bts_command(at.clone(), cmd);
         }
+        let seq_before = bts.event_seq.load(Ordering::Relaxed);
         bts.loading.set(true);
         let this = self.clone();
         spawn_local(async move {
@@ -241,6 +275,7 @@ impl Actions {
             if bts
                 .thread_id
                 .with_untracked(|t| t.as_ref() != Some(&next_thread))
+                || bts.event_seq.load(Ordering::Relaxed) != seq_before
             {
                 return;
             }
