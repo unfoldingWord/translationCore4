@@ -163,7 +163,7 @@ fn suggest(
     };
     let input = crate::ds::Input(crate::ds::InputProps {
         value,
-        placeholder,
+        placeholder: placeholder.into(),
         on_change: Some(Callback::new(move |e: web_sys::Event| {
             if let Some(cb) = on_change {
                 cb.run(e);

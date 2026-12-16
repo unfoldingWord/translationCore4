@@ -94,7 +94,7 @@ pub fn Input(
     #[prop(optional, into)]
     shown: Option<Signal<String>>,
     #[prop(optional, into)] default_value: Option<String>,
-    #[prop(optional, into)] placeholder: Option<String>,
+    #[prop(optional, into)] placeholder: MaybeProp<String>,
     #[prop(optional, into)] read_only: MaybeProp<bool>,
     #[prop(optional)] frame: InputFrame,
     #[prop(optional)] on_change: Option<Callback<web_sys::Event>>,
@@ -231,7 +231,7 @@ pub fn Input(
         )
         .attr("aria-invalid", move || invalid().then_some("true"))
         .attr("style", native_style)
-        .attr("placeholder", placeholder)
+        .attr("placeholder", move || placeholder.get())
         .attr("value", value_attr)
         .add_any_attr(spread(&attrs))
         .add_any_attr(live(live_attrs))

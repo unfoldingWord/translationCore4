@@ -167,8 +167,8 @@ browserTest('in_arabic_the_helps_tabs_run_right_to_left_and_left_moves_to_the_ne
 });
 
 // Owner, 2026-12-11: when the icons and the current tab's name still do not fit, the name is cut
-// with "…"; its whole name stays its accessible name and tooltip. Six tabs (the test build's
-// stand-in for BT Servant until #1116), 280 px, the five languages whose rows would not fit.
+// with "…"; its whole name stays its accessible name and tooltip. Six tabs (including BT Servant),
+// 280 px, the five languages whose rows would not fit.
 for (const locale of ['fr', 'ru', 'es-419', 'pt-BR', 'id']) {
   browserTest(`six_helps_tabs_fit_one_row_at_280_px_with_the_current_name_cut_in_${locale}`, async () => {
     const records = [];
@@ -196,11 +196,8 @@ for (const locale of ['fr', 'ru', 'es-419', 'pt-BR', 'id']) {
           assert.equal(current.text, name, `${where}: the name shows whole`);
         }
       }
-    }, { scenario: 'en-pins', locale, hooks: true, init: (context) => context.addInitScript(() => {
-      // about:blank and opaque frames have no sessionStorage; the app's page has.
-      try { sessionStorage.setItem('tc4.test.sixthHelpsTab', '1'); } catch { /* not the app */ }
-    }) }).finally(() => {
+    }, { scenario: 'en-pins', locale }).finally(() => {
       if (process.env.TC4_EVIDENCE) fs.writeFileSync(path.join(process.env.TC4_EVIDENCE, `six-${locale}.json`), `${JSON.stringify(records, null, 2)}\n`);
     });
-  }, { hooks: true });
+  });
 }

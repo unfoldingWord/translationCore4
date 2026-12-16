@@ -695,6 +695,8 @@ pub enum HelpsTab {
     Simplified,
     /// Translate's own tab (#252): the user comments of the chapter, or of the story.
     Comments,
+    /// Ask BT Servant about the verse or frame in focus (J33, #1116).
+    BtServant,
 }
 
 impl HelpsTab {
@@ -705,6 +707,7 @@ impl HelpsTab {
             Self::Questions => "questions",
             Self::Simplified => "simplified",
             Self::Comments => "comments",
+            Self::BtServant => "btServant",
         }
     }
 
@@ -715,18 +718,20 @@ impl HelpsTab {
             Self::Questions,
             Self::Simplified,
             Self::Comments,
+            Self::BtServant,
         ]
         .into_iter()
         .find(|tab| tab.as_str() == text)
     }
 
     /// The tab a panel shows when the one chosen is not among its own (tC4's `shownTab`):
-    /// Comments is Translate's only, so a panel with no comments shows Notes in its place, and a
-    /// story has no simplified text.
-    pub fn shown(self, comments: bool, story: bool) -> Self {
+    /// Comments is Translate's only, so a panel with no comments shows Notes in its place, a
+    /// story has no simplified text, and BT Servant waits on its gate for stories.
+    pub fn shown(self, comments: bool, story: bool, bts: bool) -> Self {
         match self {
             Self::Comments if !comments => Self::Notes,
             Self::Simplified if story => Self::Notes,
+            Self::BtServant if !bts => Self::Notes,
             tab => tab,
         }
     }

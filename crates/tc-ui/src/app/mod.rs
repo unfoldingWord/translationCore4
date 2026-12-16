@@ -19,6 +19,8 @@ pub mod account;
 pub mod align;
 pub mod app_update;
 pub mod boot;
+pub mod bts;
+pub mod bts_markdown;
 pub mod buffer;
 pub mod burrito_books;
 pub mod cache;

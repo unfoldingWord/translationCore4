@@ -291,6 +291,8 @@ pub struct AppState {
     pub c: super::check::CheckState,
     /// The Align tool (B6).
     pub a: super::align::AlignState,
+    /// BT Servant conversation state in the helps panel (#1116).
+    pub bts: super::bts::BtsState,
     /// The conflict review over Translate (B11, tC4 `conflictReview`).
     pub review: ArcRwSignal<Option<crate::app::review::ReviewState>>,
     /// The question before leaving a dirty inline edit in Review conflicts (#1014).
@@ -539,6 +541,7 @@ impl AppState {
             ),
             c: super::check::CheckState::new(),
             a: super::align::AlignState::new(),
+            bts: super::bts::BtsState::new(),
             review: ArcRwSignal::new(None),
             review_leave_ask: ArcRwSignal::new(false),
             base: Arc::from(base),
@@ -604,6 +607,12 @@ pub struct Actions(SendWrapper<Rc<Inner>>);
 
 impl Actions {
     pub fn new(runtime: Runtime, s: AppState) -> Self {
+        let bts = s.bts.clone();
+        runtime.listen(move |frame| {
+            if let tc_api::event::Event::Bts(ev) = &frame.event {
+                bts.on_event(ev);
+            }
+        });
         Self(SendWrapper::new(Rc::new(Inner {
             runtime,
             s,
@@ -840,6 +849,7 @@ impl Actions {
             Pending::ImportVersions => self.import_versions_now(),
             Pending::AppUpdateCheck(check) => self.app_update_check_now(check),
             Pending::AppUpdateDownload(version) => self.app_update_download_now(version),
+            Pending::BtServant => self.bts_internet_confirmed(),
         }
     }
 
@@ -866,6 +876,7 @@ impl Actions {
                 self.app_update(AppUpdateEvent::CheckDeclined { check });
             }
             Pending::AppUpdateDownload(_) => self.app_update(AppUpdateEvent::DownloadDeclined),
+            Pending::BtServant => self.bts_consent_not_now(),
             // The sign-in step stays open and sends nothing (tC4: "Not now keeps the dialog").
             // Not now: the guided fix is as it was.
             Pending::Fix(_)
