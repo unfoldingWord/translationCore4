@@ -274,7 +274,10 @@ impl App {
         )
         .await;
         match installed {
-            Ok(_) => PinsEvent::Installed,
+            Ok(_) => {
+                self.invalidate_home_resources();
+                PinsEvent::Installed
+            }
             Err(InstallError::Door43(Door43Error::Cancelled { .. })) => PinsEvent::Cancelled,
             Err(InstallError::Door43(Door43Error::Offline { .. })) => PinsEvent::Offline,
             Err(error) => {

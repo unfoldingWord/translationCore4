@@ -11,6 +11,7 @@
 //! failed summary is not retried until the next Home visit (`home/list`), as tC4 reads a
 //! card's progress again only at a new mount.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -35,7 +36,7 @@ use crate::backend::{
 };
 use crate::counters::AppCounters;
 use crate::dispatch::Handle;
-use crate::drafted::{BookDraft, usfm_draft};
+use crate::drafted::BookDraft;
 use crate::jobs::{CancelToken, JobEnd, JobRegistry, JobSpec};
 use crate::language_search::{
     LanguageIndex, MAX_QUERY, Offer, SUGGESTION_LIMIT, language_name, offered_code,
@@ -59,16 +60,23 @@ pub struct Summary {
     /// `conflicts.json` could not be read, or by a summary kept from before they were counted.
     #[serde(default)]
     pub frame_conflicts: Option<u32>,
+    /// Checked percentage per book (`tW` + `tN`), `None` when not computed yet (e.g. a kept
+    /// summary from before #139, which triggers a recompute for Bible projects).
+    #[serde(default)]
+    pub checked: Option<BTreeMap<BookId, Option<u8>>>,
 }
 
 impl Summary {
-    /// Whether this summary holds every count a card of `kind` shows. A story's summary kept
-    /// from before frame conflicts were counted (#761) read `conflicts.json` but holds no frame
-    /// count, so it is counted again and an open frame conflict shows its chip.
+    /// Whether this summary holds every count a card of `kind` shows. A Bible summary kept from
+    /// before #139 lacks `checked`, and a story's summary kept from before frame conflicts were
+    /// counted (#761) lacks `frame_conflicts`, so each is counted again.
     pub fn holds_counts_of(&self, kind: tc_journal::fold::ProjectKind) -> bool {
-        kind != tc_journal::fold::ProjectKind::Stories
-            || self.verse_conflicts.is_none()
-            || self.frame_conflicts.is_some()
+        match kind {
+            tc_journal::fold::ProjectKind::Bible => self.checked.is_some(),
+            tc_journal::fold::ProjectKind::Stories => {
+                self.verse_conflicts.is_none() || self.frame_conflicts.is_some()
+            }
+        }
     }
 }
 
@@ -126,20 +134,271 @@ fn text_conflicts(bytes: &[u8]) -> Option<(BTreeMap<BookId, u32>, u32)> {
     Some((counts, frames))
 }
 
+/// Resources and scopes needed to compute per-book check percentages for a Bible summary.
+pub struct CheckContext<'a> {
+    pub store: &'a tc_resources::ResourceStore,
+    pub installed: &'a [tc_check::fix::Installed],
+    pub book_scopes: &'a BTreeMap<BookId, Vec<tc_burrito::ScopeRange>>,
+    pub cancel: &'a CancelToken,
+}
+
+fn book_verse_content(
+    parts: &tc_usfm::codec::BookParts,
+    target: &tc_check::CheckTarget,
+) -> Option<String> {
+    use tc_usfm::codec::VersePart;
+    let tc_check::CheckTarget::Verse { chapter, verse, .. } = target else {
+        return None;
+    };
+    let ch = chapter.number()?;
+    let ch_parts = parts.chapters.get(&ch)?;
+    let vt = match verse.number() {
+        Some(v) => match ch_parts.verses.get(&v)? {
+            VersePart::Text(vt) => vt,
+            VersePart::Covered { by } => match ch_parts.verses.get(by)? {
+                VersePart::Text(vt) => vt,
+                VersePart::Covered { .. } => return None,
+            },
+        },
+        None => {
+            let (first, last) = verse.span()?;
+            let VersePart::Text(vt) = ch_parts.verses.get(&first)? else {
+                return None;
+            };
+            if vt.last != last || tc_usfm::codec::label(first, vt.last) != verse.as_str() {
+                return None;
+            }
+            vt
+        }
+    };
+    crate::drafted::words_drafted(&vt.words).then(|| format!("{}{}", vt.words, vt.layout))
+}
+
+fn tw_articles_pin(
+    pins: Option<&tc_resources::ProjectPins>,
+    rung: tc_check::Rung,
+) -> Option<tc_journal::record::ResourceRef> {
+    let pins = pins?;
+    let r = match rung {
+        tc_check::Rung::Primary => tc_resources::Rung::Primary,
+        tc_check::Rung::Fallback => tc_resources::Rung::Fallback,
+    };
+    pins.set(r)
+        .and_then(|set| set.pin(tc_resources::SetSlot::TranslationWords))
+        .or_else(|| {
+            tc_resources::Rung::LADDER
+                .into_iter()
+                .find_map(|r| pins.set(r)?.pin(tc_resources::SetSlot::TranslationWords))
+        })
+        .map(tc_resources::ResourcePin::resource)
+}
+
+fn compute_book_checked(
+    files: &SummaryFiles,
+    parsed_books: &[(BookId, Option<tc_usfm::codec::BookParts>)],
+    ctx: &CheckContext<'_>,
+) -> BTreeMap<BookId, Option<u8>> {
+    use crate::plans::{ListSource, PlanSources, TOOLS, UnitSpec};
+    use tc_check::fix::{Machine, PreflightState, preflight};
+    use tc_check::{CheckTarget, Collection, Ladder};
+    use tc_journal::decision::{TargetText, assess};
+    use tc_journal::fold::{ProjectedDecision, decode_decisions};
+    use tc_journal::record::{CheckValue, Record, VersificationValue};
+
+    let mut out: BTreeMap<BookId, Option<u8>> =
+        parsed_books.iter().map(|(b, _)| (*b, None)).collect();
+    if parsed_books.is_empty() {
+        return out;
+    }
+    let pins: Option<tc_resources::ProjectPins> = match &files.resources {
+        None => None,
+        Some(Ok(bytes)) => {
+            let Ok(json) = serde_json::from_slice::<Value>(bytes) else {
+                return out;
+            };
+            let Ok(pins) = tc_resources::ProjectPins::from_resources_json(&json) else {
+                return out;
+            };
+            Some(pins)
+        }
+        Some(Err(_)) => return out,
+    };
+    let numbering = match &files.versification {
+        Ok(Some(bytes)) => {
+            let Ok(text) = String::from_utf8(bytes.clone()) else {
+                return out;
+            };
+            crate::numbering::Numbering::of(Some(&VersificationValue {
+                name: None,
+                bytes: text,
+            }))
+        }
+        Ok(None) | Err(_) => return out,
+    };
+    let Some(project_frame) = numbering.project_scheme() else {
+        return out;
+    };
+    let sources = crate::upgrades::StoreSources::new(ctx.store);
+    let machine = Machine {
+        installed: ctx.installed,
+        online: true,
+    };
+
+    for (book, parts) in parsed_books {
+        if ctx.cancel.is_cancelled() {
+            break;
+        }
+        let Some(parts) = parts.as_ref() else {
+            continue;
+        };
+        let scope = ctx.book_scopes.get(book).map(Vec::as_slice).unwrap_or(&[]);
+        let spec = UnitSpec {
+            frame: project_frame,
+            scope,
+        };
+        let mut decided_sum: u64 = 0;
+        let mut total_sum: u64 = 0;
+        let mut counted_tools = 0usize;
+        let mut unknown = false;
+
+        for tool in TOOLS {
+            let pre = preflight(
+                pins.as_ref().map(|p| p as &dyn Ladder),
+                tool,
+                Collection::Book(*book),
+                &machine,
+            );
+            match (&pre.state, &pre.resolution) {
+                (PreflightState::NotCovered, _) => continue,
+                (PreflightState::Ready, Some(res)) => {
+                    let articles = if tool == tc_journal::ToolId::TranslationWords {
+                        tw_articles_pin(pins.as_ref(), res.rung)
+                    } else {
+                        None
+                    };
+                    let list_source = ListSource {
+                        list: res.pin.resource.clone(),
+                        articles,
+                    };
+                    let Ok(list) = sources.list(tool, Collection::Book(*book), &list_source, &spec)
+                    else {
+                        unknown = true;
+                        break;
+                    };
+                    let records = match files.check_decisions.get(&(*book, tool)) {
+                        Some(Err(_)) => {
+                            unknown = true;
+                            break;
+                        }
+                        Some(Ok(Some(bytes))) => match decode_decisions(tool, Some(*book), bytes) {
+                            Ok(records) => records,
+                            Err(_) => {
+                                unknown = true;
+                                break;
+                            }
+                        },
+                        Some(Ok(None)) | None => Vec::new(),
+                    };
+                    let mut target_map: HashMap<CheckTarget, usize> = HashMap::new();
+                    for item in &list.items {
+                        let next = target_map.len();
+                        target_map.entry(item.key.target.clone()).or_insert(next);
+                    }
+                    let cells: Vec<OnceCell<Option<Arc<TargetText>>>> =
+                        (0..target_map.len()).map(|_| OnceCell::new()).collect();
+                    let text_of = |target: &CheckTarget| {
+                        let i = *target_map.get(target)?;
+                        cells
+                            .get(i)?
+                            .get_or_init(|| {
+                                book_verse_content(parts, target)
+                                    .map(|c| Arc::new(TargetText::new(c)))
+                            })
+                            .as_deref()
+                    };
+                    let mut projected: Vec<ProjectedDecision> = records
+                        .into_iter()
+                        .filter_map(|record| match record {
+                            Record::Check {
+                                key,
+                                value: CheckValue::Decision(decision),
+                            } => {
+                                let text = text_of(&key.target);
+                                let assessment = assess(&decision, Some(&res.pin.resource), text);
+                                Some(ProjectedDecision {
+                                    key,
+                                    assessment,
+                                    detached: false,
+                                    record: decision,
+                                })
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    projected.sort_by(|a, b| a.key.cmp(&b.key));
+                    let session = tc_check::session::open(
+                        list.items,
+                        &projected,
+                        Some(&res.pin.resource),
+                        text_of,
+                    );
+                    let progress = session.progress();
+                    decided_sum += progress.decided as u64;
+                    total_sum += progress.total as u64;
+                    counted_tools += 1;
+                }
+                _ => {
+                    unknown = true;
+                    break;
+                }
+            }
+        }
+        let pct = if unknown || counted_tools == 0 {
+            None
+        } else if total_sum == 0 {
+            Some(0)
+        } else {
+            let raw = (decided_sum as f64) / (total_sum as f64) * 100.0;
+            Some(crate::js::round(raw).clamp(0.0, 100.0) as u8)
+        };
+        out.insert(*book, pct);
+    }
+    out
+}
+
 /// A summary of `files`. `gateway_title` gives the gateway's title of a story with no
 /// drafted title (tC4 #328).
 pub fn summary_of(
     files: &SummaryFiles,
     gateway_title: impl FnMut(u8) -> Option<String>,
 ) -> Summary {
-    let books = files
+    summary_of_with_checks(files, gateway_title, None)
+}
+
+/// A summary of `files`, also computing per-book check percentages when `check_ctx` is given.
+pub fn summary_of_with_checks(
+    files: &SummaryFiles,
+    gateway_title: impl FnMut(u8) -> Option<String>,
+    check_ctx: Option<&CheckContext<'_>>,
+) -> Summary {
+    let parsed_books: Vec<(BookId, Option<tc_usfm::codec::BookParts>)> = files
         .books
         .iter()
         .map(|(book, usfm)| {
-            let draft = usfm.as_ref().ok().and_then(|usfm| usfm_draft(usfm).ok());
-            (*book, draft)
+            let parts = usfm
+                .as_ref()
+                .ok()
+                .and_then(|usfm| tc_usfm::codec::decompose(usfm).ok());
+            (*book, parts)
         })
         .collect();
+    let books = parsed_books
+        .iter()
+        .map(|(book, parts)| (*book, parts.as_ref().map(crate::drafted::book_draft)))
+        .collect();
+    let checked = check_ctx
+        .filter(|_| files.stories.is_none())
+        .map(|ctx| compute_book_checked(files, &parsed_books, ctx));
     let stories = files.stories.as_ref().map(|listing| match listing {
         Err(_) => StoriesSummary {
             percent: None,
@@ -184,6 +443,7 @@ pub fn summary_of(
         stories,
         verse_conflicts,
         frame_conflicts,
+        checked,
     }
 }
 
@@ -205,6 +465,8 @@ pub struct CardFacts {
     /// A Bible's books in canonical order; empty for a story project; `None` when
     /// `metadata.json` could not be read.
     pub books: Option<Vec<BookId>>,
+    /// Per-book scope ranges from `type.flavorType.currentScope`.
+    pub book_scopes: BTreeMap<BookId, Vec<tc_burrito::ScopeRange>>,
 }
 
 /// The facts of a card from its `metadata.json`. A file that cannot be read still gives a
@@ -222,6 +484,7 @@ pub fn card_facts(
             dir: Direction::Ltr,
             created: 0,
             books: None,
+            book_scopes: BTreeMap::new(),
         };
     };
     let locale = meta
@@ -250,17 +513,32 @@ pub fn card_facts(
         .and_then(Value::as_str)
         .and_then(crate::js::parse_utc_millis)
         .unwrap_or(0);
-    let books = match kind {
-        ProjectKind::Stories => Vec::new(),
+    let (books, book_scopes) = match kind {
+        ProjectKind::Stories => (Vec::new(), BTreeMap::new()),
         ProjectKind::Bible => {
             let scope = meta.pointer("/type/flavorType/currentScope");
-            let mut books: Vec<BookId> = scope
-                .and_then(Value::as_object)
-                .map(|scope| scope.keys().filter_map(|code| code.parse().ok()).collect())
-                .unwrap_or_default();
+            let mut books: Vec<BookId> = Vec::new();
+            let mut book_scopes = BTreeMap::new();
+            if let Some(entries) = scope.and_then(Value::as_object) {
+                for (code, ranges) in entries {
+                    let Ok(book) = code.parse::<BookId>() else {
+                        continue;
+                    };
+                    books.push(book);
+                    if let Some(arr) = ranges.as_array() {
+                        let parsed: Vec<tc_burrito::ScopeRange> = arr
+                            .iter()
+                            .filter_map(|v| v.as_str()?.parse().ok())
+                            .collect();
+                        if !parsed.is_empty() {
+                            book_scopes.insert(book, parsed);
+                        }
+                    }
+                }
+            }
             books.sort();
             books.dedup();
-            books
+            (books, book_scopes)
         }
     };
     CardFacts {
@@ -269,6 +547,7 @@ pub fn card_facts(
         dir,
         created,
         books: Some(books),
+        book_scopes,
     }
 }
 
@@ -314,6 +593,8 @@ pub fn card(
             .find(|(b, _)| *b == book)
             .and_then(|(_, draft)| draft.map(BookDraft::percent))
     };
+    let checked_of =
+        |book: BookId| -> Option<u8> { summary?.checked.as_ref()?.get(&book).copied().flatten() };
     let conflicts = summary.and_then(|s| s.verse_conflicts.as_ref());
     let books = facts.books.as_ref().map(|books| {
         books
@@ -321,6 +602,7 @@ pub fn card(
             .map(|book| BookTileView {
                 book: *book,
                 drafted: known(drafted_of(*book)),
+                checked: known(checked_of(*book)),
                 conflicts: conflicts.and_then(|c| c.get(book)).copied().unwrap_or(0),
             })
             .collect()
@@ -439,6 +721,7 @@ struct Queued {
     /// The project's id, which the kept summary names.
     project: tc_journal::ProjectId,
     books: Vec<BookId>,
+    book_scopes: BTreeMap<BookId, Vec<tc_burrito::ScopeRange>>,
     /// The stamp read before the summary's files: a save meanwhile gives a newer one, so
     /// the next card sees this summary stale.
     stamp: SummaryStamp,
@@ -454,6 +737,8 @@ struct CacheState {
     running: Option<(ProjectRef, CancelToken)>,
     /// Raised by a reset: a job of an earlier generation stores nothing.
     generation: u64,
+    /// Cached SHA-256 over installed DCS resource pins (receipts only, cleared on install).
+    resources_stamp: Option<[u8; 32]>,
 }
 
 /// The summaries of this launch, over those app data keeps across launches (§4.4, C1a's D7).
@@ -530,6 +815,7 @@ impl SummaryCache {
         deps: &JobDeps,
         entry: &ProjectEntry,
         books: Vec<BookId>,
+        book_scopes: BTreeMap<BookId, Vec<tc_burrito::ScopeRange>>,
         stamp: SummaryStamp,
     ) {
         let mut state = lock(&self.state);
@@ -543,6 +829,7 @@ impl SummaryCache {
             folder: folder.clone(),
             project: entry.id,
             books,
+            book_scopes,
             stamp,
         });
         Self::start_next(&mut state, deps);
@@ -572,6 +859,7 @@ impl SummaryCache {
         }
         state.queue.clear();
         state.kept.clear();
+        state.resources_stamp = None;
         state.generation += 1;
     }
 
@@ -601,8 +889,18 @@ impl SummaryCache {
                 .filter(|_| !cancel.is_cancelled() && !job_cancel.is_cancelled())
                 .map(|files| {
                     let mut titles = GatewayTitles::new(&job_deps.app, &files);
-                    summary_of(&files, |n| titles.title(n))
-                });
+                    let installed =
+                        crate::check::installed_for_preflight(&job_deps.app.inner.resources)
+                            .unwrap_or_default();
+                    let ctx = CheckContext {
+                        store: &job_deps.app.inner.resources,
+                        installed: &installed,
+                        book_scopes: &next.book_scopes,
+                        cancel: &cancel,
+                    };
+                    summary_of_with_checks(&files, |n| titles.title(n), Some(&ctx))
+                })
+                .filter(|_| !cancel.is_cancelled() && !job_cancel.is_cancelled());
             job_deps
                 .counters
                 .add(crate::counters::AppCounter::SummariesComputed, 1);
@@ -667,6 +965,39 @@ impl App {
     /// Stops the running Home summary: opening a project cancels it (AD13).
     pub fn cancel_home_summary(&self) {
         self.inner.home.cancel_running();
+    }
+
+    /// Clears the cached fingerprint of installed checking resources so the next Home visit
+    /// recomputes check percentages when new resources are installed.
+    pub fn invalidate_home_resources(&self) {
+        lock(&self.inner.home.state).resources_stamp = None;
+    }
+
+    fn resources_fingerprint(&self) -> [u8; 32] {
+        if let Some(cached) = lock(&self.inner.home.state).resources_stamp {
+            return cached;
+        }
+        let mut items: Vec<(String, String)> = self
+            .inner
+            .resources
+            .installed_dcs_pins()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| (p.repo.to_string(), p.sha.to_hex()))
+            .collect();
+        items.sort();
+        let mut context = ring::digest::Context::new(&ring::digest::SHA256);
+        context.update(b"tc4-home-resources\0");
+        for (repo, sha) in &items {
+            context.update(repo.as_bytes());
+            context.update(b"\0");
+            context.update(sha.as_bytes());
+            context.update(b"\0");
+        }
+        let mut out = [0u8; 32];
+        out.copy_from_slice(context.finish().as_ref());
+        lock(&self.inner.home.state).resources_stamp = Some(out);
+        out
     }
 
     fn job_deps(&self) -> JobDeps {
@@ -744,8 +1075,12 @@ impl App {
         // read meanwhile would show the progress from before the last edits as known; the
         // leave's end sends `Event::HomeCard`, and `home/card` reads after it.
         let leaving = self.inner.sessions.leaving().contains(&entry.folder);
-        let summary = peek.stamp.filter(|_| !leaving).and_then(|stamp| {
-            match self.inner.home.get(entry, stamp) {
+        let resources_fp = self.resources_fingerprint();
+        let summary = peek
+            .stamp
+            .filter(|_| !leaving)
+            .map(|stamp| stamp.with_resources(resources_fp))
+            .and_then(|stamp| match self.inner.home.get(entry, stamp) {
                 Lookup::Ready(summary) => Some(summary),
                 Lookup::Failed => None,
                 Lookup::Missing => {
@@ -755,13 +1090,13 @@ impl App {
                             &self.job_deps(),
                             entry,
                             facts.books.clone().unwrap_or_default(),
+                            facts.book_scopes.clone(),
                             stamp,
                         );
                     }
                     kept
                 }
-            }
-        });
+            });
         let card = card(
             entry,
             &facts,

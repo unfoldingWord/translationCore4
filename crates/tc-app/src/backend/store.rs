@@ -363,7 +363,12 @@ impl StoreBackend {
             Err(e) if absent(&e) => Ok(Vec::new()),
             Err(e) => Err(store_error(format!("{rel}: {e}"))),
         };
-        let mut sources = vec![tc_store::layout::METADATA.to_owned(), CONFLICTS.to_owned()];
+        let mut sources = vec![
+            tc_store::layout::METADATA.to_owned(),
+            CONFLICTS.to_owned(),
+            "ingredients/vrs.json".to_owned(),
+            "ingredients/checking/resources.json".to_owned(),
+        ];
         for entry in list(tc_store::layout::INGREDIENTS)? {
             let Some(name) = entry.name.to_str() else {
                 continue;
@@ -378,6 +383,17 @@ impl StoreBackend {
                             story.name.to_str().filter(|n| story_number(n).is_some())
                         {
                             sources.push(format!("ingredients/content/{name}"));
+                        }
+                    }
+                }
+                EntryKind::Dir if name == "checking" => {
+                    for tool in crate::plans::TOOLS {
+                        let dir = format!("ingredients/checking/{}", tool.name());
+                        for file in list(&dir)? {
+                            if let Some(name) = file.name.to_str().filter(|n| n.ends_with(".json"))
+                            {
+                                sources.push(format!("{dir}/{name}"));
+                            }
                         }
                     }
                 }
@@ -651,6 +667,27 @@ impl ProjectStore for StoreBackend {
                     .read(&ingredients.join("checking/resources.json"))
                     .map_err(|e| e.to_string()),
             );
+        } else if !books.is_empty() {
+            let read_optional = |rel: &str| match self.vfs.read(&under(&path, rel)) {
+                Ok(bytes) => Ok(Some(bytes)),
+                Err(e) if absent(&e) => Ok(None),
+                Err(e) => Err(e.to_string()),
+            };
+            files.resources = match read_optional("ingredients/checking/resources.json") {
+                Ok(Some(bytes)) => Some(Ok(bytes)),
+                Ok(None) => None,
+                Err(e) => Some(Err(e)),
+            };
+            files.versification = read_optional("ingredients/vrs.json");
+            for book in books {
+                for tool in crate::plans::TOOLS {
+                    watch.cancel.check().map_err(|_| cancelled())?;
+                    let rel = format!("ingredients/checking/{}/{}.json", tool.name(), book.code());
+                    files
+                        .check_decisions
+                        .insert((*book, tool), read_optional(&rel));
+                }
+            }
         }
         files.conflicts = match self.vfs.read(&under(&path, CONFLICTS)) {
             Ok(bytes) => Ok(Some(bytes)),

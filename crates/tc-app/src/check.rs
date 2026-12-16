@@ -421,15 +421,11 @@ fn next_session() -> CheckSessionId {
     CheckSessionId::new(SESSIONS.fetch_add(1, Ordering::Relaxed) + 1)
 }
 
-/// The resources installed here as tc-check's preflight reads them. A store that cannot be
-/// listed is stated (tC4's `preflightError`), never read as "nothing installed".
-fn installed(app: &App) -> Result<Vec<fix::Installed>, ApiError> {
-    let pins = app.inner.resources.installed_dcs_pins().map_err(|e| {
-        app.internal(
-            "the installed resources could not be listed",
-            crate::reports::facts(serde_json::json!({ "error": e.to_string() })),
-        )
-    })?;
+/// The resources installed here as tc-check's preflight reads them.
+pub(crate) fn installed_for_preflight(
+    store: &tc_resources::ResourceStore,
+) -> Result<Vec<fix::Installed>, tc_resources::StoreError> {
+    let pins = store.installed_dcs_pins()?;
     Ok(pins
         .iter()
         .map(|pin| {
@@ -441,6 +437,17 @@ fn installed(app: &App) -> Result<Vec<fix::Installed>, ApiError> {
             }
         })
         .collect())
+}
+
+/// The resources installed here as tc-check's preflight reads them. A store that cannot be
+/// listed is stated (tC4's `preflightError`), never read as "nothing installed".
+fn installed(app: &App) -> Result<Vec<fix::Installed>, ApiError> {
+    installed_for_preflight(&app.inner.resources).map_err(|e| {
+        app.internal(
+            "the installed resources could not be listed",
+            crate::reports::facts(serde_json::json!({ "error": e.to_string() })),
+        )
+    })
 }
 
 fn pins_of(read: &CountingSnapshot) -> Result<Option<ProjectPins>, ApiError> {
