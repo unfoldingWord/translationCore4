@@ -1257,7 +1257,10 @@ fn a_failed_check_read_is_not_kept_as_unknown() {
         cancel: &cancel,
     };
     let absent = SummaryFiles {
-        books: vec![(BookId::Titus, Ok("\\id TIT\n\\c 1\n\\v 1 Paul\n".to_owned()))],
+        books: vec![(
+            BookId::Titus,
+            Ok("\\id TIT\n\\c 1\n\\v 1 Paul\n".to_owned()),
+        )],
         ..SummaryFiles::default()
     };
     let settled = tc_app::home::summary_of_with_checks(&absent, |_| None, Some(&ctx));

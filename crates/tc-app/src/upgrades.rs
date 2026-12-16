@@ -189,17 +189,7 @@ impl PlanSources for StoreSources<'_> {
             .entry(resource.clone())
             .or_insert_with(|| {
                 let installed = self.store.dcs(&pin_of(resource)?).ok()??;
-                if let Some(meta) = installed.metadata() {
-                    let set = meta.word_articles();
-                    if !set.is_empty() {
-                        return Some(set);
-                    }
-                }
-                let set: BTreeSet<WordArticleId> = installed
-                    .files()
-                    .filter_map(|p| tc_helps::articles::word_article_id(p).ok())
-                    .collect();
-                (!set.is_empty()).then_some(set)
+                Some(installed.metadata()?.word_articles())
             })
             .clone()
     }
