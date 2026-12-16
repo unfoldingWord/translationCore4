@@ -1240,3 +1240,35 @@ fn old_cached_summary_without_checked_is_recomputed() {
     assert!(!summary.holds_counts_of(tc_journal::fold::ProjectKind::Bible));
     assert!(summary.holds_counts_of(tc_journal::fold::ProjectKind::Stories));
 }
+
+/// INV-NO-FALSE-ZERO, and a read that failed is not kept as an answer: an absent `vrs.json` is
+/// a settled unknown per book, but `vrs.json` held by another program leaves `checked` out, so
+/// the summary is not one that holds its counts and Home derives it again.
+#[test]
+fn a_failed_check_read_is_not_kept_as_unknown() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = tc_resources::ResourceStore::open(dir.path().join("resources")).unwrap();
+    let cancel = tc_app::jobs::CancelToken::default();
+    let scopes = std::collections::BTreeMap::new();
+    let ctx = tc_app::home::CheckContext {
+        store: &store,
+        installed: &[],
+        book_scopes: &scopes,
+        cancel: &cancel,
+    };
+    let absent = SummaryFiles {
+        books: vec![(BookId::Titus, Ok("\\id TIT\n\\c 1\n\\v 1 Paul\n".to_owned()))],
+        ..SummaryFiles::default()
+    };
+    let settled = tc_app::home::summary_of_with_checks(&absent, |_| None, Some(&ctx));
+    assert_eq!(settled.checked, Some([(BookId::Titus, None)].into()));
+    assert!(settled.holds_counts_of(tc_journal::fold::ProjectKind::Bible));
+
+    let failed = SummaryFiles {
+        versification: Err("held by another program".to_owned()),
+        ..absent.clone()
+    };
+    let retried = tc_app::home::summary_of_with_checks(&failed, |_| None, Some(&ctx));
+    assert_eq!(retried.checked, None);
+    assert!(!retried.holds_counts_of(tc_journal::fold::ProjectKind::Bible));
+}

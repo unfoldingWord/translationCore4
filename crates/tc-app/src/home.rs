@@ -193,11 +193,14 @@ fn tw_articles_pin(
         .map(tc_resources::ResourcePin::resource)
 }
 
+/// Per-book check percentages, or `None` when a file or resource could not be read: a read
+/// that failed is not an answer to keep, so the next Home visit derives them again. Files
+/// that are absent or do not parse are a settled `None` per book.
 fn compute_book_checked(
     files: &SummaryFiles,
     parsed_books: &[(BookId, Option<tc_usfm::codec::BookParts>)],
     ctx: &CheckContext<'_>,
-) -> BTreeMap<BookId, Option<u8>> {
+) -> Option<BTreeMap<BookId, Option<u8>>> {
     use crate::plans::{ListSource, PlanSources, TOOLS, UnitSpec};
     use tc_check::fix::{Machine, PreflightState, preflight};
     use tc_check::{CheckTarget, Collection, Ladder};
@@ -208,35 +211,36 @@ fn compute_book_checked(
     let mut out: BTreeMap<BookId, Option<u8>> =
         parsed_books.iter().map(|(b, _)| (*b, None)).collect();
     if parsed_books.is_empty() {
-        return out;
+        return Some(out);
     }
     let pins: Option<tc_resources::ProjectPins> = match &files.resources {
         None => None,
         Some(Ok(bytes)) => {
             let Ok(json) = serde_json::from_slice::<Value>(bytes) else {
-                return out;
+                return Some(out);
             };
             let Ok(pins) = tc_resources::ProjectPins::from_resources_json(&json) else {
-                return out;
+                return Some(out);
             };
             Some(pins)
         }
-        Some(Err(_)) => return out,
+        Some(Err(_)) => return None,
     };
     let numbering = match &files.versification {
         Ok(Some(bytes)) => {
             let Ok(text) = String::from_utf8(bytes.clone()) else {
-                return out;
+                return Some(out);
             };
             crate::numbering::Numbering::of(Some(&VersificationValue {
                 name: None,
                 bytes: text,
             }))
         }
-        Ok(None) | Err(_) => return out,
+        Ok(None) => return Some(out),
+        Err(_) => return None,
     };
     let Some(project_frame) = numbering.project_scheme() else {
-        return out;
+        return Some(out);
     };
     let sources = crate::upgrades::StoreSources::new(ctx.store);
     let machine = Machine {
@@ -282,14 +286,10 @@ fn compute_book_checked(
                     };
                     let Ok(list) = sources.list(tool, Collection::Book(*book), &list_source, &spec)
                     else {
-                        unknown = true;
-                        break;
+                        return None;
                     };
                     let records = match files.check_decisions.get(&(*book, tool)) {
-                        Some(Err(_)) => {
-                            unknown = true;
-                            break;
-                        }
+                        Some(Err(_)) => return None,
                         Some(Ok(Some(bytes))) => match decode_decisions(tool, Some(*book), bytes) {
                             Ok(records) => records,
                             Err(_) => {
@@ -363,7 +363,7 @@ fn compute_book_checked(
         };
         out.insert(*book, pct);
     }
-    out
+    Some(out)
 }
 
 /// A summary of `files`. `gateway_title` gives the gateway's title of a story with no
@@ -398,7 +398,7 @@ pub fn summary_of_with_checks(
         .collect();
     let checked = check_ctx
         .filter(|_| files.stories.is_none())
-        .map(|ctx| compute_book_checked(files, &parsed_books, ctx));
+        .and_then(|ctx| compute_book_checked(files, &parsed_books, ctx));
     let stories = files.stories.as_ref().map(|listing| match listing {
         Err(_) => StoriesSummary {
             percent: None,
@@ -739,6 +739,9 @@ struct CacheState {
     generation: u64,
     /// Cached SHA-256 over installed DCS resource pins (receipts only, cleared on install).
     resources_stamp: Option<[u8; 32]>,
+    /// Raised by each clearing of `resources_stamp`: a fingerprint listed across one is not
+    /// kept, so an install meanwhile is not covered by the digest from before it.
+    resources_epoch: u64,
 }
 
 /// The summaries of this launch, over those app data keeps across launches (§4.4, C1a's D7).
@@ -835,11 +838,13 @@ impl SummaryCache {
         Self::start_next(&mut state, deps);
     }
 
-    /// A new Home visit tries a failed summary again.
+    /// A new Home visit tries a failed summary again, and a Bible summary whose check
+    /// percentages could not be read.
     pub(crate) fn forget_failures(&self) {
-        lock(&self.state)
-            .kept
-            .retain(|_, (_, _, kept)| matches!(kept, Kept::Ready(_)));
+        lock(&self.state).kept.retain(|_, (_, _, kept)| match kept {
+            Kept::Ready(summary) => summary.stories.is_some() || summary.checked.is_some(),
+            Kept::Failed => false,
+        });
     }
 
     /// Stops the running summary: opening a project cancels it (AD13; B3 calls it through
@@ -860,6 +865,7 @@ impl SummaryCache {
         state.queue.clear();
         state.kept.clear();
         state.resources_stamp = None;
+        state.resources_epoch += 1;
         state.generation += 1;
     }
 
@@ -889,16 +895,17 @@ impl SummaryCache {
                 .filter(|_| !cancel.is_cancelled() && !job_cancel.is_cancelled())
                 .map(|files| {
                     let mut titles = GatewayTitles::new(&job_deps.app, &files);
+                    // A store that cannot be listed is never read as "nothing installed": the
+                    // summary leaves `checked` out, and the next Home visit derives it again.
                     let installed =
-                        crate::check::installed_for_preflight(&job_deps.app.inner.resources)
-                            .unwrap_or_default();
-                    let ctx = CheckContext {
+                        crate::check::installed_for_preflight(&job_deps.app.inner.resources).ok();
+                    let ctx = installed.as_deref().map(|installed| CheckContext {
                         store: &job_deps.app.inner.resources,
-                        installed: &installed,
+                        installed,
                         book_scopes: &next.book_scopes,
                         cancel: &cancel,
-                    };
-                    summary_of_with_checks(&files, |n| titles.title(n), Some(&ctx))
+                    });
+                    summary_of_with_checks(&files, |n| titles.title(n), ctx.as_ref())
                 })
                 .filter(|_| !cancel.is_cancelled() && !job_cancel.is_cancelled());
             job_deps
@@ -970,17 +977,24 @@ impl App {
     /// Clears the cached fingerprint of installed checking resources so the next Home visit
     /// recomputes check percentages when new resources are installed.
     pub fn invalidate_home_resources(&self) {
-        lock(&self.inner.home.state).resources_stamp = None;
+        let mut state = lock(&self.inner.home.state);
+        state.resources_stamp = None;
+        state.resources_epoch += 1;
     }
 
     fn resources_fingerprint(&self) -> [u8; 32] {
-        if let Some(cached) = lock(&self.inner.home.state).resources_stamp {
-            return cached;
-        }
-        let mut items: Vec<(String, String)> = self
-            .inner
-            .resources
-            .installed_dcs_pins()
+        let epoch = {
+            let state = lock(&self.inner.home.state);
+            if let Some(cached) = state.resources_stamp {
+                return cached;
+            }
+            state.resources_epoch
+        };
+        // A listing that fails gives this visit a digest of no pins, never a kept one: the
+        // next visit lists again.
+        let listed = self.inner.resources.installed_dcs_pins();
+        let keep = listed.is_ok();
+        let mut items: Vec<(String, String)> = listed
             .unwrap_or_default()
             .into_iter()
             .map(|p| (p.repo.to_string(), p.sha.to_hex()))
@@ -996,7 +1010,10 @@ impl App {
         }
         let mut out = [0u8; 32];
         out.copy_from_slice(context.finish().as_ref());
-        lock(&self.inner.home.state).resources_stamp = Some(out);
+        let mut state = lock(&self.inner.home.state);
+        if keep && state.resources_epoch == epoch {
+            state.resources_stamp = Some(out);
+        }
         out
     }
 
