@@ -8,8 +8,8 @@ use wasm_bindgen::JsCast;
 
 use super::helps_panel::quoted;
 use crate::app::bts::{
-    AskFlow, BtsItemState, BtsThreadId, ConsentNeed, build_display_groups, place_heading,
-    place_placeholder,
+    AskFlow, BtsItemState, BtsThreadId, ConsentNeed, build_display_groups, merge_thread_turns,
+    place_heading, place_placeholder,
 };
 use crate::app::bts_markdown::{MdBlock, MdSpan, parse_markdown};
 use crate::app::web::{AppCtx, use_app};
@@ -89,10 +89,16 @@ pub fn BtsTab(place: Memo<Option<BtsPlace>>, scope: Memo<Option<BtsScope>>) -> i
     };
 
     let has_items = {
-        let turns = s.bts.turns.clone();
+        let persisted_turns = s.bts.persisted_turns.clone();
+        let local_turns = s.bts.local_turns.clone();
         let flow = s.bts.flow.clone();
         Memo::new(move |_| {
-            !turns.with(Vec::is_empty)
+            !persisted_turns.with(Vec::is_empty)
+                || current_thread.with(|cur| {
+                    cur.as_ref().is_some_and(|thread| {
+                        local_turns.with(|map| map.get(thread).is_some_and(|v| !v.is_empty()))
+                    })
+                })
                 || flow.with(|f| matches!(f, AskFlow::Waiting { .. } | AskFlow::Streaming { .. }))
         })
     };
@@ -153,17 +159,32 @@ pub fn BtsTab(place: Memo<Option<BtsPlace>>, scope: Memo<Option<BtsScope>>) -> i
     };
 
     let thread_view = {
-        let turns = s.bts.turns.clone();
-        let live_failures = s.bts.live_failures.clone();
+        let persisted_turns = s.bts.persisted_turns.clone();
+        let persisted_failures = s.bts.persisted_failures.clone();
+        let local_turns = s.bts.local_turns.clone();
         let flow = s.bts.flow.clone();
         let s = s.clone();
         let actions = actions.clone();
         move || {
-            let groups = turns.with(|turns| {
-                live_failures.with(|failures| {
-                    flow.with(|flow| {
-                        current_thread
-                            .with(|cur| build_display_groups(turns, failures, flow, cur.as_ref()))
+            let groups = persisted_turns.with(|persisted| {
+                persisted_failures.with(|p_failures| {
+                    local_turns.with(|local_map| {
+                        flow.with(|flow| {
+                            current_thread.with(|cur| {
+                                let local = cur
+                                    .as_ref()
+                                    .and_then(|t| local_map.get(t))
+                                    .map_or(&[][..], Vec::as_slice);
+                                let (merged_turns, merged_failures) =
+                                    merge_thread_turns(persisted, p_failures, local);
+                                build_display_groups(
+                                    &merged_turns,
+                                    &merged_failures,
+                                    flow,
+                                    cur.as_ref(),
+                                )
+                            })
+                        })
                     })
                 })
             });
@@ -325,7 +346,7 @@ fn render_item(
         "border": "var(--stroke) solid var(--border)",
         "border-radius": "var(--radius-lg)",
         "padding": 12,
-        "background": "#fff",
+        "background": "var(--surface-card)",
         "display": "flex",
         "flex-direction": "column",
         "gap": 6,

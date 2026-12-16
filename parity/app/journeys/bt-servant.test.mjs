@@ -390,3 +390,59 @@ browserTest('J33: build without key shows not-set-up without ask box; story tab 
     await fake.close();
   }
 });
+
+browserTest('inv_bts_unkept_answer_survives_tab_switch_and_next_ask', async () => {
+  const fake = await startFakeBts();
+  try {
+    await withApp(async ({ env, page }) => {
+      await env.call('net/set', { request: newRequestId(), on: true });
+      await openTitusBtServant(page);
+
+      const hello = await env.call('app/hello', {});
+      const projectId = hello.sessions[0].id;
+      const btsProjectDir = path.join(env.dir, 'appdata', 'bts', projectId);
+      const blockingTitPath = path.join(btsProjectDir, 'TIT.json');
+      fs.mkdirSync(blockingTitPath, { recursive: true });
+      fs.writeFileSync(path.join(blockingTitPath, 'keep'), 'x');
+
+      fake.reply({ type: 'answer', text: 'Unkept answer text.' });
+      await page.getByTestId('bts-input').fill('First unkept question?');
+      await page.getByTestId('bts-send').click();
+      await page.getByTestId('bts-notice-confirm').click();
+      await until('unkept answer rendered', async () => (await page.getByTestId('bts-answer-body').count()) === 1);
+      await page.getByTestId('bts-not-kept').waitFor();
+
+      await page.getByTestId('helps-panel').getByRole('tab', { name: 'Notes', exact: true }).click();
+      await page.getByTestId('helps-panel').getByRole('tab', { name: 'BT Servant', exact: true }).click();
+      await page.getByTestId('bts-thread').waitFor();
+      await until('unkept answer still visible after tab switch', async () => {
+        const answers = await page.getByTestId('bts-answer-body').allInnerTexts();
+        const questions = await page.getByTestId('bts-question').allInnerTexts();
+        return questions.some((q) => q.includes('First unkept question?'))
+          && answers.some((a) => a.includes('Unkept answer text.'));
+      });
+
+      fs.rmSync(blockingTitPath, { recursive: true, force: true });
+      fake.reply({ type: 'answer', text: 'Second saved answer.' });
+      await page.getByTestId('bts-input').fill('Second saved question?');
+      await page.getByTestId('bts-send').click();
+      await until('second answer rendered', async () => (await page.getByTestId('bts-answer-body').count()) === 2);
+
+      await page.getByTestId('helps-panel').getByRole('tab', { name: 'Notes', exact: true }).click();
+      await page.getByTestId('helps-panel').getByRole('tab', { name: 'BT Servant', exact: true }).click();
+      await page.getByTestId('bts-thread').waitFor();
+      await until('both unkept and saved turns remain in order after tab switch', async () => {
+        const questions = await page.getByTestId('bts-question').allInnerTexts();
+        const answers = await page.getByTestId('bts-answer-body').allInnerTexts();
+        return questions.length === 2
+          && questions[0].includes('First unkept question?')
+          && questions[1].includes('Second saved question?')
+          && answers.length === 2
+          && answers[0].includes('Unkept answer text.')
+          && answers[1].includes('Second saved answer.');
+      });
+    }, { scenario: 'en-pins', bts: fake.url });
+  } finally {
+    await fake.close();
+  }
+});

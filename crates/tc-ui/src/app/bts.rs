@@ -70,6 +70,7 @@ pub enum AskFlow {
         place: BtsPlace,
         question: String,
         queued: bool,
+        from_box: bool,
     },
     Streaming {
         draft: String,
@@ -155,6 +156,7 @@ impl AskFlow {
                 place,
                 question,
                 queued,
+                from_box,
                 ..
             } => Self::Waiting {
                 draft: next,
@@ -163,6 +165,7 @@ impl AskFlow {
                 place,
                 question,
                 queued,
+                from_box,
             },
             Self::Streaming {
                 ask,
@@ -280,6 +283,19 @@ pub enum BtsCommand {
     Stop(Option<BtsAskId>),
 }
 
+fn restore_pending_draft(draft: String, pending: &PendingAsk) -> String {
+    if !pending.from_box {
+        return draft;
+    }
+    if draft.trim().is_empty() {
+        pending.question.clone()
+    } else if draft.contains(&pending.question) {
+        draft
+    } else {
+        format!("{}\n{}", pending.question, draft)
+    }
+}
+
 fn begin_ask(
     draft: String,
     thread: BtsThreadId,
@@ -300,6 +316,7 @@ fn begin_ask(
                     place,
                     question: question.clone(),
                     queued: false,
+                    from_box,
                 },
                 BtsCommand::SendAsk {
                     thread,
@@ -374,7 +391,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
         }
         AskEvent::ConsentYes => match flow {
             AskFlow::AskingConsent { draft, pending, .. } => {
-                let next_draft = if pending.from_box {
+                let next_draft = if pending.from_box && draft == pending.question {
                     String::new()
                 } else {
                     draft
@@ -387,6 +404,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
                         place: pending.place,
                         question: pending.question.clone(),
                         queued: false,
+                        from_box: pending.from_box,
                     },
                     BtsCommand::SendAsk {
                         thread: pending.thread,
@@ -399,7 +417,12 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
             other => (other, BtsCommand::None),
         },
         AskEvent::ConsentNotNow => match flow {
-            AskFlow::AskingConsent { draft, .. } => (AskFlow::Idle { draft }, BtsCommand::None),
+            AskFlow::AskingConsent { draft, pending, .. } => (
+                AskFlow::Idle {
+                    draft: restore_pending_draft(draft, &pending),
+                },
+                BtsCommand::None,
+            ),
             other => (other, BtsCommand::None),
         },
         AskEvent::AskAccepted { ask, kept: _ } => match flow {
@@ -410,6 +433,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
                 place,
                 question,
                 queued,
+                from_box,
             } => (
                 AskFlow::Waiting {
                     draft,
@@ -418,6 +442,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
                     place,
                     question,
                     queued,
+                    from_box,
                 },
                 BtsCommand::None,
             ),
@@ -450,10 +475,14 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
                 thread,
                 place,
                 question,
+                from_box,
                 ..
             } => {
-                let from_box = draft.is_empty();
-                let next_draft = if from_box { question.clone() } else { draft };
+                let next_draft = if from_box && draft.is_empty() {
+                    question.clone()
+                } else {
+                    draft
+                };
                 (
                     AskFlow::AskingConsent {
                         draft: next_draft,
@@ -476,10 +505,14 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
                 thread,
                 place,
                 question,
+                from_box,
                 ..
             } => {
-                let from_box = draft.is_empty();
-                let next_draft = if from_box { question.clone() } else { draft };
+                let next_draft = if from_box && draft.is_empty() {
+                    question.clone()
+                } else {
+                    draft
+                };
                 (
                     AskFlow::AskingConsent {
                         draft: next_draft,
@@ -512,7 +545,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
         AskEvent::ThreadChanged(next) => match &flow {
             AskFlow::AskingConsent { draft, pending, .. } if pending.thread != next => (
                 AskFlow::Idle {
-                    draft: draft.clone(),
+                    draft: restore_pending_draft(draft.clone(), pending),
                 },
                 BtsCommand::None,
             ),
@@ -527,9 +560,9 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
             _ => (flow, BtsCommand::None),
         },
         AskEvent::StoryChanged => match &flow {
-            AskFlow::AskingConsent { draft, .. } => (
+            AskFlow::AskingConsent { draft, pending, .. } => (
                 AskFlow::Idle {
-                    draft: draft.clone(),
+                    draft: restore_pending_draft(draft.clone(), pending),
                 },
                 BtsCommand::None,
             ),
@@ -575,6 +608,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                 thread,
                 place,
                 question,
+                from_box,
                 ..
             } if thread.matches(&project, scope) && expected.is_none_or(|id| id == ask) => {
                 AskFlow::Waiting {
@@ -584,6 +618,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                     place,
                     question,
                     queued: true,
+                    from_box,
                 }
             }
             other => other,
@@ -599,6 +634,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                 thread,
                 place,
                 question,
+                from_box,
                 ..
             } if thread.matches(&project, scope) && expected.is_none_or(|id| id == ask) => {
                 AskFlow::Waiting {
@@ -608,6 +644,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                     place,
                     question,
                     queued: false,
+                    from_box,
                 }
             }
             other => other,
@@ -785,6 +822,54 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
             other => other,
         },
     }
+}
+
+/// A turn that exists only in browser memory for a thread (disk persistence failed with
+/// `kept == false`, or the ask was rejected before a turn was persisted).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalTurn {
+    pub after_persisted: usize,
+    pub turn: BtsTurn,
+    pub failure: Option<BtsFailureKind>,
+}
+
+/// Merges disk-persisted turns with browser-only turns in chronological order, keeping
+/// failure indices aligned with the merged turn vector.
+#[must_use]
+pub fn merge_thread_turns(
+    persisted: &[BtsTurn],
+    persisted_failures: &[(usize, BtsFailureKind)],
+    local: &[LocalTurn],
+) -> (Vec<BtsTurn>, Vec<(usize, BtsFailureKind)>) {
+    let mut turns = Vec::with_capacity(persisted.len() + local.len());
+    let mut failures = Vec::new();
+    for (p_idx, p_turn) in persisted.iter().enumerate() {
+        for loc in local.iter().filter(|loc| loc.after_persisted == p_idx) {
+            let out_idx = turns.len();
+            turns.push(loc.turn.clone());
+            if let Some(reason) = loc.failure {
+                failures.push((out_idx, reason));
+            }
+        }
+        let out_idx = turns.len();
+        turns.push(p_turn.clone());
+        if let Some((_, reason)) = persisted_failures.iter().rev().find(|(i, _)| *i == p_idx) {
+            failures.push((out_idx, *reason));
+        }
+    }
+
+    for loc in local
+        .iter()
+        .filter(|loc| loc.after_persisted >= persisted.len())
+    {
+        let out_idx = turns.len();
+        turns.push(loc.turn.clone());
+        if let Some(reason) = loc.failure {
+            failures.push((out_idx, reason));
+        }
+    }
+
+    (turns, failures)
 }
 
 /// How a single question-and-answer item is rendered in the thread.
@@ -1036,6 +1121,137 @@ mod tests {
         let jonah_groups = build_display_groups(&[], &[], &flow, Some(&jonah));
         assert!(jonah_groups.is_empty());
     }
+
+    #[test]
+    fn send_edit_needs_internet_not_now_keeps_both_questions() {
+        let titus = titus_thread();
+        let (flow, _) = step(
+            AskFlow::Idle {
+                draft: "Question A".to_owned(),
+            },
+            AskEvent::Send {
+                thread: titus,
+                place: v(1),
+                internet_on: true,
+                told: true,
+            },
+        );
+        let (flow, _) = step(flow, AskEvent::EditDraft("Draft B".to_owned()));
+        let (flow, _) = step(flow, AskEvent::NeedsInternet);
+        let (flow, _) = step(flow, AskEvent::ConsentNotNow);
+        assert!(flow.draft().contains("Question A"));
+        assert!(flow.draft().contains("Draft B"));
+    }
+
+    #[test]
+    fn send_edit_needs_notice_not_now_keeps_both_questions() {
+        let titus = titus_thread();
+        let (flow, _) = step(
+            AskFlow::Idle {
+                draft: "Question A".to_owned(),
+            },
+            AskEvent::Send {
+                thread: titus,
+                place: v(1),
+                internet_on: true,
+                told: true,
+            },
+        );
+        let (flow, _) = step(flow, AskEvent::EditDraft("Draft B".to_owned()));
+        let (flow, _) = step(flow, AskEvent::NeedsNotice);
+        let (flow, _) = step(flow, AskEvent::ConsentNotNow);
+        assert!(flow.draft().contains("Question A"));
+        assert!(flow.draft().contains("Draft B"));
+    }
+
+    #[test]
+    fn merge_thread_turns_preserves_unkept_and_rejected_turns_in_order() {
+        let unkept = LocalTurn {
+            after_persisted: 1,
+            turn: BtsTurn {
+                place: v(1),
+                question: "Unkept Q?".to_owned(),
+                outcome: BtsTurnOutcome::Answered {
+                    text: "Unkept A".to_owned(),
+                },
+            },
+            failure: None,
+        };
+        let rejected = LocalTurn {
+            after_persisted: 2,
+            turn: BtsTurn {
+                place: v(2),
+                question: "Rejected Q?".to_owned(),
+                outcome: BtsTurnOutcome::Asked,
+            },
+            failure: Some(BtsFailureKind::Busy),
+        };
+        let p0 = BtsTurn {
+            place: v(1),
+            question: "P0?".to_owned(),
+            outcome: BtsTurnOutcome::Answered {
+                text: "A0".to_owned(),
+            },
+        };
+        let p1 = BtsTurn {
+            place: v(2),
+            question: "P1?".to_owned(),
+            outcome: BtsTurnOutcome::Answered {
+                text: "A1".to_owned(),
+            },
+        };
+
+        let (merged, failures) = merge_thread_turns(
+            &[p0.clone(), p1.clone()],
+            &[(0, BtsFailureKind::Failed)],
+            &[unkept, rejected],
+        );
+        let questions: Vec<&str> = merged.iter().map(|t| t.question.as_str()).collect();
+        assert_eq!(questions, vec!["P0?", "Unkept Q?", "P1?", "Rejected Q?"]);
+        assert_eq!(
+            failures,
+            vec![(0, BtsFailureKind::Failed), (3, BtsFailureKind::Busy)]
+        );
+
+        let (empty_reload, empty_failures) = merge_thread_turns(
+            &[],
+            &[],
+            &[LocalTurn {
+                after_persisted: 0,
+                turn: p0.clone(),
+                failure: None,
+            }],
+        );
+        assert_eq!(empty_reload.len(), 1);
+        assert!(empty_failures.is_empty());
+
+        // A background-thread unkept turn (after_persisted: usize::MAX) before a foreground
+        // turn (after_persisted: 1) must not block the foreground turn from its slot.
+        let bg = LocalTurn {
+            after_persisted: usize::MAX,
+            turn: BtsTurn {
+                place: v(1),
+                question: "Bg?".to_owned(),
+                outcome: BtsTurnOutcome::Answered {
+                    text: "Bg A".to_owned(),
+                },
+            },
+            failure: None,
+        };
+        let fg = LocalTurn {
+            after_persisted: 1,
+            turn: BtsTurn {
+                place: v(1),
+                question: "Fg?".to_owned(),
+                outcome: BtsTurnOutcome::Asked,
+            },
+            failure: Some(BtsFailureKind::Offline),
+        };
+        let (reordered, reordered_failures) = merge_thread_turns(&[p0, p1], &[], &[bg, fg]);
+        let r_questions: Vec<&str> = reordered.iter().map(|t| t.question.as_str()).collect();
+        assert_eq!(r_questions, vec!["P0?", "Fg?", "P1?", "Bg?"]);
+        assert_eq!(reordered_failures, vec![(1, BtsFailureKind::Offline)]);
+    }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -1054,6 +1270,8 @@ mod props {
         ConsentNotNow,
         Accept(u64),
         Reject(BtsFailureKind),
+        NeedsInternet,
+        NeedsNotice,
         Piece(u64, String),
         Done(u64, String),
         Stopped(u64, String),
@@ -1082,6 +1300,8 @@ mod props {
                 Just(BtsFailureKind::Offline),
             ]
             .prop_map(GenOp::Reject),
+            Just(GenOp::NeedsInternet),
+            Just(GenOp::NeedsNotice),
             (1u64..=3, "[a-z ]{1,12}").prop_map(|(id, s)| GenOp::Piece(id, s)),
             (1u64..=3, "[a-z ]{1,12}").prop_map(|(id, s)| GenOp::Done(id, s)),
             (1u64..=3, "[a-z ]{1,12}").prop_map(|(id, s)| GenOp::Stopped(id, s)),
@@ -1129,6 +1349,8 @@ mod props {
                 },
             ),
             GenOp::Reject(reason) => step(flow, AskEvent::AskRejected { reason }),
+            GenOp::NeedsInternet => step(flow, AskEvent::NeedsInternet),
+            GenOp::NeedsNotice => step(flow, AskEvent::NeedsNotice),
             GenOp::Piece(id, text) => step(
                 flow,
                 AskEvent::Stream(BtsEvent::Piece {
@@ -1189,19 +1411,35 @@ mod props {
             };
             let typed = "Keep my typed question".to_owned();
             let mut flow = AskFlow::Idle { draft: typed.clone() };
-            let mut submitted = false;
+            let mut handed_to_thread = false;
             for op in ops {
-                // Never overwrite the tracked draft with another Edit in this invariant check.
-                if matches!(op, GenOp::Edit(_)) {
+                // Allow EditDraft while Waiting from the box (to exercise renewed consent),
+                // but never overwrite the tracked unsubmitted draft itself.
+                if matches!(op, GenOp::Edit(_))
+                    && !matches!(&flow, AskFlow::Waiting { from_box: true, .. })
+                {
                     continue;
                 }
-                let (next, cmd) = run_op(flow, op, &titus, &jonah);
-                if matches!(cmd, BtsCommand::SendAsk { .. }) {
-                    submitted = true;
+                if flow.is_in_flight()
+                    && matches!(
+                        op,
+                        GenOp::Accept(_)
+                            | GenOp::Reject(_)
+                            | GenOp::Piece(..)
+                            | GenOp::Done(..)
+                            | GenOp::Stopped(..)
+                    )
+                {
+                    handed_to_thread = true;
                 }
+                let (next, _) = run_op(flow, op, &titus, &jonah);
                 flow = next;
-                if !submitted {
-                    prop_assert_eq!(flow.draft(), typed.as_str(), "unsubmitted question lost from draft");
+                if !handed_to_thread && matches!(flow, AskFlow::Idle { .. }) {
+                    prop_assert!(
+                        flow.draft().contains(typed.as_str()),
+                        "unsubmitted question lost from draft: {:?}",
+                        flow.draft()
+                    );
                 }
             }
         }

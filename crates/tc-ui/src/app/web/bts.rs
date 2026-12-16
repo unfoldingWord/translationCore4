@@ -1,5 +1,6 @@
 //! Browser state and API actions for the BT Servant helps tab (J33, #1116).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -15,20 +16,22 @@ use wasm_bindgen_futures::spawn_local;
 
 use super::app_ctx::{Actions, NetEnd};
 use super::js;
-use crate::app::bts::{AskEvent, AskFlow, BtsCommand, BtsThreadId, step};
+use crate::app::bts::{AskEvent, AskFlow, BtsCommand, BtsThreadId, LocalTurn, step};
 use crate::app::internet::Pending;
 
 #[derive(Clone)]
 pub struct BtsState {
     pub flow: ArcRwSignal<AskFlow>,
     pub thread_id: ArcRwSignal<Option<BtsThreadId>>,
-    pub turns: ArcRwSignal<Vec<BtsTurn>>,
+    pub persisted_turns: ArcRwSignal<Vec<BtsTurn>>,
+    pub persisted_failures: ArcRwSignal<Vec<(usize, BtsFailureKind)>>,
+    pub local_turns: ArcRwSignal<HashMap<BtsThreadId, Vec<LocalTurn>>>,
     pub notice: ArcRwSignal<Option<ThreadNotice>>,
     pub loading: ArcRwSignal<bool>,
     pub clear_confirm: ArcRwSignal<bool>,
     pub not_kept_notice: ArcRwSignal<bool>,
-    pub live_failures: ArcRwSignal<Vec<(usize, BtsFailureKind)>>,
-    event_seq: Arc<AtomicU64>,
+    turns_seq: Arc<AtomicU64>,
+    flow_seq: Arc<AtomicU64>,
 }
 
 struct CompletedTurn {
@@ -50,18 +53,42 @@ impl BtsState {
         Self {
             flow: ArcRwSignal::new(AskFlow::default()),
             thread_id: ArcRwSignal::new(None),
-            turns: ArcRwSignal::new(Vec::new()),
+            persisted_turns: ArcRwSignal::new(Vec::new()),
+            persisted_failures: ArcRwSignal::new(Vec::new()),
+            local_turns: ArcRwSignal::new(HashMap::new()),
             notice: ArcRwSignal::new(None),
             loading: ArcRwSignal::new(false),
             clear_confirm: ArcRwSignal::new(false),
             not_kept_notice: ArcRwSignal::new(false),
-            live_failures: ArcRwSignal::new(Vec::new()),
-            event_seq: Arc::new(AtomicU64::new(0)),
+            turns_seq: Arc::new(AtomicU64::new(0)),
+            flow_seq: Arc::new(AtomicU64::new(0)),
         }
     }
 
-    fn bump_seq(&self) {
-        self.event_seq.fetch_add(1, Ordering::Relaxed);
+    fn bump_flow(&self) {
+        self.flow_seq.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn bump_turns(&self) {
+        self.turns_seq.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn push_local_turn(&self, thread: BtsThreadId, turn: BtsTurn, failure: Option<BtsFailureKind>) {
+        let same_thread = self
+            .thread_id
+            .with_untracked(|t| t.as_ref() == Some(&thread));
+        let after_persisted = if same_thread {
+            self.persisted_turns.with_untracked(Vec::len)
+        } else {
+            usize::MAX
+        };
+        self.local_turns.update(|map| {
+            map.entry(thread).or_default().push(LocalTurn {
+                after_persisted,
+                turn,
+                failure,
+            });
+        });
     }
 
     pub fn on_event(&self, ev: &BtsEvent) {
@@ -70,7 +97,16 @@ impl BtsState {
             .as_ref()
             .is_some_and(|t| self.thread_id.with_untracked(|cur| cur.as_ref() == Some(t)))
         {
-            self.bump_seq();
+            self.bump_flow();
+            if matches!(
+                ev,
+                BtsEvent::Done { .. }
+                    | BtsEvent::Stopped { .. }
+                    | BtsEvent::Failed { .. }
+                    | BtsEvent::Cleared { .. }
+            ) {
+                self.bump_turns();
+            }
         }
 
         let mut completed_turn: Option<CompletedTurn> = None;
@@ -169,22 +205,29 @@ impl BtsState {
             kept,
             notice,
         }) = completed_turn
-            && self
-                .thread_id
-                .with_untracked(|t| t.as_ref() == Some(&thread))
         {
-            let mut idx = 0usize;
-            self.turns.update(|turns| {
-                idx = turns.len();
-                turns.push(turn);
-            });
-            if let Some(reason) = reason {
-                self.live_failures.update(|list| list.push((idx, reason)));
+            let is_current = self
+                .thread_id
+                .with_untracked(|t| t.as_ref() == Some(&thread));
+            if kept {
+                if is_current {
+                    let mut idx = 0usize;
+                    self.persisted_turns.update(|turns| {
+                        idx = turns.len();
+                        turns.push(turn);
+                    });
+                    if let Some(reason) = reason {
+                        self.persisted_failures
+                            .update(|list| list.push((idx, reason)));
+                    }
+                }
+            } else {
+                self.push_local_turn(thread, turn, reason);
+                if is_current {
+                    self.not_kept_notice.set(true);
+                }
             }
-            if !kept {
-                self.not_kept_notice.set(true);
-            }
-            if let Some(notice) = notice {
+            if is_current && let Some(notice) = notice {
                 self.notice.set(Some(notice));
             }
         }
@@ -194,12 +237,15 @@ impl BtsState {
                 project: project.clone(),
                 scope: *scope,
             };
+            self.local_turns.update(|map| {
+                map.remove(&cleared);
+            });
             if self
                 .thread_id
                 .with_untracked(|t| t.as_ref() == Some(&cleared))
             {
-                self.turns.set(Vec::new());
-                self.live_failures.set(Vec::new());
+                self.persisted_turns.set(Vec::new());
+                self.persisted_failures.set(Vec::new());
                 self.notice.set(None);
                 self.not_kept_notice.set(false);
             }
@@ -246,15 +292,16 @@ impl Actions {
             .with_untracked(|t| t.as_ref() != Some(&next_thread));
         if changed {
             bts.thread_id.set(Some(next_thread.clone()));
-            bts.turns.set(Vec::new());
-            bts.live_failures.set(Vec::new());
+            bts.persisted_turns.set(Vec::new());
+            bts.persisted_failures.set(Vec::new());
             bts.notice.set(None);
             bts.not_kept_notice.set(false);
             bts.clear_confirm.set(false);
             let cmd = self.bts_step(AskEvent::ThreadChanged(next_thread.clone()));
             self.run_bts_command(at.clone(), cmd);
         }
-        let seq_before = bts.event_seq.load(Ordering::Relaxed);
+        let turns_seq_before = bts.turns_seq.load(Ordering::Relaxed);
+        let flow_seq_before = bts.flow_seq.load(Ordering::Relaxed);
         bts.loading.set(true);
         let this = self.clone();
         spawn_local(async move {
@@ -275,27 +322,32 @@ impl Actions {
             if bts
                 .thread_id
                 .with_untracked(|t| t.as_ref() != Some(&next_thread))
-                || bts.event_seq.load(Ordering::Relaxed) != seq_before
             {
                 return;
             }
-            let mut loaded_turns = view.turns;
             let active_for_thread = view.active.filter(|active| {
                 active.project == next_thread.project && active.scope == next_thread.scope
             });
-            if let Some(active) = active_for_thread.as_ref()
-                && loaded_turns.last().is_some_and(|t| {
-                    matches!(t.outcome, BtsTurnOutcome::Asked)
-                        && t.place == active.place
-                        && t.question == active.question
-                })
-            {
-                loaded_turns.pop();
+            if bts.turns_seq.load(Ordering::Relaxed) == turns_seq_before {
+                let mut loaded_turns = view.turns;
+                if let Some(active) = active_for_thread.as_ref()
+                    && loaded_turns.last().is_some_and(|t| {
+                        matches!(t.outcome, BtsTurnOutcome::Asked)
+                            && t.place == active.place
+                            && t.question == active.question
+                    })
+                {
+                    loaded_turns.pop();
+                }
+                let len = loaded_turns.len();
+                bts.persisted_turns.set(loaded_turns);
+                bts.persisted_failures
+                    .update(|list| list.retain(|(i, _)| *i < len));
+                bts.notice.set(view.notice);
             }
-            bts.turns.set(loaded_turns);
-            bts.notice.set(view.notice);
-            bts.live_failures.set(Vec::new());
-            if let Some(active) = active_for_thread {
+            if bts.flow_seq.load(Ordering::Relaxed) == flow_seq_before
+                && let Some(active) = active_for_thread
+            {
                 bts.flow.update(|flow| {
                     let same_ask = match flow {
                         AskFlow::Waiting { ask: Some(id), .. }
@@ -312,6 +364,7 @@ impl Actions {
                                 place: active.place,
                                 question: active.question,
                                 queued: active.queued,
+                                from_box: false,
                             }
                         } else {
                             AskFlow::Streaming {
@@ -413,12 +466,16 @@ impl Actions {
                 let thread = BtsThreadId { project, scope };
                 let _ = this.bts_step(AskEvent::Cleared(thread.clone()));
                 let bts = &this.s().bts;
+                bts.bump_turns();
+                bts.local_turns.update(|map| {
+                    map.remove(&thread);
+                });
                 if bts
                     .thread_id
                     .with_untracked(|t| t.as_ref() == Some(&thread))
                 {
-                    bts.turns.set(Vec::new());
-                    bts.live_failures.set(Vec::new());
+                    bts.persisted_turns.set(Vec::new());
+                    bts.persisted_failures.set(Vec::new());
                     bts.notice.set(None);
                     bts.not_kept_notice.set(false);
                 }
@@ -436,7 +493,9 @@ impl Actions {
 
     fn bts_step(&self, event: AskEvent) -> BtsCommand {
         let mut out = BtsCommand::None;
-        self.s().bts.flow.update(|flow| {
+        let bts = &self.s().bts;
+        bts.bump_flow();
+        bts.flow.update(|flow| {
             let prev = std::mem::take(flow);
             let (next, cmd) = step(prev, event);
             *flow = next;
@@ -536,22 +595,15 @@ impl Actions {
         question: String,
         reason: BtsFailureKind,
     ) {
-        let bts = &self.s().bts;
-        if bts
-            .thread_id
-            .with_untracked(|t| t.as_ref() == Some(&thread))
-        {
-            let mut idx = 0usize;
-            bts.turns.update(|turns| {
-                idx = turns.len();
-                turns.push(BtsTurn {
-                    place,
-                    question,
-                    outcome: BtsTurnOutcome::Asked,
-                });
-            });
-            bts.live_failures.update(|list| list.push((idx, reason)));
-        }
+        self.s().bts.push_local_turn(
+            thread,
+            BtsTurn {
+                place,
+                question,
+                outcome: BtsTurnOutcome::Asked,
+            },
+            Some(reason),
+        );
     }
 
     fn send_bts_stop(&self, ask: Option<BtsAskId>) {
