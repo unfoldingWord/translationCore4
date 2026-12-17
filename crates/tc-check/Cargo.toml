@@ -21,6 +21,8 @@ icu_locale_core.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+# Generates NFD inputs in INV-QUOTE-NFC tests.
+unicode-normalization.workspace = true
 # The Psalms vectors are checked against the burrito exports in bundle/en.
 zip.workspace = true
 
