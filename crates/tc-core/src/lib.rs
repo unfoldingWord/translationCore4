@@ -19,6 +19,15 @@ pub use ids::{ChapterNo, FrameNo, NotANumber, NotAStory, StoryNo, VerseNo, digit
 pub use path::{PathProblem, check_path};
 pub use zipdir::central_directory_records;
 
+/// Returns `text` in Unicode Normalization Form C (NFC), for comparison keys so text
+/// written in different Unicode forms (such as Greek or Hebrew with reordered combining
+/// marks) matches. Never used to rewrite stored check quotes on disk.
+#[must_use]
+pub fn nfc(text: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    text.nfc().collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ParseError {
     #[error("unknown book code {0:?}")]

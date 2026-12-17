@@ -327,6 +327,8 @@ struct Opts {
     trouble: Trouble,
     /// Door43 is an address nothing listens on: the internet is on, the server gone.
     dead_door43: bool,
+    /// Stored notes decisions carry their `quoteString` in Unicode NFD rather than NFC.
+    nfd_quotes: bool,
 }
 
 /// What is wrong with the project's records beyond the sample's: what a teammate's sync, a
@@ -376,6 +378,25 @@ async fn build(decided: usize, orphans: usize, vrs: Option<&[u8]>, opts: Opts) -
     } else {
         decisions(&tn, &text, decided)
     };
+    if opts.nfd_quotes {
+        use unicode_normalization::UnicodeNormalization;
+        let mut changed = 0usize;
+        for (_, record) in &mut decided {
+            if let Some(q) = record.context.get("quoteString").and_then(|v| v.as_str()) {
+                let nfd: String = q.nfd().collect();
+                if nfd != q {
+                    changed += 1;
+                }
+                record
+                    .context
+                    .insert("quoteString".into(), tc_journal::Json::from(nfd));
+            }
+        }
+        assert!(
+            changed > 0,
+            "INV-QUOTE-NFC: fixture must have quotes that differ between NFC and NFD"
+        );
+    }
     for n in 0..orphans {
         let made = orphan(&decided[0], &format!("zz{n}z"));
         decided.push(made);
@@ -3009,4 +3030,152 @@ async fn an_offline_update_check_shows_one_plain_sentence() {
             why: UpdateCheckFailure::Unreachable,
         }))
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inv_quote_nfc_check_files_stay_byte_identical_across_open_reattach_and_upgrade() {
+    use tc_api::check::{CheckListRef, Open as OpenChecks};
+
+    let w = build(
+        6,
+        0,
+        None,
+        Opts {
+            pinned_installed: true,
+            nfd_quotes: true,
+            ..Opts::default()
+        },
+    )
+    .await;
+
+    let check_files = || -> BTreeMap<std::path::PathBuf, Vec<u8>> {
+        w.fs.files_under(Path::new("/"))
+            .into_iter()
+            .filter(|(p, _)| p.to_string_lossy().contains("checking"))
+            .collect()
+    };
+    let before = check_files();
+    assert!(
+        !before.is_empty(),
+        "project must have check files on disk to verify byte identity"
+    );
+
+    // 1. Opening a check session against the installed NFC v86 resource places every NFD
+    //    decision without rewriting anything on disk.
+    let session = ok(
+        &w.t.app,
+        &OpenChecks {
+            at: w.at.clone(),
+            list: CheckListRef {
+                tool: Tool::TranslationNotes,
+                unit: CheckUnit::Book(BookId::Titus),
+            },
+            since: None,
+        },
+    )
+    .await;
+    assert_eq!(
+        session.progress.decided, 6,
+        "INV-QUOTE-NFC: check session must place all 6 NFD decisions against NFC helps"
+    );
+    assert_eq!(
+        check_files(),
+        before,
+        "INV-QUOTE-NFC: opening and re-attaching must leave check files byte-identical"
+    );
+
+    // 2. Planning an upgrade to NFC v91 carries every NFD decision without invalidation and
+    //    without touching check files on disk.
+    let view = plan_set(&w, SetRung::Primary, 50).await;
+    let [row] = &view.rows[..] else {
+        panic!("expected one plan row, got {:?}", view.rows);
+    };
+    let carry = row.carry.unwrap();
+    assert_eq!(
+        (carry.carried, carry.check_again),
+        (6, 0),
+        "INV-QUOTE-NFC: upgrade plan must carry all 6 NFD decisions into NFC v91"
+    );
+    assert_eq!(
+        check_files(),
+        before,
+        "INV-QUOTE-NFC: planning an upgrade must leave check files byte-identical"
+    );
+
+    // 3. Incrementally re-assessing the open session (reassess) after deciding a 7th check
+    //    succeeds with NFD decisions in `placing` and keeps all 6 NFD quotes verbatim on disk.
+    let list = CheckListRef {
+        tool: Tool::TranslationNotes,
+        unit: CheckUnit::Book(BookId::Titus),
+    };
+    let tc_api::check::RailRows::Full(rows) = &session.rows else {
+        panic!("expected full rows");
+    };
+    let undecided_index = rows
+        .iter()
+        .find(|r| !r.flags.decided && !r.flags.invalidated)
+        .expect("expected an undecided check")
+        .index;
+    let item_view = ok(
+        &w.t.app,
+        &tc_api::check::Item {
+            at: w.at.clone(),
+            list,
+            index: undecided_index,
+        },
+    )
+    .await;
+    ok(
+        &w.t.app,
+        &tc_api::check::Decide {
+            at: w.at.clone(),
+            request: rid(51),
+            list,
+            place: item_view.place.clone(),
+            check_id: item_view.check_id.clone(),
+            decision: item_view.decision.token.clone(),
+            verse: item_view.target.verse.clone(),
+            edit: tc_api::check::DecideEdit::Invalid,
+        },
+    )
+    .await;
+    handle(&w).wait_idle();
+    let refreshed = ok(
+        &w.t.app,
+        &tc_api::check::Rows {
+            at: w.at.clone(),
+            list,
+            since: tc_api::check::RailSince {
+                session: session.session,
+                view: session.view,
+            },
+        },
+    )
+    .await;
+    assert!(
+        matches!(
+            refreshed,
+            tc_api::check::RowsView::Changed {
+                progress: tc_api::check::RailProgress { decided: 7, .. },
+                ..
+            }
+        ),
+        "INV-QUOTE-NFC: reassess must succeed incrementally with NFD decisions in placing: {refreshed:?}"
+    );
+    let session_read = w.t.app.read(&w.at).unwrap();
+    let read = session_read.read();
+    for (key, original) in &w.decided {
+        let Some(Record::Check {
+            value: CheckValue::Decision(after),
+            ..
+        }) = read.projected(&RecordKey::Check(key.clone()))
+        else {
+            panic!("missing decision for {key:?}");
+        };
+        assert_eq!(
+            after.context.get("quoteString"),
+            original.context.get("quoteString"),
+            "INV-QUOTE-NFC: stored NFD quoteString must remain unchanged on disk"
+        );
+    }
 }

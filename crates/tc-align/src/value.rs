@@ -21,11 +21,11 @@
 //! count.
 
 use std::collections::HashMap;
+use tc_core::nfc;
 use tc_journal::alignment::AlignedRun;
 use tc_journal::ids::VerseNo;
 use tc_journal::json::Json;
 use tc_journal::record::{AlignmentGroup, AlignmentValue, ResourceRef, SourceWord, TargetWord};
-use unicode_normalization::UnicodeNormalization;
 
 use crate::edit::Alignment;
 use crate::words::{SourceVerse, TargetVerse};
@@ -244,10 +244,6 @@ pub fn counted_by_verse(value: &AlignmentValue, pin: &SourceVerse) -> Option<Ali
         }
     }
     Some(out)
-}
-
-fn nfc(text: &str) -> String {
-    text.nfc().collect()
 }
 
 /// How a value breaks the rules every edit keeps. See the module documentation.

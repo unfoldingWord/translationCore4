@@ -23,7 +23,7 @@
 
 use super::TokenSeed;
 use std::collections::HashMap;
-use unicode_normalization::UnicodeNormalization;
+use tc_core::nfc;
 
 /// A word of a sentence with wordMAP's positional metrics, built as tC4 builds it:
 /// `new Token(seed)` and then uw-wordmapbooster's `updateTokenLocations`.
@@ -51,7 +51,6 @@ fn utf16_len(s: &str) -> usize {
 /// put in NFC here, once (tC4 #793): tC4 4.0 stores Hebrew source words in NFC and the pinned
 /// UHB writes them otherwise, and a key must not tell the two apart.
 pub(crate) fn tokens(seeds: &[TokenSeed]) -> Vec<Token> {
-    let nfc = |text: &str| text.nfc().collect::<String>();
     let texts: Vec<String> = seeds.iter().map(|s| nfc(&s.text)).collect();
     let joined: usize =
         texts.iter().map(|t| utf16_len(t)).sum::<usize>() + seeds.len().saturating_sub(1);

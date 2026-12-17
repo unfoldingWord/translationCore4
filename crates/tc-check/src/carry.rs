@@ -22,6 +22,7 @@
 
 use std::collections::HashMap;
 
+use tc_core::nfc;
 use tc_journal::json::Json;
 use tc_journal::record::ResourceRef;
 use tc_usfm::words::words;
@@ -134,12 +135,30 @@ pub struct Plan {
     pub undecided: usize,
 }
 
+/// An NFC comparison key for an original-language quote (INV-QUOTE-NFC).
+///
+/// Built only to compare quotes across resources or stored decisions; it is never
+/// serialized or written to disk so a stored `quoteString` stays in the form its resource
+/// wrote.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct QuoteKey(String);
+
+impl QuoteKey {
+    /// Builds a comparison key for `quote` in Unicode Normalization Form C.
+    #[must_use]
+    pub fn of(quote: &str) -> Self {
+        Self(nfc(quote))
+    }
+}
+
 /// Two original-language quotes name the same words: equal word by word through tC4's
 /// tokenizer, `&`-separated part by part (tC4 `sameOrigQuote`), so punctuation and
-/// spacing differences do not matter and a longer or shorter quote does.
+/// spacing differences do not matter and a longer or shorter quote does. Compares in
+/// NFC (INV-QUOTE-NFC).
 pub fn same_quote(a: &str, b: &str) -> bool {
     let norm = |q: &str| {
-        q.split('&')
+        nfc(q)
+            .split('&')
             .map(|part| {
                 words(part.trim())
                     .iter()
@@ -153,10 +172,15 @@ pub fn same_quote(a: &str, b: &str) -> bool {
     norm(a) == norm(b)
 }
 
-/// What a cross-language match compares (tC4 `crossKey`): the place, the quote text and
-/// the occurrence.
-fn place_of(target: &CheckTarget, quote: &str, occurrence: u32) -> (CheckTarget, String, u32) {
-    (target.clone(), quote.to_owned(), occurrence)
+/// What a cross-language match compares (tC4 `crossKey`): the place, the normalized quote
+/// key (INV-QUOTE-NFC) and the occurrence.
+#[must_use]
+pub fn place_of(
+    target: &CheckTarget,
+    quote: &str,
+    occurrence: u32,
+) -> (CheckTarget, QuoteKey, u32) {
+    (target.clone(), QuoteKey::of(quote), occurrence)
 }
 
 /// Plans carrying `stored` over to `items`, the list derived from `resource`.
@@ -188,14 +212,14 @@ pub(crate) fn placements(items: &[CheckItem], stored: &[StoredDecision]) -> (Vec
     let mut outcomes: Vec<Option<Outcome>> = vec![None; stored.len()];
 
     // The exact identity goes first, so a decision on an unchanged check never competes
-    // with a cross-language match.
-    let by_identity: HashMap<(&CheckKey, &str), usize> = stored
+    // with a cross-language match. Quotes compare through `QuoteKey` (INV-QUOTE-NFC).
+    let by_identity: HashMap<(&CheckKey, QuoteKey), usize> = stored
         .iter()
         .enumerate()
-        .map(|(s, d)| ((&d.key, d.quote.as_str()), s))
+        .map(|(s, d)| ((&d.key, QuoteKey::of(&d.quote)), s))
         .collect();
     for (i, item) in items.iter().enumerate() {
-        if let Some(&s) = by_identity.get(&(&item.key, item.quote.as_str()))
+        if let Some(&s) = by_identity.get(&(&item.key, QuoteKey::of(item.quote.as_str())))
             && outcomes[s].is_none()
         {
             outcomes[s] = Some(Outcome::Stays {

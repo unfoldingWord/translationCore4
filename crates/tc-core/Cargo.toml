@@ -16,6 +16,8 @@ proptest = { workspace = true, optional = true }
 md-5.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+# Shared NFC normalization for comparison keys (tc-align, tc-check).
+unicode-normalization.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
