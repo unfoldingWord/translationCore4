@@ -19,13 +19,26 @@ pub use ids::{ChapterNo, FrameNo, NotANumber, NotAStory, StoryNo, VerseNo, digit
 pub use path::{PathProblem, check_path};
 pub use zipdir::central_directory_records;
 
-/// Returns `text` in Unicode Normalization Form C (NFC), for comparison keys so text
-/// written in different Unicode forms (such as Greek or Hebrew with reordered combining
-/// marks) matches. Never used to rewrite stored check quotes on disk.
+/// Returns `text` in Unicode Normalization Form C (NFC), borrowing without allocating when
+/// `text` is already NFC, for comparison keys so text written in different Unicode forms
+/// (such as Greek or Hebrew with reordered combining marks) matches. Never used to rewrite
+/// stored check quotes on disk.
 #[must_use]
-pub fn nfc(text: &str) -> String {
-    use unicode_normalization::UnicodeNormalization;
-    text.nfc().collect()
+pub fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
+    if text.is_ascii() || is_nfc_quick(text.chars()) == IsNormalized::Yes {
+        Cow::Borrowed(text)
+    } else {
+        Cow::Owned(text.nfc().collect())
+    }
+}
+
+/// Returns whether `a` and `b` are equal in Unicode Normalization Form C (NFC) without
+/// allocating when the raw bytes already match or both are already NFC.
+#[must_use]
+pub fn nfc_eq(a: &str, b: &str) -> bool {
+    a == b || nfc(a) == nfc(b)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

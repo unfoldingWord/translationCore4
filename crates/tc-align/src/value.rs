@@ -144,7 +144,7 @@ impl<'a> Pin<'a> {
             .iter()
             .enumerate()
             .map(|(at, w)| {
-                let text = nfc(&w.word);
+                let text = nfc(&w.word).into_owned();
                 let n = seen.entry(text.clone()).or_default();
                 *n += 1;
                 ((text, *n), at)
@@ -157,7 +157,7 @@ impl<'a> Pin<'a> {
                 continue;
             };
             let verse = format!("{}:{}", own.chapter, own.verse);
-            let text = nfc(&w.word);
+            let text = nfc(&w.word).into_owned();
             let n = seen.entry((text.clone(), verse.clone())).or_default();
             *n += 1;
             by_verse.insert((w.word.clone(), verse.clone(), own.occurrence), at);
@@ -179,12 +179,15 @@ impl<'a> Pin<'a> {
             return self
                 .by_verse
                 .get(&(w.word.clone(), verse.clone(), w.occurrence))
-                .or_else(|| self.by_verse.get(&(nfc(&w.word), verse, w.occurrence)))
+                .or_else(|| {
+                    self.by_verse
+                        .get(&(nfc(&w.word).into_owned(), verse, w.occurrence))
+                })
                 .copied();
         }
         self.as_written
             .get(&(w.word.as_str(), w.occurrence))
-            .or_else(|| self.in_nfc.get(&(nfc(&w.word), w.occurrence)))
+            .or_else(|| self.in_nfc.get(&(nfc(&w.word).into_owned(), w.occurrence)))
             .copied()
     }
 

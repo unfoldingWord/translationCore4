@@ -51,7 +51,7 @@ fn utf16_len(s: &str) -> usize {
 /// put in NFC here, once (tC4 #793): tC4 4.0 stores Hebrew source words in NFC and the pinned
 /// UHB writes them otherwise, and a key must not tell the two apart.
 pub(crate) fn tokens(seeds: &[TokenSeed]) -> Vec<Token> {
-    let texts: Vec<String> = seeds.iter().map(|s| nfc(&s.text)).collect();
+    let texts: Vec<String> = seeds.iter().map(|s| nfc(&s.text).into_owned()).collect();
     let joined: usize =
         texts.iter().map(|t| utf16_len(t)).sum::<usize>() + seeds.len().saturating_sub(1);
     let mut seen: HashMap<&str, u32> = HashMap::new();
@@ -66,7 +66,11 @@ pub(crate) fn tokens(seeds: &[TokenSeed]) -> Vec<Token> {
             sentence_char_len: joined,
             occurrence: *n,
             occurrences: 0,
-            lemma: seed.lemma.as_deref().map(nfc).unwrap_or_default(),
+            lemma: seed
+                .lemma
+                .as_deref()
+                .map(|l| nfc(l).into_owned())
+                .unwrap_or_default(),
             morph: seed.morph.clone().unwrap_or_default(),
         });
     }

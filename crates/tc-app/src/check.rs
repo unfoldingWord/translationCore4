@@ -882,9 +882,14 @@ fn rows(read: &CountingSnapshot, derived: &Derived, tool: Tool, unit: CheckUnit)
                 shown_on.entry(d).or_default().push(i);
             }
             for &d in on {
+                let stored_quote = decisions[d]
+                    .record
+                    .context
+                    .get("quoteString")
+                    .and_then(tc_journal::json::Json::as_str)
+                    .unwrap_or_default();
                 identity[d] |= decisions[d].key == derived.items[i].key
-                    && placed_by(&decisions[d]).0
-                        == tc_check::carry::QuoteKey::of(derived.items[i].quote.as_str());
+                    && tc_core::nfc_eq(stored_quote, derived.items[i].quote.as_str());
             }
         }
         Placing {

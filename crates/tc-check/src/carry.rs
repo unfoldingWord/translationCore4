@@ -20,6 +20,7 @@
 //! context. A decision moved to another key is a `MovedTo` at the old key and the whole
 //! decision at the new one (STORAGE.md §5.8).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use tc_core::nfc;
@@ -147,7 +148,7 @@ impl QuoteKey {
     /// Builds a comparison key for `quote` in Unicode Normalization Form C.
     #[must_use]
     pub fn of(quote: &str) -> Self {
-        Self(nfc(quote))
+        Self(nfc(quote).into_owned())
     }
 }
 
@@ -156,8 +157,12 @@ impl QuoteKey {
 /// spacing differences do not matter and a longer or shorter quote does. Compares in
 /// NFC (INV-QUOTE-NFC).
 pub fn same_quote(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
     let norm = |q: &str| {
-        nfc(q)
+        let normalized = nfc(q);
+        normalized
             .split('&')
             .map(|part| {
                 words(part.trim())
@@ -212,14 +217,15 @@ pub(crate) fn placements(items: &[CheckItem], stored: &[StoredDecision]) -> (Vec
     let mut outcomes: Vec<Option<Outcome>> = vec![None; stored.len()];
 
     // The exact identity goes first, so a decision on an unchanged check never competes
-    // with a cross-language match. Quotes compare through `QuoteKey` (INV-QUOTE-NFC).
-    let by_identity: HashMap<(&CheckKey, QuoteKey), usize> = stored
+    // with a cross-language match. Check raw bytes first with zero Unicode work, then match
+    // any remaining items/decisions by NFC `Cow` (INV-QUOTE-NFC).
+    let by_raw: HashMap<(&CheckKey, &str), usize> = stored
         .iter()
         .enumerate()
-        .map(|(s, d)| ((&d.key, QuoteKey::of(&d.quote)), s))
+        .map(|(s, d)| ((&d.key, d.quote.as_str()), s))
         .collect();
     for (i, item) in items.iter().enumerate() {
-        if let Some(&s) = by_identity.get(&(&item.key, QuoteKey::of(item.quote.as_str())))
+        if let Some(&s) = by_raw.get(&(&item.key, item.quote.as_str()))
             && outcomes[s].is_none()
         {
             outcomes[s] = Some(Outcome::Stays {
@@ -227,6 +233,28 @@ pub(crate) fn placements(items: &[CheckItem], stored: &[StoredDecision]) -> (Vec
                 by: Match::Identity,
             });
             placed_item[i] = true;
+        }
+    }
+
+    let open_after_raw: Vec<usize> = (0..items.len()).filter(|&i| !placed_item[i]).collect();
+    let waiting_after_raw: Vec<usize> = (0..stored.len())
+        .filter(|&s| outcomes[s].is_none())
+        .collect();
+    if !open_after_raw.is_empty() && !waiting_after_raw.is_empty() {
+        let by_nfc: HashMap<(&CheckKey, Cow<'_, str>), usize> = waiting_after_raw
+            .iter()
+            .map(|&s| ((&stored[s].key, nfc(&stored[s].quote)), s))
+            .collect();
+        for &i in &open_after_raw {
+            if let Some(&s) = by_nfc.get(&(&items[i].key, nfc(items[i].quote.as_str())))
+                && outcomes[s].is_none()
+            {
+                outcomes[s] = Some(Outcome::Stays {
+                    item: i,
+                    by: Match::Identity,
+                });
+                placed_item[i] = true;
+            }
         }
     }
 
@@ -314,6 +342,7 @@ fn across(
         // A later check with the same id replaces an earlier one, as in tC4's Map.
         by_id.insert(items[i].key.check_id.as_str(), i);
     }
+    let mut by_place: Option<HashMap<(CheckTarget, QuoteKey, u32), Vec<usize>>> = None;
     let mut attached = Vec::new();
     for &s in waiting {
         let d = &stored[s];
@@ -323,23 +352,38 @@ fn across(
             attached.push((s, i, Match::CheckId));
             continue;
         }
-        let wanted = place_of(&d.key.target, &d.quote, d.key.occurrence);
-        let mut candidates: Vec<usize> = open
-            .iter()
-            .copied()
-            .filter(|&i| {
-                place_of(
+        let index = by_place.get_or_insert_with(|| {
+            let mut map: HashMap<(CheckTarget, QuoteKey, u32), Vec<usize>> =
+                HashMap::with_capacity(open.len());
+            for &i in open {
+                map.entry(place_of(
                     &items[i].key.target,
                     items[i].quote.as_str(),
                     items[i].key.occurrence,
-                ) == wanted
-            })
-            .collect();
-        if candidates.len() > 1 {
-            candidates.retain(|&i| items[i].group_id == d.group_id);
-        }
-        if let [i] = candidates[..] {
-            attached.push((s, i, Match::Place));
+                ))
+                .or_default()
+                .push(i);
+            }
+            map
+        });
+        let wanted = place_of(&d.key.target, &d.quote, d.key.occurrence);
+        if let Some(matches) = index.get(&wanted) {
+            let picked = match matches.as_slice() {
+                [i] => Some(*i),
+                many => {
+                    let mut iter = many
+                        .iter()
+                        .copied()
+                        .filter(|&i| items[i].group_id == d.group_id);
+                    match (iter.next(), iter.next()) {
+                        (Some(i), None) => Some(i),
+                        _ => None,
+                    }
+                }
+            };
+            if let Some(i) = picked {
+                attached.push((s, i, Match::Place));
+            }
         }
     }
     attached
