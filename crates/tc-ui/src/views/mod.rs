@@ -8,6 +8,7 @@
 pub mod account_menu;
 pub mod align;
 pub mod book_rail;
+pub mod bts_tab;
 pub mod check;
 pub mod comment_box;
 pub mod comment_field;

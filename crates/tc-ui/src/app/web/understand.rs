@@ -426,6 +426,7 @@ impl Actions {
     /// The close of the screen's session at Home, behind the person (§4.3). A stale scope
     /// (the server ran again) closes nothing.
     pub(super) fn close_session(&self, project: Option<CurrentProject>) {
+        self.bts_stop_for_navigation();
         let s = self.s();
         self.reset_check();
         s.u.clear_focus();
@@ -461,6 +462,7 @@ impl Actions {
             if u.book.get_untracked() != Some(book) {
                 // A tool's list is the book's: another book shows the picker.
                 this.reset_check();
+                this.bts_stop_for_navigation();
             }
             u.book.try_set(Some(book));
         });
@@ -515,6 +517,7 @@ impl Actions {
             let s = this.s();
             if s.u.chapter.get_untracked() != u16::from(story.get()) {
                 this.reset_check();
+                this.bts_stop_for_navigation();
             }
             s.u.helps_hover.try_set(None);
             s.u.helps_active.try_set(None);

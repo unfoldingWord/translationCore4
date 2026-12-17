@@ -46,6 +46,8 @@ pub struct ServerState {
     /// The files a materialize cannot write, by open ("can't update TIT.usfm…").
     pub blocked: ArcRwSignal<HashMap<Scope, Vec<String>>>,
     pub align_saves: ArcRwSignal<HashMap<AlignerId, AlignSave>>,
+    /// Availability and first-use consent state for BT Servant (#1116).
+    pub bts: ArcRwSignal<tc_api::bts::BtsStatusView>,
     /// The server started again since this page loaded: its opens are gone.
     pub restarted: ArcRwSignal<bool>,
 }
@@ -65,6 +67,7 @@ impl ServerState {
             failed: ArcRwSignal::new(hello.checkpoints.clone()),
             blocked: ArcRwSignal::new(HashMap::new()),
             align_saves: ArcRwSignal::new(HashMap::new()),
+            bts: ArcRwSignal::new(hello.bts),
             restarted: ArcRwSignal::new(false),
         }
     }
@@ -86,6 +89,7 @@ impl ServerState {
         self.blocked.update(|map| retain_open(map, &hello.sessions));
         self.app_locale.set(hello.prefs.app_locale);
         self.saved_locale.set(hello.prefs.saved_locale);
+        self.bts.set(hello.bts);
     }
 
     /// The server started again: it is another run, which numbers its jobs, aligners and opens
@@ -107,6 +111,7 @@ impl ServerState {
             failed,
             blocked,
             align_saves,
+            bts: _,
             restarted,
         } = self;
         instance.set(run);
