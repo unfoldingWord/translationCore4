@@ -1168,7 +1168,9 @@
         "J33: internet already on shows one-time notice once and Not now keeps the question",
         "J33: stop keeps partial answer with Ask again, focus change keeps answer under asked verse, tab switch keeps streaming, and errors show their message",
         "inv_bts_answer_is_inert: script, image, onclick and javascript link are inert, and an https link opens in the system browser on click",
-        "J33: build without key shows not-set-up without ask box; story tab waits for the gate"
+        "J33: build without key shows not-set-up without ask box; story tab waits for the gate",
+        "inv_bts_unkept_answer_survives_tab_switch_and_next_ask",
+        "inv_bts_server_restart_mid_stream_recovers_without_reload"
       ]
     },
     "J34": {

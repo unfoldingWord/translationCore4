@@ -695,6 +695,7 @@ impl Actions {
     /// page goes Home at once, with no gate, which could only save into the new run over tokens
     /// of the old one. The fields of the old run keep their entries for the offer.
     pub(crate) fn home_after_restart(&self) {
+        self.bts_reconcile_after_restart();
         self.leave_project(false);
     }
 

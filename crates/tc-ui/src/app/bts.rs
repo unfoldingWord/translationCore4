@@ -71,6 +71,7 @@ pub enum AskFlow {
         question: String,
         queued: bool,
         from_box: bool,
+        kept: Option<bool>,
     },
     Streaming {
         draft: String,
@@ -79,6 +80,7 @@ pub enum AskFlow {
         place: BtsPlace,
         question: String,
         so_far: String,
+        kept: Option<bool>,
     },
     Done {
         draft: String,
@@ -157,6 +159,7 @@ impl AskFlow {
                 question,
                 queued,
                 from_box,
+                kept,
                 ..
             } => Self::Waiting {
                 draft: next,
@@ -166,6 +169,7 @@ impl AskFlow {
                 question,
                 queued,
                 from_box,
+                kept,
             },
             Self::Streaming {
                 ask,
@@ -173,6 +177,7 @@ impl AskFlow {
                 place,
                 question,
                 so_far,
+                kept,
                 ..
             } => Self::Streaming {
                 draft: next,
@@ -181,6 +186,7 @@ impl AskFlow {
                 place,
                 question,
                 so_far,
+                kept,
             },
             Self::Done {
                 thread,
@@ -266,6 +272,7 @@ pub enum AskEvent {
     PlaceChanged(BtsPlace),
     ThreadChanged(BtsThreadId),
     StoryChanged,
+    ServerRestarted,
     Cleared(BtsThreadId),
 }
 
@@ -283,16 +290,93 @@ pub enum BtsCommand {
     Stop(Option<BtsAskId>),
 }
 
-fn restore_pending_draft(draft: String, pending: &PendingAsk) -> String {
-    if !pending.from_box {
+/// Question and partial answer interrupted when the server restarts before a terminal event arrives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InterruptedAsk {
+    pub thread: BtsThreadId,
+    pub place: BtsPlace,
+    pub question: String,
+    pub so_far: String,
+    pub kept: Option<bool>,
+}
+
+fn restore_question_to_draft(draft: String, question: &str, from_box: bool) -> String {
+    if !from_box {
         return draft;
     }
     if draft.trim().is_empty() {
-        pending.question.clone()
-    } else if draft.contains(&pending.question) {
+        question.to_owned()
+    } else if draft.contains(question) {
         draft
     } else {
-        format!("{}\n{}", pending.question, draft)
+        format!("{question}\n{draft}")
+    }
+}
+
+fn restore_pending_draft(draft: String, pending: &PendingAsk) -> String {
+    restore_question_to_draft(draft, &pending.question, pending.from_box)
+}
+
+/// Reconciles any in-flight BT Servant ask when the server restarts while the page stays open,
+/// freeing the composer to `Idle` and returning any server-accepted ask for thread reconciliation.
+#[must_use]
+pub fn reconcile_server_restart(flow: AskFlow) -> (AskFlow, Option<InterruptedAsk>) {
+    match flow {
+        AskFlow::AskingConsent { draft, pending, .. } => (
+            AskFlow::Idle {
+                draft: restore_pending_draft(draft, &pending),
+            },
+            None,
+        ),
+        AskFlow::Waiting {
+            draft,
+            ask: None,
+            question,
+            from_box,
+            ..
+        } => (
+            AskFlow::Idle {
+                draft: restore_question_to_draft(draft, &question, from_box),
+            },
+            None,
+        ),
+        AskFlow::Waiting {
+            draft,
+            ask: Some(_),
+            thread,
+            place,
+            question,
+            kept,
+            ..
+        } => (
+            AskFlow::Idle { draft },
+            Some(InterruptedAsk {
+                thread,
+                place,
+                question,
+                so_far: String::new(),
+                kept,
+            }),
+        ),
+        AskFlow::Streaming {
+            draft,
+            thread,
+            place,
+            question,
+            so_far,
+            kept,
+            ..
+        } => (
+            AskFlow::Idle { draft },
+            Some(InterruptedAsk {
+                thread,
+                place,
+                question,
+                so_far,
+                kept,
+            }),
+        ),
+        other => (other, None),
     }
 }
 
@@ -317,6 +401,7 @@ fn begin_ask(
                     question: question.clone(),
                     queued: false,
                     from_box,
+                    kept: None,
                 },
                 BtsCommand::SendAsk {
                     thread,
@@ -405,6 +490,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
                         question: pending.question.clone(),
                         queued: false,
                         from_box: pending.from_box,
+                        kept: None,
                     },
                     BtsCommand::SendAsk {
                         thread: pending.thread,
@@ -425,7 +511,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
             ),
             other => (other, BtsCommand::None),
         },
-        AskEvent::AskAccepted { ask, kept: _ } => match flow {
+        AskEvent::AskAccepted { ask, kept } => match flow {
             AskFlow::Waiting {
                 draft,
                 ask: None,
@@ -434,6 +520,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
                 question,
                 queued,
                 from_box,
+                ..
             } => (
                 AskFlow::Waiting {
                     draft,
@@ -443,6 +530,27 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
                     question,
                     queued,
                     from_box,
+                    kept: Some(kept),
+                },
+                BtsCommand::None,
+            ),
+            AskFlow::Streaming {
+                draft,
+                ask: cur,
+                thread,
+                place,
+                question,
+                so_far,
+                ..
+            } if cur == ask => (
+                AskFlow::Streaming {
+                    draft,
+                    ask: cur,
+                    thread,
+                    place,
+                    question,
+                    so_far,
+                    kept: Some(kept),
                 },
                 BtsCommand::None,
             ),
@@ -576,6 +684,7 @@ pub fn step(flow: AskFlow, event: AskEvent) -> (AskFlow, BtsCommand) {
             }
             _ => (flow, BtsCommand::None),
         },
+        AskEvent::ServerRestarted => (reconcile_server_restart(flow).0, BtsCommand::None),
         AskEvent::Cleared(cleared) => (clear_thread(flow, &cleared), BtsCommand::None),
     }
 }
@@ -609,6 +718,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                 place,
                 question,
                 from_box,
+                kept,
                 ..
             } if thread.matches(&project, scope) && expected.is_none_or(|id| id == ask) => {
                 AskFlow::Waiting {
@@ -619,6 +729,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                     question,
                     queued: true,
                     from_box,
+                    kept,
                 }
             }
             other => other,
@@ -635,6 +746,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                 place,
                 question,
                 from_box,
+                kept,
                 ..
             } if thread.matches(&project, scope) && expected.is_none_or(|id| id == ask) => {
                 AskFlow::Waiting {
@@ -645,6 +757,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                     question,
                     queued: false,
                     from_box,
+                    kept,
                 }
             }
             other => other,
@@ -661,6 +774,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                 thread,
                 place,
                 question,
+                kept,
                 ..
             } if thread.matches(&project, scope) && expected.is_none_or(|id| id == ask) => {
                 AskFlow::Streaming {
@@ -670,6 +784,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                     place,
                     question,
                     so_far: text,
+                    kept,
                 }
             }
             AskFlow::Streaming {
@@ -679,6 +794,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                 place,
                 question,
                 mut so_far,
+                kept,
             } if cur == ask && thread.matches(&project, scope) => {
                 so_far.push_str(&text);
                 AskFlow::Streaming {
@@ -688,6 +804,7 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
                     place,
                     question,
                     so_far,
+                    kept,
                 }
             }
             other => other,
@@ -825,26 +942,64 @@ fn apply_stream(flow: AskFlow, ev: BtsEvent) -> AskFlow {
 }
 
 /// A turn that exists only in browser memory for a thread (disk persistence failed with
-/// `kept == false`, or the ask was rejected before a turn was persisted).
+/// `kept == false`, a local rejection, or a server restart mid-ask).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalTurn {
     pub after_persisted: usize,
     pub turn: BtsTurn,
     pub failure: Option<BtsFailureKind>,
+    pub replaces_asked: bool,
 }
 
-/// Merges disk-persisted turns with browser-only turns in chronological order, keeping
-/// failure indices aligned with the merged turn vector.
+/// Merges disk-persisted turns with browser-only turns in chronological order, upgrading any
+/// matching persisted `Asked` turn when `replaces_asked` is set and keeping failure indices aligned.
 #[must_use]
 pub fn merge_thread_turns(
     persisted: &[BtsTurn],
     persisted_failures: &[(usize, BtsFailureKind)],
     local: &[LocalTurn],
 ) -> (Vec<BtsTurn>, Vec<(usize, BtsFailureKind)>) {
+    let mut replaced_by: Vec<Option<usize>> = vec![None; persisted.len()];
+    let mut consumed_local: Vec<bool> = vec![false; local.len()];
+
+    for (loc_idx, loc) in local.iter().enumerate() {
+        if !loc.replaces_asked {
+            continue;
+        }
+        if let Some((p_idx, _)) = persisted.iter().enumerate().rev().find(|(p_idx, p_turn)| {
+            replaced_by.get(*p_idx).is_some_and(Option::is_none)
+                && matches!(
+                    p_turn.outcome,
+                    BtsTurnOutcome::Asked | BtsTurnOutcome::Unfinished { .. }
+                )
+                && p_turn.place == loc.turn.place
+                && p_turn.question == loc.turn.question
+        }) {
+            let prefer_local = match (persisted.get(p_idx).map(|t| &t.outcome), &loc.turn.outcome) {
+                (
+                    Some(BtsTurnOutcome::Unfinished { text: p_text, .. }),
+                    BtsTurnOutcome::Unfinished { text: l_text, .. },
+                ) => l_text.len() > p_text.len(),
+                (Some(BtsTurnOutcome::Unfinished { .. }), BtsTurnOutcome::Asked) => false,
+                _ => true,
+            };
+            if prefer_local && let Some(slot) = replaced_by.get_mut(p_idx) {
+                *slot = Some(loc_idx);
+            }
+            if let Some(flag) = consumed_local.get_mut(loc_idx) {
+                *flag = true;
+            }
+        }
+    }
+
     let mut turns = Vec::with_capacity(persisted.len() + local.len());
     let mut failures = Vec::new();
     for (p_idx, p_turn) in persisted.iter().enumerate() {
-        for loc in local.iter().filter(|loc| loc.after_persisted == p_idx) {
+        for (loc_idx, loc) in local.iter().enumerate() {
+            if consumed_local.get(loc_idx).copied().unwrap_or(false) || loc.after_persisted != p_idx
+            {
+                continue;
+            }
             let out_idx = turns.len();
             turns.push(loc.turn.clone());
             if let Some(reason) = loc.failure {
@@ -852,16 +1007,27 @@ pub fn merge_thread_turns(
             }
         }
         let out_idx = turns.len();
-        turns.push(p_turn.clone());
-        if let Some((_, reason)) = persisted_failures.iter().rev().find(|(i, _)| *i == p_idx) {
-            failures.push((out_idx, *reason));
+        if let Some(loc_idx) = replaced_by.get(p_idx).copied().flatten()
+            && let Some(loc) = local.get(loc_idx)
+        {
+            turns.push(loc.turn.clone());
+            if let Some(reason) = loc.failure {
+                failures.push((out_idx, reason));
+            }
+        } else {
+            turns.push(p_turn.clone());
+            if let Some((_, reason)) = persisted_failures.iter().rev().find(|(i, _)| *i == p_idx) {
+                failures.push((out_idx, *reason));
+            }
         }
     }
 
-    for loc in local
-        .iter()
-        .filter(|loc| loc.after_persisted >= persisted.len())
-    {
+    for (loc_idx, loc) in local.iter().enumerate() {
+        if consumed_local.get(loc_idx).copied().unwrap_or(false)
+            || loc.after_persisted < persisted.len()
+        {
+            continue;
+        }
         let out_idx = turns.len();
         turns.push(loc.turn.clone());
         if let Some(reason) = loc.failure {
@@ -1176,6 +1342,7 @@ mod tests {
                 },
             },
             failure: None,
+            replaces_asked: false,
         };
         let rejected = LocalTurn {
             after_persisted: 2,
@@ -1185,6 +1352,7 @@ mod tests {
                 outcome: BtsTurnOutcome::Asked,
             },
             failure: Some(BtsFailureKind::Busy),
+            replaces_asked: false,
         };
         let p0 = BtsTurn {
             place: v(1),
@@ -1220,6 +1388,7 @@ mod tests {
                 after_persisted: 0,
                 turn: p0.clone(),
                 failure: None,
+                replaces_asked: false,
             }],
         );
         assert_eq!(empty_reload.len(), 1);
@@ -1237,6 +1406,7 @@ mod tests {
                 },
             },
             failure: None,
+            replaces_asked: false,
         };
         let fg = LocalTurn {
             after_persisted: 1,
@@ -1246,11 +1416,132 @@ mod tests {
                 outcome: BtsTurnOutcome::Asked,
             },
             failure: Some(BtsFailureKind::Offline),
+            replaces_asked: false,
         };
         let (reordered, reordered_failures) = merge_thread_turns(&[p0, p1], &[], &[bg, fg]);
         let r_questions: Vec<&str> = reordered.iter().map(|t| t.question.as_str()).collect();
         assert_eq!(r_questions, vec!["P0?", "Fg?", "P1?", "Bg?"]);
         assert_eq!(reordered_failures, vec![(1, BtsFailureKind::Offline)]);
+    }
+
+    #[test]
+    fn server_restarted_reconciles_waiting_and_streaming_without_losing_questions() {
+        let titus = titus_thread();
+
+        let (w_none, _) = step(
+            AskFlow::Idle {
+                draft: "Not accepted yet?".to_owned(),
+            },
+            AskEvent::Send {
+                thread: titus.clone(),
+                place: v(1),
+                internet_on: true,
+                told: true,
+            },
+        );
+        let (next, interrupted) = reconcile_server_restart(w_none);
+        assert!(interrupted.is_none());
+        assert!(!next.is_busy());
+        assert_eq!(next.draft(), "Not accepted yet?");
+
+        let (w_sent, _) = step(
+            AskFlow::Idle {
+                draft: "Streaming Q?".to_owned(),
+            },
+            AskEvent::Send {
+                thread: titus.clone(),
+                place: v(1),
+                internet_on: true,
+                told: true,
+            },
+        );
+        let (w_acc, _) = step(
+            w_sent,
+            AskEvent::AskAccepted {
+                ask: BtsAskId::new(7),
+                kept: true,
+            },
+        );
+        let (streaming, _) = step(
+            w_acc,
+            AskEvent::Stream(BtsEvent::Piece {
+                ask: BtsAskId::new(7),
+                project: titus.project.clone(),
+                scope: titus.scope,
+                text: "Partial ".to_owned(),
+            }),
+        );
+        let (after_stream, interrupted) = reconcile_server_restart(streaming);
+        assert!(!after_stream.is_busy());
+        let interrupted = interrupted.unwrap();
+        assert_eq!(interrupted.question, "Streaming Q?");
+        assert_eq!(interrupted.so_far, "Partial ");
+        assert_eq!(interrupted.kept, Some(true));
+
+        let (after_next_send, cmd) = step(
+            AskFlow::Idle {
+                draft: "Next Q?".to_owned(),
+            },
+            AskEvent::Send {
+                thread: titus,
+                place: v(1),
+                internet_on: true,
+                told: true,
+            },
+        );
+        assert!(after_next_send.is_in_flight());
+        assert!(matches!(cmd, BtsCommand::SendAsk { .. }));
+    }
+
+    #[test]
+    fn merge_thread_turns_upgrades_persisted_asked_without_duplicating() {
+        let persisted_asked = BtsTurn {
+            place: v(1),
+            question: "Interrupted Q?".to_owned(),
+            outcome: BtsTurnOutcome::Asked,
+        };
+        let upgraded_local = LocalTurn {
+            after_persisted: usize::MAX,
+            turn: BtsTurn {
+                place: v(1),
+                question: "Interrupted Q?".to_owned(),
+                outcome: BtsTurnOutcome::Unfinished {
+                    text: "Partial before crash".to_owned(),
+                    why: BtsUnfinishedReason::Dropped,
+                },
+            },
+            failure: None,
+            replaces_asked: true,
+        };
+
+        let (merged, _) = merge_thread_turns(
+            &[persisted_asked],
+            &[],
+            std::slice::from_ref(&upgraded_local),
+        );
+        assert_eq!(merged.len(), 1);
+        assert_eq!(
+            merged.first().unwrap().outcome,
+            BtsTurnOutcome::Unfinished {
+                text: "Partial before crash".to_owned(),
+                why: BtsUnfinishedReason::Dropped,
+            }
+        );
+
+        let (when_not_on_disk, _) =
+            merge_thread_turns(&[], &[], std::slice::from_ref(&upgraded_local));
+        assert_eq!(when_not_on_disk.len(), 1);
+
+        let persisted_unfinished = BtsTurn {
+            place: v(1),
+            question: "Interrupted Q?".to_owned(),
+            outcome: BtsTurnOutcome::Unfinished {
+                text: "Partial before crash".to_owned(),
+                why: BtsUnfinishedReason::Stopped,
+            },
+        };
+        let (deduped, _) = merge_thread_turns(&[persisted_unfinished], &[], &[upgraded_local]);
+        assert_eq!(deduped.len(), 1);
     }
 }
 

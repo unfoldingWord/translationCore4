@@ -16,7 +16,10 @@ use wasm_bindgen_futures::spawn_local;
 
 use super::app_ctx::{Actions, NetEnd};
 use super::js;
-use crate::app::bts::{AskEvent, AskFlow, BtsCommand, BtsThreadId, LocalTurn, step};
+use crate::app::bts::{
+    AskEvent, AskFlow, BtsCommand, BtsThreadId, InterruptedAsk, LocalTurn,
+    reconcile_server_restart, step,
+};
 use crate::app::internet::Pending;
 
 #[derive(Clone)]
@@ -73,7 +76,13 @@ impl BtsState {
         self.turns_seq.fetch_add(1, Ordering::Relaxed);
     }
 
-    fn push_local_turn(&self, thread: BtsThreadId, turn: BtsTurn, failure: Option<BtsFailureKind>) {
+    fn push_local_turn(
+        &self,
+        thread: BtsThreadId,
+        turn: BtsTurn,
+        failure: Option<BtsFailureKind>,
+        replaces_asked: bool,
+    ) {
         let same_thread = self
             .thread_id
             .with_untracked(|t| t.as_ref() == Some(&thread));
@@ -87,6 +96,7 @@ impl BtsState {
                 after_persisted,
                 turn,
                 failure,
+                replaces_asked,
             });
         });
     }
@@ -222,7 +232,7 @@ impl BtsState {
                     }
                 }
             } else {
-                self.push_local_turn(thread, turn, reason);
+                self.push_local_turn(thread, turn, reason, false);
                 if is_current {
                     self.not_kept_notice.set(true);
                 }
@@ -328,6 +338,7 @@ impl Actions {
             let active_for_thread = view.active.filter(|active| {
                 active.project == next_thread.project && active.scope == next_thread.scope
             });
+            let mut had_persisted_asked = false;
             if bts.turns_seq.load(Ordering::Relaxed) == turns_seq_before {
                 let mut loaded_turns = view.turns;
                 if let Some(active) = active_for_thread.as_ref()
@@ -338,6 +349,7 @@ impl Actions {
                     })
                 {
                     loaded_turns.pop();
+                    had_persisted_asked = true;
                 }
                 let len = loaded_turns.len();
                 bts.persisted_turns.set(loaded_turns);
@@ -365,6 +377,7 @@ impl Actions {
                                 question: active.question,
                                 queued: active.queued,
                                 from_box: false,
+                                kept: Some(had_persisted_asked),
                             }
                         } else {
                             AskFlow::Streaming {
@@ -374,6 +387,7 @@ impl Actions {
                                 place: active.place,
                                 question: active.question,
                                 so_far: active.so_far,
+                                kept: Some(had_persisted_asked),
                             }
                         };
                     }
@@ -491,6 +505,44 @@ impl Actions {
         }
     }
 
+    /// Reconciles any in-flight BT Servant ask after the server restarts while the page stays
+    /// open: the old server's terminal event will never arrive, so the composer returns to `Idle`
+    /// and any accepted ask is kept locally (or upgraded over its persisted `Asked` turn).
+    pub(super) fn bts_reconcile_after_restart(&self) {
+        let bts = &self.s().bts;
+        bts.bump_flow();
+        let mut interrupted: Option<InterruptedAsk> = None;
+        bts.flow.update(|flow| {
+            let prev = std::mem::take(flow);
+            let (next, out) = reconcile_server_restart(prev);
+            *flow = next;
+            interrupted = out;
+        });
+        if let Some(interrupted) = interrupted {
+            if interrupted.kept == Some(true) && interrupted.so_far.is_empty() {
+                return;
+            }
+            let outcome = if interrupted.so_far.is_empty() {
+                BtsTurnOutcome::Asked
+            } else {
+                BtsTurnOutcome::Unfinished {
+                    text: interrupted.so_far,
+                    why: BtsUnfinishedReason::Dropped,
+                }
+            };
+            bts.push_local_turn(
+                interrupted.thread,
+                BtsTurn {
+                    place: interrupted.place,
+                    question: interrupted.question,
+                    outcome,
+                },
+                None,
+                interrupted.kept != Some(false),
+            );
+        }
+    }
+
     fn bts_step(&self, event: AskEvent) -> BtsCommand {
         let mut out = BtsCommand::None;
         let bts = &self.s().bts;
@@ -529,6 +581,7 @@ impl Actions {
         let Ok(parsed) = BtsQuestion::parse(&question) else {
             return;
         };
+        let instance_before = self.s().server.instance.get_untracked();
         let this = self.clone();
         spawn_local(async move {
             let req = Ask {
@@ -538,7 +591,11 @@ impl Actions {
                 question: parsed,
                 told,
             };
-            match this.run_net(Pending::BtServant, &req).await {
+            let end = this.run_net(Pending::BtServant, &req).await;
+            if this.s().server.instance.get_untracked() != instance_before {
+                return;
+            }
+            match end {
                 NetEnd::Ok(started) => {
                     if !started.kept {
                         this.s().bts.not_kept_notice.set(true);
@@ -603,6 +660,7 @@ impl Actions {
                 outcome: BtsTurnOutcome::Asked,
             },
             Some(reason),
+            false,
         );
     }
 

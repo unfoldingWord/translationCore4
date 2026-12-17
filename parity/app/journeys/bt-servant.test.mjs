@@ -446,3 +446,120 @@ browserTest('inv_bts_unkept_answer_survives_tab_switch_and_next_ask', async () =
     await fake.close();
   }
 });
+
+function startRestartProxy(initialEnv) {
+  let target = initialEnv;
+  const sockets = new Set();
+  let eventStream = null;
+  const server = http.createServer((req, res) => {
+    const base = new URL(target.origin);
+    const headers = { ...req.headers, host: base.host };
+    if (headers.origin) headers.origin = base.origin;
+    if (headers.referer) headers.referer = `${base.origin}/`;
+    if (headers['x-tc-token']) headers['x-tc-token'] = target.token;
+    const isEvents = req.url?.startsWith('/api/v1/events');
+    const upstream = http.request({
+      host: base.hostname,
+      port: base.port,
+      method: req.method,
+      path: req.url,
+      headers,
+    }, (upRes) => {
+      if (isEvents) eventStream = { res, upstream };
+      res.writeHead(upRes.statusCode ?? 502, upRes.headers);
+      upRes.pipe(res);
+    });
+    upstream.on('error', () => {
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    });
+    res.on('close', () => {
+      if (eventStream?.res === res) eventStream = null;
+      if (!res.writableEnded) upstream.destroy();
+    });
+    req.pipe(upstream);
+  });
+  server.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      resolve({
+        origin: `http://127.0.0.1:${port}`,
+        dropEvents() {
+          eventStream?.upstream.destroy();
+          eventStream?.res.destroy();
+          eventStream = null;
+        },
+        retarget(nextEnv) {
+          target = nextEnv;
+        },
+        close: () => new Promise((done) => {
+          for (const s of sockets) s.destroy();
+          server.close(() => done());
+        }),
+      });
+    });
+  });
+}
+
+browserTest('inv_bts_server_restart_mid_stream_recovers_without_reload', async () => {
+  const fake = await startFakeBts();
+  const proxy = await startRestartProxy({ origin: 'http://127.0.0.1:9', token: '' });
+  const browser = await setup.chromium.launch({ args: CHROMIUM_ARGS });
+  const runDir = path.join(process.cwd(), 'target', 'parity-rust', `bts-crash-${process.pid}-${Date.now()}`);
+  let env = await startRustEnv({ scenario: 'en-pins', tc4: setup.tc4, ui: setup.ui, bts: fake.url, runDir });
+  const envDir = env.dir;
+  proxy.retarget(env);
+  try {
+    await env.call('net/set', { request: newRequestId(), on: true });
+    const context = await browser.newContext(env.contextOptions);
+    await context.route('**/*', (route) => {
+      const u = route.request().url();
+      if (u.startsWith(proxy.origin) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+      return route.abort();
+    });
+    const page = await context.newPage();
+    await page.goto(`${proxy.origin}/#t=${env.token}`);
+    await env.homeReady(page);
+    await openTitusBtServant(page);
+
+    fake.reply({ type: 'hold', pieces: ['Partial before restart '] });
+    await page.getByTestId('bts-input').fill('Interrupted question?');
+    await page.getByTestId('bts-send').click();
+    await page.getByTestId('bts-notice-confirm').click();
+    await until('partial chunk visible before restart', async () => (await page.getByTestId('bts-answer-body').first().innerText()).includes('Partial before restart'));
+    await page.getByTestId('bts-stop').waitFor();
+
+    // Simulate a crash (drop /api/v1/events before shutdown so no Stopped event reaches the UI)
+    // and restart tc4 behind the same origin without reloading the page.
+    proxy.dropEvents();
+    await env.close({ keepDir: true });
+    env = await startRustEnv({ scenario: 'store', tc4: setup.tc4, ui: setup.ui, bts: fake.url, existingDir: envDir });
+    await env.call('net/set', { request: newRequestId(), on: true });
+    proxy.retarget(env);
+
+    await page.getByTestId('project-sample_burrito').waitFor({ timeout: 30_000 });
+    await openTitusBtServant(page);
+
+    assert.equal(await page.getByTestId('bts-stop').count(), 0, 'Stop button must not stay stuck after restart');
+    await page.getByTestId('bts-send').waitFor();
+    const questions = await page.getByTestId('bts-question').allInnerTexts();
+    assert.equal(questions.filter((q) => q.includes('Interrupted question?')).length, 1, 'interrupted question shown once');
+    assert.ok((await page.getByTestId('bts-answer-body').first().innerText()).includes('Partial before restart'));
+    await page.getByTestId('bts-ask-again').waitFor();
+
+    fake.reply({ type: 'answer', text: 'Answer after restart.' });
+    await page.getByTestId('bts-input').fill('After restart?');
+    await page.getByTestId('bts-send').click();
+    await until('new answer arrives after restart', async () => (await page.getByTestId('bts-answer-body').allInnerTexts()).some((a) => a.includes('Answer after restart.')));
+  } finally {
+    await env.close();
+    fs.rmSync(runDir, { recursive: true, force: true });
+    await browser.close();
+    await proxy.close();
+    await fake.close();
+  }
+});
