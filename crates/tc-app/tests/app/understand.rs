@@ -869,3 +869,133 @@ async fn sources_returns_english_ult_fallback_sections_when_installed_and_same_n
         "another commit of en_ult is not the pinned English ULT"
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn bad_rows_in_notes_or_word_links_load_good_items_and_report_skipped_count() {
+    use tc_api::check::{
+        CardCount, CheckListRef, CheckSessionView, CheckUnit, Open as CheckOpen, Picker,
+        PickerView, Tool, ToolState,
+    };
+    use tc_api::helps::PassageView;
+
+    let base = scenario("en-pins");
+    let tn_tsv = "Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote\n\
+        1:1\tg001\t\t\"translate-names\"\tΘεοῦ\t1\tQuoted support.\n\
+        1:1\tb002\t\t\t\t1\n\
+        1:1\tb003\t\t\u{200b}\tΘεοῦ\t1\tZero-width space.\n\
+        1:1\tb004\t\tfigs-metaphor\tΘεοῦ\t1zz\tBad occurrence.\n\
+        1:1\tg005\t\tfigs-metaphor\tΘεοῦ\t1\tGood note.\n";
+    let twl_tsv = "Reference\tID\tTags\tOrigWords\tOccurrence\tTWLink\n\
+        1:1\tw001\t\tΘεοῦ\t1\t./payload/kt/god.md\n\
+        1:1\tw002\t\tΘεοῦ\t1\t./payload/animals/dog.md\n\
+        1:1\tw003\t\tΘεοῦ\t1zz\t./payload/kt/god.md\n";
+
+    let patch_meta = |bytes: &[u8], rel: &str, content: &str| -> Vec<u8> {
+        let mut meta: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+        meta["ingredients"][rel]["size"] = serde_json::json!(content.len());
+        meta["ingredients"][rel]["checksum"]["md5"] =
+            serde_json::json!(tc_core::Md5::of(content.as_bytes()).to_hex());
+        serde_json::to_vec_pretty(&meta).unwrap()
+    };
+
+    let files: Vec<(String, Vec<u8>)> = base
+        .files()
+        .iter()
+        .map(|(path, bytes)| {
+            if path == "repos/_local_/_sideloaded_/en_tn/ingredients/TIT.tsv" {
+                (path.clone(), tn_tsv.as_bytes().to_vec())
+            } else if path == "repos/_local_/_sideloaded_/en_tn/metadata.json" {
+                (
+                    path.clone(),
+                    patch_meta(bytes, "ingredients/TIT.tsv", tn_tsv),
+                )
+            } else if path == "repos/_local_/_sideloaded_/en_twl/ingredients/TIT.tsv" {
+                (path.clone(), twl_tsv.as_bytes().to_vec())
+            } else if path == "repos/_local_/_sideloaded_/en_twl/metadata.json" {
+                (
+                    path.clone(),
+                    patch_meta(bytes, "ingredients/TIT.tsv", twl_tsv),
+                )
+            } else {
+                (path.clone(), bytes.clone())
+            }
+        })
+        .collect();
+    let (_dir, t) = start_over(&ScenarioState::from_files(files).unwrap()).await;
+    let at = opened(&t.app).await.session.at;
+
+    let passage: PassageView = ok(
+        &t.app,
+        &Passage {
+            at: at.clone(),
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    match &passage.notes {
+        Slot::Ready(ready) => {
+            assert_eq!(ready.skipped, 3, "3 bad note rows skipped");
+            assert_eq!(ready.items.len(), 2);
+            assert_eq!(ready.items[0].academy.as_deref(), Some("translate-names"));
+        }
+        other => panic!("expected Ready notes, got {other:?}"),
+    }
+    match &passage.words {
+        Slot::Ready(ready) => {
+            assert_eq!(ready.skipped, 2, "2 bad twl rows skipped");
+            assert_eq!(ready.items.len(), 1);
+        }
+        other => panic!("expected Ready words, got {other:?}"),
+    }
+
+    let picker: PickerView = ok(
+        &t.app,
+        &Picker {
+            at: at.clone(),
+            unit: CheckUnit::Book(BookId::Titus),
+        },
+    )
+    .await;
+    let tn_card = picker
+        .tools
+        .iter()
+        .find(|c| c.tool == Tool::TranslationNotes)
+        .unwrap();
+    assert_eq!(tn_card.state, ToolState::Ready);
+    match &tn_card.progress {
+        Some(CardCount::Counted(p)) => {
+            assert_eq!(p.total, 2);
+            assert_eq!(p.skipped, 3);
+        }
+        other => panic!("expected counted tN progress, got {other:?}"),
+    }
+    let tw_card = picker
+        .tools
+        .iter()
+        .find(|c| c.tool == Tool::TranslationWords)
+        .unwrap();
+    assert_eq!(tw_card.state, ToolState::Ready);
+    match &tw_card.progress {
+        Some(CardCount::Counted(p)) => {
+            assert_eq!(p.total, 1);
+            assert_eq!(p.skipped, 2);
+        }
+        other => panic!("expected counted tW progress, got {other:?}"),
+    }
+
+    let tn_session: CheckSessionView = ok(
+        &t.app,
+        &CheckOpen {
+            at,
+            list: CheckListRef {
+                tool: Tool::TranslationNotes,
+                unit: CheckUnit::Book(BookId::Titus),
+            },
+            since: None,
+        },
+    )
+    .await;
+    assert_eq!(tn_session.progress.total, 2);
+    assert_eq!(tn_session.skipped, 3);
+}

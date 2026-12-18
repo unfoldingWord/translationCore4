@@ -17,8 +17,9 @@ use proptest::prelude::*;
 use tc_core::BookId;
 use tc_helps::metadata::parse_burrito_metadata;
 use tc_helps::tsv::{
-    NotesLayout, TsvScope, WordLinkStyle, parse_notes, parse_questions, parse_word_links,
-    write_notes, write_questions, write_word_links,
+    NotesLayout, SkippedRow, TsvScope, WordLinkStyle, parse_notes, parse_notes_leniently,
+    parse_questions, parse_word_links, parse_word_links_leniently, write_notes, write_questions,
+    write_word_links,
 };
 use tc_helps::{
     AcademyArticleId, BibleLocus, CheckBlocker, CheckReadiness, Error, HelpItemId, HelpRef, Manual,
@@ -812,5 +813,229 @@ fn intro_rows_are_introductions_not_checks() {
             .iter()
             .filter(|n| n.reference.is_introduction())
             .all(|n| n.check_readiness() == CheckReadiness::NotACheck(NotACheck::Introduction))
+    );
+}
+
+#[test]
+fn quoted_support_reference_reads_as_the_article_inside_quotes() {
+    let text = "Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote\n\
+        1:1\ta111\t\t\"translate-names\"\tΘεοῦ\t1\tA name.\n\
+        1:2\tb222\t\t\"figs-123person\"\tΘεοῦ\t1\tPerson.\n\
+        1:3\tc333\t\t\"rc://*/ta/man/translate/figs-123person\"\tΘεοῦ\t1\tLink.\n";
+    let notes = parse_notes(text, TIT).unwrap().notes;
+    assert_eq!(notes.len(), 3);
+    assert_eq!(
+        notes[0].support_reference,
+        Some(AcademyArticleId::Dcs {
+            manual: Manual::Translate,
+            slug: tc_helps::Slug::parse("translate-names").unwrap(),
+        })
+    );
+    assert_eq!(notes[0].check_readiness(), CheckReadiness::Ready);
+    assert_eq!(
+        notes[1].support_reference,
+        Some(AcademyArticleId::Dcs {
+            manual: Manual::Translate,
+            slug: tc_helps::Slug::parse("figs-123person").unwrap(),
+        })
+    );
+    assert_eq!(notes[1].support_reference, notes[2].support_reference);
+    // Unchanged, the table writes the quoted cell back byte for byte.
+    assert_eq!(write_notes(&notes, TIT, NotesLayout::Seven).unwrap(), text);
+
+    for bad in ["\"translate-names", "translate-names\"", "\"\"", "\""] {
+        let broken = format!(
+            "Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote\n\
+            1:1\ta111\t\t{bad}\tΘεοῦ\t1\tBad.\n"
+        );
+        assert_eq!(
+            cell_error(parse_notes(&broken, TIT)),
+            (2, "SupportReference"),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn lenient_notes_and_word_links_skip_only_bad_rows_naming_line_and_reason() {
+    // INV-ONE-ROW-HIDES-ONE-ROW: a bad row in a helps table hides only itself.
+    let notes_tsv = "Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote\n\
+        1:1\tg001\t\t\"translate-names\"\tΘεοῦ\t1\tQuoted support.\n\
+        1:2\tb002\t\t\t\t1\n\
+        1:3\tb003\t\t\u{200b}\tΘεοῦ\t1\tZero-width space in SupportReference.\n\
+        1:4\tb004\t\tκατὰ πίστιν\tΘεοῦ\t1\tGreek quote in SupportReference.\n\
+        1:5\tb005\t\tsee this note\tΘεοῦ\t1\tGateway phrase in SupportReference.\n\
+        1:6\tb006\t\tfigs-metaphor\tΘεοῦ\t1zz\tNon-numeric occurrence.\n\
+        1:7\tb007\t\tfigs-metaphor\tΘεοῦ\ta sentence here\tSentence occurrence.\n\
+        1:8\tg008\t\tfigs-metaphor\tΘεοῦ\t1\tGood row after bad rows.\tExtra col\n\
+        1:9\tg009\t\tfigs-idiom\tΘεοῦ\t1\tGood row at end.\n";
+
+    let parsed = parse_notes_leniently(notes_tsv, TIT).unwrap();
+    assert_eq!(parsed.layout, NotesLayout::Seven);
+    let ids: Vec<_> = parsed
+        .notes
+        .iter()
+        .map(|n| n.id.upstream_row_id().unwrap().as_str().to_owned())
+        .collect();
+    assert_eq!(ids, vec!["g001", "g009"]);
+    assert_eq!(parsed.notes[0].check_readiness(), CheckReadiness::Ready);
+    assert_eq!(parsed.notes[1].check_readiness(), CheckReadiness::Ready);
+
+    let skipped_lines: Vec<(usize, &Error)> = parsed
+        .skipped
+        .iter()
+        .map(|s: &SkippedRow| (s.line, &s.error))
+        .collect();
+    assert_eq!(skipped_lines.len(), 7);
+    assert_eq!(skipped_lines[0].0, 3);
+    assert!(matches!(
+        skipped_lines[0].1,
+        Error::TsvColumnCount {
+            line: 3,
+            found: 6,
+            expected: 7,
+            ..
+        }
+    ));
+    assert!(matches!(
+        skipped_lines[1],
+        (
+            4,
+            Error::TsvCell {
+                line: 4,
+                column: "SupportReference",
+                ..
+            }
+        )
+    ));
+    assert!(matches!(
+        skipped_lines[2],
+        (
+            5,
+            Error::TsvCell {
+                line: 5,
+                column: "SupportReference",
+                ..
+            }
+        )
+    ));
+    assert!(matches!(
+        skipped_lines[3],
+        (
+            6,
+            Error::TsvCell {
+                line: 6,
+                column: "SupportReference",
+                ..
+            }
+        )
+    ));
+    assert!(matches!(
+        skipped_lines[4],
+        (
+            7,
+            Error::TsvCell {
+                line: 7,
+                column: "Occurrence",
+                ..
+            }
+        )
+    ));
+    assert!(matches!(
+        skipped_lines[5],
+        (
+            8,
+            Error::TsvCell {
+                line: 8,
+                column: "Occurrence",
+                ..
+            }
+        )
+    ));
+    assert!(matches!(
+        skipped_lines[6],
+        (
+            9,
+            Error::TsvColumnCount {
+                line: 9,
+                found: 8,
+                expected: 7,
+                ..
+            }
+        )
+    ));
+
+    // A bad header still refuses the whole table.
+    assert!(matches!(
+        parse_notes_leniently("Wrong\tHeader\n1:1\ta\t\t\t\t1\tx\n", TIT),
+        Err(Error::TsvHeader {
+            table: TsvTable::Notes,
+            ..
+        })
+    ));
+
+    // Legacy 9-column notes also keep good rows and record bad ones.
+    let legacy = fixture("helps/tn-tsv9/en_tn_57-TIT.tsv");
+    let legacy_broken = with_cell(&legacy, 5, 0, "JON");
+    let legacy_parsed = parse_notes_leniently(&legacy_broken, TIT).unwrap();
+    assert_eq!(legacy_parsed.layout, NotesLayout::LegacyNine);
+    assert_eq!(legacy_parsed.notes.len(), 11);
+    assert_eq!(legacy_parsed.skipped.len(), 1);
+    assert_eq!(legacy_parsed.skipped[0].line, 5);
+
+    // Word links (Bible and OBS).
+    let twl_tsv = "Reference\tID\tTags\tOrigWords\tOccurrence\tTWLink\n\
+        1:1\tw001\t\tΘεοῦ\t1\t./payload/kt/god.md\n\
+        1:2\tw002\t\tΘεοῦ\t1\t./payload/animals/dog.md\n\
+        1:3\tw003\t\tΘεοῦ\t1zz\t./payload/kt/god.md\n\
+        1:4\tw004\t\tΘεοῦ\t1\n\
+        1:5\tw005\t\tΘεοῦ\t1\trc://*/tw/dict/bible/kt/grace\n";
+    let twl_parsed = parse_word_links_leniently(twl_tsv, TIT).unwrap();
+    let twl_ids: Vec<_> = twl_parsed
+        .links
+        .iter()
+        .map(|l| l.id.upstream_row_id().unwrap().as_str().to_owned())
+        .collect();
+    assert_eq!(twl_ids, vec!["w001", "w005"]);
+    assert_eq!(twl_parsed.skipped.len(), 3);
+    assert_eq!(twl_parsed.skipped[0].line, 3);
+    assert_eq!(twl_parsed.skipped[1].line, 4);
+    assert_eq!(twl_parsed.skipped[2].line, 5);
+
+    let obs_twl = with_cell(&resource("en_obs-twl@v3/OBS.tsv"), 9, 0, "51:1");
+    let obs_parsed = parse_word_links_leniently(&obs_twl, TsvScope::Obs).unwrap();
+    assert_eq!(obs_parsed.links.len(), 2380);
+    assert_eq!(obs_parsed.skipped.len(), 1);
+    assert_eq!(obs_parsed.skipped[0].line, 9);
+
+    assert!(matches!(
+        parse_word_links_leniently("Wrong\tHeader\n", TIT),
+        Err(Error::TsvHeader {
+            table: TsvTable::WordLinks,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn hindi_v9_acts_table_loads_with_its_good_rows() {
+    let act = resource("hi_tn@v9/ACT.tsv");
+    let acts = TsvScope::Book(BookId::Acts);
+    // Strict reader fails at line 13.
+    assert!(matches!(
+        parse_notes(&act, acts),
+        Err(Error::TsvColumnCount { line: 13, .. })
+    ));
+    let parsed = parse_notes_leniently(&act, acts).unwrap();
+    assert!(!parsed.notes.is_empty());
+    assert!(
+        parsed.skipped.iter().any(|s| s.line == 13),
+        "line 13 must be recorded in skipped: {:?}",
+        parsed.skipped
+    );
+    assert_eq!(parsed.notes.len() + parsed.skipped.len(), 3522);
+    assert!(
+        parsed.notes.iter().any(|n| ready(&n.check_readiness())),
+        "good rows produce ready checks"
     );
 }

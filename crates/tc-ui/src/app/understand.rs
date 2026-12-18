@@ -751,6 +751,18 @@ pub fn drag_width(start_x: f64, start_width: f64, rtl: bool, x: f64) -> f64 {
     clamp_helps(start_width + if rtl { x - start_x } else { start_x - x })
 }
 
+/// Banner message when rows in a helps table could not be parsed and were skipped.
+pub fn skipped_rows_message(skipped: u32) -> Option<String> {
+    match skipped {
+        0 => None,
+        1 => Some(t(keys::helps::SKIPPED_ROWS_ONE, &[])),
+        n => {
+            let count = n.to_string();
+            Some(t(keys::helps::SKIPPED_ROWS_MANY, &[("count", &count)]))
+        }
+    }
+}
+
 #[cfg(test)]
 mod shown_tab_tests {
     use super::shown_source_tab;

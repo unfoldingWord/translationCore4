@@ -169,6 +169,25 @@ pub(super) fn dropped_note(
     )
 }
 
+/// Skipped rows in a helps table, stated beside the count when nonzero.
+pub(super) fn skipped_rows_note(skipped: u32, style: Css) -> Option<AnyView> {
+    let msg = crate::app::understand::skipped_rows_message(skipped)?;
+    let s = crate::css! {
+        "font-size": "var(--fs-caption-lg)",
+        "color": "var(--tc-warn-text)",
+        "line-height": "var(--lh-body)",
+    }
+    .merge(&style);
+    Some(
+        view! {
+            <div data-testid="check-skipped-rows" style=s.to_style()>
+                {msg}
+            </div>
+        }
+        .into_any(),
+    )
+}
+
 /// tC4's `CardProgress`: the bar, the count, the next line and the dropped note.
 fn card_progress(
     kind: &'static str,
@@ -177,6 +196,7 @@ fn card_progress(
     count: CountLine,
     next: NextLine,
     dropped: Option<&tc_api::check::DroppedNote>,
+    skipped: u32,
 ) -> impl IntoView + use<> {
     let (filled, total) = done.unwrap_or((0, 0));
     let failed = count == CountLine::Failed;
@@ -252,6 +272,7 @@ fn card_progress(
             <p style=count_style.to_style()>{label}</p>
             {next.map(|n| view! { <p style=next_style.to_style()>{n}</p> })}
             {dropped_note(dropped, crate::css! { "margin-top": 4 })}
+            {skipped_rows_note(skipped, crate::css! { "margin-top": 4 })}
         </div>
     }
 }
@@ -416,9 +437,9 @@ fn tool_card(actions: &Actions, card: &ToolCard, label: &str) -> impl IntoView +
     let progress_block = {
         let count = count_line(progress, |p: &CheckProgress| (p.decided, p.total));
         let next = next_check(progress);
-        let dropped = match progress {
-            Some(CardCount::Counted(p)) => p.dropped.clone(),
-            _ => None,
+        let (dropped, skipped) = match progress {
+            Some(CardCount::Counted(p)) => (p.dropped.clone(), p.skipped),
+            _ => (None, 0),
         };
         move || {
             card_progress(
@@ -428,6 +449,7 @@ fn tool_card(actions: &Actions, card: &ToolCard, label: &str) -> impl IntoView +
                 count.clone(),
                 next.clone(),
                 dropped.as_ref(),
+                skipped,
             )
         }
     };
@@ -518,7 +540,7 @@ fn align_card(actions: &Actions, progress: &CardCount<AlignProgress>) -> impl In
         >
             <div style=picker_title().to_style()>{t(keys::nav::ALIGN, &[])}</div>
             <p style=picker_desc().to_style()>{t(keys::align::CARD_BODY, &[])}</p>
-            {card_progress("align", true, done, count, next, None)}
+            {card_progress("align", true, done, count, next, None, 0)}
             <span data-testid="open-align" style=open_style.to_style()>
                 {t_dyn(cta_key(done), &[], None)}" "{"→"}
             </span>

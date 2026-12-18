@@ -9,7 +9,7 @@ use tc_api::check::{CheckEmpty, CheckUnit, RailRow, Tool};
 use tc_api::model::rail::{self, Filter, GroupLabel, SortMode};
 use wasm_bindgen::JsCast;
 
-use super::picker::{dropped_note, rung_key, tool_name};
+use super::picker::{dropped_note, rung_key, skipped_rows_note, tool_name};
 use crate::app::check::{
     Line, RailLayout, VIRTUAL_FROM, bar_value, min_fill, place_parts, rail_key, tab_stop,
 };
@@ -105,6 +105,7 @@ fn check_empty(actions: &Actions, rail: &Rail, empty: CheckEmpty) -> AnyView {
                 <p style=title_style.to_style()>{t_dyn(title, &[], None)}</p>
                 <p style=body_style.to_style()>{t_dyn(body, &[], None)}</p>
                 {dropped_note(rail.view.dropped.as_ref(), crate::css! { "margin": "14px auto 0", "max-width": 460 })}
+                {skipped_rows_note(rail.view.skipped, crate::css! { "margin": "10px auto 0", "max-width": 460 })}
                 {citation.map(|(repo, version)| view! { <p style=mono.to_style()>{repo}" · "{version}</p> })}
             </div>
         </div>
@@ -946,6 +947,7 @@ fn check_rail(
                     {fold_all}
                 </div>
                 {dropped_note(rail.view.dropped.as_ref(), crate::css! { "margin-top": 10 })}
+                {skipped_rows_note(rail.view.skipped, crate::css! { "margin-top": 8 })}
                 {citation.map(|(repo, version, rung)| view! { <p style=citation_style.to_style()>{repo}" · "{version}" · "{rung}</p> })}
             </div>
             <div

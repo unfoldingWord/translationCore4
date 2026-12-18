@@ -3010,3 +3010,113 @@ async fn an_offline_update_check_shows_one_plain_sentence() {
         }))
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn upgrade_planner_keeps_good_rows_when_a_notes_table_has_a_bad_row() {
+    let w = build(2, 0, None, Opts::default()).await;
+    let patch_table = |fixture_dir: &str, repo: &str, bad_row: &str| -> Vec<SeedFile> {
+        let mut files = export(fixture_dir, repo);
+        let tsv_idx = files
+            .iter()
+            .position(|f| f.path == "ingredients/TIT.tsv")
+            .unwrap();
+        let mut tsv = String::from_utf8(files[tsv_idx].bytes.clone()).unwrap();
+        tsv.push_str(bad_row);
+        let bytes = tsv.into_bytes();
+        let md5 = tc_core::Md5::of(&bytes).to_hex();
+        let size = bytes.len();
+        files[tsv_idx] = SeedFile::regular("ingredients/TIT.tsv", bytes);
+        let meta_idx = files
+            .iter()
+            .position(|f| f.path == "metadata.json")
+            .unwrap();
+        let mut meta: serde_json::Value = serde_json::from_slice(&files[meta_idx].bytes).unwrap();
+        meta["ingredients"]["ingredients/TIT.tsv"]["size"] = serde_json::json!(size);
+        meta["ingredients"]["ingredients/TIT.tsv"]["checksum"]["md5"] = serde_json::json!(md5);
+        files[meta_idx] = SeedFile::regular("metadata.json", serde_json::to_vec(&meta).unwrap());
+        files
+    };
+    let bad_tn_files = patch_table(
+        "es-419_tn@v66",
+        "BSOJ/ar_tn",
+        "1:1\tbad1\t\tfigs-metaphor\tΘεοῦ\t1zz\tBad occurrence in Arabic tN.\n",
+    );
+    let bad_twl_files = patch_table(
+        "en_twl@v86",
+        "BSOJ/ar_twl",
+        "1:1\tbad2\t\tΘεοῦ\t1\t./payload/animals/dog.md\n",
+    );
+    for (name, subject, files) in [
+        ("ar_tn", "TSV Translation Notes", bad_tn_files),
+        ("ar_twl", "TSV Translation Words Links", bad_twl_files),
+        (
+            "ar_tw",
+            "Translation Words",
+            export("en_tw@v87", "BSOJ/ar_tw"),
+        ),
+        (
+            "ar_ta",
+            "Translation Academy",
+            export("en_ta@v86", "BSOJ/ar_ta"),
+        ),
+    ] {
+        w.fake
+            .add_repo(RepoSeed {
+                owner: "BSOJ".into(),
+                name: name.into(),
+                subject: subject.into(),
+                language: "ar".into(),
+                topics: vec!["tc-ready".into()],
+                private: false,
+                commits: vec![CommitSeed {
+                    message: "Release v1".into(),
+                    files,
+                    tag: Some("v1".into()),
+                    release: Some(ReleaseKind::Published),
+                }],
+            })
+            .await
+            .unwrap();
+    }
+    let arabic = tc_api::resources::GatewayRef {
+        language: "ar".into(),
+        owner: "BSOJ".into(),
+    };
+    let download = ok(
+        &w.t.app,
+        &tc_api::resources::Download {
+            request: rid(90),
+            at: w.at.clone(),
+            gateway: arabic.clone(),
+            book: BookId::Titus,
+            repos: ["ar_tn", "ar_twl", "ar_tw", "ar_ta"]
+                .map(str::to_owned)
+                .to_vec(),
+        },
+    )
+    .await;
+    assert_eq!(
+        ended(&w.t.app, download).await,
+        JobState::Done(JobOutcome::Downloaded(
+            tc_api::resources::Downloaded::Fetched
+        ))
+    );
+    let job = ok(
+        &w.t.app,
+        &tc_api::resources::PlanGateway {
+            request: rid(91),
+            at: w.at.clone(),
+            gateway: arabic,
+        },
+    )
+    .await;
+    let view: PlanView = match ended(&w.t.app, job).await {
+        JobState::Done(JobOutcome::PlanReady(view)) => *view,
+        other => panic!("expected gateway plan to succeed despite bad row, got {other:?}"),
+    };
+    assert!(
+        view.blocked.is_empty(),
+        "INV-ONE-ROW-HIDES-ONE-ROW: bad row must not block gateway/upgrade plan"
+    );
+    assert!(!view.rows.is_empty());
+}

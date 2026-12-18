@@ -20,7 +20,7 @@ use super::panel_icons::helps_icon;
 use crate::app::load::Load;
 use crate::app::understand::{
     HelpFocus, HelpsTab, PREVIEW_CHARS, blocks_len, drag_width, in_focus, leading_num,
-    preview_blocks, simplified_label, slot_state, word_panes,
+    preview_blocks, simplified_label, skipped_rows_message, slot_state, word_panes,
 };
 use crate::app::web::understand::ArticleState;
 use crate::app::web::{Actions, AppCtx, use_app};
@@ -562,16 +562,23 @@ fn slot_status<T>(actions: &Actions, slot: &Slot<T>) -> AnyView {
     }
 }
 
-/// tC4's `SlotBanners`: English answered for an absent primary.
-fn banners<T>(ready: &ReadySlot<T>) -> Option<AnyView> {
-    ready.fallback.then(|| {
+/// tC4's `SlotBanners`: English answered for an absent primary, or skipped rows in the table.
+fn banners<T>(ready: &ReadySlot<T>) -> AnyView {
+    let fallback = ready.fallback.then(|| {
         view! {
             <Callout tone=CalloutTone::Warn attrs=Attrs::from([("data-testid", "understand-fallback-warning")])>
                 {t(keys::understand::HELP_FALLBACK, &[])}
             </Callout>
         }
-        .into_any()
-    })
+    });
+    let skipped = skipped_rows_message(ready.skipped).map(|msg| {
+        view! {
+            <Callout tone=CalloutTone::Warn attrs=Attrs::from([("data-testid", "helps-skipped-rows")])>
+                {msg}
+            </Callout>
+        }
+    });
+    view! { {fallback} {skipped} }.into_any()
 }
 
 /// tC4's `emptyTab`.

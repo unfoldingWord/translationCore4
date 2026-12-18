@@ -107,6 +107,8 @@
   "bts.stop",
   "bts.tab",
   "bts.working",
+  "helps.skippedRowsMany",
+  "helps.skippedRowsOne",
   "importer.burritoPaths",
   "net.ask.btServant"
 ]

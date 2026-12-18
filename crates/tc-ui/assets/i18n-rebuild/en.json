@@ -316,6 +316,8 @@
   "export.skipped": "Your alignment of these verses is not in the file. Check them in Align: {refs}",
   "feedback.attachmentEnglish": "This attachment is in English so the help desk can read it.",
   "feedback.attachmentFailed": "translationCore could not gather these details ({reason}), so Send stays off. Close this window and open it again to try again.",
+  "helps.skippedRowsMany": "{count} rows in this resource could not be read and were skipped. The rest loaded.",
+  "helps.skippedRowsOne": "1 row in this resource could not be read and was skipped. The rest loaded.",
   "home.cancelDownload": "Cancel download",
   "home.frameConflictsLabel": "{n} frame conflicts. Review them.",
   "home.importRemoved": "An import did not finish, so the app removed the part copy. Import the files again.",

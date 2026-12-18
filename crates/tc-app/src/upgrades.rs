@@ -27,7 +27,7 @@ use tc_check::{Collection, Coverage, ResourceRef, ToolId};
 use tc_core::{BookId, Testament};
 use tc_door43::{Door43Client, Door43Error, RepoRef};
 use tc_helps::WordArticleId;
-use tc_helps::tsv::{TsvScope, parse_notes, parse_word_links};
+use tc_helps::tsv::{TsvScope, parse_notes_leniently, parse_word_links_leniently};
 use tc_journal::command::{PlannedChange, UpgradeGuard, UpgradePlan};
 use tc_journal::keys::PinGroup;
 use tc_journal::record::{PinGroupValue, Record};
@@ -224,14 +224,16 @@ impl PlanSources for StoreSources<'_> {
         };
         let (notes, links) = match tool {
             ToolId::TranslationNotes => (
-                parse_notes(&text, scope)
+                parse_notes_leniently(&text, scope)
                     .map_err(|e| unreadable(e.to_string()))?
                     .notes,
                 Vec::new(),
             ),
             _ => (
                 Vec::new(),
-                parse_word_links(&text, scope).map_err(|e| unreadable(e.to_string()))?,
+                parse_word_links_leniently(&text, scope)
+                    .map_err(|e| unreadable(e.to_string()))?
+                    .links,
             ),
         };
         let articles = source.articles.as_ref().and_then(|r| self.articles(r));

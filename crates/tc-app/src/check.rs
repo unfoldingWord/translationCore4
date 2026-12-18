@@ -160,6 +160,7 @@ struct Derived {
     titles: Vec<String>,
     places: Vec<CheckPlace>,
     dropped: Option<DroppedNote>,
+    skipped: u32,
     citation: ResourceCitation,
     /// The resource the list derives from, which assesses a decision shown on another key.
     resolution: ResourceRef,
@@ -531,21 +532,22 @@ fn derive(
         pin: citation(resolution.0),
         rung: rung(resolution.1),
     };
-    let empty_with = |empty, dropped| empty_derived(&citation, resolution.0, empty, dropped);
+    let empty_with =
+        |empty, dropped, skipped| empty_derived(&citation, resolution.0, empty, dropped, skipped);
     let part = match tool {
         Tool::TranslationNotes => HelpsPart::Notes,
         Tool::TranslationWords => HelpsPart::WordLinks,
     };
-    match loaded.resources.parts.get(&part) {
-        Some(PartStatus::Loaded { .. }) => {}
+    let skipped = match loaded.resources.parts.get(&part) {
+        Some(PartStatus::Loaded { refused, .. }) => count(refused.len()),
         Some(PartStatus::Missing(Missing::BookNotInResource { .. })) => {
-            return Ok(empty_with(CheckEmpty::Missing, None));
+            return Ok(empty_with(CheckEmpty::Missing, None, 0));
         }
         Some(PartStatus::Missing(missing)) => return Err(format!("{missing:?}")),
         None => return Err(format!("no {part:?} were read")),
-    }
+    };
     let Some(project_frame) = numbering.project_scheme() else {
-        return Ok(empty_with(CheckEmpty::VersificationUnknown, None));
+        return Ok(empty_with(CheckEmpty::VersificationUnknown, None, skipped));
     };
     let ranges = match scope {
         Some(BookScope::Ranges(ranges)) => ranges.as_slice(),
@@ -589,7 +591,7 @@ fn derive(
         } else {
             CheckEmpty::None
         };
-        return Ok(empty_with(empty, dropped));
+        return Ok(empty_with(empty, dropped, skipped));
     }
     let ids = loaded.pane_ids();
     let literal = crate::understand::literal_pane(&ids)
@@ -601,6 +603,7 @@ fn derive(
     assemble(
         list.items,
         dropped,
+        skipped,
         citation,
         resolution.0,
         |item| title(loaded, literal, item),
@@ -650,11 +653,11 @@ fn derive_story(
         Tool::TranslationNotes => HelpsPart::ObsNotes,
         Tool::TranslationWords => HelpsPart::ObsWordLinks,
     };
-    match loaded.resources.parts.get(&part) {
-        Some(PartStatus::Loaded { .. }) => {}
+    let skipped = match loaded.resources.parts.get(&part) {
+        Some(PartStatus::Loaded { refused, .. }) => count(refused.len()),
         Some(PartStatus::Missing(missing)) => return Err(format!("{missing:?}")),
         None => return Err(format!("no {part:?} were read")),
-    }
+    };
     let helps = &loaded.resources.helps;
     let list = match tool {
         Tool::TranslationNotes => notes_for_stories(helps.notes(), Some(story.get())),
@@ -666,6 +669,7 @@ fn derive_story(
             resolution.0,
             CheckEmpty::None,
             None,
+            skipped,
         ));
     }
     // A story has one source text and no original language: a check is titled by its quote,
@@ -673,6 +677,7 @@ fn derive_story(
     assemble(
         list.items,
         None,
+        skipped,
         citation,
         resolution.0,
         CheckItem::original_title,
@@ -687,6 +692,7 @@ fn empty_derived(
     resolution: &Pin,
     empty: CheckEmpty,
     dropped: Option<DroppedNote>,
+    skipped: u32,
 ) -> Derived {
     Derived {
         items: Vec::new(),
@@ -697,6 +703,7 @@ fn empty_derived(
         titles: Vec::new(),
         places: Vec::new(),
         dropped,
+        skipped,
         citation: citation.clone(),
         resolution: resolution.resource.clone(),
         empty: Some(empty),
@@ -706,9 +713,14 @@ fn empty_derived(
 }
 
 /// The list's rows' fixed parts, from its items.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "derived list inputs: items, counts, citation, and closures"
+)]
 fn assemble(
     items: Vec<CheckItem>,
     dropped: Option<DroppedNote>,
+    skipped: u32,
     citation: ResourceCitation,
     resolution: &Pin,
     title_of: impl Fn(&CheckItem) -> String,
@@ -766,6 +778,7 @@ fn assemble(
         titles,
         places,
         dropped,
+        skipped,
         citation,
         resolution: resolution.resource.clone(),
         empty: None,
@@ -1354,6 +1367,7 @@ fn session_view(
         progress: entry.progress(),
         citation: Some(entry.derived.citation.clone()),
         dropped: entry.derived.dropped.clone(),
+        skipped: entry.derived.skipped,
         empty: entry.derived.empty,
         start: count(entry.first_undecided().unwrap_or(0)),
     }
@@ -1374,6 +1388,7 @@ impl Handle<Picker> for App {
                     decided: progress.decided,
                     total: progress.total,
                     dropped: entry.derived.dropped.clone(),
+                    skipped: entry.derived.skipped,
                     next: entry.first_undecided().map(|i| NextCheck {
                         title: entry.derived.titles[i].clone(),
                         place: entry.derived.places[i].clone(),

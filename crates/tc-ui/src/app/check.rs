@@ -351,6 +351,7 @@ mod tests {
                 decided,
                 total,
                 dropped: None,
+                skipped: 0,
                 next,
             })
         };
