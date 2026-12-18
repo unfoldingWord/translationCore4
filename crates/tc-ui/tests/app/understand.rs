@@ -524,3 +524,15 @@ fn helps_panel_width_follows_the_divider_drag() {
     assert_eq!(drag_width(500.0, 360.0, false, -900.0), 720.0);
     assert_eq!(clamp_helps(100.4), 280.0);
 }
+
+#[test]
+fn skipped_rows_message_states_the_count_when_nonzero() {
+    use tc_ui::app::understand::skipped_rows_message;
+
+    assert_eq!(skipped_rows_message(0), None);
+    let one = skipped_rows_message(1).unwrap();
+    assert!(one.contains("1"), "{one:?}");
+    let many = skipped_rows_message(3).unwrap();
+    assert!(many.contains("3"), "{many:?}");
+    assert_ne!(one, many);
+}

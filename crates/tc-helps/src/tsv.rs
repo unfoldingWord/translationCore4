@@ -98,6 +98,28 @@ pub struct ParsedNotes {
     pub notes: Vec<Note>,
 }
 
+/// A row a lenient TSV reader skipped, with its 1-based line number and the reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkippedRow {
+    pub line: usize,
+    pub error: Error,
+}
+
+/// Translation notes read leniently: every good row plus every skipped row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LenientNotes {
+    pub layout: NotesLayout,
+    pub notes: Vec<Note>,
+    pub skipped: Vec<SkippedRow>,
+}
+
+/// Translation words links read leniently: every good row plus every skipped row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LenientWordLinks {
+    pub links: Vec<WordLink>,
+    pub skipped: Vec<SkippedRow>,
+}
+
 /// How a words-links table writes its links to articles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WordLinkStyle {
@@ -268,6 +290,10 @@ fn parse_support(text: &str) -> Result<Option<AcademyArticleId>, LinkProblem> {
     if text.is_empty() {
         return Ok(None);
     }
+    let text = text
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .unwrap_or(text);
     // The legacy table sometimes names the article by its bare slug; those articles are
     // all in the translate manual.
     if !text.contains('/') {
@@ -307,46 +333,83 @@ fn parse_legacy_place(chapter: &str, verse: &str) -> Option<BibleLocus> {
     parse_tsv_locus(&format!("{chapter}:{verse}"))
 }
 
-/// Splits a table into rows, checking the header and the column count of every row.
-/// Blank lines are skipped, before the header too. Line numbers count from 1 at the first
-/// line, which is the header in every published table.
-fn rows<'a>(
+/// Splits a table into rows, checking the header and yielding each data line as a [`Row`] or
+/// a [`SkippedRow`] when its column count differs from the header's. Blank lines are skipped,
+/// before the header too. Line numbers count from 1 at the first line, which is the header in
+/// every published table.
+fn scan_rows<'a>(
     text: &'a str,
     table: TsvTable,
     header: &'static [&'static str],
-) -> Result<Vec<Row<'a>>, Error> {
+) -> Result<impl Iterator<Item = Result<Row<'a>, SkippedRow>> + 'a, Error> {
     let mut lines = text
         .split('\n')
         .enumerate()
         .filter(|(_, line)| !blank(line));
     let first = lines.next().map(|(_, l)| l).unwrap_or("");
     check_header(first, table, header)?;
-    let mut out = Vec::new();
-    for (i, line) in lines {
+    Ok(lines.map(move |(i, line)| {
+        let line_no = i + 1;
         // The CR of a CRLF line end; see `Cell`.
         let line = line.strip_suffix('\r').unwrap_or(line);
         let raw: Vec<&str> = line.split('\t').collect();
         if raw.len() != header.len() {
-            return Err(Error::TsvColumnCount {
-                table,
-                line: i + 1,
-                found: raw.len(),
-                expected: header.len(),
+            return Err(SkippedRow {
+                line: line_no,
+                error: Error::TsvColumnCount {
+                    table,
+                    line: line_no,
+                    found: raw.len(),
+                    expected: header.len(),
+                },
             });
         }
         let last = raw.len() - 1;
-        out.push(Row {
+        Ok(Row {
             table,
             header,
-            line: i + 1,
+            line: line_no,
             cells: raw
                 .iter()
                 .enumerate()
                 .map(|(i, raw)| Cell::read(raw, i == last))
                 .collect(),
-        });
+        })
+    }))
+}
+
+/// Splits a table into rows, checking the header and the column count of every row.
+fn rows<'a>(
+    text: &'a str,
+    table: TsvTable,
+    header: &'static [&'static str],
+) -> Result<Vec<Row<'a>>, Error> {
+    scan_rows(text, table, header)?
+        .map(|row| row.map_err(|skipped| skipped.error))
+        .collect()
+}
+
+fn parse_table_leniently<T>(
+    text: &str,
+    table: TsvTable,
+    header: &'static [&'static str],
+    parse_row: impl Fn(&Row<'_>) -> Result<T, Error>,
+) -> Result<(Vec<T>, Vec<SkippedRow>), Error> {
+    let mut items = Vec::new();
+    let mut skipped = Vec::new();
+    for entry in scan_rows(text, table, header)? {
+        match entry {
+            Ok(row) => match parse_row(&row) {
+                Ok(item) => items.push(item),
+                Err(error) => skipped.push(SkippedRow {
+                    line: row.line,
+                    error,
+                }),
+            },
+            Err(bad) => skipped.push(bad),
+        }
     }
-    Ok(out)
+    Ok((items, skipped))
 }
 
 /// The lines tC4's `tsvRows` drops, before it takes the first line left as the header: those
@@ -468,6 +531,34 @@ pub fn parse_notes(text: &str, scope: TsvScope) -> Result<ParsedNotes, Error> {
     }
 }
 
+/// One owner: read translation notes leniently so one bad row hides only itself (tN, TSV, notes table, parse_notes)
+pub fn parse_notes_leniently(text: &str, scope: TsvScope) -> Result<LenientNotes, Error> {
+    let first = header_text(first_line(text));
+    let legacy = first.split('\t').eq(NOTES_LEGACY.iter().copied());
+    match (legacy, scope) {
+        (true, TsvScope::Book(book)) => {
+            let (notes, skipped) =
+                parse_table_leniently(text, TsvTable::Notes, &NOTES_LEGACY, |row| {
+                    legacy_note(row, book)
+                })?;
+            Ok(LenientNotes {
+                layout: NotesLayout::LegacyNine,
+                notes,
+                skipped,
+            })
+        }
+        _ => {
+            let (notes, skipped) =
+                parse_table_leniently(text, TsvTable::Notes, &NOTES, |row| note(row, scope))?;
+            Ok(LenientNotes {
+                layout: NotesLayout::Seven,
+                notes,
+                skipped,
+            })
+        }
+    }
+}
+
 fn note(row: &Row, scope: TsvScope) -> Result<Note, Error> {
     let mut note = Note {
         reference: row.reference(0, scope)?,
@@ -517,32 +608,41 @@ fn legacy_note(row: &Row, book: BookId) -> Result<Note, Error> {
     Ok(note)
 }
 
+fn word_link(row: &Row, scope: TsvScope) -> Result<WordLink, Error> {
+    let article = parse_word_link(row.cell(5)).map_err(|p| row.fail(5, CellProblem::Link(p)))?;
+    let mut link = WordLink {
+        reference: row.reference(0, scope)?,
+        id: row.id(1)?,
+        tags: tags(row.cell(2)),
+        orig_words: Quote::new(row.cell(3)),
+        occurrence: row.occurrence(4)?,
+        article,
+        read_from: None,
+    };
+    let style = if row.cell(5).starts_with("rc://") {
+        WordLinkStyle::Rc
+    } else {
+        WordLinkStyle::ExportPath
+    };
+    link.read_from = row.read_cells(word_link_row(&link, scope, style));
+    Ok(link)
+}
+
 /// Parses a translation words links table. `TWLink` may be an `rc://` link or an export
 /// path; both name the same article.
 pub fn parse_word_links(text: &str, scope: TsvScope) -> Result<Vec<WordLink>, Error> {
     rows(text, TsvTable::WordLinks, &WORD_LINKS)?
         .iter()
-        .map(|row| {
-            let article =
-                parse_word_link(row.cell(5)).map_err(|p| row.fail(5, CellProblem::Link(p)))?;
-            let mut link = WordLink {
-                reference: row.reference(0, scope)?,
-                id: row.id(1)?,
-                tags: tags(row.cell(2)),
-                orig_words: Quote::new(row.cell(3)),
-                occurrence: row.occurrence(4)?,
-                article,
-                read_from: None,
-            };
-            let style = if row.cell(5).starts_with("rc://") {
-                WordLinkStyle::Rc
-            } else {
-                WordLinkStyle::ExportPath
-            };
-            link.read_from = row.read_cells(word_link_row(&link, scope, style));
-            Ok(link)
-        })
+        .map(|row| word_link(row, scope))
         .collect()
+}
+
+/// One owner: read translation words links leniently so one bad row hides only itself (tWL, TSV, word links table, parse_word_links)
+pub fn parse_word_links_leniently(text: &str, scope: TsvScope) -> Result<LenientWordLinks, Error> {
+    let (links, skipped) = parse_table_leniently(text, TsvTable::WordLinks, &WORD_LINKS, |row| {
+        word_link(row, scope)
+    })?;
+    Ok(LenientWordLinks { links, skipped })
 }
 
 /// Parses a translation questions table.

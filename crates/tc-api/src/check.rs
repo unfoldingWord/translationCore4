@@ -401,6 +401,9 @@ pub struct CheckProgress {
     pub decided: u32,
     pub total: u32,
     pub dropped: Option<DroppedNote>,
+    /// Rows skipped because they could not be parsed; the rest loaded.
+    #[serde(default)]
+    pub skipped: u32,
     /// The first check not decided.
     pub next: Option<NextCheck>,
 }
@@ -488,6 +491,9 @@ pub struct CheckSessionView {
     /// The resource the list derives from (tC4 `cs.resource`).
     pub citation: Option<ResourceCitation>,
     pub dropped: Option<DroppedNote>,
+    /// Rows skipped because they could not be parsed; the rest loaded.
+    #[serde(default)]
+    pub skipped: u32,
     /// Set when the tool has no check to show (tC4 `CheckEmpty`).
     pub empty: Option<CheckEmpty>,
     /// The check the session opens at: the index of the remembered check, else the first not

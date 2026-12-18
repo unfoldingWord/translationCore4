@@ -2565,6 +2565,7 @@ impl Example for PassageView {
                 dir: Some(Direction::Ltr),
                 lang: Some("en".into()),
                 fallback: false,
+                skipped: 0,
             }),
             words: Slot::Ready(ReadySlot {
                 items: vec![WordCard {
@@ -2585,6 +2586,7 @@ impl Example for PassageView {
                 dir: None,
                 lang: None,
                 fallback: true,
+                skipped: 0,
             }),
             questions: Slot::Fetch,
             simplified: Slot::Ready(ReadySlot {
@@ -2596,6 +2598,7 @@ impl Example for PassageView {
                 dir: Some(Direction::Ltr),
                 lang: Some("en".into()),
                 fallback: false,
+                skipped: 0,
             }),
             simplified_pin: Some("en_ust".into()),
             simplified_abbreviation: Some("UST".into()),
@@ -2979,6 +2982,7 @@ impl Example for PickerView {
                             count: 2,
                             scheme: Some("rsc".into()),
                         }),
+                        skipped: 0,
                         next: Some(NextCheck {
                             title: "knowledge".into(),
                             place: verse_place(BookId::Titus, "1", "1"),
@@ -3147,6 +3151,7 @@ impl Example for CheckSessionView {
                 rung: Rung::Primary,
             }),
             dropped: None,
+            skipped: 0,
             empty: Some(CheckEmpty::AllDropped),
             start: 7,
         }
