@@ -31,6 +31,7 @@ use tc_helps::tsv::{TsvScope, parse_notes};
 use tc_helps::{Slug, WordArticleId, WordCategory};
 use tc_journal::decision::verse_text_md5_v1;
 use tc_journal::json::JsonMap;
+use unicode_normalization::UnicodeNormalization;
 
 const TN_HEADER: &str = "Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote";
 
@@ -1223,4 +1224,201 @@ proptest! {
             }
         }
     }
+
+    #[test]
+    fn inv_quote_nfc_any_quote_and_its_nfd_form_place_identically(
+        old_rows in prop::collection::vec(arb_row(), 1..8),
+        new_rows in prop::collection::vec(arb_row(), 1..8),
+    ) {
+        let old_items = items_of(&old_rows);
+        let nfc_items = items_of(&new_rows);
+        let nfd_rows: Vec<[String; 6]> = new_rows
+            .iter()
+            .map(|r| {
+                let mut copy = r.clone();
+                copy[3] = r[3].nfd().collect();
+                copy
+            })
+            .collect();
+        let nfd_items = items_of(&nfd_rows);
+        let stored: Vec<StoredDecision> = old_items.iter().map(|i| decided(i, &spanish())).collect();
+
+        let p_nfc = plan(&nfc_items, &english(), &stored);
+        let p_nfd = plan(&nfd_items, &english(), &stored);
+
+        let outcomes_nfc: Vec<_> = p_nfc.entries.iter().map(|e| &e.outcome).collect();
+        let outcomes_nfd: Vec<_> = p_nfd.entries.iter().map(|e| &e.outcome).collect();
+        prop_assert_eq!(
+            outcomes_nfd,
+            outcomes_nfc,
+            "INV-QUOTE-NFC: NFD release must place identically to NFC release"
+        );
+        prop_assert_eq!(
+            p_nfd.undecided,
+            p_nfc.undecided,
+            "INV-QUOTE-NFC: NFD release must leave the same undecided count"
+        );
+    }
+}
+
+#[test]
+fn inv_quote_nfc_same_quote_matches_across_unicode_forms() {
+    // Greek (NFC vs NFD) and Hebrew (canonical vs non-canonical combining mark order, as in
+    // Door43 OT releases v92 vs v93).
+    let pairs = [
+        (
+            "δοῦλος".nfc().collect::<String>(),
+            "δοῦλος".nfd().collect::<String>(),
+        ),
+        (
+            "ἐλπίδι & ἐφανέρωσεν".nfc().collect(),
+            "ἐλπίδι & ἐφανέρωσεν".nfd().collect(),
+        ),
+        (
+            // Canonical order (NFC): sheva (\u{5b0}) before dagesh (\u{5bc}), hiriq before shin dot.
+            "ב\u{5b0}\u{5bc}ר\u{5b5}אש\u{5b4}\u{5c1}ית".to_owned(),
+            // Non-canonical order (same NFC): dagesh before sheva, shin dot before hiriq.
+            "ב\u{5bc}\u{5b0}ר\u{5b5}אש\u{5c1}\u{5b4}ית".to_owned(),
+        ),
+        (
+            "ב\u{5b0}\u{5bc}ר\u{5b5}אש\u{5b4}\u{5c1}ית & ו\u{5b0}ה\u{5b8}א\u{5b8}ר\u{5b6}ץ"
+                .to_owned(),
+            "ב\u{5bc}\u{5b0}ר\u{5b5}אש\u{5c1}\u{5b4}ית & ו\u{5b0}ה\u{5b8}א\u{5b8}ר\u{5b6}ץ"
+                .to_owned(),
+        ),
+    ];
+    for (a, b) in pairs {
+        assert_ne!(a, b, "test fixture pair must differ in raw bytes");
+        assert_eq!(
+            a.nfc().collect::<String>(),
+            b.nfc().collect::<String>(),
+            "test fixture pair must have the same NFC"
+        );
+        assert!(
+            same_quote(&a, &b),
+            "INV-QUOTE-NFC: same_quote must match {a:?} with {b:?}"
+        );
+        assert!(
+            same_quote(&b, &a),
+            "INV-QUOTE-NFC: same_quote must match {b:?} with {a:?}"
+        );
+    }
+}
+
+#[test]
+fn inv_quote_nfc_all_three_carry_passes_and_session_match_across_unicode_forms() {
+    let greek_nfc: String = "δοῦλος".nfc().collect();
+    let greek_nfd: String = "δοῦλος".nfd().collect();
+    let hebrew_nfc = "ב\u{5b0}\u{5bc}ר\u{5b5}אש\u{5b4}\u{5c1}ית".to_owned();
+    let hebrew_non_nfc = "ב\u{5bc}\u{5b0}ר\u{5b5}אש\u{5c1}\u{5b4}ית".to_owned();
+    let second_nfc: String = "ἐλπίδι".nfc().collect();
+    let second_nfd: String = "ἐλπίδι".nfd().collect();
+    assert_ne!(greek_nfc, greek_nfd);
+    assert_ne!(hebrew_nfc, hebrew_non_nfc);
+    assert_eq!(
+        hebrew_nfc.nfc().collect::<String>(),
+        hebrew_non_nfc.nfc().collect::<String>()
+    );
+    assert_ne!(second_nfc, second_nfd);
+
+    // Release 1 (NFC): three checks exercising all three carry passes.
+    let v1 = titus(&[
+        ["1:1", "id01", "figs-metaphor", &greek_nfc, "1", "note 1"],
+        [
+            "1:2",
+            "id02",
+            "figs-abstractnouns",
+            &format!("{hebrew_nfc},"),
+            "1",
+            "note 2",
+        ],
+        [
+            "1:3",
+            "id03",
+            "figs-activepassive",
+            &second_nfc,
+            "1",
+            "note 3",
+        ],
+    ]);
+    // Release 2 (non-NFC / NFD):
+    // - id01: same key, quote in NFD -> pass 1 (Match::Identity)
+    // - id02: same check_id, different punctuation + non-canonical Hebrew -> pass 2 (Match::CheckId)
+    // - id03 -> id99: new check_id, same place/occurrence, quote in NFD -> pass 3 (Match::Place)
+    let v2 = titus(&[
+        ["1:1", "id01", "figs-metaphor", &greek_nfd, "1", "note 1"],
+        [
+            "1:2",
+            "id02",
+            "figs-abstractnouns",
+            &hebrew_non_nfc,
+            "1",
+            "note 2",
+        ],
+        [
+            "1:3",
+            "id99",
+            "figs-activepassive",
+            &second_nfd,
+            "1",
+            "note 3",
+        ],
+    ]);
+
+    // CheckItem keeps the exact bytes read from the helps file (non-NFC is not rewritten).
+    assert_eq!(v2[0].quote.as_str(), greek_nfd);
+    assert_eq!(v2[1].quote.as_str(), hebrew_non_nfc);
+    assert_eq!(v2[2].quote.as_str(), second_nfd);
+
+    let stored: Vec<StoredDecision> = v1.iter().map(|i| decided(i, &spanish())).collect();
+    let p = plan(&v2, &english(), &stored);
+    assert_eq!(
+        p.entries[0].outcome,
+        Outcome::Stays {
+            item: 0,
+            by: Match::Identity
+        },
+        "INV-QUOTE-NFC: pass 1 (Identity) must match NFC and NFD quotes"
+    );
+    assert_eq!(
+        p.entries[1].outcome,
+        Outcome::Stays {
+            item: 1,
+            by: Match::CheckId
+        },
+        "INV-QUOTE-NFC: pass 2 (CheckId / same_quote) must match NFC and NFD quotes"
+    );
+    assert_eq!(
+        p.entries[2].outcome,
+        Outcome::Moves {
+            item: 2,
+            to: v2[2].key.clone(),
+            by: Match::Place,
+            contested: false
+        },
+        "INV-QUOTE-NFC: pass 3 (Place) must match NFC and NFD quotes"
+    );
+    assert_eq!(p.undecided, 0);
+
+    // Opening a check session against v2 places all three decisions and leaves none off_list.
+    let decisions = projected(&stored, Some(&english()), no_text);
+    let session = open(v2.clone(), &decisions, Some(&english()), no_text);
+    assert!(
+        session.off_list.is_empty(),
+        "INV-QUOTE-NFC: session::open must place NFC decisions on NFD checks"
+    );
+    assert_eq!(session.placed, vec![vec![0], vec![1], vec![2]]);
+
+    // A decision recorded against v2 preserves v2's NFD quoteString verbatim.
+    let saved_on_v2 = decided(&v2[0], &english());
+    assert_eq!(saved_on_v2.quote, greek_nfd);
+    assert_eq!(
+        saved_on_v2
+            .decision
+            .context
+            .get("quoteString")
+            .and_then(|v| v.as_str()),
+        Some(greek_nfd.as_str()),
+        "INV-QUOTE-NFC: saved decision must keep helps file's exact Unicode form"
+    );
 }

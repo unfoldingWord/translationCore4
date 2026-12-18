@@ -809,15 +809,14 @@ struct Assessed {
     placing: Option<Placing>,
 }
 
-/// What `tc_check::carry` places a decision by, besides its key: its quote and its group id.
-fn placed_by(decision: &ProjectedDecision) -> (String, String) {
+/// What `tc_check::carry` places a decision by, besides its key: its normalized quote
+/// comparison key (INV-QUOTE-NFC) and its group id.
+fn placed_by(decision: &ProjectedDecision) -> (tc_check::carry::QuoteKey, String) {
     let stored = tc_check::carry::StoredDecision::of(decision.key.clone(), decision.record.clone());
-    (stored.quote, stored.group_id)
-}
-
-/// The place a carry's second pass matches a decision or a check by (`carry::place_of`).
-fn place_key(target: &CheckTarget, quote: &str, occurrence: u32) -> (CheckTarget, String, u32) {
-    (target.clone(), quote.to_owned(), occurrence)
+    (
+        tc_check::carry::QuoteKey::of(&stored.quote),
+        stored.group_id,
+    )
 }
 
 /// The row of check `i` as `state` shows it.
@@ -896,8 +895,14 @@ fn rows(read: &CountingSnapshot, derived: &Derived, tool: Tool, unit: CheckUnit)
                 shown_on.entry(d).or_default().push(i);
             }
             for &d in on {
+                let stored_quote = decisions[d]
+                    .record
+                    .context
+                    .get("quoteString")
+                    .and_then(tc_journal::json::Json::as_str)
+                    .unwrap_or_default();
                 identity[d] |= decisions[d].key == derived.items[i].key
-                    && placed_by(&decisions[d]).0 == derived.items[i].quote.as_str();
+                    && tc_core::nfc_eq(stored_quote, derived.items[i].quote.as_str());
             }
         }
         Placing {
@@ -1056,19 +1061,24 @@ fn reassess(
                     return false;
                 };
                 let item = &derived.items[i];
-                if placed_by(new).0 != item.quote.as_str() {
+                if placed_by(new).0 != tc_check::carry::QuoteKey::of(item.quote.as_str()) {
                     return false;
                 }
+                let item_place = tc_check::carry::place_of(
+                    &item.key.target,
+                    item.quote.as_str(),
+                    item.key.occurrence,
+                );
                 let reaches = placing.waiting.iter().any(|&w| {
                     entry.decisions.get(w).is_none_or(|d| {
-                        let (quote, _) = placed_by(d);
+                        let stored =
+                            tc_check::carry::StoredDecision::of(d.key.clone(), d.record.clone());
                         d.key.check_id == item.key.check_id
-                            || place_key(&d.key.target, &quote, d.key.occurrence)
-                                == place_key(
-                                    &item.key.target,
-                                    item.quote.as_str(),
-                                    item.key.occurrence,
-                                )
+                            || tc_check::carry::place_of(
+                                &d.key.target,
+                                &stored.quote,
+                                d.key.occurrence,
+                            ) == item_place
                     })
                 });
                 if reaches {
