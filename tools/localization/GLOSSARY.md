@@ -22,12 +22,20 @@ Keep these untranslated in every language:
 | **Cancel** (`*.cancel`) | **Discard** (`drafts.offer.discard`) | *Cancel* aborts a dialog or edit; *Discard* throws away a recovered unsaved draft. |
 | **Book** (biblical) | **File** | In Arabic use `سفر` (pl. `أسفار`), never `كتاب`; in Indonesian use `kitab`, never `buku`. |
 
+**Known collision: Check and Review in `es-419`, `ru` and `ar`.** The shipped catalogs use one word for both:
+`nav.check` (`i18n/`) and `export.review` (`i18n-rebuild/`) are `Revisar` (es-419), `Проверить` (ru) and `مراجعة` (ar).
+The Check and Review rows below (marked †) record that shipped word. They are not a rule to reuse it. The key tells you
+which sense a string has: `nav.check` and `review.tab.checks` mean Check, and `export.review` and `conflicts.title` mean Review.
+The catalogs already keep the two apart in some strings: `review.tab.checks` is `Verificaciones`, `Проверки` and `الفحوصات`,
+and the ru `conflicts.title` is `Просмотреть конфликты`. In a new Check or Review string in these languages, do not use the
+shared word for both senses. If you cannot tell which word to use, list the key in your pull request for that language's reviewer.
+
 ## Core UI & domain terms
 
 | English | `es-419` | `fr` | `pt-BR` | `id` | `ru` | `uk` | `ar` | `hi` | `vi` |
 |---|---|---|---|---|---|---|---|---|---|
 | Translate (tool) | Traducir | Traduire | Traduzir | Terjemahkan | Переводить | Перекладати | ترجمة | अनुवाद | Dịch |
-| Check (tool) | Revisar | Vérifier | Verificar | Periksa | Проверить | Перевірити | مراجعة | जाँच | Kiểm tra |
+| Check (tool) | Revisar† | Vérifier | Verificar | Periksa | Проверить† | Перевірити | مراجعة† | जाँच | Kiểm tra |
 | Align (tool) | Alinear | Aligner | Alinhar | Selaraskan | Выровнять | Вирівняти | محاذاة | संरेखण | Căn chỉnh |
 | Understand (tool) | Comprender | Comprendre | Compreender | Pahami | Понять | Зрозуміти | فهم | समझें | Thấu hiểu |
 | Book (Bible) | libro | livre | livro | kitab | книга | книга | سفر | पुस्तक | sách |
@@ -51,7 +59,7 @@ Keep these untranslated in every language:
 | Close | Cerrar | Fermer | Fechar | Tutup | Закрыть | Закрити | إغلاق | बंद करें | Đóng |
 | Discard | Descartar | Ignorer | Descartar | Buang | Отклонить | Відхилити | تجاهل | छोड़ें | Hủy bỏ |
 | Restore | Restaurar | Restaurer | Restaurar | Pulihkan | Восстановить | Відновити | استعادة | पुनर्स्थापित करें | Khôi phục |
-| Review | Revisar | Examiner | Revisar | Tinjau | Проверить | Переглянути | مراجعة | समीक्षा करें | Xem lại |
+| Review | Revisar† | Examiner | Revisar | Tinjau | Проверить† | Переглянути | مراجعة† | समीक्षा करें | Xem lại |
 | Clear selection | Borrar selección | Effacer la sélection | Limpar seleção | Hapus pilihan | Очистить выбор | Очистити вибір | مسح التحديد | चयन साफ़ करें | Xóa lựa chọn |
 | Notices | Avisos | Avis | Avisos | Pemberitahuan | Уведомления | Сповіщення | الإشعارات | सूचनाएँ | Thông báo |
 | Detached | Desvinculados | Détachés | Desvinculados | Terpisah | Отсоединённые | Від’єднані | المفصولة | अलग किए गए | Mục rời |
