@@ -533,7 +533,7 @@ pub fn TextArea(
     #[prop(optional, into)]
     shown: Option<Signal<String>>,
     #[prop(optional_no_strip, into)] default_value: Option<String>,
-    #[prop(optional, into)] placeholder: Option<String>,
+    #[prop(optional, into)] placeholder: MaybeProp<String>,
     #[prop(optional)] on_change: Option<Callback<web_sys::Event>>,
     #[prop(optional)] on_blur: Option<Callback<FocusEvent>>,
     /// The events of a field a save machine owns.
@@ -599,7 +599,7 @@ pub fn TextLine(
         frame: InputFrame::Bare,
         disabled,
         shown: Some(shown),
-        placeholder,
+        placeholder: placeholder.into(),
         events,
         node_ref,
         input_style,
@@ -654,7 +654,7 @@ pub fn TextField(
             disabled,
             value,
             default_value,
-            placeholder,
+            placeholder: placeholder.into(),
             on_change,
             on_key_down,
             on_blur,

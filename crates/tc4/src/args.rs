@@ -12,7 +12,7 @@ use tc_door43::github::GithubBases;
 #[cfg(feature = "test-hooks")]
 macro_rules! hook_flags {
     () => {
-        " [--test-hooks] [--real-sync] [--test-seed-pace <ms>] [--test-github <url>]"
+        " [--test-hooks] [--real-sync] [--test-seed-pace <ms>] [--test-github <url>] [--test-bts <url>] [--test-bts-stories]"
     };
 }
 #[cfg(not(feature = "test-hooks"))]
@@ -74,6 +74,14 @@ pub(crate) struct Args {
     /// and the web pages: the fake's `<url>/github`. Exists only with the cargo feature.
     #[cfg(feature = "test-hooks")]
     pub test_github: Option<GithubBases>,
+    /// `--test-bts <url>`: loopback fake BT Servant URL for journeys (J33). Exists only with
+    /// the cargo feature.
+    #[cfg(feature = "test-hooks")]
+    pub test_bts: Option<tc_app::BtsOverride>,
+    /// `--test-bts-stories`: enables BT Servant for story projects in tests (J33). Exists only
+    /// with the cargo feature.
+    #[cfg(feature = "test-hooks")]
+    pub test_bts_stories: bool,
     /// `--scenario <state dir>`: the projects are a parity scenario's, written into the
     /// `--projects` folder through the store (or held by the memory backend with `--backend
     /// memory`), and its sideloaded resources are installed into the app's store (APP-DESIGN
@@ -139,6 +147,10 @@ pub(crate) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Args, Ar
     let mut real_sync = false;
     #[cfg(feature = "test-hooks")]
     let mut test_github = None;
+    #[cfg(feature = "test-hooks")]
+    let mut test_bts = None;
+    #[cfg(feature = "test-hooks")]
+    let mut test_bts_stories = false;
     #[cfg(feature = "fixture-backend")]
     let mut scenario = None;
     #[cfg(feature = "fixture-backend")]
@@ -198,6 +210,23 @@ pub(crate) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Args, Ar
                 .map_err(|error| bad("--test-github", error))?;
                 once("--test-github", &mut test_github, bases)?;
             }
+            #[cfg(feature = "test-hooks")]
+            "--test-bts" => {
+                let text = value("--test-bts", &mut args)?;
+                let over = tc_app::BtsOverride::parse_loopback(
+                    text.to_str().ok_or_else(|| bad("--test-bts", "not text"))?,
+                    "fake-bts-key-0123456789",
+                )
+                .map_err(|error| bad("--test-bts", error))?;
+                once("--test-bts", &mut test_bts, over)?;
+            }
+            #[cfg(feature = "test-hooks")]
+            "--test-bts-stories" => {
+                if test_bts_stories {
+                    return Err(ArgsError::Repeated("--test-bts-stories"));
+                }
+                test_bts_stories = true;
+            }
             #[cfg(feature = "fixture-backend")]
             "--scenario" => once("--scenario", &mut scenario, value("--scenario", &mut args)?)?,
             #[cfg(feature = "fixture-backend")]
@@ -240,6 +269,10 @@ pub(crate) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Args, Ar
         seed_pace,
         #[cfg(feature = "test-hooks")]
         test_github,
+        #[cfg(feature = "test-hooks")]
+        test_bts,
+        #[cfg(feature = "test-hooks")]
+        test_bts_stories,
         #[cfg(feature = "fixture-backend")]
         scenario: scenario.map(PathBuf::from),
         #[cfg(feature = "fixture-backend")]
@@ -401,6 +434,41 @@ mod tests {
                 "http://127.0.0.1:2/github"
             ]),
             Err(ArgsError::Repeated("--test-github"))
+        );
+    }
+
+    #[cfg(feature = "test-hooks")]
+    #[test]
+    fn the_test_bts_flags_require_loopback_and_reject_repeats() {
+        let with = |extra: &[&str]| {
+            let mut all = vec!["serve", "--app-data", "/a", "--ui", "/u"];
+            all.extend_from_slice(extra);
+            parse_all(&all).map(|args| (args.test_bts, args.test_bts_stories))
+        };
+        assert_eq!(with(&[]), Ok((None, false)));
+        let (over, stories) =
+            with(&["--test-bts", "http://127.0.0.1:4123", "--test-bts-stories"]).unwrap();
+        assert!(over.is_some());
+        assert!(stories);
+        assert!(matches!(
+            with(&["--test-bts", "https://example.com"]),
+            Err(ArgsError::BadValue {
+                flag: "--test-bts",
+                ..
+            })
+        ));
+        assert_eq!(
+            with(&[
+                "--test-bts",
+                "http://127.0.0.1:1",
+                "--test-bts",
+                "http://127.0.0.1:2"
+            ]),
+            Err(ArgsError::Repeated("--test-bts"))
+        );
+        assert_eq!(
+            with(&["--test-bts-stories", "--test-bts-stories"]),
+            Err(ArgsError::Repeated("--test-bts-stories"))
         );
     }
 

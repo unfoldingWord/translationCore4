@@ -32,6 +32,7 @@ mod app {
     mod offer;
     mod outside;
     mod print;
+    pub mod property;
     mod recovery;
     mod review;
     mod save;

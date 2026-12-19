@@ -81,7 +81,7 @@ pub fn BookTile(
                     <Text role=TextRole::Ui truncate=true style=css! { "font-size": if row { "var(--fs-ui-md)" } else { "var(--fs-ui)" } }>
                         {move || name.get()}
                     </Text>
-                    <Text role=TextRole::LabelNum attrs=title>{figure}</Text>
+                    <Text role=TextRole::LabelNum attrs=title style=css! { "flex-shrink": 0, "white-space": "nowrap" }>{figure}</Text>
                 </Stack>
                 <Progress value=Signal::derive(move || Some(percent.get())) height=if row { 5.0 } else { 4.0 } />
                 {children.map(|c| c())}

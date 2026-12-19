@@ -527,7 +527,7 @@ mod tests {
 
     use tc_check::carry::Entry;
     use tc_check::{Judgement, UserStatus};
-    use tc_helps::tsv::{TsvScope, parse_notes};
+    use tc_helps::tsv::{TsvScope, parse_notes_leniently};
     use tc_journal::Json;
     use tc_journal::decision::verse_text_md5_v1;
 
@@ -537,7 +537,7 @@ mod tests {
         include_str!("../../../fixtures/tc4/test-fixtures/resources/en_tn@v86/TIT.tsv");
 
     fn items() -> Vec<CheckItem> {
-        let notes = parse_notes(TIT_V86, TsvScope::Book(BookId::Titus))
+        let notes = parse_notes_leniently(TIT_V86, TsvScope::Book(BookId::Titus))
             .unwrap()
             .notes;
         let eng = tc_versification::StandardScheme::Eng.scheme();

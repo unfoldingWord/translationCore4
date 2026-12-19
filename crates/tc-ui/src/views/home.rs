@@ -22,8 +22,8 @@ use tc_api::shown::{Direction, Known};
 use wasm_bindgen::JsValue;
 
 use crate::app::home::{
-    collapsed_stories, location, obs_line, resume_line, resume_place, share_button, shown_books,
-    shows_book_toggle, story_tile_meta, story_tile_name, summary_line,
+    book_tile_meta, collapsed_stories, location, obs_line, resume_line, resume_place, share_button,
+    shown_books, shows_book_toggle, story_tile_meta, story_tile_name, summary_line,
 };
 use crate::app::load::Load;
 use crate::app::shell::project_initials;
@@ -870,10 +870,13 @@ fn project_card(
                         Some(Known::Known(n)) => f64::from(*n),
                         _ => 0.0,
                     }));
-                    let meta = Signal::derive(move || tile.with(|t| match t.as_ref().map(|t| &t.drafted) {
-                        Some(Known::Known(_)) => None,
-                        _ => Some(crate::app::home::DASH.to_owned()),
-                    }));
+                    let meta = Signal::derive(move || {
+                        tile.with(|t| {
+                            t.as_ref()
+                                .and_then(book_tile_meta)
+                                .or_else(|| Some(crate::app::home::DASH.to_owned()))
+                        })
+                    });
                     let conflicts = Signal::derive(move || tile.with(|t| t.as_ref().map_or(0, |t| t.conflicts)));
                     let (actions, project) = (actions.clone(), project.clone());
                     view! {

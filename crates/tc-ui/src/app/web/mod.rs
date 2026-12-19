@@ -12,6 +12,7 @@ mod api;
 pub mod app_ctx;
 mod app_update;
 pub(crate) mod bridge;
+pub mod bts;
 pub mod check;
 mod create;
 mod exchange;
@@ -282,6 +283,11 @@ impl Runtime {
             Effect::Internet(on) => state.internet.set(on),
             Effect::Account(account) => state.account.set(account),
             Effect::Startup(startup) => state.startup.set(startup),
+            Effect::Bts(ev) => {
+                if matches!(ev, tc_api::bts::BtsEvent::NoticeAccepted) {
+                    state.bts.update(|b| b.told = true);
+                }
+            }
             Effect::Job(view) => {
                 let mut active = 0;
                 state.jobs.update(|jobs| {

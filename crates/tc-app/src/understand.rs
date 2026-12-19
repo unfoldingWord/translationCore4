@@ -435,11 +435,16 @@ pub(crate) fn slot<T>(
     items: impl FnOnce() -> Vec<T>,
 ) -> Slot<T> {
     match status {
-        Some(PartStatus::Loaded { substitute_for, .. }) => Slot::Ready(ReadySlot {
+        Some(PartStatus::Loaded {
+            substitute_for,
+            refused,
+            ..
+        }) => Slot::Ready(ReadySlot {
             items: items(),
             dir: language.dir,
             lang: language.lang,
             fallback: substitute_for.is_some(),
+            skipped: u32::try_from(refused.len()).unwrap_or(u32::MAX),
         }),
         Some(PartStatus::Missing(missing)) => missing_slot(missing),
         None => Slot::None,
@@ -569,6 +574,7 @@ fn load(
                 dir: Some(simplified_dir),
                 lang: simplified_lang.clone(),
                 fallback: false,
+                skipped: 0,
             }),
             simplified_lang,
         ),
@@ -792,6 +798,7 @@ impl App {
                     tool: place.tool,
                 })
         });
+        self.inner.bts.cancel_other_projects(&session.id).await;
         Ok(Box::new(OpenedProject {
             draft_unit: self
                 .inner
@@ -811,6 +818,9 @@ impl App {
 
 impl Handle<Close> for App {
     async fn handle(&self, req: Close) -> Result<(), ApiError> {
+        if let Ok(session) = self.read(&req.at) {
+            self.inner.bts.cancel_project(session.id()).await;
+        }
         self.inner
             .sessions
             .leave_screen(&req.at)
@@ -1384,6 +1394,7 @@ impl LoadedBook {
                 dir: ready.dir,
                 lang: ready.lang.clone(),
                 fallback: ready.fallback,
+                skipped: ready.skipped,
             }),
             Slot::None => Slot::None,
             Slot::Fetch => Slot::Fetch,

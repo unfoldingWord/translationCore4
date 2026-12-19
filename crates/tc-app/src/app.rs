@@ -62,6 +62,47 @@ pub enum FilesChoice {
     Given(Arc<dyn AppDataFiles>),
 }
 
+/// A loopback BT Servant endpoint override for tests (`--test-bts`, `AppDeps`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BtsOverride {
+    pub(crate) api: url::Url,
+    pub(crate) key: String,
+}
+
+impl BtsOverride {
+    /// Parses a loopback URL (`http://127.0.0.1:PORT` or `https://localhost:PORT`) and API key.
+    pub fn parse_loopback(url: &str, key: &str) -> Result<Self, String> {
+        if key.trim().is_empty() {
+            return Err("BT Servant key is empty".to_owned());
+        }
+        let api = url::Url::parse(url).map_err(|e| format!("invalid URL: {e}"))?;
+        if !matches!(api.scheme(), "http" | "https") {
+            return Err(format!("unsupported scheme {:?}", api.scheme()));
+        }
+        if api.host().is_none() || !tc_door43::is_loopback_host(&api) {
+            return Err("test BT Servant URL must be a loopback host".to_owned());
+        }
+        if !api.username().is_empty() || api.password().is_some() {
+            return Err("test BT Servant URL must not hold credentials".to_owned());
+        }
+        Ok(Self {
+            api,
+            key: key.to_owned(),
+        })
+    }
+}
+
+/// Where the BT Servant client configuration comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BtsSource {
+    /// Use the key compiled into `tc-bts` (`TC_BTS_KEY` or `TC_BTS_KEY_STAGING`).
+    FromBuild,
+    /// Override with a loopback fake server (tests and `--test-bts`).
+    Override(BtsOverride),
+    /// Force `Bts::NotSetUp`, regardless of compile-time env vars.
+    NotSetUp,
+}
+
 /// What a test replaces when it starts the app. [`AppDeps::production`] is what `tc4 serve`
 /// runs with.
 pub struct AppDeps {
@@ -87,6 +128,10 @@ pub struct AppDeps {
     pub import: Arc<dyn crate::ports::ImportPort>,
     /// Where the app's own releases are read (J31): GitHub; a test's fake.
     pub github: tc_door43::github::GithubBases,
+    /// Where BT Servant requests go (J33): build key, test override, or disabled.
+    pub bts: BtsSource,
+    /// Whether BT Servant is enabled for Open Bible Stories projects (J33).
+    pub bts_stories: bool,
     /// What ends the process at a test crash point.
     #[cfg(feature = "test-hooks")]
     pub ender: Arc<dyn Ender>,
@@ -115,6 +160,8 @@ impl AppDeps {
             exchange: Arc::new(crate::ports::usb::UsbExchange),
             import: Arc::new(crate::import::TcImport),
             github: tc_door43::github::GithubBases::production(),
+            bts: BtsSource::FromBuild,
+            bts_stories: tc_bts::STORIES_ENABLED,
             #[cfg(feature = "test-hooks")]
             ender: Arc::new(ExitProcess),
             #[cfg(feature = "test-hooks")]
@@ -251,8 +298,10 @@ pub(crate) struct Inner {
     pub(crate) uploads: std::sync::OnceLock<crate::fixes::Uploads>,
     /// The server's downloads, where an export's file goes (D2). Given once, as `uploads`.
     pub(crate) downloads: std::sync::OnceLock<crate::export::Downloads>,
-    /// The print documents of print exports, served by `GET /print/{job}` (D2).
+    /// Print documents of print exports, served by `GET /print/{job}` (D2).
     pub(crate) prints: crate::export::Prints,
+    pub(crate) bts: crate::bts::BtsService,
+    pub(crate) bts_threads: crate::bts_threads::ThreadStore,
     /// Calls in flight, for `test/quiet`.
     pub(crate) calls: AtomicUsize,
     quit: watch::Sender<bool>,
@@ -301,6 +350,8 @@ impl App {
             exchange,
             import,
             github,
+            bts: bts_source,
+            bts_stories,
             #[cfg(feature = "test-hooks")]
             ender,
             #[cfg(feature = "test-hooks")]
@@ -478,7 +529,9 @@ impl App {
         }
         let seed_start = seed::plan(&resources, config.bundle.as_deref());
 
-        let prefs = PrefsWriter::start(files, reports.clone(), clock.clone());
+        let installation_secret = store.installation_secret();
+        let bts_threads = crate::bts_threads::ThreadStore::open(files.clone());
+        let prefs = PrefsWriter::start(files.clone(), reports.clone(), clock.clone());
         let jobs = JobRegistry::new(bus.clone(), reports.clone(), clock.clone());
         let counters = Arc::new(AppCounters::default());
         let sessions = SessionRegistry::new(
@@ -505,6 +558,17 @@ impl App {
             internet.clone(),
             &config.app_data,
             host.os(),
+        );
+        let bts = crate::bts::BtsService::open(
+            &bts_source,
+            bts_stories,
+            &installation_secret,
+            internet.clone(),
+            files,
+            &reports,
+            &clock,
+            bus.clone(),
+            bts_threads.clone(),
         );
         let inner = Inner {
             home_folder: crate::config::home_dir(&host).ok(),
@@ -539,6 +603,8 @@ impl App {
             uploads: std::sync::OnceLock::new(),
             downloads: std::sync::OnceLock::new(),
             prints: crate::export::Prints::default(),
+            bts,
+            bts_threads,
             #[cfg(feature = "test-hooks")]
             scripted_resources: crate::upgrades::ScriptedResources::default(),
             calls: AtomicUsize::new(0),
@@ -624,6 +690,10 @@ impl App {
         &self.inner.prefs
     }
 
+    pub fn bts_threads(&self) -> &crate::bts_threads::ThreadStore {
+        &self.inner.bts_threads
+    }
+
     pub fn reports(&self) -> &ReportLog {
         &self.inner.reports
     }
@@ -689,8 +759,10 @@ impl App {
         // Close is a quit, and a quit stops the seed first: the process lets go of
         // `app.lock` only when no seed writer runs (unit A9).
         self.stop_seed().await;
+        self.inner.bts.cancel_and_wait_quit().await;
         self.inner.sessions.close_all().await;
         self.inner.prefs.flush().await;
+        self.inner.bts_threads.flush().await;
         self.inner.quit.send_replace(true);
     }
 
@@ -710,6 +782,7 @@ impl App {
             self.inner.internet.turn_on();
         } else {
             self.inner.internet.turn_off();
+            self.inner.bts.cancel_offline();
         }
         if was != on {
             self.inner.bus.publish(Event::Internet { on });

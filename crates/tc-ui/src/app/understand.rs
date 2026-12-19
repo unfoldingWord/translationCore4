@@ -695,6 +695,8 @@ pub enum HelpsTab {
     Simplified,
     /// Translate's own tab (#252): the user comments of the chapter, or of the story.
     Comments,
+    /// Ask BT Servant about the verse or frame in focus (J33, #1116).
+    BtServant,
 }
 
 impl HelpsTab {
@@ -705,6 +707,7 @@ impl HelpsTab {
             Self::Questions => "questions",
             Self::Simplified => "simplified",
             Self::Comments => "comments",
+            Self::BtServant => "btServant",
         }
     }
 
@@ -715,18 +718,20 @@ impl HelpsTab {
             Self::Questions,
             Self::Simplified,
             Self::Comments,
+            Self::BtServant,
         ]
         .into_iter()
         .find(|tab| tab.as_str() == text)
     }
 
     /// The tab a panel shows when the one chosen is not among its own (tC4's `shownTab`):
-    /// Comments is Translate's only, so a panel with no comments shows Notes in its place, and a
-    /// story has no simplified text.
-    pub fn shown(self, comments: bool, story: bool) -> Self {
+    /// Comments is Translate's only, so a panel with no comments shows Notes in its place, a
+    /// story has no simplified text, and BT Servant waits on its gate for stories.
+    pub fn shown(self, comments: bool, story: bool, bts: bool) -> Self {
         match self {
             Self::Comments if !comments => Self::Notes,
             Self::Simplified if story => Self::Notes,
+            Self::BtServant if !bts => Self::Notes,
             tab => tab,
         }
     }
@@ -744,6 +749,18 @@ pub fn clamp_helps(width: f64) -> f64 {
 /// The panel's width while dragging (tC4's `widthAt`): it grows toward the editing pane.
 pub fn drag_width(start_x: f64, start_width: f64, rtl: bool, x: f64) -> f64 {
     clamp_helps(start_width + if rtl { x - start_x } else { start_x - x })
+}
+
+/// Banner message when rows in a helps table could not be parsed and were skipped.
+pub fn skipped_rows_message(skipped: u32) -> Option<String> {
+    match skipped {
+        0 => None,
+        1 => Some(t(keys::helps::SKIPPED_ROWS_ONE, &[])),
+        n => {
+            let count = n.to_string();
+            Some(t(keys::helps::SKIPPED_ROWS_MANY, &[("count", &count)]))
+        }
+    }
 }
 
 #[cfg(test)]

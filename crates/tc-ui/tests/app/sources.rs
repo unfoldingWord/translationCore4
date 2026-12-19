@@ -28,6 +28,7 @@ fn card(project: &str, books: &[BookId]) -> HomeCard {
                 .map(|book| BookTileView {
                     book: *book,
                     drafted: Known::Unknown,
+                    checked: Known::Unknown,
                     conflicts: 0,
                 })
                 .collect(),

@@ -273,6 +273,7 @@ impl App {
         let started = Instant::now();
         let at = inner.clock.now();
         let seeded = inner.resources.seed(plan, &watch);
+        self.invalidate_home_resources();
         let (opened, written) = (
             content_files_opened() - opened_before,
             content_files_written() - written_before,

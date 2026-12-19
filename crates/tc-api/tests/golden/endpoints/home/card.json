@@ -35,11 +35,18 @@
               "type": "known",
               "value": 11
             },
+            "checked": {
+              "type": "known",
+              "value": 24
+            },
             "conflicts": 1
           },
           {
             "book": "JON",
             "drafted": {
+              "type": "unknown"
+            },
+            "checked": {
               "type": "unknown"
             },
             "conflicts": 0

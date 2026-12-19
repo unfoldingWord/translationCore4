@@ -209,19 +209,21 @@ function apiCall(base, token, endpoint, body) {
  * `door43` is a started fake Door43 (`startDoor43Fake`), which `tc4` then signs in to;
  * without it Door43 is a port nothing listens on.
  */
-export async function startRustEnv({ scenario, tc4, ui, seed, editState, door43, realSync = false, notices, backend = 'store', runDir = path.join(REPO, 'target', 'parity-rust', `${process.pid}-${Date.now()}`) }) {
+export async function startRustEnv({ scenario, tc4, ui, seed, editState, door43, realSync = false, notices, bts, btsStories = false, existingDir, backend = 'store', runDir = path.join(REPO, 'target', 'parity-rust', `${process.pid}-${Date.now()}`) }) {
   if (!PROJECTS[scenario]) throw new Error(`no scenario ${scenario}; the scenarios are ${Object.keys(PROJECTS).join(', ')}`);
-  const dir = path.join(runDir, scenario);
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(path.join(dir, 'appdata'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'projects'), { recursive: true });
-  // `store`: tc-store over a projects folder `seed(folder)` fills, with no scenario (B2's
-  // journey of a folder that cannot be opened).
-  if (scenario === 'store') seed?.(path.join(dir, 'projects'));
+  const dir = existingDir ?? path.join(runDir, scenario);
+  if (!existingDir) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(path.join(dir, 'appdata'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'projects'), { recursive: true });
+    // `store`: tc-store over a projects folder `seed(folder)` fills, with no scenario (B2's
+    // journey of a folder that cannot be opened).
+    if (scenario === 'store') seed?.(path.join(dir, 'projects'));
+  }
   // stdin stays open: a closed stdin makes tc4 quit.
   const child = spawn(path.resolve(tc4), [
     'serve', '--app-data', path.join(dir, 'appdata'), '--projects', path.join(dir, 'projects'), '--ui', path.resolve(ui),
-    '--door43', door43?.url ?? DEAD_DOOR43, '--test-hooks', '--test-github', githubOf(door43), ...(realSync ? ['--real-sync'] : []), ...(notices ? ['--notices', notices] : []), ...(scenario === 'store' ? [] : scenarioArgs(scenario, dir, backend, editState)),
+    '--door43', door43?.url ?? DEAD_DOOR43, '--test-hooks', '--test-github', githubOf(door43), ...(realSync ? ['--real-sync'] : []), ...(notices ? ['--notices', notices] : []), ...(bts ? ['--test-bts', bts] : []), ...(btsStories ? ['--test-bts-stories'] : []), ...(scenario === 'store' ? [] : scenarioArgs(scenario, dir, backend, editState)),
   ], { stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
@@ -406,9 +408,10 @@ export async function startRustEnv({ scenario, tc4, ui, seed, editState, door43,
       const folders = fs.readdirSync(path.join(path.resolve(ui), 'ui'));
       return { ui: folders.length === 1 ? folders[0] : null, commit: hello.build?.commit ?? null, api: hello.api ?? null };
     },
+    dir,
     /** Quits as the shell does; ends tc4 if it has not gone 10 s later; removes the run's
-     * folders. */
-    async close() {
+     * folders unless `keepDir` is true. */
+    async close({ keepDir = false } = {}) {
       if (child.exitCode === null && child.signalCode === null) {
         child.stdin.write('{"quit":true}\n');
         const timeout = new Promise((resolve) => setTimeout(() => resolve('timeout'), 10_000));
@@ -417,11 +420,13 @@ export async function startRustEnv({ scenario, tc4, ui, seed, editState, door43,
           await exited;
         }
       }
-      fs.rmSync(dir, { recursive: true, force: true });
-      try {
-        fs.rmdirSync(runDir);
-      } catch {
-        // another scenario of the run still has its folder there
+      if (!keepDir) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        try {
+          fs.rmdirSync(runDir);
+        } catch {
+          // another scenario of the run still has its folder there
+        }
       }
     },
   };

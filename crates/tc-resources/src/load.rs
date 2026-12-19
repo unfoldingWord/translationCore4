@@ -35,7 +35,9 @@ use tc_helps::aquifer::{
 use tc_helps::articles::{academy_article, parse_word_article, word_article_id};
 use tc_helps::metadata::{AquiferPin as HelpsAquiferPin, DcsPin, HelpsSource, ScriptDirection};
 use tc_helps::obs::{ObsStory, parse_obs_story};
-use tc_helps::tsv::{TsvScope, parse_notes, parse_questions_leniently, parse_word_links};
+use tc_helps::tsv::{
+    TsvScope, parse_notes_leniently, parse_questions_leniently, parse_word_links_leniently,
+};
 use tc_helps::{HelpRef, Helps, HelpsPart};
 use tc_journal::pins::{Collection, UnusablePin};
 
@@ -411,7 +413,7 @@ fn load_table(
 ) -> PartStatus {
     let pin = &resolution.pin;
     let name = pin.to_string();
-    let result = (|| -> Result<Option<DeclaredLanguage>, Missing> {
+    let result = (|| -> Result<(Vec<String>, Option<DeclaredLanguage>), Missing> {
         let installed = open_dcs(store, pin)?;
         let path = match scope {
             TsvScope::Book(book) => layout::book_file(installed.files(), book, "tsv"),
@@ -427,13 +429,17 @@ fn load_table(
             problem: e.to_string(),
         };
         let source = dcs_source(pin);
+        let mut refused = Vec::new();
         let added = match part {
-            HelpsPart::Notes | HelpsPart::ObsNotes => helps.add_notes(
-                &source,
-                parse_notes(&text, scope).map_err(unreadable)?.notes,
-            ),
+            HelpsPart::Notes | HelpsPart::ObsNotes => {
+                let parsed = parse_notes_leniently(&text, scope).map_err(unreadable)?;
+                refused.extend(parsed.skipped.into_iter().map(|s| s.error.to_string()));
+                helps.add_notes(&source, parsed.notes)
+            }
             HelpsPart::WordLinks | HelpsPart::ObsWordLinks => {
-                helps.add_word_links(&source, parse_word_links(&text, scope).map_err(unreadable)?)
+                let parsed = parse_word_links_leniently(&text, scope).map_err(unreadable)?;
+                refused.extend(parsed.skipped.into_iter().map(|s| s.error.to_string()));
+                helps.add_word_links(&source, parsed.links)
             }
             // tC4 reads past a bad row of the OBS questions; one row hides no other question.
             HelpsPart::ObsQuestions | HelpsPart::Questions => helps.add_questions(
@@ -449,14 +455,14 @@ fn load_table(
             }
         };
         added.map_err(unreadable)?;
-        Ok(declared_language(&installed))
+        Ok((refused, declared_language(&installed)))
     })();
     match result {
-        Ok(declared) => PartStatus::Loaded {
+        Ok((refused, declared)) => PartStatus::Loaded {
             source: dcs_source(pin),
             rung: Some(resolution.rung),
             substitute_for,
-            refused: Vec::new(),
+            refused,
             declared,
         },
         Err(missing) => PartStatus::Missing(missing),

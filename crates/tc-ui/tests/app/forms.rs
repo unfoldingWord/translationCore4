@@ -95,6 +95,7 @@ fn add_book_starts_at_the_first_book_not_in_the_project() {
                 .map(|book| BookTileView {
                     book,
                     drafted: Known::Unknown,
+                    checked: Known::Unknown,
                     conflicts: 0,
                 })
                 .collect(),
@@ -114,6 +115,7 @@ fn add_book_starts_at_the_first_book_not_in_the_project() {
             .map(|book| BookTileView {
                 book,
                 drafted: Known::Unknown,
+                checked: Known::Unknown,
                 conflicts: 0,
             })
             .collect(),
@@ -220,6 +222,7 @@ fn card_with(books: &[BookId]) -> HomeCard {
                 .map(|book| BookTileView {
                     book: *book,
                     drafted: Known::Unknown,
+                    checked: Known::Unknown,
                     conflicts: 0,
                 })
                 .collect(),

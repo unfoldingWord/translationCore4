@@ -63,7 +63,8 @@
           ],
           "dir": "ltr",
           "lang": "en",
-          "fallback": false
+          "fallback": false,
+          "skipped": 0
         }
       },
       "words": {
@@ -116,7 +117,8 @@
           ],
           "dir": null,
           "lang": null,
-          "fallback": true
+          "fallback": true,
+          "skipped": 0
         }
       },
       "questions": {
@@ -134,7 +136,8 @@
           ],
           "dir": "ltr",
           "lang": "en",
-          "fallback": false
+          "fallback": false,
+          "skipped": 0
         }
       },
       "simplifiedPin": "en_ust",

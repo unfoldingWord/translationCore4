@@ -81,6 +81,7 @@
         "rung": "primary"
       },
       "dropped": null,
+      "skipped": 0,
       "empty": "allDropped",
       "start": 7
     }

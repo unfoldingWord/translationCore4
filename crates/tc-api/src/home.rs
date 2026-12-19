@@ -137,6 +137,8 @@ pub struct BookTileView {
     pub book: BookId,
     /// The drafted percentage (tC4 #572).
     pub drafted: Known<u8>,
+    /// The checked percentage across ready checking tools (issue #139).
+    pub checked: Known<u8>,
     /// The book's verse conflicts; 0 while unknown (no line).
     pub conflicts: u32,
 }

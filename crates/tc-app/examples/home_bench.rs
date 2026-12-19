@@ -15,6 +15,7 @@
     reason = "a benchmark stops at its first failure, with the reason"
 )]
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -217,6 +218,116 @@ fn summary_work(name: &str, project: MemoryProject, runs: usize) {
     );
 }
 
+fn install_bundled_checks(app_data: &Path) -> tc_resources::ResourceStore {
+    let store = tc_resources::ResourceStore::open(app_data.join("resources"))
+        .expect("resource store opens");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let set = tc_resources::suite::english_helps();
+    for (slot, rel) in [
+        (
+            tc_resources::SetSlot::TranslationNotes,
+            "bundle/en/en_tn_v92.sb.zip",
+        ),
+        (
+            tc_resources::SetSlot::TranslationWordsLinks,
+            "bundle/en/en_twl_v92.sb.zip",
+        ),
+        (
+            tc_resources::SetSlot::TranslationWords,
+            "bundle/en/en_tw_v92.sb.zip",
+        ),
+    ] {
+        let pin = set.pin(slot).expect("suite pin");
+        let bytes = std::fs::read(root.join(rel)).expect("bundled zip reads");
+        tc_resources::install_dcs_zip(&store, pin, &bytes, 256 * 1024 * 1024)
+            .expect("bundled zip installs");
+    }
+    store
+}
+
+fn summary_work_with_checks(runs: usize) {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = install_bundled_checks(dir.path());
+    let installed: Vec<tc_check::fix::Installed> = store
+        .installed_dcs_pins()
+        .expect("pins")
+        .into_iter()
+        .map(|pin| {
+            let j = pin.journal_pin();
+            tc_check::fix::Installed {
+                resource: j.resource,
+                version: j.version,
+                coverage: j.coverage,
+            }
+        })
+        .collect();
+    let backend = MemoryBackend::new();
+    let f = folder("psalms");
+    backend
+        .add(f.clone(), corpus(&Spec::psalms(1)))
+        .expect("psalms added");
+    let peek = backend.peek(&f).expect("peek");
+    let facts =
+        tc_app::home::card_facts(&peek.metadata, None, &f, tc_api::home::ProjectKind::Bible);
+    let books = facts.books.expect("books");
+    let cancel = tc_app::jobs::CancelToken::default();
+    let scopes = BTreeMap::new();
+    let mut samples = Vec::new();
+    let mut checked_pct = None;
+    for _ in 0..runs {
+        let watch = SummaryWatch {
+            cancel: Default::default(),
+            counters: Default::default(),
+        };
+        let t = Instant::now();
+        let files = backend.summary_files(&f, &books, &watch).expect("files");
+        let ctx = tc_app::home::CheckContext {
+            store: &store,
+            installed: &installed,
+            book_scopes: &scopes,
+            cancel: &cancel,
+        };
+        let summary = tc_app::home::summary_of_with_checks(&files, |_| None, Some(&ctx));
+        samples.push(millis(t));
+        checked_pct = summary
+            .checked
+            .as_ref()
+            .and_then(|m| m.get(&tc_core::BookId::Psalms))
+            .copied()
+            .flatten();
+    }
+    report(
+        "one summary's work with checks (tW + tN), Psalms",
+        &samples,
+        json!({ "books": books.len(), "checkedPct": checked_pct }),
+    );
+}
+
+async fn warm_psalms_reads(runs: usize) {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let app_data = dir.path().join("app-data");
+    let _ = install_bundled_checks(&app_data);
+    let backend = MemoryBackend::new();
+    let f = folder("psalms");
+    backend
+        .add(f.clone(), corpus(&Spec::psalms(1)))
+        .expect("psalms added");
+    let app = start(dir.path(), backend).await;
+    warm(&app, std::slice::from_ref(&f)).await;
+    let mut list = Vec::new();
+    let mut card = Vec::new();
+    for _ in 0..runs {
+        let t = Instant::now();
+        call(&app, &List {}).await;
+        list.push(millis(t));
+        let t = Instant::now();
+        call(&app, &Card { project: f.clone() }).await;
+        card.push(millis(t));
+    }
+    report("home/list, warm, Psalms (with check %)", &list, json!({}));
+    report("home/card, warm, Psalms (with check %)", &card, json!({}));
+}
+
 async fn languages(runs: usize) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let app = start(dir.path(), MemoryBackend::new()).await;
@@ -268,9 +379,11 @@ fn main() {
     runtime.block_on(async {
         home_reads("the sample", 1, runs).await;
         home_reads("ten copies of the sample", 10, runs).await;
+        warm_psalms_reads(runs).await;
         languages(runs * 50).await;
     });
     summary_work("the sample (Jonah, Titus)", sample_bible(), runs);
     summary_work("Psalms", corpus(&Spec::psalms(1)), 5);
     summary_work("ten times Psalms", corpus(&Spec::scaled(1, 10)), 5);
+    summary_work_with_checks(runs);
 }

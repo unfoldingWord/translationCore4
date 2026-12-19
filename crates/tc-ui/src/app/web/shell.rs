@@ -21,6 +21,7 @@ use crate::ds::{
 };
 use crate::i18n::{keys, t};
 use crate::views::account_menu::{AccountMenu, InternetDialog};
+use crate::views::bts_tab::BtsModals;
 use crate::views::check::Check;
 use crate::views::home::Home;
 use crate::views::modals::add_book::AddBook;
@@ -134,6 +135,7 @@ pub fn App() -> impl IntoView {
             {move || feedback_open.get().then(|| view! { <Feedback /> })}
             // J31: before the internet question, which shows over it.
             <AppUpdateDialog />
+            <BtsModals />
             <InternetDialog />
             <ChangedBooks />
             <OpenProgress />

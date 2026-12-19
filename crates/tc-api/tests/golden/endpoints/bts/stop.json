@@ -1,0 +1,24 @@
+{
+  "path": "bts/stop",
+  "kind": "command",
+  "net": null,
+  "request": {
+    "request": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d",
+    "ask": 1
+  },
+  "reply": {
+    "type": "ok",
+    "value": {
+      "stopped": true
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}

@@ -63,6 +63,8 @@ pub enum Pending {
     AppUpdateCheck(crate::app::app_update::CheckId),
     /// The app update's "Download and install" (J31), of the version the dialog offered.
     AppUpdateDownload(tc_api::app_update::ReleaseVersion),
+    /// A BT Servant question waiting for internet confirmation (J33, #1116).
+    BtServant,
 }
 
 impl Pending {
@@ -81,6 +83,7 @@ impl Pending {
             Self::Fix(_) => NetKind::Fix,
             Self::ImportVersions => NetKind::ImportVersions,
             Self::AppUpdateCheck(_) | Self::AppUpdateDownload(_) => NetKind::AppUpdate,
+            Self::BtServant => NetKind::BtServant,
             Self::Catalog
             | Self::Download
             | Self::Updates

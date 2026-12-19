@@ -27,7 +27,7 @@ use tc_check::{Collection, Coverage, ResourceRef, ToolId};
 use tc_core::{BookId, Testament};
 use tc_door43::{Door43Client, Door43Error, RepoRef};
 use tc_helps::WordArticleId;
-use tc_helps::tsv::{TsvScope, parse_notes, parse_word_links};
+use tc_helps::tsv::{TsvScope, parse_notes_leniently, parse_word_links_leniently};
 use tc_journal::command::{PlannedChange, UpgradeGuard, UpgradePlan};
 use tc_journal::keys::PinGroup;
 use tc_journal::record::{PinGroupValue, Record};
@@ -151,6 +151,8 @@ impl ScriptedResources {
 pub(crate) struct StoreSources<'a> {
     pub store: &'a ResourceStore,
     coverage: std::sync::Mutex<std::collections::HashMap<ResourceRef, Option<Coverage>>>,
+    articles:
+        std::sync::Mutex<std::collections::HashMap<ResourceRef, Option<BTreeSet<WordArticleId>>>>,
 }
 
 impl<'a> StoreSources<'a> {
@@ -158,6 +160,7 @@ impl<'a> StoreSources<'a> {
         Self {
             store,
             coverage: std::sync::Mutex::default(),
+            articles: std::sync::Mutex::default(),
         }
     }
 }
@@ -182,8 +185,13 @@ impl PlanSources for StoreSources<'_> {
     }
 
     fn articles(&self, resource: &ResourceRef) -> Option<BTreeSet<WordArticleId>> {
-        let installed = self.store.dcs(&pin_of(resource)?).ok()??;
-        Some(installed.metadata()?.word_articles())
+        lock(&self.articles)
+            .entry(resource.clone())
+            .or_insert_with(|| {
+                let installed = self.store.dcs(&pin_of(resource)?).ok()??;
+                Some(installed.metadata()?.word_articles())
+            })
+            .clone()
     }
 
     fn list(
@@ -216,14 +224,16 @@ impl PlanSources for StoreSources<'_> {
         };
         let (notes, links) = match tool {
             ToolId::TranslationNotes => (
-                parse_notes(&text, scope)
+                parse_notes_leniently(&text, scope)
                     .map_err(|e| unreadable(e.to_string()))?
                     .notes,
                 Vec::new(),
             ),
             _ => (
                 Vec::new(),
-                parse_word_links(&text, scope).map_err(|e| unreadable(e.to_string()))?,
+                parse_word_links_leniently(&text, scope)
+                    .map_err(|e| unreadable(e.to_string()))?
+                    .links,
             ),
         };
         let articles = source.articles.as_ref().and_then(|r| self.articles(r));
@@ -937,6 +947,7 @@ impl Handle<PlanUpgrade> for App {
                 ctx.progress.phase(Phase::Plan { book: None }, None);
                 let view = app.plan_recipe(&session, recipe, Some(&ctx)).await;
                 // What was missing may be here now (tC4 bumps `installEpoch`).
+                app.invalidate_home_resources();
                 session.books().forget().await;
                 let view = view?.ok_or(JobEnd::Cancelled)?;
                 Ok(Box::new(view))

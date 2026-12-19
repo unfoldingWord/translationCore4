@@ -15,6 +15,7 @@ use tc_ui::app::save::{
     Command, FieldSave, FieldScope, GateState, Hold, RETRY_MAX_MS, ResendCheck, SaveMachine,
 };
 
+use super::property::property;
 use super::save_kit::{
     InFlight, PROJECT_ID, Page, ack, ids, instance, key, key_of, pair, scope, tok,
 };
@@ -1584,12 +1585,16 @@ fn classify_maps_every_call_error() {
     }
 }
 
-proptest::proptest! {
-    /// Only an `Ok` is an `Acked`: no error a server can answer is read as a save.
-    #[test]
-    fn classify_never_reads_an_error_as_a_save(error in proptest::prelude::any::<ApiError>()) {
-        proptest::prop_assert!(!matches!(classify(Err(CallError::Api(error))), Answered::Acked(_)));
-    }
+/// Only an `Ok` is an `Acked`: no error a server can answer is read as a save.
+#[test]
+fn classify_never_reads_an_error_as_a_save() {
+    property(256, proptest::prelude::any::<ApiError>, |error| {
+        proptest::prop_assert!(!matches!(
+            classify(Err(CallError::Api(error))),
+            Answered::Acked(_)
+        ));
+        Ok(())
+    });
 }
 
 #[test]

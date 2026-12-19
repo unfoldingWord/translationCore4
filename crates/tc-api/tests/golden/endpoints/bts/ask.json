@@ -1,0 +1,37 @@
+{
+  "path": "bts/ask",
+  "kind": "command",
+  "net": "btServant",
+  "request": {
+    "at": {
+      "project": "kr_ulb",
+      "epoch": 3
+    },
+    "request": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+    "place": {
+      "type": "verse",
+      "value": {
+        "book": "TIT",
+        "chapter": 1,
+        "verse": 3
+      }
+    },
+    "question": "Who is speaking?",
+    "told": true
+  },
+  "reply": {
+    "type": "ok",
+    "value": {
+      "ask": 1,
+      "kept": true,
+      "notice": null
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "needsInternet",
+      "value": "btServant"
+    }
+  }
+}

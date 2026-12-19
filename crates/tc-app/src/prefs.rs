@@ -118,6 +118,22 @@ impl AppDataPath {
         Self(format!("{}.unreadable", self.0))
     }
 
+    pub fn bts_notice() -> Self {
+        Self(format!("{}/notice.json", crate::bts_threads::BTS_DIR))
+    }
+
+    pub fn bts_thread(project: &ProjectId, file_name: &str) -> Self {
+        Self(format!(
+            "{}/{}/{file_name}",
+            crate::bts_threads::BTS_DIR,
+            project.as_str()
+        ))
+    }
+
+    pub(crate) fn with_suffix(&self, suffix: &str) -> Self {
+        Self(format!("{}{suffix}", self.0))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -127,7 +143,7 @@ const PREFS: &str = "prefs";
 const SUMMARIES: &str = "summaries";
 const REPORTS_FILE: &str = "reports.json";
 
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct AppDataError(pub String);
 
@@ -139,13 +155,21 @@ pub enum Written {
     NotDurable(String),
 }
 
+/// How far a removal got: gone and flushed, or gone with the disk's error after the unlink,
+/// which a power cut could still undo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Removed {
+    Durable,
+    NotDurable(String),
+}
+
 /// The app-data folder. Writes are atomic: after a failure or a crash a file holds the old
 /// bytes or the new, never a mixture (AGENTS.md).
 pub trait AppDataFiles: Send + Sync + 'static {
     fn read(&self, path: &AppDataPath) -> Result<Option<Vec<u8>>, AppDataError>;
     fn write(&self, path: &AppDataPath, bytes: &[u8]) -> Result<Written, AppDataError>;
     /// Removes the file; one that is not there is removed already.
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError>;
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError>;
     /// Whether a write waits on a disk, so the writer runs it on the blocking pool.
     fn blocks(&self) -> bool;
 }
@@ -170,20 +194,19 @@ impl DiskFiles {
         for (dir, only) in [
             (root.join(PREFS), None),
             (root.join(SUMMARIES), None),
+            (root.join(crate::bts_threads::BTS_DIR), Some("notice.json")),
             (root.to_owned(), Some(REPORTS_FILE)),
         ] {
-            let Ok(entries) = files.vfs.read_dir(&dir) else {
-                continue;
-            };
-            for entry in entries {
-                let Some(name) = entry.name.to_str() else {
-                    continue;
-                };
-                let ours = tc_store::atomic::temp_target(name)
-                    .is_some_and(|target| only.is_none_or(|only| only == target));
-                if ours && entry.kind == tc_store::vfs::EntryKind::File {
-                    // A leftover that cannot be removed now is tried again at the next start.
-                    let _ = files.vfs.remove_file(&dir.join(name));
+            sweep_temp_files(files.vfs.as_ref(), &dir, only);
+        }
+        if let Ok(projects) = files.vfs.read_dir(&root.join(crate::bts_threads::BTS_DIR)) {
+            for entry in projects {
+                if entry.kind == tc_store::vfs::EntryKind::Dir {
+                    sweep_temp_files(
+                        files.vfs.as_ref(),
+                        &root.join(crate::bts_threads::BTS_DIR).join(&entry.name),
+                        None,
+                    );
                 }
             }
         }
@@ -198,6 +221,23 @@ impl DiskFiles {
             out.push(part);
         }
         out
+    }
+}
+
+fn sweep_temp_files(vfs: &dyn Vfs, dir: &Path, only: Option<&str>) {
+    let Ok(entries) = vfs.read_dir(dir) else {
+        return;
+    };
+    for entry in entries {
+        let Some(name) = entry.name.to_str() else {
+            continue;
+        };
+        let ours = tc_store::atomic::temp_target(name)
+            .is_some_and(|target| only.is_none_or(|only| only == target));
+        if ours && entry.kind == tc_store::vfs::EntryKind::File {
+            // A leftover that cannot be removed now is tried again at the next start.
+            let _ = vfs.remove_file(&dir.join(name));
+        }
     }
 }
 
@@ -226,13 +266,22 @@ impl AppDataFiles for DiskFiles {
         }
     }
 
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError> {
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError> {
         let full = self.path(path);
-        if self.vfs.metadata(&full).is_err() {
-            return Ok(());
+        match self.vfs.metadata(&full) {
+            Ok(_) => {}
+            Err(e) if tc_store::vfs::is_not_found(&e) => return Ok(Removed::Durable),
+            Err(e) => return Err(AppDataError(format!("{}: {e}", full.display()))),
         }
-        tc_store::atomic_remove(self.vfs.as_ref(), &full, SyncDir::Now)
-            .map_err(|e| AppDataError(e.to_string()))
+        match tc_store::atomic_remove(self.vfs.as_ref(), &full, SyncDir::Now) {
+            Ok(()) => Ok(Removed::Durable),
+            Err(error) => match self.vfs.metadata(&full) {
+                Err(meta_err) if tc_store::vfs::is_not_found(&meta_err) => {
+                    Ok(Removed::NotDurable(error.to_string()))
+                }
+                _ => Err(AppDataError(error.to_string())),
+            },
+        }
     }
 
     fn blocks(&self) -> bool {
@@ -287,12 +336,12 @@ impl AppDataFiles for MemoryFiles {
         Ok(Written::Durable)
     }
 
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError> {
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError> {
         if self.failing.load(Ordering::SeqCst) {
             return Err(AppDataError("the disk is full".to_owned()));
         }
         lock(&self.files).remove(path);
-        Ok(())
+        Ok(Removed::Durable)
     }
 
     /// Memory never waits, so the paused-clock tests keep their exact times.
@@ -301,10 +350,24 @@ impl AppDataFiles for MemoryFiles {
     }
 }
 
+/// Reads `path`, on the blocking pool when the files wait on a disk.
+pub(crate) async fn read_file(
+    files: &Arc<dyn AppDataFiles>,
+    path: AppDataPath,
+) -> Result<Option<Vec<u8>>, AppDataError> {
+    if !files.blocks() {
+        return files.read(&path);
+    }
+    let files = files.clone();
+    tokio::task::spawn_blocking(move || files.read(&path))
+        .await
+        .unwrap_or_else(|stopped| Err(AppDataError(crate::jobs::stop_reason(stopped))))
+}
+
 /// Writes `bytes` at `path`, on the blocking pool when the files wait on a disk. The writer
 /// awaits it, so writes still never overlap and each takes the document as it was when the
 /// bytes were made.
-async fn write_file(
+pub(crate) async fn write_file(
     files: &Arc<dyn AppDataFiles>,
     path: AppDataPath,
     bytes: Vec<u8>,
@@ -319,7 +382,10 @@ async fn write_file(
 }
 
 /// Removes `path`, on the blocking pool when the files wait on a disk.
-async fn remove_file(files: &Arc<dyn AppDataFiles>, path: AppDataPath) -> Result<(), AppDataError> {
+pub(crate) async fn remove_file(
+    files: &Arc<dyn AppDataFiles>,
+    path: AppDataPath,
+) -> Result<Removed, AppDataError> {
     if !files.blocks() {
         return files.remove(&path);
     }
@@ -1258,9 +1324,15 @@ impl Task {
             .collect();
         for folder in summaries {
             let path = AppDataPath::summary(&folder);
-            if let Err(error) = remove_file(&self.shared.files, path.clone()).await {
-                self.shared
-                    .report(&path, &format!("could not be removed: {error}"));
+            match remove_file(&self.shared.files, path.clone()).await {
+                Ok(Removed::Durable) => {}
+                Ok(Removed::NotDurable(reason)) => self.shared.report(
+                    &path,
+                    &format!("was removed, but the disk reported an error after it: {reason}"),
+                ),
+                Err(error) => self
+                    .shared
+                    .report(&path, &format!("could not be removed: {error}")),
             }
         }
         if self.shared.reports.version() != self.reports_written {

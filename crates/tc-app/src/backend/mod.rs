@@ -13,6 +13,7 @@
 //! state seed ([`seed`]) of the parity scenarios ([`scenario`]), never in a release build
 //! (AD35).
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
@@ -884,6 +885,18 @@ impl SummaryStamp {
         Self(out)
     }
 
+    /// Combines this project stamp with a fingerprint of the installed checking resources so a
+    /// newly installed or upgraded resource invalidates kept Home check percentages.
+    pub fn with_resources(self, resources: [u8; 32]) -> Self {
+        let mut context = ring::digest::Context::new(&ring::digest::SHA256);
+        context.update(b"tc4-summary-stamp-resources\0");
+        context.update(&self.0);
+        context.update(&resources);
+        let mut out = [0u8; 32];
+        out.copy_from_slice(context.finish().as_ref());
+        Self(out)
+    }
+
     pub fn to_hex(&self) -> String {
         self.0.iter().map(|b| format!("{b:02x}")).collect()
     }
@@ -1025,9 +1038,18 @@ pub struct SummaryFiles {
     pub stories: Option<Result<Vec<StoryText>, String>>,
     /// `ingredients/tc/conflicts.json`; `None` when there is none, which is no conflict.
     pub conflicts: Result<Option<Vec<u8>>, String>,
-    /// A story project's `ingredients/checking/resources.json`, for the gateway's titles.
+    /// `ingredients/checking/resources.json`, for a story project's gateway titles and a Bible
+    /// project's check percentages. `None` when the file is absent.
     pub resources: Option<Result<Vec<u8>, String>>,
+    /// `ingredients/vrs.json`, for mapping check references into the project's versification.
+    pub versification: Result<Option<Vec<u8>>, String>,
+    /// `ingredients/checking/<tool>/<BOOK>.json` per book and checking tool (`plans::TOOLS`).
+    pub check_decisions: CheckDecisionsMap,
 }
+
+/// Decision sidecar bytes (or `None` when absent, or an error) keyed by `(book, tool)`.
+pub type CheckDecisionsMap =
+    BTreeMap<(BookId, tc_journal::ToolId), Result<Option<Vec<u8>>, String>>;
 
 /// A story's number and its text, or why it could not be read.
 pub type StoryText = (u8, Result<String, String>);
@@ -1039,6 +1061,8 @@ impl Default for SummaryFiles {
             stories: None,
             conflicts: Ok(None),
             resources: None,
+            versification: Ok(None),
+            check_decisions: BTreeMap::new(),
         }
     }
 }
@@ -1144,6 +1168,9 @@ pub enum CheckpointReason {
 
 /// The projects of this computer.
 pub trait ProjectStore: Send + Sync + 'static {
+    /// The 32-byte installation secret for deriving installation-scoped ids.
+    fn installation_secret(&self) -> [u8; 32];
+
     /// The projects this store holds, and the folders that hold a project's files but cannot
     /// be opened as one. No lock, no fold.
     fn list(&self) -> Result<Listing, StoreError>;

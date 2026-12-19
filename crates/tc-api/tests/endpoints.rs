@@ -157,6 +157,11 @@ const PHASE_0: &[&str] = &[
     "app/updateStatus",
     "app/checkUpdate",
     "app/downloadUpdate",
+    // J33: BT Servant.
+    "bts/thread",
+    "bts/ask",
+    "bts/stop",
+    "bts/clear",
     "test/quiet",
     "test/echo",
     "test/crash",
@@ -251,6 +256,17 @@ fn the_list_and_the_impls_agree() {
         <tc_api::app_update::UpdateStatusQuery as Endpoint>::NET,
         None
     );
+    assert_eq!(<tc_api::bts::ThreadQuery as Endpoint>::KIND, Kind::Query);
+    assert_eq!(<tc_api::bts::ThreadQuery as Endpoint>::NET, None);
+    assert_eq!(<tc_api::bts::Ask as Endpoint>::KIND, Kind::Command);
+    assert_eq!(
+        <tc_api::bts::Ask as Endpoint>::NET,
+        Some(NetKind::BtServant)
+    );
+    assert_eq!(<tc_api::bts::Stop as Endpoint>::KIND, Kind::Command);
+    assert_eq!(<tc_api::bts::Stop as Endpoint>::NET, None);
+    assert_eq!(<tc_api::bts::Clear as Endpoint>::KIND, Kind::Command);
+    assert_eq!(<tc_api::bts::Clear as Endpoint>::NET, None);
     for endpoint in ALL {
         let asks = endpoint.net.is_some();
         let expected = matches!(
@@ -272,6 +288,7 @@ fn the_list_and_the_impls_agree() {
                 | "import/versions"
                 | "app/checkUpdate"
                 | "app/downloadUpdate"
+                | "bts/ask"
         );
         assert_eq!(
             asks, expected,

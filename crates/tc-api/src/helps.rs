@@ -83,6 +83,9 @@ pub struct ReadySlot<T> {
     pub lang: Option<String>,
     /// English answered because the primary language's resource is not on this computer.
     pub fallback: bool,
+    /// Rows skipped because they could not be parsed; the rest loaded.
+    #[serde(default)]
+    pub skipped: u32,
 }
 
 /// Where a card's quote is in one source pane: its title in that pane's words, and the

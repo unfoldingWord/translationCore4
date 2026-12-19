@@ -900,3 +900,147 @@ fn a_pane_whose_bible_lacks_the_book_shows_the_pinned_english_bible() {
         "an uninstalled gateway pane with unknown coverage must state NotInstalled"
     );
 }
+
+fn install_modified_table(
+    store: &ResourceStore,
+    dir: &str,
+    repo: &str,
+    version: &str,
+    sha_char: char,
+    book_file: &str,
+    tsv: &str,
+) -> ResourcePin {
+    let base = format!("tc4/test-fixtures/resources/{dir}");
+    let name = repo.split('/').next_back().unwrap();
+    let sha = sha_char.to_string().repeat(40);
+    let mut metadata: serde_json::Value =
+        serde_json::from_slice(&fixture(&format!("{base}/metadata.json"))).unwrap();
+    let dcs = metadata["identification"]["primary"]["dcs"]
+        .as_object_mut()
+        .unwrap();
+    for entry in dcs.values_mut() {
+        entry["revision"] = sha.clone().into();
+    }
+    let rel = format!("ingredients/{book_file}");
+    let md5: String = Md5::digest(tsv.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    metadata["ingredients"][&rel] = serde_json::json!({
+        "checksum": { "md5": md5 },
+        "mimeType": "text/tab-separated-values",
+        "size": tsv.len(),
+    });
+    let metadata_bytes = serde_json::to_vec(&metadata).unwrap();
+    let zip = common::zip(&[
+        (&format!("{name}/metadata.json"), &metadata_bytes),
+        (&format!("{name}/{rel}"), tsv.as_bytes()),
+    ]);
+    let mut pin = common::fixture_pin(dir, repo, version);
+    pin.sha = sha.parse().unwrap();
+    tc_resources::install_dcs_zip(store, &pin, &zip, 1 << 30).unwrap();
+    pin
+}
+
+#[test]
+fn a_notes_or_word_links_table_with_bad_rows_loads_and_reports_skipped_rows() {
+    let (_dir, store) = store();
+    let en = install_fixtures(&store);
+    let tn_tsv = "Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote\n\
+        1:1\tg001\t\t\"translate-names\"\tΘεοῦ\t1\tQuoted support.\n\
+        1:2\tb002\t\t\t\t1\n\
+        1:3\tb003\t\t\u{200b}\tΘεοῦ\t1\tZero-width space.\n\
+        1:4\tb004\t\tκατὰ πίστιν\tΘεοῦ\t1\tGreek quote.\n\
+        1:5\tb005\t\tfigs-metaphor\tΘεοῦ\t1zz\tBad occurrence.\n\
+        1:6\tg006\t\tfigs-metaphor\tΘεοῦ\t1\tGood note.\n";
+    let twl_tsv = "Reference\tID\tTags\tOrigWords\tOccurrence\tTWLink\n\
+        1:1\tw001\t\tΘεοῦ\t1\t./payload/kt/god.md\n\
+        1:2\tw002\t\tΘεοῦ\t1\t./payload/animals/dog.md\n\
+        1:3\tw003\t\tΘεοῦ\t1zz\t./payload/kt/god.md\n\
+        1:4\tw004\t\tΘεοῦ\t1\n";
+
+    let bad_tn = install_modified_table(
+        &store,
+        "en_tn@v91",
+        "unfoldingWord/en_tn",
+        "v91",
+        '8',
+        "TIT.tsv",
+        tn_tsv,
+    );
+    let bad_twl = install_modified_table(
+        &store,
+        "en_twl@v86",
+        "unfoldingWord/en_twl",
+        "v86",
+        '7',
+        "TIT.tsv",
+        twl_tsv,
+    );
+
+    let english = set("en", "unfoldingWord")
+        .with(SetSlot::TranslationNotes, bad_tn)
+        .with(SetSlot::TranslationWordsLinks, bad_twl)
+        .with(SetSlot::TranslationWords, en.tw)
+        .with(SetSlot::TranslationAcademy, en.ta);
+    let pins = ProjectPins {
+        primary: Some(english.clone()),
+        fallback: Some(english),
+        ..ProjectPins::default()
+    };
+
+    let loaded = load_book(&store, &pins, &HelpsChoice::Dcs, BookId::Titus);
+    match &loaded.parts[&HelpsPart::Notes] {
+        PartStatus::Loaded { refused, .. } => {
+            assert_eq!(refused.len(), 4, "INV-ONE-ROW-HIDES-ONE-ROW: {refused:?}");
+            assert!(refused.iter().any(|r| r.contains("line 3")));
+            assert!(refused.iter().any(|r| r.contains("line 4")));
+            assert!(refused.iter().any(|r| r.contains("line 5")));
+            assert!(refused.iter().any(|r| r.contains("line 6")));
+        }
+        other => panic!("INV-ONE-ROW-HIDES-ONE-ROW: expected Loaded, got {other:?}"),
+    }
+    assert_eq!(loaded.helps.notes().len(), 2);
+    assert_eq!(
+        loaded.helps.notes()[0].check_readiness(),
+        CheckReadiness::Ready,
+        "quoted SupportReference produces a ready check"
+    );
+
+    match &loaded.parts[&HelpsPart::WordLinks] {
+        PartStatus::Loaded { refused, .. } => {
+            assert_eq!(refused.len(), 3, "INV-ONE-ROW-HIDES-ONE-ROW: {refused:?}");
+            assert!(refused.iter().any(|r| r.contains("line 3")));
+            assert!(refused.iter().any(|r| r.contains("line 4")));
+            assert!(refused.iter().any(|r| r.contains("line 5")));
+        }
+        other => panic!("INV-ONE-ROW-HIDES-ONE-ROW: expected Loaded, got {other:?}"),
+    }
+    assert_eq!(loaded.helps.word_links().len(), 1);
+}
+
+#[test]
+fn hindi_v9_acts_loads_through_load_book() {
+    let (_dir, store) = store();
+    let hi_tn = install_fixture(
+        &store,
+        "hi_tn@v9",
+        "translationCore-Create-BCS/hi_tn",
+        "v9",
+        &[("ACT.tsv", "ingredients/ACT.tsv")],
+    );
+    let hindi = set("hi", "translationCore-Create-BCS").with(SetSlot::TranslationNotes, hi_tn);
+    let pins = ProjectPins {
+        primary: Some(hindi),
+        ..ProjectPins::default()
+    };
+    let loaded = load_book(&store, &pins, &HelpsChoice::Dcs, BookId::Acts);
+    match &loaded.parts[&HelpsPart::Notes] {
+        PartStatus::Loaded { refused, .. } => {
+            assert!(!refused.is_empty());
+            assert!(refused.iter().any(|r| r.contains("line 13")), "{refused:?}");
+        }
+        other => panic!("expected Hindi v9 Acts to load, got {other:?}"),
+    }
+    assert!(!loaded.helps.notes().is_empty());
+}

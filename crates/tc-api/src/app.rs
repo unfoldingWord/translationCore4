@@ -59,6 +59,8 @@ pub struct HelloView {
     /// INV-A-FAILED-CHECKPOINT-IS-SHOWN-UNTIL-RETRIED (D1): each project of this server run whose
     /// last checkpoint failed, so a reload shows "Checkpoint not saved" again.
     pub checkpoints: Vec<FailedCheckpoint>,
+    /// BT Servant availability and consent state (J33).
+    pub bts: crate::bts::BtsStatusView,
 }
 
 /// A project whose last checkpoint failed, and why.

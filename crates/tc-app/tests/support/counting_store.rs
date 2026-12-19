@@ -125,6 +125,10 @@ impl<S: ProjectStore> CountingStore<S> {
 }
 
 impl<S: ProjectStore> ProjectStore for CountingStore<S> {
+    fn installation_secret(&self) -> [u8; 32] {
+        self.inner.installation_secret()
+    }
+
     fn list(&self) -> Result<Listing, StoreError> {
         self.inner.list()
     }
@@ -340,6 +344,10 @@ impl ProjectHandle for CountingHandle {
 pub struct SharedStore(pub Arc<dyn ProjectStore>);
 
 impl ProjectStore for SharedStore {
+    fn installation_secret(&self) -> [u8; 32] {
+        self.0.installation_secret()
+    }
+
     fn list(&self) -> Result<Listing, StoreError> {
         self.0.list()
     }

@@ -319,6 +319,10 @@ impl Summaries {
 }
 
 impl ProjectStore for Summaries {
+    fn installation_secret(&self) -> [u8; 32] {
+        self.inner.installation_secret()
+    }
+
     fn list(&self) -> Result<Listing, StoreError> {
         self.inner.list()
     }
@@ -510,6 +514,7 @@ async fn a_new_stamp_computes_again() {
         BookTileView {
             book: BookId::Titus,
             drafted: Known::Known(11),
+            checked: Known::Unknown,
             conflicts: 1
         }
     );
@@ -883,7 +888,12 @@ fn a_story_summary_kept_from_before_frame_counts_is_counted_again() {
     .unwrap();
     assert_eq!(old.frame_conflicts, None);
     assert!(!old.holds_counts_of(Kind::Stories));
-    assert!(old.holds_counts_of(Kind::Bible));
+    assert!(!old.holds_counts_of(Kind::Bible));
+    let bible_counted = tc_app::home::Summary {
+        checked: Some(Default::default()),
+        ..old.clone()
+    };
+    assert!(bible_counted.holds_counts_of(Kind::Bible));
     let counted = tc_app::home::Summary {
         frame_conflicts: Some(0),
         ..old.clone()
@@ -1024,4 +1034,244 @@ async fn an_import_cut_short_is_removed_and_home_says_so_once() {
         "{INV}: the next launch, whose start removed no import, says it again: {said:?}"
     );
     t.app.quit().await;
+}
+
+/// Home's check % agrees with Check picker's pooled (tW + tN) decided / total, updates after a
+/// decision on a subsequent Home visit, and writes nothing into the project folder (§4.2).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn home_tile_check_percent_matches_check_picker_and_updates_after_decision() {
+    use super::scenario::scenario;
+    use super::understand::opened;
+    use tc_api::check::{
+        CardCount, CheckItemView, CheckListRef, CheckSessionView, CheckUnit, Decide, DecideEdit,
+        Item, Open, Picker, PickerView, RailRows, Tool,
+    };
+    use tc_api::session::Close;
+    use tc_api::write::Ack;
+    use tc_app::backend::scenario::install_resources_into;
+
+    let fs = tc_store::fault::FaultFs::new();
+    let state = scenario("en-pins");
+    let (store, _, _watch) = super::store_scenario::scenario_state_on(&fs, state);
+    let dir = tempfile::tempdir().unwrap();
+    install_resources_into(&dir.path().join("app-data"), &state.resources().unwrap()).unwrap();
+    let t = super::store_scenario::app_over(dir.path(), Arc::new(store)).await;
+
+    fs.clear_log();
+    let mut events = t.app.events().subscribe(t.app.events().head());
+    let _ = list(&t.app).await;
+    card_event(&mut events, "sample_burrito").await;
+    let card = home_card(&t.app, "sample_burrito").await;
+    assert!(
+        fs.log().is_empty(),
+        "INV-NO-CHECK-PROGRESS-IN-PROJECT: Home must not write to the project folder: {:?}",
+        fs.log()
+    );
+    let Known::Known(books) = &card.books else {
+        panic!("books unknown");
+    };
+    let tit = books.iter().find(|b| b.book == BookId::Titus).unwrap();
+    let jon = books.iter().find(|b| b.book == BookId::Jonah).unwrap();
+    assert_eq!(jon.checked, Known::Unknown);
+
+    // Open the project and check picker for Titus to get the authoritative counts.
+    let at = opened(&t.app).await.session.at;
+    let picker: PickerView = ok(
+        &t.app,
+        &Picker {
+            at: at.clone(),
+            unit: CheckUnit::Book(BookId::Titus),
+        },
+    )
+    .await;
+    let sum_picker = |p: &PickerView| -> u8 {
+        let (mut decided, mut total) = (0u32, 0u32);
+        for card in &p.tools {
+            if let Some(CardCount::Counted(c)) = &card.progress {
+                decided += c.decided;
+                total += c.total;
+            }
+        }
+        if total == 0 {
+            0
+        } else {
+            ((f64::from(decided) / f64::from(total)) * 100.0).round() as u8
+        }
+    };
+    let expected = sum_picker(&picker);
+    assert_eq!(tit.checked, Known::Known(expected));
+    assert!(expected > 0, "sample_burrito has decided checks in Titus");
+
+    // Decide 5 checks in Titus so its rounded check % increases.
+    let tit_list = CheckListRef {
+        tool: Tool::TranslationNotes,
+        unit: CheckUnit::Book(BookId::Titus),
+    };
+    let tit_session: CheckSessionView = ok(
+        &t.app,
+        &Open {
+            at: at.clone(),
+            list: tit_list,
+            since: None,
+        },
+    )
+    .await;
+    let RailRows::Full(tit_rows) = &tit_session.rows else {
+        panic!("expected full rows");
+    };
+    for (req_n, row) in tit_rows
+        .iter()
+        .filter(|r| !r.flags.decided)
+        .take(5)
+        .enumerate()
+    {
+        let view: CheckItemView = ok(
+            &t.app,
+            &Item {
+                at: at.clone(),
+                list: tit_list,
+                index: row.index,
+            },
+        )
+        .await;
+        let _: Ack = ok(
+            &t.app,
+            &Decide {
+                at: at.clone(),
+                request: rid(20 + req_n as u8),
+                list: tit_list,
+                place: view.place,
+                check_id: view.check_id,
+                decision: view.decision.token,
+                verse: view.target.verse,
+                edit: DecideEdit::Valid { words: Vec::new() },
+            },
+        )
+        .await;
+    }
+    let tit_picker_after: PickerView = ok(
+        &t.app,
+        &Picker {
+            at: at.clone(),
+            unit: CheckUnit::Book(BookId::Titus),
+        },
+    )
+    .await;
+    let expected_after = sum_picker(&tit_picker_after);
+    assert!(
+        expected_after > expected,
+        "deciding 5 checks in Titus raises its % ({expected} -> {expected_after})"
+    );
+
+    let () = ok(
+        &t.app,
+        &Close {
+            at,
+            request: rid(10),
+        },
+    )
+    .await;
+    t.app.sessions().settled(&folder("sample_burrito")).await;
+    let _ = list(&t.app).await;
+    quiet(&t.app).await;
+    let updated = home_card(&t.app, "sample_burrito").await;
+    let Known::Known(updated_books) = &updated.books else {
+        panic!("books unknown");
+    };
+    let updated_tit = updated_books
+        .iter()
+        .find(|b| b.book == BookId::Titus)
+        .unwrap();
+    assert_eq!(updated_tit.checked, Known::Known(expected_after));
+    t.app.quit().await;
+}
+
+/// When checking resources are not installed on this computer, `checked` is `Unknown` (never a
+/// false 0%); installing them and invalidating Home's resource stamp recomputes it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn home_tile_checked_is_unknown_when_resources_not_installed_and_updates_when_installed() {
+    use super::scenario::scenario;
+    use tc_app::backend::scenario::install_resources_into;
+
+    let state = scenario("en-pins");
+    let (backend, _) = MemoryBackend::from_scenario(state).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    // Start WITHOUT installing resources into app-data.
+    let t = TestApp::start_with(dir.path(), &Parts::new(), |_, deps| {
+        deps.store = StoreChoice::Given(Arc::new(backend));
+    })
+    .await;
+    let mut events = t.app.events().subscribe(t.app.events().head());
+    let _ = list(&t.app).await;
+    card_event(&mut events, "sample_burrito").await;
+    let card = home_card(&t.app, "sample_burrito").await;
+    let Known::Known(books) = &card.books else {
+        panic!("books unknown");
+    };
+    let tit = books.iter().find(|b| b.book == BookId::Titus).unwrap();
+    assert_eq!(tit.drafted, Known::Known(11));
+    assert_eq!(tit.checked, Known::Unknown);
+
+    // Install resources and invalidate Home's resource fingerprint.
+    install_resources_into(&dir.path().join("app-data"), &state.resources().unwrap()).unwrap();
+    t.app.invalidate_home_resources();
+    let _ = list(&t.app).await;
+    card_event(&mut events, "sample_burrito").await;
+    let card = home_card(&t.app, "sample_burrito").await;
+    let Known::Known(books) = &card.books else {
+        panic!("books unknown");
+    };
+    let tit = books.iter().find(|b| b.book == BookId::Titus).unwrap();
+    assert!(matches!(tit.checked, Known::Known(n) if n > 0), "{tit:?}");
+    t.app.quit().await;
+}
+
+/// A persisted summary written before issue #139 (lacking `checked`) is rejected by
+/// `holds_counts_of` for Bible projects and recomputed.
+#[test]
+fn old_cached_summary_without_checked_is_recomputed() {
+    let legacy = serde_json::json!({
+        "books": [["TIT", { "drafted": 3, "total": 27 }]],
+        "stories": null,
+        "verseConflicts": {},
+        "frameConflicts": 0
+    });
+    let summary: tc_app::home::Summary = serde_json::from_value(legacy).unwrap();
+    assert!(!summary.holds_counts_of(tc_journal::fold::ProjectKind::Bible));
+    assert!(summary.holds_counts_of(tc_journal::fold::ProjectKind::Stories));
+}
+
+/// INV-NO-FALSE-ZERO, and a read that failed is not kept as an answer: an absent `vrs.json` is
+/// a settled unknown per book, but `vrs.json` held by another program leaves `checked` out, so
+/// the summary is not one that holds its counts and Home derives it again.
+#[test]
+fn a_failed_check_read_is_not_kept_as_unknown() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = tc_resources::ResourceStore::open(dir.path().join("resources")).unwrap();
+    let cancel = tc_app::jobs::CancelToken::default();
+    let scopes = std::collections::BTreeMap::new();
+    let ctx = tc_app::home::CheckContext {
+        store: &store,
+        installed: &[],
+        book_scopes: &scopes,
+        cancel: &cancel,
+    };
+    let absent = SummaryFiles {
+        books: vec![(
+            BookId::Titus,
+            Ok("\\id TIT\n\\c 1\n\\v 1 Paul\n".to_owned()),
+        )],
+        ..SummaryFiles::default()
+    };
+    let settled = tc_app::home::summary_of_with_checks(&absent, |_| None, Some(&ctx));
+    assert_eq!(settled.checked, Some([(BookId::Titus, None)].into()));
+    assert!(settled.holds_counts_of(tc_journal::fold::ProjectKind::Bible));
+
+    let failed = SummaryFiles {
+        versification: Err("held by another program".to_owned()),
+        ..absent.clone()
+    };
+    let retried = tc_app::home::summary_of_with_checks(&failed, |_| None, Some(&ctx));
+    assert_eq!(retried.checked, None);
+    assert!(!retried.holds_counts_of(tc_journal::fold::ProjectKind::Bible));
 }
