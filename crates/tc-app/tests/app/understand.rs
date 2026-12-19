@@ -301,6 +301,7 @@ async fn a_project_in_another_numbering_reads_each_verse_where_the_sources_have_
         FrameRow {
             verse: "4".to_owned().try_into().unwrap(),
             source: RowSource::Verse {
+                book: BookId::Titus,
                 chapter: 1,
                 verse: "4".to_owned().try_into().unwrap(),
             },
@@ -998,4 +999,267 @@ async fn bad_rows_in_notes_or_word_links_load_good_items_and_report_skipped_coun
     .await;
     assert_eq!(tn_session.progress.total, 2);
     assert_eq!(tn_session.skipped, 3);
+}
+
+/// tC4 #121: in an `lxx` project, Ezra 11 maps to `eng` Nehemiah 1 and Ezra 13:33 maps to
+/// `eng` Nehemiah 4:1. `editor/sources` loads Nehemiah's text (never Ezra's), reports
+/// `PaneText::Missing` when Nehemiah is absent from an installed pane, caches Nehemiah across
+/// chapter switches, keeps `helps/passage`'s `other_book` notice, and journals comments against
+/// the project's verbatim Ezra reference.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cross_book_sources_loads_mapped_book_and_journals_comments_on_project_ref() {
+    use tc_api::editor::{AddComment, CommentTarget};
+
+    let ezr_project_usfm = "\
+\\id EZR\n\
+\\c 10\n\\p\n\\v 1 Ezra chapter ten verse one.\n\
+\\c 11\n\\p\n\\v 1 Ezra chapter eleven verse one.\n\
+\\c 13\n\\p\n\\v 33 Ezra chapter thirteen verse thirty-three.\n";
+    let ezr_source_usfm = "\
+\\id EZR\n\
+\\c 10\n\\p\n\\v 1 Source Ezra 10:1.\n\
+\\c 11\n\\p\n\\v 1 WRONG SOURCE EZRA 11:1.\n\
+\\c 13\n\\p\n\\v 33 WRONG SOURCE EZRA 13:33.\n";
+    let neh_source_usfm = "\
+\\id NEH\n\
+\\c 1\n\\p\n\\v 1 The words of Nehemiah the son of Hacaliah.\n\
+\\c 4\n\\p\n\\v 1 And it happened that, when Sanballat heard.\n";
+
+    let patch_ult = |files: Vec<(String, Vec<u8>)>, include_neh: bool| -> ScenarioState {
+        let mut out: Vec<(String, Vec<u8>)> = files
+            .into_iter()
+            .map(|(path, bytes)| {
+                if path == "repos/_local_/_local_/sample_burrito/ingredients/vrs.json" {
+                    (path, StandardScheme::Lxx.json().as_bytes().to_vec())
+                } else if path == "repos/_local_/_local_/sample_burrito/metadata.json" {
+                    let mut meta: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                    meta["ingredients"]["ingredients/EZR.usfm"] = serde_json::json!({
+                        "checksum": { "md5": tc_core::Md5::of(ezr_project_usfm.as_bytes()).to_hex() },
+                        "mimeType": "text/usfm",
+                        "size": ezr_project_usfm.len(),
+                        "scope": { "EZR": [] }
+                    });
+                    (path, serde_json::to_vec_pretty(&meta).unwrap())
+                } else if path == "repos/_local_/_sideloaded_/en_ult/metadata.json" {
+                    let mut meta: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                    meta["ingredients"]["ingredients/EZR.usfm"] = serde_json::json!({
+                        "checksum": { "md5": tc_core::Md5::of(ezr_source_usfm.as_bytes()).to_hex() },
+                        "mimeType": "text/usfm",
+                        "size": ezr_source_usfm.len(),
+                        "scope": { "EZR": [] }
+                    });
+                    if include_neh {
+                        meta["ingredients"]["ingredients/NEH.usfm"] = serde_json::json!({
+                            "checksum": { "md5": tc_core::Md5::of(neh_source_usfm.as_bytes()).to_hex() },
+                            "mimeType": "text/usfm",
+                            "size": neh_source_usfm.len(),
+                            "scope": { "NEH": [] }
+                        });
+                    }
+                    (path, serde_json::to_vec_pretty(&meta).unwrap())
+                } else {
+                    (path, bytes)
+                }
+            })
+            .collect();
+        out.push((
+            "repos/_local_/_local_/sample_burrito/ingredients/EZR.usfm".to_owned(),
+            ezr_project_usfm.as_bytes().to_vec(),
+        ));
+        out.push((
+            "repos/_local_/_sideloaded_/en_ult/ingredients/EZR.usfm".to_owned(),
+            ezr_source_usfm.as_bytes().to_vec(),
+        ));
+        if include_neh {
+            out.push((
+                "repos/_local_/_sideloaded_/en_ult/ingredients/NEH.usfm".to_owned(),
+                neh_source_usfm.as_bytes().to_vec(),
+            ));
+        }
+        ScenarioState::from_files(out).unwrap()
+    };
+
+    let base_files: Vec<(String, Vec<u8>)> = scenario("en-pins")
+        .files()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+
+    // 1. With both EZR and NEH installed in en_ult, on a writable ScenarioStore so AddComment runs.
+    let state_with_neh = patch_ult(base_files.clone(), true);
+    let fs = tc_store::fault::FaultFs::new();
+    let (store, _report, _watch) = super::store_scenario::scenario_state_on(&fs, &state_with_neh);
+    let dir = tempfile::tempdir().unwrap();
+    install_resources_into(
+        &dir.path().join("app-data"),
+        &state_with_neh.resources().unwrap(),
+    )
+    .unwrap();
+    let t = TestApp::start_with(dir.path(), &Parts::new(), move |_, deps| {
+        deps.store = StoreChoice::Given(Arc::new(store));
+    })
+    .await;
+    let opened = match open(&t.app, "sample_burrito", Some(OpenUnit::Book(BookId::Ezra))).await {
+        JobState::Done(JobOutcome::Opened(opened)) => *opened,
+        other => panic!("{other:?}"),
+    };
+    let at = opened.session.at;
+    let before_loads = t.app.counters().book_resource_loads;
+
+    let sources_11 = ok(
+        &t.app,
+        &Sources {
+            at: at.clone(),
+            book: BookId::Ezra,
+            chapter: 11,
+        },
+    )
+    .await;
+    let SourceFrame::Mapped { rows } = &sources_11.frame else {
+        panic!("expected Mapped frame, got {:?}", sources_11.frame);
+    };
+    assert_eq!(
+        rows,
+        &[FrameRow {
+            verse: "1".to_owned().try_into().unwrap(),
+            source: RowSource::Verse {
+                book: BookId::Nehemiah,
+                chapter: 1,
+                verse: "1".to_owned().try_into().unwrap(),
+            },
+        }],
+        "INV-CROSS-BOOK-SOURCE-TEXT: lxx EZR 11:1 maps to eng NEH 1:1"
+    );
+    let ult_11 = sources_11.panes.iter().find(|p| p.id == "ult").unwrap();
+    let PaneText::Ready(ch_11) = &ult_11.text else {
+        panic!("expected Ready ult pane, got {:?}", ult_11.text);
+    };
+    assert_eq!(ch_11.verses.len(), 1);
+    assert_eq!(ch_11.verses[0].key.as_str(), "1");
+    assert_eq!(
+        ch_11.verses[0].text, "The words of Nehemiah the son of Hacaliah.",
+        "INV-CROSS-BOOK-SOURCE-TEXT: must render Nehemiah 1:1, never Ezra"
+    );
+    let loads_after_11 = t.app.counters().book_resource_loads;
+    assert_eq!(
+        loads_after_11 - before_loads,
+        2,
+        "loads Ezra and Nehemiah once"
+    );
+
+    // Reading Ezra 13 reuses the cached Nehemiah load.
+    let sources_13 = ok(
+        &t.app,
+        &Sources {
+            at: at.clone(),
+            book: BookId::Ezra,
+            chapter: 13,
+        },
+    )
+    .await;
+    let SourceFrame::Mapped { rows: rows_13 } = &sources_13.frame else {
+        panic!("expected Mapped frame, got {:?}", sources_13.frame);
+    };
+    assert_eq!(
+        rows_13,
+        &[FrameRow {
+            verse: "33".to_owned().try_into().unwrap(),
+            source: RowSource::Verse {
+                book: BookId::Nehemiah,
+                chapter: 4,
+                verse: "1".to_owned().try_into().unwrap(),
+            },
+        }]
+    );
+    let ult_13 = sources_13.panes.iter().find(|p| p.id == "ult").unwrap();
+    let PaneText::Ready(ch_13) = &ult_13.text else {
+        panic!("expected Ready ult pane, got {:?}", ult_13.text);
+    };
+    assert_eq!(ch_13.verses[0].key.as_str(), "33");
+    assert_eq!(
+        ch_13.verses[0].text,
+        "And it happened that, when Sanballat heard."
+    );
+    assert_eq!(
+        t.app.counters().book_resource_loads,
+        loads_after_11,
+        "Nehemiah stays cached in BookCache across Ezra chapters"
+    );
+
+    // Helps for a chapter wholly mapped to Nehemiah still state the other book.
+    let helps_11 = ok(
+        &t.app,
+        &Passage {
+            at: at.clone(),
+            book: BookId::Ezra,
+            chapter: 11,
+        },
+    )
+    .await;
+    assert_eq!(helps_11.other_book.as_deref(), Some("NEH 1:1"));
+
+    // Comment journals against verbatim project reference EZR 11:1 (NEH is not in the project).
+    let added = ok(
+        &t.app,
+        &AddComment {
+            at: at.clone(),
+            request: rid(99),
+            target: CommentTarget::Verse {
+                book: BookId::Ezra,
+                chapter: 11,
+                verse: 1,
+            },
+            shown: None,
+            text: "Note on Ezra 11:1 (Nehemiah 1:1)".to_owned(),
+        },
+    )
+    .await;
+    assert!(!added.tokens.is_empty());
+    let book_view = ok(
+        &t.app,
+        &Book {
+            at,
+            book: BookId::Ezra,
+        },
+    )
+    .await;
+    assert!(
+        book_view.comments.iter().any(|c| {
+            c.chapter == 11 && c.verse == 1 && c.text == "Note on Ezra 11:1 (Nehemiah 1:1)"
+        }),
+        "comment must read back on Ezra 11:1: {:?}",
+        book_view.comments
+    );
+
+    // 2. When NEH is missing from an installed pane (while EZR is present), pane reports Missing.
+    let (_dir_missing, t_missing) = start_over(&patch_ult(base_files, false)).await;
+    let opened_missing = match open(
+        &t_missing.app,
+        "sample_burrito",
+        Some(OpenUnit::Book(BookId::Ezra)),
+    )
+    .await
+    {
+        JobState::Done(JobOutcome::Opened(opened)) => *opened,
+        other => panic!("{other:?}"),
+    };
+    let sources_missing = ok(
+        &t_missing.app,
+        &Sources {
+            at: opened_missing.session.at,
+            book: BookId::Ezra,
+            chapter: 11,
+        },
+    )
+    .await;
+    let ult_missing = sources_missing
+        .panes
+        .iter()
+        .find(|p| p.id == "ult")
+        .unwrap();
+    assert_eq!(
+        ult_missing.text,
+        PaneText::Missing,
+        "INV-CROSS-BOOK-SOURCE-TEXT: missing NEH must report Missing, never EZR text"
+    );
 }

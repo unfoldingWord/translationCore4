@@ -2416,24 +2416,34 @@ impl Example for SourcesView {
                 lang: Some("el".into()),
                 text: PaneText::Missing,
             }),
-            // A project in another numbering: `rsc` Jonah 2 holds `eng` 1:17 and 2:1-10.
+            // A project in another numbering: `rsc` Jonah 2 holds `eng` 1:17; canonical cross-book
+            // mappings carry the target `book` (`NEH 1:1`); non-canonical books stay `OtherBook`.
             frame: SourceFrame::Mapped {
                 rows: vec![
                     FrameRow {
                         verse: RefPart::parse("1").unwrap(),
                         source: RowSource::Verse {
+                            book: BookId::Jonah,
                             chapter: 1,
                             verse: RefPart::parse("17").unwrap(),
                         },
                     },
                     FrameRow {
                         verse: RefPart::parse("2").unwrap(),
-                        source: RowSource::OtherBook {
-                            to: "NEH 1:1".into(),
+                        source: RowSource::Verse {
+                            book: BookId::Nehemiah,
+                            chapter: 1,
+                            verse: RefPart::parse("1").unwrap(),
                         },
                     },
                     FrameRow {
                         verse: RefPart::parse("3").unwrap(),
+                        source: RowSource::OtherBook {
+                            to: "DAG 13:1".into(),
+                        },
+                    },
+                    FrameRow {
+                        verse: RefPart::parse("4").unwrap(),
                         source: RowSource::Unmapped,
                     },
                 ],

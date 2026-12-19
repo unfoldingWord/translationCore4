@@ -305,7 +305,8 @@ pub struct Unit {
 pub enum UnitNotice {
     /// The project verse (`2:1`) has no place in the sources' numbering.
     Unmapped { at: String },
-    /// The sources have it in another book (`NEH 1:1`), whose text this book never shows.
+    /// The sources have it in a book outside the 66-book canon (`DAG 13:1`), whose text cannot
+    /// be loaded as a canonical book.
     OtherBook { at: String, to: String },
 }
 
@@ -418,18 +419,19 @@ pub fn units(
 /// tC4's `crossFrameUnits`: in another numbering, one unit per project verse, labelled with
 /// the source verse it shows, or stating why it shows none. The comment box keeps the project's
 /// verse (#121).
-pub fn frame_units(book: BookId, chapter: u16, rows: &[FrameRow]) -> Vec<Unit> {
+pub fn frame_units(chapter: u16, rows: &[FrameRow]) -> Vec<Unit> {
     rows.iter()
         .map(|row| {
             let verse = row.verse.as_str().to_owned();
             let at = format!("{chapter}:{verse}");
             let (key, label, number, notice) = match &row.source {
                 RowSource::Verse {
+                    book,
                     chapter: c,
                     verse: v,
                 } => (
                     format!("m{at}"),
-                    format!("{} {c}:{v}", book_name(book)),
+                    format!("{} {c}:{v}", book_name(*book)),
                     Some(v.as_str().to_owned()),
                     None,
                 ),
