@@ -407,17 +407,18 @@ browserTest('a_conflict_in_another_book_shows_in_the_open_books_toolbar', async 
   });
 });
 
-// tC4 #131, #118: in a project of another numbering, Translate's source column shows for each
-// project verse the source verse its numbering names, under that verse's place, one verse per
-// row with the verse-only statement in place of the switch; a verse in another book or in no
-// place is stated. The sample is in `eng`, so the reply is the server's for a project of this
-// shape: Titus 1 whose verse 1 is the source's 1:2, verse 2 in another book, verse 3 nowhere.
+// tC4 #131, #118, #121: in a project of another numbering, Translate's source column shows for
+// each project verse the source verse its numbering names, under that verse's book and place,
+// one verse per row with the verse-only statement in place of the switch; a verse in a book
+// outside the 66-book canon or in no place is stated. The sample is in `eng`, so the reply is
+// the server's for a project of this shape: Titus 1 whose verse 1 is the source's 1:2, verse 2
+// in Greek Daniel, verse 3 nowhere.
 browserTest('cross_frame_translate_shows_the_mapped_source_verse', async () => {
   await withApp(async ({ page }) => {
     await page.route('**/api/v1/editor/sources', async (route) => {
       const reply = await (await route.fetch()).json();
-      const source = (key) => ({ '1': { type: 'verse', value: { chapter: 1, verse: '2' } }, '2': { type: 'otherBook', value: { to: 'NEH 1:1' } }, '3': { type: 'unmapped' } })[key]
-        ?? { type: 'verse', value: { chapter: 1, verse: key } };
+      const source = (key) => ({ '1': { type: 'verse', value: { book: 'TIT', chapter: 1, verse: '2' } }, '2': { type: 'otherBook', value: { to: 'DAG 13:1' } }, '3': { type: 'unmapped' } })[key]
+        ?? { type: 'verse', value: { book: 'TIT', chapter: 1, verse: key } };
       const rows = reply.value.panes[0].text.value.verses.map((v) => ({ verse: v.key, source: source(v.key) }));
       for (const pane of [...reply.value.panes, reply.value.original].filter(Boolean)) {
         if (pane.text.type !== 'ready') continue;
@@ -438,7 +439,7 @@ browserTest('cross_frame_translate_shows_the_mapped_source_verse', async () => {
     assert.ok((await first.textContent()).startsWith('2with the certain hope'), await first.textContent());
     const stated = await page.getByTestId('draft-source-stated').allTextContents();
     assert.deepEqual(stated, [
-      'Project verse 1:2 corresponds to NEH 1:1 in the source\'s numbering — a different book, so it cannot be shown here yet.',
+      'Project verse 1:2 corresponds to DAG 13:1 in the source\'s numbering — a different book, so it cannot be shown here yet.',
       'Project verse 1:3 has no place in the source\'s verse numbering — nothing to show for it here.',
     ]);
     const labels = await page.locator('main span').filter({ hasText: /^Titus 1:/ }).allTextContents();

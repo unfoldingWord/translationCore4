@@ -444,7 +444,7 @@ fn chapter_view(
                             move || {
                                 let pane = chosen.get().unwrap_or_default();
                                 let place = frame.with(|f| match keys.as_slice() {
-                                    [key] => source_place(book_id, chapter, key, f),
+                                    [key] => source_place(chapter, key, f),
                                     _ => SourcePlace::Same,
                                 });
                                 pane_text.with(|text| {

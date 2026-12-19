@@ -240,7 +240,7 @@ fn chapter_view(
             _ => None,
         });
         match rows {
-            Some(rows) => frame_units(book_id, chapter, &rows),
+            Some(rows) => frame_units(chapter, &rows),
             None => translation_sections.with(|own| {
                 fallback_sections.with(|fallback| {
                     chapter_text.with(|c| units(mode, book_id, chapter, c.as_ref(), own, fallback))
