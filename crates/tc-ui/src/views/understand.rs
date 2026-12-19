@@ -411,31 +411,34 @@ fn chapter_view(
             let pane = chosen.get().unwrap_or_default();
             let look = pane_look.get();
             chapter_text.with(|text| {
-                text.as_ref().map(|text| {
-                    all.with(|units| {
-                        units
-                            .iter()
-                            .map(|unit| {
-                                understand_unit(
-                                    &s,
-                                    chapter,
-                                    unit,
-                                    text,
-                                    &pane,
-                                    &look,
-                                    focus,
-                                    focused_key,
-                                    active_key,
-                                    book,
-                                    &at,
-                                    book_id,
-                                    helps,
-                                    sections,
-                                )
-                            })
-                            .collect_view()
-                    })
-                })
+                // Keep mapped-frame units visible when the mapped book is unavailable in this
+                // pane, so their target labels, notices, and comment boxes stay accessible (#121).
+                if text.is_none() && !cross_frame.get() {
+                    return None;
+                }
+                Some(all.with(|units| {
+                    units
+                        .iter()
+                        .map(|unit| {
+                            understand_unit(
+                                &s,
+                                chapter,
+                                unit,
+                                text.as_ref(),
+                                &pane,
+                                &look,
+                                focus,
+                                focused_key,
+                                active_key,
+                                book,
+                                &at,
+                                book_id,
+                                helps,
+                                sections,
+                            )
+                        })
+                        .collect_view()
+                }))
             })
         }
     };
@@ -693,7 +696,7 @@ fn understand_unit(
     s: &AppState,
     chapter: u16,
     unit: &Unit,
-    text: &PaneChapter,
+    text: Option<&PaneChapter>,
     pane: &str,
     look: &ScriptureLook,
     focus: Memo<Option<HelpFocus>>,
@@ -773,28 +776,30 @@ fn understand_unit(
         "padding-bottom": 8,
         "border-bottom": "var(--stroke-hair) solid var(--border)",
     };
-    let paras = paragraphs(unit, text)
-        .into_iter()
-        .map(|(verses, level)| {
-            let body = verses
-                .into_iter()
-                .map(|v| {
-                    let verse = v.clone();
-                    let pane = pane.to_owned();
-                    let number = unit
-                        .number
-                        .clone()
-                        .unwrap_or_else(|| v.key.as_str().to_owned());
-                    view! {
-                        <VerseNumber n=number />
-                        {move || focus.with(|f| source_verse(&verse, &pane, f.as_ref()))}
-                        " "
-                    }
-                })
-                .collect_view();
-            view! { <Paragraph look=look.clone() level=level style=crate::css! { "margin": "10px 0" }>{body}</Paragraph> }
-        })
-        .collect_view();
+    let paras = text.map(|text| {
+        paragraphs(unit, text)
+            .into_iter()
+            .map(|(verses, level)| {
+                let body = verses
+                    .into_iter()
+                    .map(|v| {
+                        let verse = v.clone();
+                        let pane = pane.to_owned();
+                        let number = unit
+                            .number
+                            .clone()
+                            .unwrap_or_else(|| v.key.as_str().to_owned());
+                        view! {
+                            <VerseNumber n=number />
+                            {move || focus.with(|f| source_verse(&verse, &pane, f.as_ref()))}
+                            " "
+                        }
+                    })
+                    .collect_view();
+                view! { <Paragraph look=look.clone() level=level style=crate::css! { "margin": "10px 0" }>{body}</Paragraph> }
+            })
+            .collect_view()
+    });
     let on_focus = {
         let s = s.clone();
         let unit = unit.clone();

@@ -275,6 +275,31 @@ function sideloadBundledUltNehemiah(state) {
   fs.writeFileSync(recordsFile, `${JSON.stringify(records, null, 2)}\n`);
 }
 
+// tC4 #121 review finding 1: when a mapped book is missing from an installed pane, Understand
+// still shows each unit's mapped book label and keeps its comment box (matching Translate).
+browserTest('cross_frame_missing_mapped_book_still_shows_mapped_labels_and_comments', async () => {
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      const rows = [
+        { verse: '1', source: { type: 'verse', value: { book: 'NEH', chapter: 1, verse: '1' } } },
+        { verse: '2', source: { type: 'unmapped' } },
+      ];
+      for (const pane of reply.value.panes) {
+        pane.text = { type: 'missing' };
+      }
+      reply.value.frame = { type: 'mapped', value: { rows } };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await titus(page).click();
+    await page.getByTestId('understand-unit-m1:1').waitFor();
+    assert.match(await page.getByTestId('understand-unit-m1:1').textContent(), /Nehemiah 1:1/);
+    assert.equal(await page.getByTestId('understand-unit-m1:1').locator('textarea').count(), 1);
+    assert.match(await page.getByTestId('understand-unit-u1:2').textContent(), /no place in the source/);
+    assert.match(await page.locator('main').textContent(), /This source is not available for this book/);
+  });
+});
+
 // tC4 #121: end-to-end with zero mocked replies. In an `lxx` project, Ezra 11 maps to eng
 // Nehemiah 1 and Ezra 13:33 maps to eng Nehemiah 4:1. Understand and Translate display
 // Nehemiah's text under Nehemiah's labels while comprehension notes save against Ezra 11:1.
