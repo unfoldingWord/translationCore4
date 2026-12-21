@@ -311,12 +311,114 @@ async fn a_project_in_another_numbering_reads_each_verse_where_the_sources_have_
     else {
         panic!("{:?}", sources.panes[0].text)
     };
-    assert!(ult.sections.is_empty(), "one unit per verse");
+    assert_eq!(
+        ult.sections, eng_ult.sections,
+        "INV-CROSS-FRAME-SECTIONS: source sections preserved in mapped frame"
+    );
     assert_eq!(ult.verses, eng_ult.verses);
     assert_eq!(helps.notes, same_helps.notes, "the intro note included");
     assert_eq!(helps.words, same_helps.words);
     assert_eq!(helps.questions, same_helps.questions);
     assert_eq!(helps.other_book, None);
+}
+
+/// #118: a real `rsc` Jonah 2 project receives source `\ts\*` section starts across source
+/// chapters (`2:1` -> `1:17`, `2:2..2:11` -> `2:1..2:10`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cross_frame_jonah_sources_group_across_source_chapters_by_source_ts() {
+    let base = scenario("en-pins");
+    let proj_jon = "\
+\\id JON ejemplo_tj\n\
+\\usfm 3.0\n\
+\\c 1\n\\p\n\\v 16 ___\n\
+\\c 2\n\\p\n\\v 1 ___\n\\v 2 ___\n\\v 3 ___\n\\v 4 ___\n\\v 5 ___\n\\v 6 ___\n\\v 7 ___\n\\v 8 ___\n\\v 9 ___\n\\v 10 ___\n\\v 11 ___\n"
+        .as_bytes()
+        .to_vec();
+    let ult_jon = "\
+\\id JON EN_ULT\n\
+\\usfm 3.0\n\
+\\c 1\n\\p\n\\ts\\*\n\\v 15 They threw Jonah.\n\\v 16 The men feared.\n\\v 17 A great fish swallowed Jonah.\n\
+\\c 2\n\\p\n\\ts\\*\n\\v 1 Jonah prayed.\n\\v 2 He cried out.\n\\v 3 Deep water.\n\
+\\ts\\*\n\\v 4 Driven out.\n\\v 5 Waters surrounded me.\n\\v 6 You brought up my life.\n\
+\\ts\\*\n\\v 7 My soul fainted.\n\\v 8 Worthless idols.\n\\v 9 Voice of thanksgiving.\n\
+\\ts\\*\n\\v 10 The fish vomited Jonah.\n"
+        .as_bytes()
+        .to_vec();
+
+    let patch_entry = |bytes: &[u8], rel: &str, content: &[u8]| -> Vec<u8> {
+        let mut meta: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+        let entry = meta["ingredients"][rel].as_object_mut().unwrap();
+        entry.insert("size".to_owned(), serde_json::json!(content.len()));
+        entry.insert(
+            "checksum".to_owned(),
+            serde_json::json!({ "md5": tc_core::Md5::of(content).to_hex() }),
+        );
+        serde_json::to_vec_pretty(&meta).unwrap()
+    };
+
+    let mut files: Vec<(String, Vec<u8>)> = base
+        .files()
+        .iter()
+        .filter(|(path, _)| *path != "repos/_local_/_sideloaded_/en_ult/ingredients/JON.usfm")
+        .map(|(path, bytes)| {
+            if path.ends_with("sample_burrito/ingredients/vrs.json") {
+                (path.clone(), StandardScheme::Rsc.json().as_bytes().to_vec())
+            } else if path.ends_with("sample_burrito/ingredients/JON.usfm") {
+                (path.clone(), proj_jon.clone())
+            } else if path.ends_with("sample_burrito/metadata.json") {
+                (
+                    path.clone(),
+                    patch_entry(bytes, "ingredients/JON.usfm", &proj_jon),
+                )
+            } else if path == "repos/_local_/_sideloaded_/en_ult/metadata.json" {
+                (
+                    path.clone(),
+                    patch_entry(bytes, "ingredients/JON.usfm", &ult_jon),
+                )
+            } else {
+                (path.clone(), bytes.clone())
+            }
+        })
+        .collect();
+    files.push((
+        "repos/_local_/_sideloaded_/en_ult/ingredients/JON.usfm".to_owned(),
+        ult_jon,
+    ));
+
+    let (_dir, t) = start_over(&ScenarioState::from_files(files).unwrap()).await;
+    let session_at = at(&t).await;
+    let sources = ok(
+        &t.app,
+        &Sources {
+            at: session_at,
+            book: BookId::Jonah,
+            chapter: 2,
+        },
+    )
+    .await;
+    assert!(matches!(sources.frame, SourceFrame::Mapped { .. }));
+    let PaneText::Ready(ult) = &sources.panes[0].text else {
+        panic!("{:?}", sources.panes[0].text)
+    };
+    assert_eq!(
+        ult.sections,
+        vec![1, 2, 5, 8, 11],
+        "INV-CROSS-FRAME-SECTIONS: mapped Jonah 2 preserves source \\ts\\* sections across chapters"
+    );
+    let shown: Vec<(&str, &str)> = ult
+        .verses
+        .iter()
+        .take(3)
+        .map(|v| (v.key.as_str(), v.text.as_str()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("1", "A great fish swallowed Jonah."),
+            ("2", "Jonah prayed."),
+            ("3", "He cried out."),
+        ]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

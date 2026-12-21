@@ -284,20 +284,38 @@ pub enum UnitMode {
     Verse,
 }
 
+/// One verse shown inside a unit's passage: the key to look up in `PaneChapter::verses` and
+/// the verse number displayed beside it (in another numbering, the source verse number).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassageVerse {
+    pub key: String,
+    pub number: String,
+}
+
 /// One unit of the passage: a section, a verse, or the whole chapter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unit {
-    /// `s4`, `v4` or `whole`; in another numbering `m2:1`, `x2:1` or `u2:1`.
+    /// `s4`, `v4` or `whole`; in another numbering `ms2:1`, `m2:1`, `x2:1` or `u2:1`.
     pub key: String,
     /// Its first verse key.
     pub head: String,
-    /// "Titus 1:1–3"; in another numbering, the source verse's place.
+    /// "Titus 1:1–3"; in another numbering, the source verse or range label.
     pub label: String,
     pub verses: Vec<String>,
-    /// In another numbering, the source verse's number, which the passage shows for it.
-    pub number: Option<String>,
+    /// The pane verses rendered for this unit, each paired with its displayed verse number.
+    pub passage: Vec<PassageVerse>,
     /// In another numbering, why the unit has no passage.
     pub notice: Option<UnitNotice>,
+}
+
+fn same_passage(verses: &[String]) -> Vec<PassageVerse> {
+    verses
+        .iter()
+        .map(|k| PassageVerse {
+            key: k.clone(),
+            number: k.clone(),
+        })
+        .collect()
 }
 
 /// Why a unit of another numbering shows no passage (tC4's `unitNotice`).
@@ -361,13 +379,16 @@ pub fn units(
     match mode {
         UnitMode::Verse => keys
             .iter()
-            .map(|k| Unit {
-                key: format!("v{k}"),
-                head: k.clone(),
-                label: ref_label(book, chapter, std::slice::from_ref(k)),
-                verses: vec![k.clone()],
-                number: None,
-                notice: None,
+            .map(|k| {
+                let verses = vec![k.clone()];
+                Unit {
+                    key: format!("v{k}"),
+                    head: k.clone(),
+                    label: ref_label(book, chapter, std::slice::from_ref(k)),
+                    passage: same_passage(&verses),
+                    verses,
+                    notice: None,
+                }
             })
             .collect(),
         UnitMode::Section => {
@@ -388,8 +409,8 @@ pub fn units(
                             key,
                             head: head.clone(),
                             label,
+                            passage: same_passage(&keys),
                             verses: keys.clone(),
-                            number: None,
                             notice: None,
                         }
                     })
@@ -405,8 +426,8 @@ pub fn units(
                         key: format!("s{from}"),
                         head,
                         label: ref_label(book, chapter, &within),
+                        passage: same_passage(&within),
                         verses: within,
-                        number: None,
                         notice: None,
                     })
                 })
@@ -415,71 +436,174 @@ pub fn units(
     }
 }
 
-/// tC4's `crossFrameUnits`: in another numbering, one unit per project verse, labelled with
-/// the source verse it shows, or stating why it shows none. The comment box keeps the project's
-/// verse (#121).
-pub fn frame_units(book: BookId, chapter: u16, rows: &[FrameRow]) -> Vec<Unit> {
-    rows.iter()
-        .map(|row| {
-            let verse = row.verse.as_str().to_owned();
-            let at = format!("{chapter}:{verse}");
-            let (key, label, number, notice) = match &row.source {
+fn notice_unit(chapter: u16, row: &FrameRow, source: &RowSource) -> Option<Unit> {
+    let verse = row.verse.as_str().to_owned();
+    let at = format!("{chapter}:{verse}");
+    let (key, notice) = match source {
+        RowSource::OtherBook { to } => (
+            format!("x{at}"),
+            UnitNotice::OtherBook { at, to: to.clone() },
+        ),
+        RowSource::Unmapped => (format!("u{at}"), UnitNotice::Unmapped { at }),
+        RowSource::Verse { .. } => return None,
+    };
+    Some(Unit {
+        key,
+        head: verse.clone(),
+        label: String::new(),
+        verses: vec![verse],
+        passage: Vec::new(),
+        notice: Some(notice),
+    })
+}
+
+fn mapped_section_unit(
+    book: BookId,
+    chapter: u16,
+    group: Vec<(&FrameRow, u16, &str)>,
+) -> Option<Unit> {
+    let (first, src_chapter, _) = group.first()?;
+    let head = first.verse.as_str().to_owned();
+    let src_chapter = *src_chapter;
+    let verses: Vec<String> = group
+        .iter()
+        .map(|(row, _, _)| row.verse.as_str().to_owned())
+        .collect();
+    let mut passage = Vec::new();
+    let mut src_keys: Vec<String> = Vec::new();
+    for (row, _, src_v) in group {
+        if !src_keys.iter().any(|k| k == src_v) {
+            src_keys.push(src_v.to_owned());
+            passage.push(PassageVerse {
+                key: row.verse.as_str().to_owned(),
+                number: src_v.to_owned(),
+            });
+        }
+    }
+    Some(Unit {
+        key: format!("ms{chapter}:{head}"),
+        head,
+        label: ref_label(book, src_chapter, &src_keys),
+        verses,
+        passage,
+        notice: None,
+    })
+}
+
+/// In another numbering (#118), groups consecutive mapped rows by the source's `\ts\*`
+/// sections (across source-chapter boundaries) in Section view, or returns one unit per project
+/// verse in Verse view. Comments always keep the project's verbatim verse keys.
+pub fn frame_units(
+    mode: UnitMode,
+    book: BookId,
+    chapter: u16,
+    rows: &[FrameRow],
+    pane: Option<&PaneChapter>,
+) -> Vec<Unit> {
+    match mode {
+        UnitMode::Verse => rows
+            .iter()
+            .filter_map(|row| match &row.source {
                 RowSource::Verse {
                     chapter: c,
                     verse: v,
-                } => (
-                    format!("m{at}"),
-                    format!("{} {c}:{v}", book_name(book)),
-                    Some(v.as_str().to_owned()),
-                    None,
-                ),
-                RowSource::OtherBook { to } => (
-                    format!("x{at}"),
-                    String::new(),
-                    None,
-                    Some(UnitNotice::OtherBook {
-                        at: at.clone(),
-                        to: to.clone(),
-                    }),
-                ),
-                RowSource::Unmapped => (
-                    format!("u{at}"),
-                    String::new(),
-                    None,
-                    Some(UnitNotice::Unmapped { at: at.clone() }),
-                ),
-            };
-            Unit {
-                key,
-                head: verse.clone(),
-                label,
-                verses: vec![verse],
-                number,
-                notice,
+                } => {
+                    let verse = row.verse.as_str().to_owned();
+                    let number = v.as_str().to_owned();
+                    Some(Unit {
+                        key: format!("m{chapter}:{verse}"),
+                        head: verse.clone(),
+                        label: ref_label(book, *c, std::slice::from_ref(&number)),
+                        verses: vec![verse.clone()],
+                        passage: vec![PassageVerse { key: verse, number }],
+                        notice: None,
+                    })
+                }
+                other => notice_unit(chapter, row, other),
+            })
+            .collect(),
+        UnitMode::Section => {
+            let starts = pane.map_or(&[][..], |p| p.sections.as_slice());
+            let mut out = Vec::new();
+            let mut current: Vec<(&FrameRow, u16, &str)> = Vec::new();
+            let mut prev: Option<u32> = None;
+            for row in rows {
+                let RowSource::Verse {
+                    chapter: src_ch,
+                    verse: src_v,
+                } = &row.source
+                else {
+                    if let Some(unit) =
+                        mapped_section_unit(book, chapter, std::mem::take(&mut current))
+                    {
+                        out.push(unit);
+                    }
+                    prev = None;
+                    if let Some(notice) = notice_unit(chapter, row, &row.source) {
+                        out.push(notice);
+                    }
+                    continue;
+                };
+                let n = leading_num(row.verse.as_str());
+                let starts_here = n.is_some_and(|n| {
+                    starts.iter().any(|&s| {
+                        let s = u32::from(s);
+                        match prev {
+                            Some(p) => p < s && s <= n,
+                            None => s == n,
+                        }
+                    })
+                });
+                let head = current
+                    .first()
+                    .and_then(|(r, _, _)| leading_num(r.verse.as_str()));
+                let ch_changed = current.first().is_some_and(|(_, c, _)| *c != *src_ch);
+                if !current.is_empty()
+                    && (ch_changed || (starts_here && n != head))
+                    && let Some(unit) =
+                        mapped_section_unit(book, chapter, std::mem::take(&mut current))
+                {
+                    out.push(unit);
+                }
+                if n.is_some() {
+                    prev = n;
+                }
+                current.push((row, *src_ch, src_v.as_str()));
             }
-        })
-        .collect()
+            if let Some(unit) = mapped_section_unit(book, chapter, current) {
+                out.push(unit);
+            }
+            out
+        }
+    }
 }
 
 /// A unit's display paragraphs (tC4's `paragraphsOf` and `paragraphLevel`): a verse opens a
 /// paragraph when it is the unit's first, or a paragraph marker ends the verse before it or
-/// opens its own text. Each paragraph is its verses with its poetry level.
-pub fn paragraphs<'a>(unit: &Unit, pane: &'a PaneChapter) -> Vec<(Vec<&'a PaneVerse>, u8)> {
-    let verses: Vec<&PaneVerse> = unit
-        .verses
+/// opens its own text. Each paragraph is its `(verse, displayed_number)` pairs with its poetry
+/// level.
+pub fn paragraphs<'a>(
+    unit: &'a Unit,
+    pane: &'a PaneChapter,
+) -> Vec<(Vec<(&'a PaneVerse, &'a str)>, u8)> {
+    let verses: Vec<(&PaneVerse, &str)> = unit
+        .passage
         .iter()
-        .filter_map(|k| pane.verses.iter().find(|v| v.key.as_str() == k))
+        .filter_map(|p| {
+            let verse = pane.verses.iter().find(|v| v.key.as_str() == p.key)?;
+            Some((verse, p.number.as_str()))
+        })
         .collect();
-    let mut out: Vec<(Vec<&PaneVerse>, u8)> = Vec::new();
-    for (i, verse) in verses.iter().enumerate() {
+    let mut out: Vec<(Vec<(&PaneVerse, &str)>, u8)> = Vec::new();
+    for (i, (verse, number)) in verses.into_iter().enumerate() {
         let opens = i == 0 || verse.before.is_some() || verse.lead.is_some();
         if opens || out.is_empty() {
             // The previous paragraph's last verse is in the unit only after the first.
             let before = if out.is_empty() { None } else { verse.before };
             let level = verse.lead.or(before).unwrap_or(0);
-            out.push((vec![verse], level));
+            out.push((vec![(verse, number)], level));
         } else if let Some((para, _)) = out.last_mut() {
-            para.push(verse);
+            para.push((verse, number));
         }
     }
     out
@@ -528,7 +652,10 @@ pub fn shown_comment(comments: &[CommentView], chapter: u16, unit: &Unit) -> Sho
             .collect(),
         _ => Vec::new(),
     };
-    let exact = entries.iter().find(|(v, _)| v.to_string() == unit.head);
+    let head_num = leading_num(&unit.head);
+    let exact = entries
+        .iter()
+        .find(|(v, _)| head_num == Some(u32::from(*v)));
     let shown = exact.or(if entries.len() == 1 {
         entries.first()
     } else {

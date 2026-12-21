@@ -107,7 +107,8 @@ pub enum SourceFrame {
     Same,
     /// Another numbering (#118): the chapter's project verses in order, each with where the
     /// sources have it, and each pane's verses are the source verses under the project verse's
-    /// key. One unit per verse, and no sections.
+    /// key. Each pane's `sections` carries the project leading verse numbers where a source
+    /// `\ts\*` section starts across source chapters.
     Mapped {
         #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
         rows: Vec<FrameRow>,
