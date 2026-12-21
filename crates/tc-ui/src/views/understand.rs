@@ -12,7 +12,7 @@ use std::sync::Arc;
 use leptos::prelude::*;
 use tc_api::editor::{
     Book as BookRead, BookView, Chapters, ChaptersView, CommentTarget, PaneChapter, PaneText,
-    SourceFrame, Sources, SourcesView,
+    RowSource, SourceFrame, Sources, SourcesView,
 };
 use tc_api::helps::{Passage, PassageView, Slot};
 use tc_api::ids::Scope;
@@ -350,10 +350,18 @@ fn chapter_view(
     };
     let switch = {
         let (s, actions) = (s.clone(), actions.clone());
-        move || match frame.get() {
-            Some(SourceFrame::Unknown) => ().into_any(),
-            Some(SourceFrame::Same | SourceFrame::Mapped { .. }) | None => {
+        move || {
+            let show = frame.with(|f| match f {
+                Some(SourceFrame::Unknown) => false,
+                Some(SourceFrame::Mapped { rows }) => rows
+                    .iter()
+                    .any(|r| matches!(r.source, RowSource::Verse { .. })),
+                Some(SourceFrame::Same) | None => true,
+            });
+            if show {
                 unit_switch(&s, &actions).into_any()
+            } else {
+                ().into_any()
             }
         }
     };

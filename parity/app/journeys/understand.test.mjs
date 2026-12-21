@@ -298,8 +298,9 @@ browserTest('cross_frame_project_supports_section_and_verse_views_with_project_k
   }, { scenario: 'en-pins', editState: rscJonahState });
 });
 
-// #118, #121: an interleaved OtherBook verse splits a mapped section, and an Unknown
-// versification hides the Section/Verse switch and shows understand-frame-unavailable.
+// #118, #121: an interleaved OtherBook verse splits a mapped section, an all-OtherBook chapter
+// (like lxx Ezra 11) hides the Section/Verse switch (D30), and an Unknown versification hides
+// the switch and shows understand-frame-unavailable.
 browserTest('cross_frame_unknown_hides_switch_and_other_book_splits_section', async () => {
   await withApp(async ({ page }) => {
     await page.route('**/api/v1/editor/sources', async (route) => {
@@ -322,6 +323,27 @@ browserTest('cross_frame_unknown_hides_switch_and_other_book_splits_section', as
     assert.deepEqual(ids, ['understand-unit-ms1:1', 'understand-unit-x1:2', 'understand-unit-ms1:3']);
     assert.match(await page.getByTestId('understand-unit-x1:2').textContent(), /Project verse 1:2 corresponds to NEH 1:1/);
     assert.deepEqual(await page.getByTestId('understand-unit-ms1:3').locator('sup').first().textContent(), '3');
+  });
+
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      const rows = reply.value.panes[0].text.value.verses.map((v, i) => (
+        { verse: v.key, source: { type: 'otherBook', value: { to: `NEH 1:${i + 1}` } } }
+      ));
+      for (const pane of reply.value.panes) {
+        if (pane.text.type === 'ready') {
+          pane.text.value.sections = [];
+          pane.text.value.verses = [];
+        }
+      }
+      reply.value.frame = { type: 'mapped', value: { rows } };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await titus(page).click();
+    await page.getByTestId('understand-unit-x1:1').waitFor();
+    assert.equal(await page.getByRole('tab', { name: 'Section', exact: true }).count(), 0, 'D30: no switch with zero mapped verse rows');
+    assert.equal(await page.getByRole('tab', { name: 'Verse', exact: true }).count(), 0, 'D30: no switch with zero mapped verse rows');
   });
 
   await withApp(async ({ page }) => {
