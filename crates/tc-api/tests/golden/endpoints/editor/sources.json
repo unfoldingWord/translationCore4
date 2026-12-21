@@ -96,6 +96,7 @@
               "source": {
                 "type": "verse",
                 "value": {
+                  "book": "JON",
                   "chapter": 1,
                   "verse": "17"
                 }
@@ -104,14 +105,25 @@
             {
               "verse": "2",
               "source": {
-                "type": "otherBook",
+                "type": "verse",
                 "value": {
-                  "to": "NEH 1:1"
+                  "book": "NEH",
+                  "chapter": 1,
+                  "verse": "1"
                 }
               }
             },
             {
               "verse": "3",
+              "source": {
+                "type": "otherBook",
+                "value": {
+                  "to": "DAG 13:1"
+                }
+              }
+            },
+            {
+              "verse": "4",
               "source": {
                 "type": "unmapped"
               }

@@ -270,33 +270,35 @@ fn the_notice_names_who_changed_the_verse() {
     }
 }
 
-/// tC4 #131: in a project of another numbering each project verse shows the source verse its
-/// numbering names, under that verse's place and number; a verse in another book or in no place
-/// is stated, never shown as another verse's text.
+/// tC4 #131 and #121: in a project of another numbering each project verse shows the source
+/// verse its numbering names, under that verse's book, place and number; a verse in a book
+/// outside the 66-book canon or in no place is stated, never shown as another verse's text.
 #[test]
 fn cross_frame_translate_shows_the_mapped_source_verse() {
     let row = |verse: &str, source: RowSource| FrameRow {
         verse: RefPart::parse(verse).unwrap(),
         source,
     };
-    let at = |chapter: u16, verse: &str| RowSource::Verse {
+    let at = |book: BookId, chapter: u16, verse: &str| RowSource::Verse {
+        book,
         chapter,
         verse: RefPart::parse(verse).unwrap(),
     };
     let frame = SourceFrame::Mapped {
         rows: vec![
-            row("1", at(1, "17")),
-            row("2", at(2, "1-2")),
+            row("1", at(BookId::Jonah, 1, "17")),
+            row("2", at(BookId::Jonah, 2, "1-2")),
+            row("3", at(BookId::Nehemiah, 1, "1")),
             row(
-                "3",
+                "4",
                 RowSource::OtherBook {
-                    to: "NEH 1:1".into(),
+                    to: "DAG 13:1".into(),
                 },
             ),
-            row("4", RowSource::Unmapped),
+            row("5", RowSource::Unmapped),
         ],
     };
-    let place = |key: &str| source_place(BookId::Jonah, 2, key, &frame);
+    let place = |key: &str| source_place(2, key, &frame);
     assert_eq!(
         place("1"),
         SourcePlace::Verse {
@@ -314,21 +316,25 @@ fn cross_frame_translate_shows_the_mapped_source_verse() {
     );
     assert_eq!(
         place("3"),
-        SourcePlace::OtherBook {
-            at: "2:3".into(),
-            to: "NEH 1:1".into()
+        SourcePlace::Verse {
+            label: "Nehemiah 1:1".into(),
+            number: "1".into()
         }
     );
-    assert_eq!(place("4"), SourcePlace::Unmapped { at: "2:4".into() });
+    assert_eq!(
+        place("4"),
+        SourcePlace::OtherBook {
+            at: "2:4".into(),
+            to: "DAG 13:1".into()
+        }
+    );
+    assert_eq!(place("5"), SourcePlace::Unmapped { at: "2:5".into() });
     assert_eq!(place("9"), SourcePlace::Unmapped { at: "2:9".into() });
     assert_eq!(
-        source_place(BookId::Jonah, 2, "1", &SourceFrame::Unknown),
+        source_place(2, "1", &SourceFrame::Unknown),
         SourcePlace::Unknown
     );
-    assert_eq!(
-        source_place(BookId::Jonah, 2, "1", &SourceFrame::Same),
-        SourcePlace::Same
-    );
+    assert_eq!(source_place(2, "1", &SourceFrame::Same), SourcePlace::Same);
 }
 
 // ---------------------------------------------------------------------------------------------

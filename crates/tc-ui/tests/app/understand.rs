@@ -315,9 +315,9 @@ fn the_box_shows_the_head_comment_or_the_only_one_and_counts_the_rest() {
 }
 
 /// tC4 #118 and #121: in another numbering each project verse is a unit labelled with the
-/// source verse it shows (`rsc` Jonah 2:1 is the sources' 1:17); one the sources have in
-/// another book, or nowhere, is a statement and never this book's text; the comment box keeps
-/// the project's verse.
+/// source verse it shows (`rsc` Jonah 2:1 is the sources' 1:17; `lxx` Ezra 11:1 is the sources'
+/// Nehemiah 1:1); one the sources have in a book outside the 66-book canon, or nowhere, is a
+/// statement and never this book's text; the comment box keeps the project's verse.
 #[test]
 fn cross_book_verse_shows_the_statement_and_keys_comments_to_the_project_verse() {
     let part = |s: &str| RefPart::parse(s).unwrap();
@@ -325,24 +325,33 @@ fn cross_book_verse_shows_the_statement_and_keys_comments_to_the_project_verse()
         FrameRow {
             verse: part("1"),
             source: RowSource::Verse {
+                book: BookId::Jonah,
                 chapter: 1,
                 verse: part("17"),
             },
         },
         FrameRow {
             verse: part("2"),
-            source: RowSource::OtherBook {
-                to: "NEH 1:1".into(),
+            source: RowSource::Verse {
+                book: BookId::Nehemiah,
+                chapter: 1,
+                verse: part("1"),
             },
         },
         FrameRow {
             verse: part("3"),
+            source: RowSource::OtherBook {
+                to: "DAG 13:1".into(),
+            },
+        },
+        FrameRow {
+            verse: part("4"),
             source: RowSource::Unmapped,
         },
     ];
-    let units = frame_units(UnitMode::Verse, BookId::Jonah, 2, &rows, None);
+    let units = frame_units(UnitMode::Verse, 11, &rows, None);
     let keys: Vec<&str> = units.iter().map(|u| u.key.as_str()).collect();
-    assert_eq!(keys, ["m2:1", "x2:2", "u2:3"]);
+    assert_eq!(keys, ["m11:1", "m11:2", "x11:3", "u11:4"]);
     assert_eq!(units[0].label, "Jonah 1:17");
     assert_eq!(
         units[0].passage,
@@ -353,25 +362,40 @@ fn cross_book_verse_shows_the_statement_and_keys_comments_to_the_project_verse()
     );
     assert_eq!(units[0].notice, None);
     assert_eq!(
-        units[1].notice,
+        units[1].label, "Nehemiah 1:1",
+        "INV-CROSS-BOOK-SOURCE-TEXT: mapped canonical book labels with the target book"
+    );
+    assert_eq!(
+        units[1].passage,
+        [PassageVerse {
+            key: "2".into(),
+            number: "1".into(),
+        }]
+    );
+    assert_eq!(units[1].notice, None);
+    assert_eq!(
+        units[2].notice,
         Some(UnitNotice::OtherBook {
-            at: "2:2".into(),
-            to: "NEH 1:1".into()
+            at: "11:3".into(),
+            to: "DAG 13:1".into()
         })
     );
     assert_eq!(
-        units[2].notice,
-        Some(UnitNotice::Unmapped { at: "2:3".into() })
+        units[3].notice,
+        Some(UnitNotice::Unmapped { at: "11:4".into() })
     );
     let shown = shown_comment(
         &[
-            comment(2, 1, "mine", 1),
-            comment(1, 17, "the source's number", 2),
+            comment(11, 2, "mine on ezra 11:2", 1),
+            comment(1, 1, "the source's number", 2),
         ],
-        2,
-        &units[0],
+        11,
+        &units[1],
     );
-    assert_eq!((shown.text.as_str(), shown.target.as_str()), ("mine", "1"));
+    assert_eq!(
+        (shown.text.as_str(), shown.target.as_str()),
+        ("mine on ezra 11:2", "2")
+    );
 }
 
 /// #118: in another numbering, Section view groups consecutive mapped rows by source section
@@ -381,20 +405,21 @@ fn cross_book_verse_shows_the_statement_and_keys_comments_to_the_project_verse()
 #[test]
 fn cross_frame_section_view_groups_by_source_sections_and_verse_view_keeps_them_separate() {
     let part = |s: &str| RefPart::parse(s).unwrap();
-    let vrow = |proj: &str, ch: u16, src: &str| FrameRow {
+    let vrow = |proj: &str, book: BookId, ch: u16, src: &str| FrameRow {
         verse: part(proj),
         source: RowSource::Verse {
+            book,
             chapter: ch,
             verse: part(src),
         },
     };
     let jonah_rows = [
-        vrow("1", 1, "17"),
-        vrow("2", 2, "1"),
-        vrow("3", 2, "2"),
-        vrow("4", 2, "3"),
-        vrow("5", 2, "4"),
-        vrow("6", 2, "5"),
+        vrow("1", BookId::Jonah, 1, "17"),
+        vrow("2", BookId::Jonah, 2, "1"),
+        vrow("3", BookId::Jonah, 2, "2"),
+        vrow("4", BookId::Jonah, 2, "3"),
+        vrow("5", BookId::Jonah, 2, "4"),
+        vrow("6", BookId::Jonah, 2, "5"),
     ];
     let pane = PaneChapter {
         sections: vec![1, 2, 5],
@@ -407,13 +432,7 @@ fn cross_frame_section_view_groups_by_source_sections_and_verse_view_keeps_them_
             verse("6", None, None),
         ],
     };
-    let grouped = frame_units(
-        UnitMode::Section,
-        BookId::Jonah,
-        2,
-        &jonah_rows,
-        Some(&pane),
-    );
+    let grouped = frame_units(UnitMode::Section, 2, &jonah_rows, Some(&pane));
     assert_eq!(
         grouped
             .iter()
@@ -439,32 +458,53 @@ fn cross_frame_section_view_groups_by_source_sections_and_verse_view_keeps_them_
         .collect();
     assert_eq!(numbers, ["1", "2", "3"]);
 
-    let separate = frame_units(UnitMode::Verse, BookId::Jonah, 2, &jonah_rows, Some(&pane));
+    let separate = frame_units(UnitMode::Verse, 2, &jonah_rows, Some(&pane));
     assert_eq!(separate.len(), 6);
     assert_eq!(
         separate.iter().map(|u| u.key.as_str()).collect::<Vec<_>>(),
         ["m2:1", "m2:2", "m2:3", "m2:4", "m2:5", "m2:6"]
     );
 
+    // Source-book transition splits sections even when source chapter matches.
+    let cross_book = [
+        vrow("1", BookId::Jonah, 1, "17"),
+        vrow("2", BookId::Nehemiah, 1, "1"),
+    ];
+    let cross_split = frame_units(
+        UnitMode::Section,
+        2,
+        &cross_book,
+        Some(&PaneChapter {
+            sections: vec![1, 2],
+            ..pane.clone()
+        }),
+    );
+    assert_eq!(
+        cross_split
+            .iter()
+            .map(|u| (u.key.as_str(), u.label.as_str()))
+            .collect::<Vec<_>>(),
+        [("ms2:1", "Jonah 1:17"), ("ms2:2", "Nehemiah 1:1")]
+    );
+
     // Interleaved OtherBook and Unmapped rows split the active section.
     let interleaved = [
-        vrow("2", 2, "1"),
+        vrow("2", BookId::Jonah, 2, "1"),
         FrameRow {
             verse: part("3"),
             source: RowSource::OtherBook {
-                to: "NEH 1:1".into(),
+                to: "DAG 13:1".into(),
             },
         },
-        vrow("4", 2, "2"),
+        vrow("4", BookId::Jonah, 2, "2"),
         FrameRow {
             verse: part("5"),
             source: RowSource::Unmapped,
         },
-        vrow("6", 2, "3"),
+        vrow("6", BookId::Jonah, 2, "3"),
     ];
     let split = frame_units(
         UnitMode::Section,
-        BookId::Jonah,
         2,
         &interleaved,
         Some(&PaneChapter {
@@ -479,10 +519,10 @@ fn cross_frame_section_view_groups_by_source_sections_and_verse_view_keeps_them_
 
     // Real rsc Nehemiah 7 fan-out: 7:67 and 7:68 both map to source 7:67; 7:69 maps to 7:69.
     let neh_rows = [
-        vrow("66", 7, "66"),
-        vrow("67", 7, "67"),
-        vrow("68", 7, "67"),
-        vrow("69", 7, "69"),
+        vrow("66", BookId::Nehemiah, 7, "66"),
+        vrow("67", BookId::Nehemiah, 7, "67"),
+        vrow("68", BookId::Nehemiah, 7, "67"),
+        vrow("69", BookId::Nehemiah, 7, "69"),
     ];
     let neh_pane = PaneChapter {
         sections: vec![66],
@@ -493,13 +533,7 @@ fn cross_frame_section_view_groups_by_source_sections_and_verse_view_keeps_them_
             verse("69", None, None),
         ],
     };
-    let neh_sections = frame_units(
-        UnitMode::Section,
-        BookId::Nehemiah,
-        7,
-        &neh_rows,
-        Some(&neh_pane),
-    );
+    let neh_sections = frame_units(UnitMode::Section, 7, &neh_rows, Some(&neh_pane));
     assert_eq!(neh_sections.len(), 1);
     assert_eq!(neh_sections[0].key, "ms7:66");
     assert_eq!(neh_sections[0].label, "Nehemiah 7:66–69");
@@ -522,13 +556,7 @@ fn cross_frame_section_view_groups_by_source_sections_and_verse_view_keeps_them_
         ],
         "INV-CROSS-FRAME-SECTIONS: fan-out source verse 7:67 is rendered once in Section view"
     );
-    let neh_verses = frame_units(
-        UnitMode::Verse,
-        BookId::Nehemiah,
-        7,
-        &neh_rows,
-        Some(&neh_pane),
-    );
+    let neh_verses = frame_units(UnitMode::Verse, 7, &neh_rows, Some(&neh_pane));
     assert_eq!(
         neh_verses
             .iter()
@@ -543,18 +571,19 @@ fn cross_frame_section_view_groups_by_source_sections_and_verse_view_keeps_them_
 #[test]
 fn cross_frame_note_identity_keeps_m2_over_project_refs_and_distinct_fan_out_notes() {
     let part = |s: &str| RefPart::parse(s).unwrap();
-    let vrow = |proj: &str, ch: u16, src: &str| FrameRow {
+    let vrow = |proj: &str, book: BookId, ch: u16, src: &str| FrameRow {
         verse: part(proj),
         source: RowSource::Verse {
+            book,
             chapter: ch,
             verse: part(src),
         },
     };
     let jonah_rows = [
-        vrow("1", 1, "17"),
-        vrow("2", 2, "1"),
-        vrow("3", 2, "2"),
-        vrow("4", 2, "3"),
+        vrow("1", BookId::Jonah, 1, "17"),
+        vrow("2", BookId::Jonah, 2, "1"),
+        vrow("3", BookId::Jonah, 2, "2"),
+        vrow("4", BookId::Jonah, 2, "3"),
     ];
     let pane = PaneChapter {
         sections: vec![1, 2],
@@ -565,13 +594,7 @@ fn cross_frame_note_identity_keeps_m2_over_project_refs_and_distinct_fan_out_not
             verse("4", None, None),
         ],
     };
-    let grouped = frame_units(
-        UnitMode::Section,
-        BookId::Jonah,
-        2,
-        &jonah_rows,
-        Some(&pane),
-    );
+    let grouped = frame_units(UnitMode::Section, 2, &jonah_rows, Some(&pane));
 
     // ms2:1 (source 1:17) shows only project 2:1, never source 1:17.
     let s1 = shown_comment(
@@ -631,18 +654,15 @@ fn cross_frame_note_identity_keeps_m2_over_project_refs_and_distinct_fan_out_not
     );
 
     // Span head ("9-10") matches a comment saved on its leading verse (9).
-    let span_rows = [vrow("9-10", 2, "8-9"), vrow("11", 2, "10")];
+    let span_rows = [
+        vrow("9-10", BookId::Jonah, 2, "8-9"),
+        vrow("11", BookId::Jonah, 2, "10"),
+    ];
     let span_pane = PaneChapter {
         sections: vec![9],
         verses: vec![verse("9-10", None, None), verse("11", None, None)],
     };
-    let span_units = frame_units(
-        UnitMode::Section,
-        BookId::Jonah,
-        2,
-        &span_rows,
-        Some(&span_pane),
-    );
+    let span_units = frame_units(UnitMode::Section, 2, &span_rows, Some(&span_pane));
     let span_head = shown_comment(
         &[comment(2, 9, "span head", 1), comment(2, 11, "after", 2)],
         2,
@@ -660,10 +680,10 @@ fn cross_frame_note_identity_keeps_m2_over_project_refs_and_distinct_fan_out_not
     // Fan-out units (7:67 and 7:68 both mapping to source 7:67) keep distinct notes in Verse view
     // and never overwrite each other in Section view.
     let neh_rows = [
-        vrow("66", 7, "66"),
-        vrow("67", 7, "67"),
-        vrow("68", 7, "67"),
-        vrow("69", 7, "69"),
+        vrow("66", BookId::Nehemiah, 7, "66"),
+        vrow("67", BookId::Nehemiah, 7, "67"),
+        vrow("68", BookId::Nehemiah, 7, "67"),
+        vrow("69", BookId::Nehemiah, 7, "69"),
     ];
     let neh_pane = PaneChapter {
         sections: vec![66],
@@ -675,25 +695,13 @@ fn cross_frame_note_identity_keeps_m2_over_project_refs_and_distinct_fan_out_not
         ],
     };
     let fan_comments = [comment(7, 67, "note 67", 1), comment(7, 68, "note 68", 2)];
-    let neh_verses = frame_units(
-        UnitMode::Verse,
-        BookId::Nehemiah,
-        7,
-        &neh_rows,
-        Some(&neh_pane),
-    );
+    let neh_verses = frame_units(UnitMode::Verse, 7, &neh_rows, Some(&neh_pane));
     let c67 = shown_comment(&fan_comments, 7, &neh_verses[1]);
     let c68 = shown_comment(&fan_comments, 7, &neh_verses[2]);
     assert_eq!((c67.text.as_str(), c67.target.as_str()), ("note 67", "67"));
     assert_eq!((c68.text.as_str(), c68.target.as_str()), ("note 68", "68"));
 
-    let neh_sections = frame_units(
-        UnitMode::Section,
-        BookId::Nehemiah,
-        7,
-        &neh_rows,
-        Some(&neh_pane),
-    );
+    let neh_sections = frame_units(UnitMode::Section, 7, &neh_rows, Some(&neh_pane));
     let in_big_sec = shown_comment(&fan_comments, 7, &neh_sections[0]);
     assert_eq!(
         (
@@ -706,7 +714,6 @@ fn cross_frame_note_identity_keeps_m2_over_project_refs_and_distinct_fan_out_not
     );
     let solo_fan = frame_units(
         UnitMode::Section,
-        BookId::Nehemiah,
         7,
         &neh_rows[1..3],
         Some(&PaneChapter {

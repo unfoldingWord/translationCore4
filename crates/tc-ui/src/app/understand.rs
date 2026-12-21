@@ -323,7 +323,8 @@ fn same_passage(verses: &[String]) -> Vec<PassageVerse> {
 pub enum UnitNotice {
     /// The project verse (`2:1`) has no place in the sources' numbering.
     Unmapped { at: String },
-    /// The sources have it in another book (`NEH 1:1`), whose text this book never shows.
+    /// The sources have it in a book outside the 66-book canon (`DAG 13:1`), whose text cannot
+    /// be loaded as a canonical book.
     OtherBook { at: String, to: String },
 }
 
@@ -457,21 +458,17 @@ fn notice_unit(chapter: u16, row: &FrameRow, source: &RowSource) -> Option<Unit>
     })
 }
 
-fn mapped_section_unit(
-    book: BookId,
-    chapter: u16,
-    group: Vec<(&FrameRow, u16, &str)>,
-) -> Option<Unit> {
-    let (first, src_chapter, _) = group.first()?;
+fn mapped_section_unit(chapter: u16, group: Vec<(&FrameRow, BookId, u16, &str)>) -> Option<Unit> {
+    let (first, src_book, src_chapter, _) = group.first()?;
     let head = first.verse.as_str().to_owned();
-    let src_chapter = *src_chapter;
+    let (src_book, src_chapter) = (*src_book, *src_chapter);
     let verses: Vec<String> = group
         .iter()
-        .map(|(row, _, _)| row.verse.as_str().to_owned())
+        .map(|(row, _, _, _)| row.verse.as_str().to_owned())
         .collect();
     let mut passage = Vec::new();
     let mut src_keys: Vec<String> = Vec::new();
-    for (row, _, src_v) in group {
+    for (row, _, _, src_v) in group {
         if !src_keys.iter().any(|k| k == src_v) {
             src_keys.push(src_v.to_owned());
             passage.push(PassageVerse {
@@ -483,19 +480,18 @@ fn mapped_section_unit(
     Some(Unit {
         key: format!("ms{chapter}:{head}"),
         head,
-        label: ref_label(book, src_chapter, &src_keys),
+        label: ref_label(src_book, src_chapter, &src_keys),
         verses,
         passage,
         notice: None,
     })
 }
 
-/// In another numbering (#118), groups consecutive mapped rows by the source's `\ts\*`
-/// sections (across source-chapter boundaries) in Section view, or returns one unit per project
-/// verse in Verse view. Comments always keep the project's verbatim verse keys.
+/// In another numbering (#118, #121), groups consecutive mapped rows by the source's `\ts\*`
+/// sections (across source-book and source-chapter boundaries) in Section view, or returns one
+/// unit per project verse in Verse view. Comments always keep the project's verbatim verse keys.
 pub fn frame_units(
     mode: UnitMode,
-    book: BookId,
     chapter: u16,
     rows: &[FrameRow],
     pane: Option<&PaneChapter>,
@@ -505,6 +501,7 @@ pub fn frame_units(
             .iter()
             .filter_map(|row| match &row.source {
                 RowSource::Verse {
+                    book,
                     chapter: c,
                     verse: v,
                 } => {
@@ -513,7 +510,7 @@ pub fn frame_units(
                     Some(Unit {
                         key: format!("m{chapter}:{verse}"),
                         head: verse.clone(),
-                        label: ref_label(book, *c, std::slice::from_ref(&number)),
+                        label: ref_label(*book, *c, std::slice::from_ref(&number)),
                         verses: vec![verse.clone()],
                         passage: vec![PassageVerse { key: verse, number }],
                         notice: None,
@@ -525,17 +522,16 @@ pub fn frame_units(
         UnitMode::Section => {
             let starts = pane.map_or(&[][..], |p| p.sections.as_slice());
             let mut out = Vec::new();
-            let mut current: Vec<(&FrameRow, u16, &str)> = Vec::new();
+            let mut current: Vec<(&FrameRow, BookId, u16, &str)> = Vec::new();
             let mut prev: Option<u32> = None;
             for row in rows {
                 let RowSource::Verse {
+                    book: src_book,
                     chapter: src_ch,
                     verse: src_v,
                 } = &row.source
                 else {
-                    if let Some(unit) =
-                        mapped_section_unit(book, chapter, std::mem::take(&mut current))
-                    {
+                    if let Some(unit) = mapped_section_unit(chapter, std::mem::take(&mut current)) {
                         out.push(unit);
                     }
                     prev = None;
@@ -556,21 +552,22 @@ pub fn frame_units(
                 });
                 let head = current
                     .first()
-                    .and_then(|(r, _, _)| leading_num(r.verse.as_str()));
-                let ch_changed = current.first().is_some_and(|(_, c, _)| *c != *src_ch);
+                    .and_then(|(r, _, _, _)| leading_num(r.verse.as_str()));
+                let book_or_ch_changed = current
+                    .first()
+                    .is_some_and(|(_, b, c, _)| *b != *src_book || *c != *src_ch);
                 if !current.is_empty()
-                    && (ch_changed || (starts_here && n != head))
-                    && let Some(unit) =
-                        mapped_section_unit(book, chapter, std::mem::take(&mut current))
+                    && (book_or_ch_changed || (starts_here && n != head))
+                    && let Some(unit) = mapped_section_unit(chapter, std::mem::take(&mut current))
                 {
                     out.push(unit);
                 }
                 if n.is_some() {
                     prev = n;
                 }
-                current.push((row, *src_ch, src_v.as_str()));
+                current.push((row, *src_book, *src_ch, src_v.as_str()));
             }
-            if let Some(unit) = mapped_section_unit(book, chapter, current) {
+            if let Some(unit) = mapped_section_unit(chapter, current) {
                 out.push(unit);
             }
             out

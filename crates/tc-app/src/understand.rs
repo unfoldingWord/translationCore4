@@ -6,7 +6,7 @@
 //! chapters ([`crate::sources`]), and every chapter's panes and helps are answered from them.
 //! Nothing here writes the project.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use tc_api::editor::{
@@ -56,6 +56,27 @@ pub(crate) enum LoadedText {
     Error(String),
 }
 
+/// The target book label when a row maps into a different book than the open one.
+fn other_book_ref(open_book: BookId, source: &RowSource) -> Option<String> {
+    match source {
+        RowSource::OtherBook { to } => Some(to.clone()),
+        RowSource::Verse {
+            book,
+            chapter,
+            verse,
+        } if *book != open_book => Some(format!("{} {chapter}:{verse}", book.code())),
+        RowSource::Verse { .. } | RowSource::Unmapped => None,
+    }
+}
+
+fn is_other_book(open_book: BookId, source: &RowSource) -> bool {
+    match source {
+        RowSource::OtherBook { .. } => true,
+        RowSource::Verse { book, .. } => *book != open_book,
+        RowSource::Unmapped => false,
+    }
+}
+
 struct LoadedPane {
     id: String,
     /// The pinned version (`v91`), when the pin names one.
@@ -69,6 +90,15 @@ struct LoadedPane {
     /// The language tag of the text that loaded (`ar`), when it is known.
     lang: Option<String>,
     text: LoadedText,
+}
+
+impl LoadedPane {
+    fn ready_book(&self) -> Option<&PaneBook> {
+        match &self.text {
+            LoadedText::Ready(book) => Some(book),
+            LoadedText::NotInstalled | LoadedText::Missing | LoadedText::Error(_) => None,
+        }
+    }
 }
 
 /// What a session read for one book: its helps and its source texts, cut into chapters.
@@ -286,13 +316,22 @@ fn project_verses(read: &CountingSnapshot, book: BookId, chapter: u16) -> Vec<(u
 }
 
 /// The source verse a row of another numbering shows in a pane: the one that carries its first
-/// verse.
-fn row_verse<'a>(pane: &'a PaneBook, row: &FrameRow) -> Option<&'a VerseModel> {
-    let RowSource::Verse { chapter, verse } = &row.source else {
+/// verse in the row's target book.
+fn row_verse<'a>(
+    pane_of: impl Fn(BookId) -> Option<&'a PaneBook>,
+    row: &FrameRow,
+) -> Option<&'a VerseModel> {
+    let RowSource::Verse {
+        book,
+        chapter,
+        verse,
+    } = &row.source
+    else {
         return None;
     };
     let (from, _) = verse_range(verse.as_str())?;
-    pane.chapters
+    pane_of(*book)?
+        .chapters
         .get(chapter)?
         .verses
         .iter()
@@ -300,30 +339,39 @@ fn row_verse<'a>(pane: &'a PaneBook, row: &FrameRow) -> Option<&'a VerseModel> {
 }
 
 /// The project leading verse numbers where a source `\ts\*` section begins across mapped rows,
-/// breaking at source-chapter changes and `OtherBook`/`Unmapped` rows.
-fn mapped_sections(pane: &PaneBook, rows: &[FrameRow]) -> Vec<u16> {
+/// breaking at source-book changes, source-chapter changes, and `OtherBook`/`Unmapped` rows.
+fn mapped_sections<'a>(
+    pane_of: impl Fn(BookId) -> Option<&'a PaneBook>,
+    rows: &[FrameRow],
+) -> Vec<u16> {
     let mut sections: Vec<u16> = Vec::new();
-    let mut current: Option<(u16, Option<u16>)> = None;
+    let mut current: Option<(BookId, u16, Option<u16>)> = None;
     for row in rows {
-        let RowSource::Verse { chapter, verse } = &row.source else {
+        let RowSource::Verse {
+            book,
+            chapter,
+            verse,
+        } = &row.source
+        else {
             current = None;
             continue;
         };
         let Some((proj_from, _)) = verse_range(row.verse.as_str()) else {
             continue;
         };
-        let src_from = row_verse(pane, row)
+        let src_from = row_verse(&pane_of, row)
             .map(|m| m.from)
             .or_else(|| verse_range(verse.as_str()).map(|(f, _)| f));
         let src_start = src_from.and_then(|from| {
-            pane.chapters
+            pane_of(*book)?
+                .chapters
                 .get(chapter)?
                 .sections
                 .iter()
                 .copied()
                 .rfind(|&s| s <= from)
         });
-        let sec_id = (*chapter, src_start);
+        let sec_id = (*book, *chapter, src_start);
         if current != Some(sec_id) {
             if sections.last() != Some(&proj_from) {
                 sections.push(proj_from);
@@ -336,13 +384,16 @@ fn mapped_sections(pane: &PaneBook, rows: &[FrameRow]) -> Vec<u16> {
 
 /// A pane's chapter in another numbering: each row's source verse under the project verse's
 /// key, with the source's `\ts\*` section starts mapped to project leading verse numbers.
-fn mapped_chapter(pane: &PaneBook, rows: &[FrameRow]) -> PaneChapter {
+fn mapped_chapter<'a>(
+    pane_of: impl Fn(BookId) -> Option<&'a PaneBook>,
+    rows: &[FrameRow],
+) -> PaneChapter {
     PaneChapter {
-        sections: mapped_sections(pane, rows),
+        sections: mapped_sections(&pane_of, rows),
         verses: rows
             .iter()
             .filter_map(|row| {
-                let mut view = row_verse(pane, row)?.view.clone();
+                let mut view = row_verse(&pane_of, row)?.view.clone();
                 view.key = row.verse.clone();
                 Some(view)
             })
@@ -1069,32 +1120,96 @@ impl Handle<Sources> for App {
         let session = self.read(&req.at)?;
         let loaded = self.loaded_book(&session, req.book).await?;
         let frame = loaded.frame(&session.read(), req.chapter);
-        let pane_view = |pane: &LoadedPane| SourcePane {
+        let (books, primary_book) = match &frame {
+            SourceFrame::Mapped { rows } => {
+                let mut targets = BTreeSet::new();
+                for row in rows {
+                    if let RowSource::Verse { book, .. } = &row.source {
+                        targets.insert(*book);
+                    }
+                }
+                let mut books = BTreeMap::new();
+                books.insert(req.book, loaded.clone());
+                for &target in &targets {
+                    if target != req.book {
+                        books.insert(target, self.loaded_book(&session, target).await?);
+                    }
+                }
+                let primary_book = if targets.len() == 1 {
+                    targets.into_iter().next().unwrap_or(req.book)
+                } else {
+                    req.book
+                };
+                (books, primary_book)
+            }
+            SourceFrame::Same | SourceFrame::Unknown => (BTreeMap::new(), req.book),
+        };
+        let primary = books
+            .get(&primary_book)
+            .map_or(loaded.as_ref(), Arc::as_ref);
+        let pane_view = |pane: &LoadedPane, text: PaneText| SourcePane {
             id: pane.id.clone(),
             abbreviation: pane.abbreviation.clone(),
             title: pane.title.clone(),
             version: pane.version.clone(),
             dir: pane.dir,
             lang: pane.lang.clone(),
-            text: match &pane.text {
-                LoadedText::Ready(book) => PaneText::Ready(match &frame {
-                    SourceFrame::Same => book
-                        .chapters
-                        .get(&req.chapter)
-                        .map(ChapterModel::view)
-                        .unwrap_or_default(),
-                    SourceFrame::Mapped { rows } => mapped_chapter(book, rows),
-                    SourceFrame::Unknown => PaneChapter::default(),
-                }),
+            text,
+        };
+        let pane_text =
+            |pane: &LoadedPane, ready: &dyn Fn(&PaneBook) -> PaneChapter| match &pane.text {
+                LoadedText::Ready(book) => PaneText::Ready(ready(book)),
                 LoadedText::NotInstalled => PaneText::NotInstalled,
                 LoadedText::Missing => PaneText::Missing,
                 LoadedText::Error(reason) => PaneText::Error {
                     reason: reason.clone(),
                 },
-            },
-        };
-        let panes = loaded.panes.iter().map(pane_view).collect();
-        let original = loaded.original.as_ref().map(pane_view);
+            };
+        let panes = primary
+            .panes
+            .iter()
+            .enumerate()
+            .map(|(idx, pane)| {
+                let text = pane_text(pane, &|book| match &frame {
+                    SourceFrame::Same => book
+                        .chapters
+                        .get(&req.chapter)
+                        .map(ChapterModel::view)
+                        .unwrap_or_default(),
+                    SourceFrame::Mapped { rows } => mapped_chapter(
+                        |b| {
+                            books
+                                .get(&b)
+                                .and_then(|lb| lb.panes.get(idx))
+                                .and_then(LoadedPane::ready_book)
+                        },
+                        rows,
+                    ),
+                    SourceFrame::Unknown => PaneChapter::default(),
+                });
+                pane_view(pane, text)
+            })
+            .collect();
+        let original = primary.original.as_ref().map(|pane| {
+            let text = pane_text(pane, &|book| match &frame {
+                SourceFrame::Same => book
+                    .chapters
+                    .get(&req.chapter)
+                    .map(ChapterModel::view)
+                    .unwrap_or_default(),
+                SourceFrame::Mapped { rows } => mapped_chapter(
+                    |b| {
+                        books
+                            .get(&b)
+                            .and_then(|lb| lb.original.as_ref())
+                            .and_then(LoadedPane::ready_book)
+                    },
+                    rows,
+                ),
+                SourceFrame::Unknown => PaneChapter::default(),
+            });
+            pane_view(pane, text)
+        });
         let fallback_sections = match &frame {
             SourceFrame::Same => loaded
                 .fallback_sections
@@ -1282,8 +1397,9 @@ impl LoadedBook {
                 .into_iter()
                 .filter_map(|lit| {
                     let row = rows.iter().find(|row| {
-                        matches!(row.source, RowSource::Verse { chapter, .. } if chapter == placed.source_chapter)
-                            && row_verse(book, row).is_some_and(|m| m.key == lit.verse)
+                        matches!(row.source, RowSource::Verse { book: row_book, chapter, .. } if row_book == self.book && chapter == placed.source_chapter)
+                            && row_verse(|b| (b == self.book).then_some(book), row)
+                                .is_some_and(|m| m.key == lit.verse)
                     })?;
                     Some(LitVerse {
                         verse: row.verse.clone(),
@@ -1424,7 +1540,7 @@ impl LoadedBook {
                 items: ready
                     .items
                     .first()
-                    .map(|book| simplified_verses(book, chapter, frame))
+                    .map(|book| simplified_verses(self.book, book, chapter, frame))
                     .unwrap_or_default(),
                 dir: ready.dir,
                 lang: ready.lang.clone(),
@@ -1440,16 +1556,13 @@ impl LoadedBook {
             },
         };
         let other_book = match frame {
-            SourceFrame::Mapped { rows } => match rows.first().map(|row| &row.source) {
-                Some(RowSource::OtherBook { to })
-                    if rows
-                        .iter()
-                        .all(|row| matches!(row.source, RowSource::OtherBook { .. })) =>
-                {
-                    Some(to.clone())
-                }
-                _ => None,
-            },
+            SourceFrame::Mapped { rows }
+                if !rows.is_empty()
+                    && rows.iter().all(|row| is_other_book(self.book, &row.source)) =>
+            {
+                rows.first()
+                    .and_then(|row| other_book_ref(self.book, &row.source))
+            }
             _ => None,
         };
         PassageView {
@@ -1467,7 +1580,12 @@ impl LoadedBook {
 
 /// The simplified text's verses of a project chapter: under another numbering, each row's
 /// source verse, labelled with its place in the sources (tC4's `simplifiedVerses`).
-fn simplified_verses(book: &PaneBook, chapter: u16, frame: &SourceFrame) -> Vec<SimplifiedVerse> {
+fn simplified_verses(
+    open_book: BookId,
+    book: &PaneBook,
+    chapter: u16,
+    frame: &SourceFrame,
+) -> Vec<SimplifiedVerse> {
     match frame {
         SourceFrame::Same => book
             .chapters
@@ -1486,12 +1604,23 @@ fn simplified_verses(book: &PaneBook, chapter: u16, frame: &SourceFrame) -> Vec<
         SourceFrame::Mapped { rows } => rows
             .iter()
             .filter_map(|row| {
-                let RowSource::Verse { chapter, verse } = &row.source else {
+                let RowSource::Verse {
+                    book: source_book,
+                    chapter,
+                    verse,
+                } = &row.source
+                else {
                     return None;
                 };
+                if *source_book != open_book {
+                    return None;
+                }
                 Some(SimplifiedVerse {
                     key: row.verse.clone(),
-                    text: row_verse(book, row)?.view.text.clone(),
+                    text: row_verse(|b| (b == open_book).then_some(book), row)?
+                        .view
+                        .text
+                        .clone(),
                     source: Some(format!("{chapter}:{verse}")),
                 })
             })
@@ -1759,7 +1888,7 @@ mod tests {
         let pane = pane_book(usfm);
         let rsc = tc_versification::StandardScheme::Rsc.scheme();
         let rows = numbering::rows(rsc, BookId::Jonah, 2, &[(1, 1), (2, 2)]);
-        let chapter = mapped_chapter(&pane, &rows);
+        let chapter = mapped_chapter(|b| (b == BookId::Jonah).then_some(&pane), &rows);
         assert_eq!(
             chapter.sections,
             vec![1, 2],
@@ -1777,7 +1906,7 @@ mod tests {
                 ("2", "Jonah prayed.")
             ]
         );
-        let simplified = simplified_verses(&pane, 2, &SourceFrame::Mapped { rows });
+        let simplified = simplified_verses(BookId::Jonah, &pane, 2, &SourceFrame::Mapped { rows });
         assert_eq!(simplified[0].source.as_deref(), Some("1:17"));
         assert_eq!(simplified[0].key.as_str(), "1");
     }
@@ -1794,6 +1923,7 @@ mod tests {
 \\ts\\*\n\\v 7 Seven.\n\\v 8 Eight.\n\\v 9 Nine.\n\
 \\ts\\*\n\\v 10 Ten.\n";
         let jonah_pane = pane_book(jonah_usfm);
+        let jonah_of = |b: BookId| (b == BookId::Jonah).then_some(&jonah_pane);
         let jonah_rows = numbering::rows(
             rsc,
             BookId::Jonah,
@@ -1812,7 +1942,7 @@ mod tests {
                 (11, 11),
             ],
         );
-        let jonah_mapped = mapped_chapter(&jonah_pane, &jonah_rows);
+        let jonah_mapped = mapped_chapter(jonah_of, &jonah_rows);
         assert_eq!(
             jonah_mapped.sections,
             vec![1, 2, 5, 8, 11],
@@ -1822,7 +1952,10 @@ mod tests {
         // Source with no \\ts\\* markers still splits at the source chapter boundary.
         let jonah_plain =
             pane_book("\\id JON\n\\c 1\n\\p\n\\v 17 Fish.\n\\c 2\n\\p\n\\v 1 One.\n\\v 2 Two.\n");
-        let plain_mapped = mapped_chapter(&jonah_plain, &jonah_rows[..3]);
+        let plain_mapped = mapped_chapter(
+            |b| (b == BookId::Jonah).then_some(&jonah_plain),
+            &jonah_rows[..3],
+        );
         assert_eq!(
             plain_mapped.sections,
             vec![1, 2],
@@ -1840,7 +1973,7 @@ mod tests {
             &[(66, 66), (67, 67), (68, 68), (69, 69)],
         );
         assert_eq!(
-            mapped_chapter(&neh_pane, &neh_rows).sections,
+            mapped_chapter(|b| (b == BookId::Nehemiah).then_some(&neh_pane), &neh_rows).sections,
             vec![66],
             "INV-CROSS-FRAME-SECTIONS: fan-out rows in the same source section stay together"
         );
@@ -1851,6 +1984,7 @@ mod tests {
             FrameRow {
                 verse: part("2"),
                 source: RowSource::Verse {
+                    book: BookId::Jonah,
                     chapter: 2,
                     verse: part("1"),
                 },
@@ -1858,12 +1992,13 @@ mod tests {
             FrameRow {
                 verse: part("3"),
                 source: RowSource::OtherBook {
-                    to: "NEH 1:1".into(),
+                    to: "DAG 13:1".into(),
                 },
             },
             FrameRow {
                 verse: part("4"),
                 source: RowSource::Verse {
+                    book: BookId::Jonah,
                     chapter: 2,
                     verse: part("2"),
                 },
@@ -1875,15 +2010,50 @@ mod tests {
             FrameRow {
                 verse: part("6"),
                 source: RowSource::Verse {
+                    book: BookId::Jonah,
                     chapter: 2,
                     verse: part("3"),
                 },
             },
         ];
         assert_eq!(
-            mapped_chapter(&jonah_pane, &interleaved).sections,
+            mapped_chapter(jonah_of, &interleaved).sections,
             vec![2, 4, 6],
             "INV-CROSS-FRAME-SECTIONS: OtherBook and Unmapped rows split the active section"
+        );
+
+        // Source-book transition splits sections even when source chapter matches.
+        let neh_ch2 = pane_book("\\id NEH\n\\c 2\n\\p\n\\ts\\*\n\\v 1 Neh two one.\n");
+        let cross_book = vec![
+            FrameRow {
+                verse: part("1"),
+                source: RowSource::Verse {
+                    book: BookId::Jonah,
+                    chapter: 2,
+                    verse: part("1"),
+                },
+            },
+            FrameRow {
+                verse: part("2"),
+                source: RowSource::Verse {
+                    book: BookId::Nehemiah,
+                    chapter: 2,
+                    verse: part("1"),
+                },
+            },
+        ];
+        assert_eq!(
+            mapped_chapter(
+                |b| match b {
+                    BookId::Jonah => Some(&jonah_pane),
+                    BookId::Nehemiah => Some(&neh_ch2),
+                    _ => None,
+                },
+                &cross_book
+            )
+            .sections,
+            vec![1, 2],
+            "INV-CROSS-FRAME-SECTIONS: source-book transition splits sections"
         );
 
         // Real rsc Psalm 3: 3:1 is the superscription, which the sources number nowhere.
@@ -1895,9 +2065,52 @@ mod tests {
             "rsc Psalm 3:1 (the superscription) has no verse in the sources' numbering"
         );
         assert_eq!(
-            mapped_chapter(&psa_pane, &psa_rows).sections,
+            mapped_chapter(|b| (b == BookId::Psalms).then_some(&psa_pane), &psa_rows).sections,
             vec![2],
             "INV-CROSS-FRAME-SECTIONS: an unmapped row starts no section; the next mapped verse does"
+        );
+    }
+
+    /// tC4 #121: `lxx` Ezra 11:1 and 13:33 map into Nehemiah (`eng` 1:1 and 4:1).
+    /// `mapped_chapter` reads Nehemiah's USFM, never Ezra's.
+    #[test]
+    fn mapped_chapter_reads_verses_from_the_mapped_book() {
+        let ezr = pane_book(
+            "\\id EZR\n\\c 11\n\\p\n\\v 1 Wrong Ezra 11:1.\n\\c 13\n\\p\n\\v 33 Wrong Ezra 13:33.\n",
+        );
+        let neh = pane_book(
+            "\\id NEH\n\\c 1\n\\p\n\\v 1 The words of Nehemiah.\n\\c 4\n\\p\n\\v 1 Sanballat heard.\n",
+        );
+        let lxx = tc_versification::StandardScheme::Lxx.scheme();
+        let rows_11 = numbering::rows(lxx, BookId::Ezra, 11, &[(1, 1)]);
+        let ch_11 = mapped_chapter(
+            |book| match book {
+                BookId::Ezra => Some(&ezr),
+                BookId::Nehemiah => Some(&neh),
+                _ => None,
+            },
+            &rows_11,
+        );
+        assert_eq!(ch_11.verses.len(), 1);
+        assert_eq!(ch_11.verses[0].key.as_str(), "1");
+        assert_eq!(
+            ch_11.verses[0].text, "The words of Nehemiah.",
+            "INV-CROSS-BOOK-SOURCE-TEXT: Ezra 11:1 reads Nehemiah 1:1"
+        );
+        let rows_13 = numbering::rows(lxx, BookId::Ezra, 13, &[(33, 33)]);
+        let ch_13 = mapped_chapter(
+            |book| match book {
+                BookId::Ezra => Some(&ezr),
+                BookId::Nehemiah => Some(&neh),
+                _ => None,
+            },
+            &rows_13,
+        );
+        assert_eq!(ch_13.verses.len(), 1);
+        assert_eq!(ch_13.verses[0].key.as_str(), "33");
+        assert_eq!(
+            ch_13.verses[0].text, "Sanballat heard.",
+            "INV-CROSS-BOOK-SOURCE-TEXT: Ezra 13:33 reads Nehemiah 4:1"
         );
     }
 }

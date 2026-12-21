@@ -89,19 +89,23 @@ pub(crate) fn rows(
                 verse: verse.clone(),
             };
             let source = match vrs::map_reference(scheme, SOURCES.scheme(), &at) {
-                MapOutcome::Mapped(to) if to.book == at.book => RowSource::Verse {
-                    chapter: to.chapter,
-                    verse: api_part(&to.verses.into())?,
-                },
-                MapOutcome::Mapped(to) => RowSource::OtherBook {
-                    to: format!(
-                        "{} {}:{}",
-                        to.book,
-                        to.chapter,
-                        vrs::RefPart::from(to.verses)
-                    ),
+                MapOutcome::Mapped(to) => match to.book.book_id() {
+                    Some(book) => RowSource::Verse {
+                        book,
+                        chapter: to.chapter,
+                        verse: api_part(&to.verses.into())?,
+                    },
+                    None => RowSource::OtherBook {
+                        to: format!(
+                            "{} {}:{}",
+                            to.book,
+                            to.chapter,
+                            vrs::RefPart::from(to.verses)
+                        ),
+                    },
                 },
                 MapOutcome::SameFrame(_) => RowSource::Verse {
+                    book,
                     chapter,
                     verse: api_part(&verse)?,
                 },
@@ -169,6 +173,7 @@ mod tests {
                 row(
                     "1",
                     RowSource::Verse {
+                        book: BookId::Jonah,
                         chapter: 1,
                         verse: part("17")
                     }
@@ -176,6 +181,7 @@ mod tests {
                 row(
                     "2",
                     RowSource::Verse {
+                        book: BookId::Jonah,
                         chapter: 2,
                         verse: part("1")
                     }
@@ -193,8 +199,8 @@ mod tests {
         );
     }
 
-    /// tC4 #121: a verse the sources have in another book is stated with that place: `vul`
-    /// Daniel 13 is the sources' Greek Daniel.
+    /// tC4 #121: a verse the sources have in another book outside the 66-book canon is stated
+    /// with that place: `vul` Daniel 13 is the sources' Greek Daniel.
     #[test]
     fn a_verse_in_another_book_names_that_book() {
         let vul = StandardScheme::Vul.scheme();
@@ -202,6 +208,34 @@ mod tests {
         assert!(
             matches!(&only.source, RowSource::OtherBook { to } if to == "DAG 13:1"),
             "{only:?}"
+        );
+    }
+
+    /// tC4 #121: a verse mapped into another canonical book carries that book so callers load
+    /// its source text instead of falling back to the open book or a notice (`lxx` Ezra 11:1 is
+    /// `eng` Nehemiah 1:1; `lxx` Ezra 13:33 is `eng` Nehemiah 4:1).
+    #[test]
+    fn a_verse_in_another_canonical_book_carries_that_book() {
+        let lxx = StandardScheme::Lxx.scheme();
+        let [ezr_11_1] = rows(lxx, BookId::Ezra, 11, &[(1, 1)]).try_into().unwrap();
+        assert_eq!(
+            ezr_11_1.source,
+            RowSource::Verse {
+                book: BookId::Nehemiah,
+                chapter: 1,
+                verse: part("1"),
+            },
+            "INV-CROSS-BOOK-SOURCE-TEXT: lxx EZR 11:1 maps to eng NEH 1:1"
+        );
+        let [ezr_13_33] = rows(lxx, BookId::Ezra, 13, &[(33, 33)]).try_into().unwrap();
+        assert_eq!(
+            ezr_13_33.source,
+            RowSource::Verse {
+                book: BookId::Nehemiah,
+                chapter: 4,
+                verse: part("1"),
+            },
+            "INV-CROSS-BOOK-SOURCE-TEXT: lxx EZR 13:33 maps to eng NEH 4:1"
         );
     }
 

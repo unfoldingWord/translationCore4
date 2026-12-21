@@ -229,7 +229,7 @@ fn chapter_view(
         let mode = mode.get();
         match frame.get() {
             Some(SourceFrame::Mapped { rows }) => {
-                chapter_text.with(|c| frame_units(mode, book_id, chapter, &rows, c.as_ref()))
+                chapter_text.with(|c| frame_units(mode, chapter, &rows, c.as_ref()))
             }
             Some(SourceFrame::Unknown) => Vec::new(),
             Some(SourceFrame::Same) | None => translation_sections.with(|own| {
@@ -242,7 +242,7 @@ fn chapter_view(
     // A word lights by the screen's sections so every instance in the section lights together.
     let sections = Memo::new(move |_| match frame.get() {
         Some(SourceFrame::Mapped { rows }) => chapter_text.with(|c| {
-            frame_units(UnitMode::Section, book_id, chapter, &rows, c.as_ref())
+            frame_units(UnitMode::Section, chapter, &rows, c.as_ref())
                 .into_iter()
                 .filter(|u| u.notice.is_none())
                 .map(|u| u.verses)
@@ -411,31 +411,35 @@ fn chapter_view(
             let pane = chosen.get().unwrap_or_default();
             let look = pane_look.get();
             chapter_text.with(|text| {
-                text.as_ref().map(|text| {
-                    all.with(|units| {
-                        units
-                            .iter()
-                            .map(|unit| {
-                                understand_unit(
-                                    &s,
-                                    chapter,
-                                    unit,
-                                    text,
-                                    &pane,
-                                    &look,
-                                    focus,
-                                    focused_key,
-                                    active_key,
-                                    book,
-                                    &at,
-                                    book_id,
-                                    helps,
-                                    sections,
-                                )
-                            })
-                            .collect_view()
-                    })
-                })
+                // Keep mapped-frame units visible when the mapped book is unavailable in this
+                // pane, so their target labels, notices, and comment boxes stay accessible (#121).
+                let is_mapped = frame.with(|f| matches!(f, Some(SourceFrame::Mapped { .. })));
+                if text.is_none() && !is_mapped {
+                    return None;
+                }
+                Some(all.with(|units| {
+                    units
+                        .iter()
+                        .map(|unit| {
+                            understand_unit(
+                                &s,
+                                chapter,
+                                unit,
+                                text.as_ref(),
+                                &pane,
+                                &look,
+                                focus,
+                                focused_key,
+                                active_key,
+                                book,
+                                &at,
+                                book_id,
+                                helps,
+                                sections,
+                            )
+                        })
+                        .collect_view()
+                }))
             })
         }
     };
@@ -693,7 +697,7 @@ fn understand_unit(
     s: &AppState,
     chapter: u16,
     unit: &Unit,
-    text: &PaneChapter,
+    text: Option<&PaneChapter>,
     pane: &str,
     look: &ScriptureLook,
     focus: Memo<Option<HelpFocus>>,
@@ -773,25 +777,27 @@ fn understand_unit(
         "padding-bottom": 8,
         "border-bottom": "var(--stroke-hair) solid var(--border)",
     };
-    let paras = paragraphs(unit, text)
-        .into_iter()
-        .map(|(verses, level)| {
-            let body = verses
-                .into_iter()
-                .map(|(v, number)| {
-                    let verse = v.clone();
-                    let pane = pane.to_owned();
-                    let number = number.to_owned();
-                    view! {
-                        <VerseNumber n=number />
-                        {move || focus.with(|f| source_verse(&verse, &pane, f.as_ref()))}
-                        " "
-                    }
-                })
-                .collect_view();
-            view! { <Paragraph look=look.clone() level=level style=crate::css! { "margin": "10px 0" }>{body}</Paragraph> }
-        })
-        .collect_view();
+    let paras = text.map(|text| {
+        paragraphs(unit, text)
+            .into_iter()
+            .map(|(verses, level)| {
+                let body = verses
+                    .into_iter()
+                    .map(|(v, number)| {
+                        let verse = v.clone();
+                        let pane = pane.to_owned();
+                        let number = number.to_owned();
+                        view! {
+                            <VerseNumber n=number />
+                            {move || focus.with(|f| source_verse(&verse, &pane, f.as_ref()))}
+                            " "
+                        }
+                    })
+                    .collect_view();
+                view! { <Paragraph look=look.clone() level=level style=crate::css! { "margin": "10px 0" }>{body}</Paragraph> }
+            })
+            .collect_view()
+    });
     let on_focus = {
         let s = s.clone();
         let unit = unit.clone();
