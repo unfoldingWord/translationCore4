@@ -245,7 +245,7 @@ pub fn source_unit(keys: &[String], pane: &PaneChapter) -> Unit {
         head: verses.first().cloned().unwrap_or_default(),
         label: String::new(),
         verses,
-        number: None,
+        passage: Vec::new(),
         notice: None,
     }
 }

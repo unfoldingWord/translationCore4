@@ -338,14 +338,58 @@ fn row_verse<'a>(
         .find(|m| m.from <= from && from <= m.to)
 }
 
+/// The project leading verse numbers where a source `\ts\*` section begins across mapped rows,
+/// breaking at source-book changes, source-chapter changes, and `OtherBook`/`Unmapped` rows.
+fn mapped_sections<'a>(
+    pane_of: impl Fn(BookId) -> Option<&'a PaneBook>,
+    rows: &[FrameRow],
+) -> Vec<u16> {
+    let mut sections: Vec<u16> = Vec::new();
+    let mut current: Option<(BookId, u16, Option<u16>)> = None;
+    for row in rows {
+        let RowSource::Verse {
+            book,
+            chapter,
+            verse,
+        } = &row.source
+        else {
+            current = None;
+            continue;
+        };
+        let Some((proj_from, _)) = verse_range(row.verse.as_str()) else {
+            continue;
+        };
+        let src_from = row_verse(&pane_of, row)
+            .map(|m| m.from)
+            .or_else(|| verse_range(verse.as_str()).map(|(f, _)| f));
+        let src_start = src_from.and_then(|from| {
+            pane_of(*book)?
+                .chapters
+                .get(chapter)?
+                .sections
+                .iter()
+                .copied()
+                .rfind(|&s| s <= from)
+        });
+        let sec_id = (*book, *chapter, src_start);
+        if current != Some(sec_id) {
+            if sections.last() != Some(&proj_from) {
+                sections.push(proj_from);
+            }
+            current = Some(sec_id);
+        }
+    }
+    sections
+}
+
 /// A pane's chapter in another numbering: each row's source verse under the project verse's
-/// key, with no section.
+/// key, with the source's `\ts\*` section starts mapped to project leading verse numbers.
 fn mapped_chapter<'a>(
     pane_of: impl Fn(BookId) -> Option<&'a PaneBook>,
     rows: &[FrameRow],
 ) -> PaneChapter {
     PaneChapter {
-        sections: Vec::new(),
+        sections: mapped_sections(&pane_of, rows),
         verses: rows
             .iter()
             .filter_map(|row| {
@@ -1845,7 +1889,11 @@ mod tests {
         let rsc = tc_versification::StandardScheme::Rsc.scheme();
         let rows = numbering::rows(rsc, BookId::Jonah, 2, &[(1, 1), (2, 2)]);
         let chapter = mapped_chapter(|b| (b == BookId::Jonah).then_some(&pane), &rows);
-        assert!(chapter.sections.is_empty(), "one unit per verse");
+        assert_eq!(
+            chapter.sections,
+            vec![1, 2],
+            "INV-CROSS-FRAME-SECTIONS: Jonah 2:1 (source 1:17) and 2:2 (source 2:1) stay in separate sections across source chapters"
+        );
         let shown: Vec<(&str, &str)> = chapter
             .verses
             .iter()
@@ -1861,6 +1909,166 @@ mod tests {
         let simplified = simplified_verses(BookId::Jonah, &pane, 2, &SourceFrame::Mapped { rows });
         assert_eq!(simplified[0].source.as_deref(), Some("1:17"));
         assert_eq!(simplified[0].key.as_str(), "1");
+    }
+
+    #[test]
+    fn mapped_chapter_preserves_source_ts_sections_across_chapters_fan_out_and_notices() {
+        let rsc = tc_versification::StandardScheme::Rsc.scheme();
+        // Real rsc Jonah 2: 2:1 -> source 1:17, 2:2..2:11 -> source 2:1..2:10.
+        let jonah_usfm = "\
+\\id JON\n\
+\\c 1\n\\p\n\\ts\\*\n\\v 15 Threw Jonah.\n\\v 16 The men feared.\n\\v 17 A great fish.\n\
+\\c 2\n\\p\n\\ts\\*\n\\v 1 One.\n\\v 2 Two.\n\\v 3 Three.\n\
+\\ts\\*\n\\v 4 Four.\n\\v 5 Five.\n\\v 6 Six.\n\
+\\ts\\*\n\\v 7 Seven.\n\\v 8 Eight.\n\\v 9 Nine.\n\
+\\ts\\*\n\\v 10 Ten.\n";
+        let jonah_pane = pane_book(jonah_usfm);
+        let jonah_of = |b: BookId| (b == BookId::Jonah).then_some(&jonah_pane);
+        let jonah_rows = numbering::rows(
+            rsc,
+            BookId::Jonah,
+            2,
+            &[
+                (1, 1),
+                (2, 2),
+                (3, 3),
+                (4, 4),
+                (5, 5),
+                (6, 6),
+                (7, 7),
+                (8, 8),
+                (9, 9),
+                (10, 10),
+                (11, 11),
+            ],
+        );
+        let jonah_mapped = mapped_chapter(jonah_of, &jonah_rows);
+        assert_eq!(
+            jonah_mapped.sections,
+            vec![1, 2, 5, 8, 11],
+            "INV-CROSS-FRAME-SECTIONS: source \\ts\\* sections mapped across source chapters"
+        );
+
+        // Source with no \\ts\\* markers still splits at the source chapter boundary.
+        let jonah_plain =
+            pane_book("\\id JON\n\\c 1\n\\p\n\\v 17 Fish.\n\\c 2\n\\p\n\\v 1 One.\n\\v 2 Two.\n");
+        let plain_mapped = mapped_chapter(
+            |b| (b == BookId::Jonah).then_some(&jonah_plain),
+            &jonah_rows[..3],
+        );
+        assert_eq!(
+            plain_mapped.sections,
+            vec![1, 2],
+            "INV-CROSS-FRAME-SECTIONS: source chapter boundary splits sections even without \\ts\\*"
+        );
+
+        // Real rsc Nehemiah 7 fan-out: 7:67 and 7:68 both map to source 7:67; 7:69 maps to 7:69.
+        let neh_pane = pane_book(
+            "\\id NEH\n\\c 7\n\\p\n\\ts\\*\n\\v 66 Sixty-six.\n\\v 67 Sixty-seven.\n\\v 69 Sixty-nine.\n",
+        );
+        let neh_rows = numbering::rows(
+            rsc,
+            BookId::Nehemiah,
+            7,
+            &[(66, 66), (67, 67), (68, 68), (69, 69)],
+        );
+        assert_eq!(
+            mapped_chapter(|b| (b == BookId::Nehemiah).then_some(&neh_pane), &neh_rows).sections,
+            vec![66],
+            "INV-CROSS-FRAME-SECTIONS: fan-out rows in the same source section stay together"
+        );
+
+        // Interleaved OtherBook and Unmapped rows break the active section.
+        let part = |s: &str| RefPart::parse(s).unwrap();
+        let interleaved = vec![
+            FrameRow {
+                verse: part("2"),
+                source: RowSource::Verse {
+                    book: BookId::Jonah,
+                    chapter: 2,
+                    verse: part("1"),
+                },
+            },
+            FrameRow {
+                verse: part("3"),
+                source: RowSource::OtherBook {
+                    to: "DAG 13:1".into(),
+                },
+            },
+            FrameRow {
+                verse: part("4"),
+                source: RowSource::Verse {
+                    book: BookId::Jonah,
+                    chapter: 2,
+                    verse: part("2"),
+                },
+            },
+            FrameRow {
+                verse: part("5"),
+                source: RowSource::Unmapped,
+            },
+            FrameRow {
+                verse: part("6"),
+                source: RowSource::Verse {
+                    book: BookId::Jonah,
+                    chapter: 2,
+                    verse: part("3"),
+                },
+            },
+        ];
+        assert_eq!(
+            mapped_chapter(jonah_of, &interleaved).sections,
+            vec![2, 4, 6],
+            "INV-CROSS-FRAME-SECTIONS: OtherBook and Unmapped rows split the active section"
+        );
+
+        // Source-book transition splits sections even when source chapter matches.
+        let neh_ch2 = pane_book("\\id NEH\n\\c 2\n\\p\n\\ts\\*\n\\v 1 Neh two one.\n");
+        let cross_book = vec![
+            FrameRow {
+                verse: part("1"),
+                source: RowSource::Verse {
+                    book: BookId::Jonah,
+                    chapter: 2,
+                    verse: part("1"),
+                },
+            },
+            FrameRow {
+                verse: part("2"),
+                source: RowSource::Verse {
+                    book: BookId::Nehemiah,
+                    chapter: 2,
+                    verse: part("1"),
+                },
+            },
+        ];
+        assert_eq!(
+            mapped_chapter(
+                |b| match b {
+                    BookId::Jonah => Some(&jonah_pane),
+                    BookId::Nehemiah => Some(&neh_ch2),
+                    _ => None,
+                },
+                &cross_book
+            )
+            .sections,
+            vec![1, 2],
+            "INV-CROSS-FRAME-SECTIONS: source-book transition splits sections"
+        );
+
+        // Real rsc Psalm 3: 3:1 is the superscription, which the sources number nowhere.
+        let psa_pane = pane_book("\\id PSA\n\\c 3\n\\p\n\\ts\\*\n\\v 1 One.\n\\v 2 Two.\n");
+        let psa_rows = numbering::rows(rsc, BookId::Psalms, 3, &[(1, 1), (2, 2), (3, 3)]);
+        assert_eq!(
+            psa_rows[0].source,
+            RowSource::Unmapped,
+            "rsc Psalm 3:1 (the superscription) has no verse in the sources' numbering"
+        );
+        assert_eq!(
+            mapped_chapter(|b| (b == BookId::Psalms).then_some(&psa_pane), &psa_rows).sections,
+            vec![2],
+            "INV-CROSS-FRAME-SECTIONS: an unmapped row starts no section; the next mapped verse does"
+        );
     }
 
     /// tC4 #121: `lxx` Ezra 11:1 and 13:33 map into Nehemiah (`eng` 1:1 and 4:1).

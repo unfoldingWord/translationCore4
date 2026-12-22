@@ -12,7 +12,7 @@ use std::sync::Arc;
 use leptos::prelude::*;
 use tc_api::editor::{
     Book as BookRead, BookView, Chapters, ChaptersView, CommentTarget, PaneChapter, PaneText,
-    SourceFrame, Sources, SourcesView,
+    RowSource, SourceFrame, Sources, SourcesView,
 };
 use tc_api::helps::{Passage, PassageView, Slot};
 use tc_api::ids::Scope;
@@ -210,14 +210,7 @@ fn chapter_view(
                 .map_or_else(ScriptureLook::unknown, ScriptureLook::of_pane)
         })
     });
-    // tC4's `crossFrame`: the project numbers its verses otherwise, or its numbering is not
-    // known (#118).
-    let cross_frame = Memo::new(move |_| {
-        panes.with(|p| {
-            p.as_ref()
-                .is_some_and(|v| !matches!(v.frame, SourceFrame::Same))
-        })
-    });
+    let frame = Memo::new(move |_| panes.with(|p| p.as_ref().map(|v| v.frame.clone())));
     let translation_sections = Memo::new(move |_| {
         text.with(|read| {
             read.as_ref()
@@ -234,35 +227,40 @@ fn chapter_view(
     });
     let all = Memo::new(move |_| {
         let mode = mode.get();
-        let rows = panes.with(|p| match p.as_ref().map(|v| &v.frame) {
-            Some(SourceFrame::Mapped { rows }) => Some(rows.clone()),
-            Some(SourceFrame::Unknown) => Some(Vec::new()),
-            _ => None,
-        });
-        match rows {
-            Some(rows) => frame_units(chapter, &rows),
-            None => translation_sections.with(|own| {
+        match frame.get() {
+            Some(SourceFrame::Mapped { rows }) => {
+                chapter_text.with(|c| frame_units(mode, chapter, &rows, c.as_ref()))
+            }
+            Some(SourceFrame::Unknown) => Vec::new(),
+            Some(SourceFrame::Same) | None => translation_sections.with(|own| {
                 fallback_sections.with(|fallback| {
                     chapter_text.with(|c| units(mode, book_id, chapter, c.as_ref(), own, fallback))
                 })
             }),
         }
     });
-    // A word lights by Translate's sections in either mode, so it lights alike in both screens.
-    let sections = Memo::new(move |_| {
-        let cross = cross_frame.get();
-        text.with(|read| {
+    // A word lights by the screen's sections so every instance in the section lights together.
+    let sections = Memo::new(move |_| match frame.get() {
+        Some(SourceFrame::Mapped { rows }) => chapter_text.with(|c| {
+            frame_units(UnitMode::Section, chapter, &rows, c.as_ref())
+                .into_iter()
+                .filter(|u| u.notice.is_none())
+                .map(|u| u.verses)
+                .collect()
+        }),
+        Some(SourceFrame::Unknown) => Vec::new(),
+        Some(SourceFrame::Same) | None => text.with(|read| {
             read.as_ref()
                 .and_then(|v| v.chapters.iter().find(|c| c.chapter == chapter))
                 .map(|text| {
                     fallback_sections.with(|fallback| {
                         chapter_text.with(|pane| {
-                            crate::app::translate::sections(pane.as_ref(), text, fallback, cross)
+                            crate::app::translate::sections(pane.as_ref(), text, fallback, false)
                         })
                     })
                 })
                 .unwrap_or_default()
-        })
+        }),
     });
     let active_key: RwSignal<Option<String>> = RwSignal::new(None);
     let focused_key = Memo::new(move |_| {
@@ -353,16 +351,17 @@ fn chapter_view(
     let switch = {
         let (s, actions) = (s.clone(), actions.clone());
         move || {
-            if cross_frame.get() {
-                // Round 32 (D30): one unit per project verse, so no Section or Verse choice.
-                view! {
-                    <Overline attrs=Attrs::from([("data-testid", "understand-verse-only")])>
-                        {t(keys::understand::CROSS_FRAME_VERSE_ONLY, &[])}
-                    </Overline>
-                }
-                .into_any()
-            } else {
+            let show = frame.with(|f| match f {
+                Some(SourceFrame::Unknown) => false,
+                Some(SourceFrame::Mapped { rows }) => rows
+                    .iter()
+                    .any(|r| matches!(r.source, RowSource::Verse { .. })),
+                Some(SourceFrame::Same) | None => true,
+            });
+            if show {
                 unit_switch(&s, &actions).into_any()
+            } else {
+                ().into_any()
             }
         }
     };
@@ -397,7 +396,8 @@ fn chapter_view(
     // tC4's `FrameUnavailableNote`: no unit in another numbering, the passage loaded.
     let unavailable = move || {
         let loaded = sources.with(|l| l.value().is_some());
-        (cross_frame.get() && loaded && all.with(Vec::is_empty)).then(|| {
+        let not_same = frame.with(|f| f.as_ref().is_some_and(|f| !matches!(f, SourceFrame::Same)));
+        (not_same && loaded && all.with(Vec::is_empty)).then(|| {
             view! {
                 <Callout tone=CalloutTone::Warn style=crate::css! { "margin-top": 10 } attrs=Attrs::from([("data-testid", "understand-frame-unavailable")])>
                     {t(keys::understand::FRAME_UNAVAILABLE, &[])}
@@ -413,7 +413,8 @@ fn chapter_view(
             chapter_text.with(|text| {
                 // Keep mapped-frame units visible when the mapped book is unavailable in this
                 // pane, so their target labels, notices, and comment boxes stay accessible (#121).
-                if text.is_none() && !cross_frame.get() {
+                let is_mapped = frame.with(|f| matches!(f, Some(SourceFrame::Mapped { .. })));
+                if text.is_none() && !is_mapped {
                     return None;
                 }
                 Some(all.with(|units| {
@@ -782,13 +783,10 @@ fn understand_unit(
             .map(|(verses, level)| {
                 let body = verses
                     .into_iter()
-                    .map(|v| {
+                    .map(|(v, number)| {
                         let verse = v.clone();
                         let pane = pane.to_owned();
-                        let number = unit
-                            .number
-                            .clone()
-                            .unwrap_or_else(|| v.key.as_str().to_owned());
+                        let number = number.to_owned();
                         view! {
                             <VerseNumber n=number />
                             {move || focus.with(|f| source_verse(&verse, &pane, f.as_ref()))}
