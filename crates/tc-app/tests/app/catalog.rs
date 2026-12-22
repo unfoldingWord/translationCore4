@@ -1061,7 +1061,7 @@ async fn inv_unknown_is_not_missing_through_app_versions() {
                     "unfoldingWord/en_tw".into(),
                 ],
             },
-            at: Some(at),
+            at: Some(at.clone()),
         },
     )
     .await;
@@ -1098,6 +1098,34 @@ async fn inv_unknown_is_not_missing_through_app_versions() {
         view.repos[3].versions[0].fit,
         Some(BookFitView::NotBookScoped)
     );
+
+    // A language's list answers from the same pin records, with no request to Door43.
+    fake.clear_requests();
+    let by_language = ok(
+        &t.app,
+        &Versions {
+            target: VersionsTarget::Language {
+                language: "en".into(),
+                owner: Some("unfoldingWord".into()),
+            },
+            at: Some(at),
+        },
+    )
+    .await;
+    let absent = by_language
+        .repos
+        .iter()
+        .find(|r| r.name == "en_pin_absent")
+        .expect("a pinned repo absent from catalog.json is in its language's list");
+    assert_eq!(
+        absent.versions[0].fit,
+        Some(BookFitView::Counted {
+            have: 1,
+            total: 1,
+            missing: Vec::new(),
+        })
+    );
+    assert!(catalog_requests(&fake).is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

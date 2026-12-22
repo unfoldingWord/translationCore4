@@ -30,8 +30,11 @@ pub const CATALOG_SCHEMA_VERSION: u32 = 1;
 
 /// Suffixes that mark a gateway-language package repository (as opposed to original-language
 /// texts like `ugnt`/`uhb` or lexicons like `ugl`/`uhal`).
+///
+/// The first suffix that matches wins, so `obs-tn` must come before `tn`: otherwise
+/// `pt-br_obs-tn` reads as language `pt-br_obs`.
 const GATEWAY_SUFFIXES: &[&str] = &[
-    "tn", "tw", "twl", "ta", "tq", "ult", "glt", "ust", "gst", "obs", "obs-tn", "obs-twl", "obs-tq",
+    "obs-tn", "obs-twl", "obs-tq", "tn", "tw", "twl", "ta", "tq", "ult", "glt", "ust", "gst", "obs",
 ];
 
 /// Suffixes of repositories that are never divided by Bible book.
@@ -398,15 +401,46 @@ impl CatalogList {
             .map(|p| p.ordered_books.to_vec())
             .unwrap_or_default();
         let repos: Vec<AnsweredRepo> = match query {
-            VersionsQuery::Language { language, owner } => self
-                .repos
-                .values()
-                .filter(|cat| {
-                    cat.language.eq_ignore_ascii_case(language)
-                        && owner.as_ref().is_none_or(|o| cat.repo.owner == *o)
-                })
-                .map(|cat| self.answered_repo(cat, project, &[]))
-                .collect(),
+            VersionsQuery::Language { language, owner } => {
+                let pins: Vec<&ResourcePin> = project
+                    .and_then(|p| p.pins)
+                    .map(ProjectPins::all_pins)
+                    .unwrap_or_default();
+                let mut repos: Vec<AnsweredRepo> = self
+                    .repos
+                    .values()
+                    .filter(|cat| {
+                        cat.language.eq_ignore_ascii_case(language)
+                            && owner.as_ref().is_none_or(|o| cat.repo.owner == *o)
+                    })
+                    .map(|cat| {
+                        let matching: Vec<&ResourcePin> = pins
+                            .iter()
+                            .copied()
+                            .filter(|p| p.is_repo(&cat.repo))
+                            .collect();
+                        self.answered_repo(cat, project, &matching)
+                    })
+                    .collect();
+                if let Some(p) = project {
+                    // Pinned repositories the kept list has never seen still answer from
+                    // their pins' own books records (#1224 requirement 3).
+                    let mut absent: BTreeMap<RepoRef, Vec<&ResourcePin>> = BTreeMap::new();
+                    for &pin in &pins {
+                        let repo = pin.repo.repo();
+                        if !self.repos.contains_key(repo)
+                            && owner.as_ref().is_none_or(|o| repo.owner == *o)
+                            && language_of_repo_name(repo).eq_ignore_ascii_case(language)
+                        {
+                            absent.entry(repo.clone()).or_default().push(pin);
+                        }
+                    }
+                    repos.extend(absent.iter().filter_map(|(repo, matching)| {
+                        synthesize_repo_from_pins(repo, matching, p.ordered_books)
+                    }));
+                }
+                repos
+            }
             VersionsQuery::Repos(repos) => {
                 let mut seen = BTreeSet::new();
                 let pins = project.and_then(|p| p.pins);
@@ -524,19 +558,23 @@ fn synthesize_repo_from_pins(
     if versions.is_empty() {
         return None;
     }
-    let language = repo
-        .name
-        .as_str()
-        .split_once('_')
-        .map_or_else(String::new, |(lang, _)| lang.to_owned());
     Some(AnsweredRepo {
         repo: repo.clone(),
-        language,
+        language: language_of_repo_name(repo).to_owned(),
         title: String::new(),
         subject: String::new(),
         flavor,
         versions,
     })
+}
+
+/// The language a pinned repository's name starts with (`es-419_glt` → `es-419`), for a repo
+/// the kept list holds no catalog entry for.
+fn language_of_repo_name(repo: &RepoRef) -> &str {
+    repo.name
+        .as_str()
+        .split_once('_')
+        .map_or("", |(lang, _)| lang)
 }
 
 fn is_prod_tag(entry: &CatalogEntry) -> bool {
@@ -1136,6 +1174,91 @@ mod tests {
             &BTreeSet::from(["pt-br".to_owned()])
         );
         assert!(!found.contains_key(&"Door43-Catalog".parse().unwrap()));
+    }
+
+    #[test]
+    fn installed_gateway_languages_reads_obs_helps_as_their_language() {
+        for name in ["pt-br_obs-tn", "pt-br_obs-twl", "pt-br_obs-tq"] {
+            let pin = ResourcePin::new(
+                format!("git.door43.org/new_org/{name}").parse().unwrap(),
+                sha('a'),
+            );
+            let found = installed_gateway_languages(&[pin]);
+            assert_eq!(
+                found.get(&"new_org".parse().unwrap()),
+                Some(&BTreeSet::from(["pt-br".to_owned()])),
+                "{name} is a pt-br package"
+            );
+        }
+    }
+
+    #[test]
+    fn a_language_answer_falls_back_to_pins_the_list_has_not_seen() {
+        let mut list = CatalogList::new();
+        list.merge_latest(&[entry(
+            "unfoldingWord",
+            "en_tn",
+            "v86",
+            'a',
+            "2025-01-01T00:00:00Z",
+            "TSV Translation Notes",
+            "x-bcvnotes",
+            &["tit"],
+        )]);
+        let pin = |name: &str, ch: char, tag: &str| {
+            ResourcePin::new(
+                format!("git.door43.org/unfoldingWord/{name}").parse().unwrap(),
+                sha(ch),
+            )
+            .with_version(tag.parse().unwrap())
+            .with_books(BookCoverage::Books(vec![BookId::Titus]))
+        };
+        let pins = ProjectPins {
+            primary: Some(
+                crate::sets::LanguageSet::new(crate::sets::GatewayLanguage {
+                    language: "en".to_owned(),
+                    owner: "unfoldingWord".parse().unwrap(),
+                })
+                // A version the list lacks, of a repo it holds.
+                .with(crate::sets::SetSlot::TranslationNotes, pin("en_tn", 'b', "v85"))
+                // A repo the list has never seen.
+                .with(crate::sets::SetSlot::TranslationQuestions, pin("en_tq", 'c', "v40")),
+            ),
+            ..ProjectPins::default()
+        };
+        let books = [BookId::Titus];
+        let ctx = ProjectContext {
+            ordered_books: &books,
+            pins: Some(&pins),
+        };
+        let query = VersionsQuery::Language {
+            language: "en".to_owned(),
+            owner: Some("unfoldingWord".parse().unwrap()),
+        };
+        let answer = list.answer(&query, Some(&ctx));
+        let found: Vec<(String, Vec<String>)> = answer
+            .repos
+            .iter()
+            .map(|r| {
+                (
+                    r.repo.name.to_string(),
+                    r.versions.iter().map(|v| v.tag.to_string()).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("en_tn".to_owned(), vec!["v86".to_owned(), "v85".to_owned()]),
+                ("en_tq".to_owned(), vec!["v40".to_owned()]),
+            ]
+        );
+        // Another owner's filter keeps the pinned repos out.
+        let other = VersionsQuery::Language {
+            language: "en".to_owned(),
+            owner: Some("es-419_gl".parse().unwrap()),
+        };
+        assert!(list.answer(&other, Some(&ctx)).repos.is_empty());
     }
 
     #[test]
