@@ -845,3 +845,58 @@ async fn inv_opening_a_book_keeps_its_place_and_updates_order() {
         (PlaceMode::Read, 1, None, None)
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn record_last_edit_and_record_place_keep_call_order() {
+    use tc_app::clock::Clock;
+    let env = prefs();
+    let p = project(1);
+
+    // Enqueue a last-edit write on Mark ch 2 v 3, then immediately navigate to Mark ch 5
+    // and open Titus before the writer task runs. Call order must win.
+    env.prefs.record_last_edit(
+        p.clone(),
+        LastEdit {
+            project: folder("sample"),
+            unit: EditUnit::Book {
+                book: BookId::Mark,
+                chapter: 2,
+                verse: verse("3"),
+            },
+            mode: PlaceMode::Draft,
+            tool: None,
+            snippet: "words".to_owned(),
+            at: env.clock.now(),
+        },
+    );
+    env.clock.advance(1_000);
+    env.prefs.record_place(
+        p.clone(),
+        PlaceUpdate::Book {
+            book: BookId::Mark,
+            mode: Some(PlaceMode::Draft),
+            chapter: Some(5),
+            verse: PlaceChange::Set(verse("1")),
+            tool: None,
+        },
+    );
+    env.clock.advance(1_000);
+    env.prefs.record_place(
+        p.clone(),
+        PlaceUpdate::BookOpened {
+            book: BookId::Titus,
+        },
+    );
+    env.prefs.flush().await;
+
+    let mrk = env.prefs.place(&p, "MRK").unwrap();
+    assert_eq!(
+        mrk.chapter, 5,
+        "later record_place must not be overwritten by earlier record_last_edit"
+    );
+    let places = env.prefs.book_places(&p);
+    assert!(
+        places[&BookId::Titus].0 > places[&BookId::Mark].0,
+        "Titus opened after the edit must stay ahead of Mark"
+    );
+}

@@ -659,6 +659,12 @@ async fn inv_failed_refresh_keeps_the_list_on_door43_error_and_switch_off() {
         "INV-FAILED-REFRESH-KEEPS-THE-LIST: failed refresh must preserve previous list"
     );
 
+    // An immediate retry after failure must start a fresh request, never return a stale error.
+    fake.clear_requests();
+    let retried = ok(&t.app, &req).await;
+    assert_eq!(catalog_requests(&fake).len(), 1);
+    assert_eq!(retried, initial);
+
     // Turning internet off mid-refresh stops it and leaves the previous list unchanged.
     fake.clear_requests();
     fake.inject(FaultRule::once("GET", CATALOG_SEARCH, Fault::Hold));
@@ -977,11 +983,21 @@ async fn inv_unknown_is_not_missing_through_app_versions() {
         .with_version("v2".parse().unwrap())
         .with_flavor("x-bcvnotes")
         .with_books(BookCoverage::from_codes(&["TIT"]).unwrap());
+        let absent_pin = ResourcePin::new(
+            "git.door43.org/unfoldingWord/en_pin_absent"
+                .parse()
+                .unwrap(),
+            "5555555555555555555555555555555555555555".parse().unwrap(),
+        )
+        .with_version("v1".parse().unwrap())
+        .with_flavor("x-bcvnotes")
+        .with_books(BookCoverage::from_codes(&["TIT"]).unwrap());
         let set = LanguageSet::new(GatewayLanguage {
             language: "en".into(),
             owner: "unfoldingWord".parse().unwrap(),
         })
-        .with(SetSlot::TranslationNotes, pin);
+        .with(SetSlot::TranslationNotes, pin)
+        .with(SetSlot::TranslationQuestions, absent_pin);
         let pins = ProjectPins {
             primary: Some(set),
             ..ProjectPins::default()
@@ -1041,6 +1057,7 @@ async fn inv_unknown_is_not_missing_through_app_versions() {
                 repos: vec![
                     "unfoldingWord/en_unk".into(),
                     "unfoldingWord/en_pin_fallback".into(),
+                    "unfoldingWord/en_pin_absent".into(),
                     "unfoldingWord/en_tw".into(),
                 ],
             },
@@ -1063,12 +1080,22 @@ async fn inv_unknown_is_not_missing_through_app_versions() {
             missing: Vec::new(),
         })
     );
+    // Pinned source completely absent from catalog.json still answers from its pin's books record.
+    assert_eq!(view.repos[2].name, "en_pin_absent");
     assert_eq!(
-        view.repos[2].versions[0].books,
+        view.repos[2].versions[0].fit,
+        Some(BookFitView::Counted {
+            have: 1,
+            total: 1,
+            missing: Vec::new(),
+        })
+    );
+    assert_eq!(
+        view.repos[3].versions[0].books,
         VersionBooksView::NotBookScoped
     );
     assert_eq!(
-        view.repos[2].versions[0].fit,
+        view.repos[3].versions[0].fit,
         Some(BookFitView::NotBookScoped)
     );
 }

@@ -1066,6 +1066,7 @@ enum Msg {
     LastEdit {
         project: ProjectId,
         edit: LastEdit,
+        schedule_place_write: bool,
     },
     Summary {
         folder: ProjectRef,
@@ -1172,9 +1173,18 @@ impl PrefsWriter {
     }
 
     /// A change was made: it becomes the Resume record, and a place observation of its unit.
-    /// Written 5 s after the last change, or when the person leaves.
+    /// The place folds in memory immediately (preserving call order with [`Self::record_place`])
+    /// and is written 500 ms after the last move; the Resume record is written 5 s after the
+    /// last change, or when the person leaves.
     pub fn record_last_edit(&self, project: ProjectId, edit: LastEdit) {
-        self.send(Msg::LastEdit { project, edit });
+        let schedule_place_write = self
+            .shared
+            .observe_place(&project, &edit.unit.place_update(edit.mode, edit.tool));
+        self.send(Msg::LastEdit {
+            project,
+            edit,
+            schedule_place_write,
+        });
     }
 
     /// The person goes Home: the Resume record, the places and the reports are written now.
@@ -1302,8 +1312,15 @@ impl Task {
                 self.pending
                     .insert(Target::Project(project), Instant::now() + PLACE_WRITE_AFTER);
             }
-            Msg::LastEdit { project, edit } => {
-                self.observe(&project, &edit.unit.place_update(edit.mode, edit.tool));
+            Msg::LastEdit {
+                project,
+                edit,
+                schedule_place_write,
+            } => {
+                if schedule_place_write {
+                    self.pending
+                        .insert(Target::Project(project), Instant::now() + PLACE_WRITE_AFTER);
+                }
                 lock(&self.shared.docs).app.set_last_edit(&edit);
                 self.pending
                     .insert(Target::App, Instant::now() + LAST_EDIT_WRITE_AFTER);
@@ -1326,18 +1343,6 @@ impl Task {
                 self.reset().await;
                 let _ = reply.send(());
             }
-        }
-    }
-
-    /// tC4's `rememberPlace`: folds one observation into the unit's record. A move starts
-    /// the project file's 500 ms timer again; a visit that changes nothing but the time does
-    /// not, so editing in the verse the person is already in costs no write.
-    fn observe(&mut self, project: &ProjectId, update: &PlaceUpdate) {
-        if self.shared.observe_place(project, update) {
-            self.pending.insert(
-                Target::Project(project.clone()),
-                Instant::now() + PLACE_WRITE_AFTER,
-            );
         }
     }
 

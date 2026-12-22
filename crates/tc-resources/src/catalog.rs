@@ -35,7 +35,10 @@ const GATEWAY_SUFFIXES: &[&str] = &[
 ];
 
 /// Suffixes of repositories that are never divided by Bible book.
-const NON_BOOK_SUFFIXES: &[&str] = &["_tw", "_ta", "_obs", "_ugl", "_uhal"];
+const NON_BOOK_SUFFIXES: &[&str] = &["_tw", "_ta", "_obs", "_ugl", "_uhl", "_uhal"];
+
+/// Suffixes of lexicon repositories, which are not gateway-language packages.
+const LEXICON_SUFFIXES: &[&str] = &["_ugl", "_uhl", "_uhal"];
 
 /// Error returned when parsing a persisted `catalog.json` file.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -118,11 +121,13 @@ pub fn is_not_book_scoped_repo(name: &str, subject: &str, flavor: &str) -> bool 
     if matches!(
         flavor_lower.as_str(),
         "x-obsimages"
+            | "x-lexicon"
             | "textstories"
             | "x-peripheralarticles"
             | "peripheral/x-peripheralarticles"
             | "gloss/textstories"
     ) || flavor_lower.ends_with("/x-obsimages")
+        || flavor_lower.ends_with("/x-lexicon")
         || flavor_lower.ends_with("/x-peripheralarticles")
     {
         return true;
@@ -392,7 +397,7 @@ impl CatalogList {
         let project_books = project
             .map(|p| p.ordered_books.to_vec())
             .unwrap_or_default();
-        let matched: Vec<&RepoCatalog> = match query {
+        let repos: Vec<AnsweredRepo> = match query {
             VersionsQuery::Language { language, owner } => self
                 .repos
                 .values()
@@ -400,48 +405,138 @@ impl CatalogList {
                     cat.language.eq_ignore_ascii_case(language)
                         && owner.as_ref().is_none_or(|o| cat.repo.owner == *o)
                 })
+                .map(|cat| self.answered_repo(cat, project, &[]))
                 .collect(),
             VersionsQuery::Repos(repos) => {
                 let mut seen = BTreeSet::new();
+                let pins = project.and_then(|p| p.pins);
                 repos
                     .iter()
                     .filter(|r| seen.insert((*r).clone()))
-                    .filter_map(|r| self.repos.get(r))
+                    .filter_map(|repo| {
+                        let matching_pins: Vec<&ResourcePin> = pins
+                            .map(|ps| {
+                                ps.all_pins()
+                                    .into_iter()
+                                    .filter(|p| p.is_repo(repo))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        if let Some(cat) = self.repos.get(repo) {
+                            Some(self.answered_repo(cat, project, &matching_pins))
+                        } else if let Some(p) = project {
+                            synthesize_repo_from_pins(repo, &matching_pins, p.ordered_books)
+                        } else {
+                            None
+                        }
+                    })
                     .collect()
             }
         };
-        let repos = matched
-            .into_iter()
-            .map(|cat| AnsweredRepo {
-                repo: cat.repo.clone(),
-                language: cat.language.clone(),
-                title: cat.title.clone(),
-                subject: cat.subject.clone(),
-                flavor: cat.flavor.clone(),
-                versions: cat
-                    .versions
-                    .iter()
-                    .map(|v| AnsweredVersion {
-                        tag: v.tag.clone(),
-                        sha: v.sha,
-                        released: v.released.clone(),
-                        books: v.books.clone(),
-                        fit: project.map(|p| {
-                            if matches!(v.books, VersionBooks::Unknown) {
-                                self.book_fit(&cat.repo, &v.sha, p)
-                            } else {
-                                fit_from_version_books(&v.books, p.ordered_books)
-                            }
-                        }),
-                    })
-                    .collect(),
-            })
-            .collect();
         VersionsAnswer {
             project_books,
             repos,
         }
     }
+
+    fn answered_repo(
+        &self,
+        cat: &RepoCatalog,
+        project: Option<&ProjectContext<'_>>,
+        pins: &[&ResourcePin],
+    ) -> AnsweredRepo {
+        let mut seen_shas = BTreeSet::new();
+        let mut versions: Vec<AnsweredVersion> = cat
+            .versions
+            .iter()
+            .map(|v| {
+                seen_shas.insert(v.sha);
+                AnsweredVersion {
+                    tag: v.tag.clone(),
+                    sha: v.sha,
+                    released: v.released.clone(),
+                    books: v.books.clone(),
+                    fit: project.map(|p| {
+                        if matches!(v.books, VersionBooks::Unknown) {
+                            self.book_fit(&cat.repo, &v.sha, p)
+                        } else {
+                            fit_from_version_books(&v.books, p.ordered_books)
+                        }
+                    }),
+                }
+            })
+            .collect();
+        if let Some(p) = project {
+            for pin in pins {
+                if seen_shas.insert(pin.sha)
+                    && let Some(version) = answered_version_from_pin(pin, p.ordered_books)
+                {
+                    versions.push(version);
+                }
+            }
+        }
+        AnsweredRepo {
+            repo: cat.repo.clone(),
+            language: cat.language.clone(),
+            title: cat.title.clone(),
+            subject: cat.subject.clone(),
+            flavor: cat.flavor.clone(),
+            versions,
+        }
+    }
+}
+
+fn answered_version_from_pin(
+    pin: &ResourcePin,
+    ordered_books: &[BookId],
+) -> Option<AnsweredVersion> {
+    let tag: TagName = pin.version.as_ref()?.as_str().parse().ok()?;
+    let books = version_books_from_pin(pin);
+    Some(AnsweredVersion {
+        tag,
+        sha: pin.sha,
+        released: None,
+        fit: Some(fit_from_version_books(&books, ordered_books)),
+        books,
+    })
+}
+
+fn synthesize_repo_from_pins(
+    repo: &RepoRef,
+    pins: &[&ResourcePin],
+    ordered_books: &[BookId],
+) -> Option<AnsweredRepo> {
+    let mut seen_shas = BTreeSet::new();
+    let mut versions = Vec::new();
+    let mut flavor = String::new();
+    for pin in pins {
+        if seen_shas.insert(pin.sha)
+            && let Some(version) = answered_version_from_pin(pin, ordered_books)
+        {
+            if flavor.is_empty()
+                && let Some(f) = &pin.flavor
+            {
+                flavor.clone_from(f);
+            }
+            versions.push(version);
+        }
+    }
+    if versions.is_empty() {
+        return None;
+    }
+    let language = repo
+        .name
+        .as_str()
+        .split_once('_')
+        .map_or_else(String::new, |(lang, _)| lang.to_owned());
+    Some(AnsweredRepo {
+        repo: repo.clone(),
+        language,
+        title: String::new(),
+        subject: String::new(),
+        flavor,
+        versions,
+    })
 }
 
 fn is_prod_tag(entry: &CatalogEntry) -> bool {
@@ -462,16 +557,16 @@ fn catalog_version_of(entry: &CatalogEntry) -> Option<CatalogVersion> {
 
 fn update_repo_metadata(repo_cat: &mut RepoCatalog, entry: &CatalogEntry) {
     if !entry.language.is_empty() {
-        repo_cat.language = entry.language.clone();
+        repo_cat.language.clone_from(&entry.language);
     }
     if !entry.title.is_empty() {
-        repo_cat.title = entry.title.clone();
+        repo_cat.title.clone_from(&entry.title);
     }
     if !entry.subject.is_empty() {
-        repo_cat.subject = entry.subject.clone();
+        repo_cat.subject.clone_from(&entry.subject);
     }
     if !entry.flavor.is_empty() {
-        repo_cat.flavor = entry.flavor.clone();
+        repo_cat.flavor.clone_from(&entry.flavor);
     }
 }
 
@@ -495,23 +590,24 @@ fn fit_from_version_books(books: &VersionBooks, ordered_books: &[BookId]) -> Boo
     }
 }
 
-fn fit_from_pin(pin: &ResourcePin, ordered_books: &[BookId]) -> BookFit {
+fn version_books_from_pin(pin: &ResourcePin) -> VersionBooks {
     match &pin.books {
-        Some(BookCoverage::Books(list)) => {
-            let available: BTreeSet<BookId> = list.iter().copied().collect();
-            fit_from_version_books(&VersionBooks::books(available), ordered_books)
-        }
-        Some(BookCoverage::WholeCollection) => BookFit::NotBookScoped,
+        Some(BookCoverage::Books(list)) => VersionBooks::books(list.iter().copied()),
+        Some(BookCoverage::WholeCollection) => VersionBooks::NotBookScoped,
         None if is_not_book_scoped_repo(
             pin.repo.name().as_str(),
             "",
             pin.flavor.as_deref().unwrap_or(""),
         ) =>
         {
-            BookFit::NotBookScoped
+            VersionBooks::NotBookScoped
         }
-        None => BookFit::Unknown,
+        None => VersionBooks::Unknown,
     }
+}
+
+fn fit_from_pin(pin: &ResourcePin, ordered_books: &[BookId]) -> BookFit {
+    fit_from_version_books(&version_books_from_pin(pin), ordered_books)
 }
 
 /// How well a version fills a project's books.
@@ -703,6 +799,14 @@ pub fn installed_gateway_languages(
         let owner = pin.repo.owner();
         let name = pin.repo.name().as_str();
         let lower_name = name.to_ascii_lowercase();
+        if LEXICON_SUFFIXES.iter().any(|s| lower_name.ends_with(s))
+            || pin.flavor.as_deref().is_some_and(|f| {
+                f.eq_ignore_ascii_case("x-lexicon")
+                    || f.to_ascii_lowercase().ends_with("/x-lexicon")
+            })
+        {
+            continue;
+        }
         let mut matched = false;
         for gateway in &gateways::GATEWAYS {
             if !owner.as_str().eq_ignore_ascii_case(gateway.owner) {
@@ -1015,6 +1119,14 @@ mod tests {
             found.get(&"unfoldingWord".parse().unwrap()).unwrap(),
             &BTreeSet::from(["en".to_owned()])
         );
+        // Lexicons alone must never mark a gateway language as installed.
+        let lexicons_only = [
+            mk("git.door43.org/unfoldingWord/en_ugl"),
+            mk("git.door43.org/uW/en_uhl"),
+            mk("git.door43.org/unfoldingWord/el-x-koine_ugnt"),
+            mk("git.door43.org/unfoldingWord/hbo_uhb"),
+        ];
+        assert!(installed_gateway_languages(&lexicons_only).is_empty());
         assert_eq!(
             found.get(&"BSOJ".parse().unwrap()).unwrap(),
             &BTreeSet::from(["ar".to_owned()])

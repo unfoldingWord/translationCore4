@@ -100,13 +100,17 @@ struct TaskGuard {
     in_flight: Option<(InFlightMap, RefreshScope, u64)>,
 }
 
+fn remove_in_flight(map: &InFlightMap, scope: &RefreshScope, run_id: u64) {
+    let mut guard = lock(map);
+    if guard.get(scope).is_some_and(|e| e.run_id == run_id) {
+        guard.remove(scope);
+    }
+}
+
 impl Drop for TaskGuard {
     fn drop(&mut self) {
         if let Some((map, scope, run_id)) = self.in_flight.take() {
-            let mut guard = lock(&map);
-            if guard.get(&scope).is_some_and(|e| e.run_id == run_id) {
-                guard.remove(&scope);
-            }
+            remove_in_flight(&map, &scope, run_id);
         }
         if self.active.fetch_sub(1, Ordering::SeqCst) == 1 {
             self.idle.notify_waiters();
@@ -205,6 +209,9 @@ impl CatalogStore {
                         in_flight: Some((Arc::clone(&inner.in_flight), task_scope.clone(), run_id)),
                     };
                     let outcome = run_refresh(&inner, &task_scope).await;
+                    // Remove from in_flight before waking waiters so an immediate retry starts
+                    // a fresh request instead of observing the completed stale result.
+                    remove_in_flight(&inner.in_flight, &task_scope, run_id);
                     let _ = done_tx.send(Some(outcome));
                 });
                 done_rx
@@ -441,7 +448,7 @@ fn report_catalog(reports: &ReportLog, clock: &dyn Clock, path: &AppDataPath, wh
 fn parse_target(target: &VersionsTarget) -> Result<(VersionsQuery, RefreshScope), ApiError> {
     match target {
         VersionsTarget::Language { language, owner } => {
-            let language = language.trim();
+            let language = language.trim().to_ascii_lowercase();
             if language.is_empty() {
                 return Err(ApiError::BadRequest {
                     field: "target.language".to_owned(),
@@ -462,13 +469,10 @@ fn parse_target(target: &VersionsTarget) -> Result<(VersionsQuery, RefreshScope)
             };
             Ok((
                 VersionsQuery::Language {
-                    language: language.to_owned(),
+                    language: language.clone(),
                     owner: owner.clone(),
                 },
-                RefreshScope::LanguageHistory {
-                    language: language.to_owned(),
-                    owner,
-                },
+                RefreshScope::LanguageHistory { language, owner },
             ))
         }
         VersionsTarget::Repos { repos } => {
