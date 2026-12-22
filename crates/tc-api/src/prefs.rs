@@ -99,6 +99,12 @@ pub enum PlaceUpdate {
         /// The Check tool, when the mode is Check.
         tool: Option<Tool>,
     },
+    /// Opening a book from the rail: updates only when it was last opened, keeping its
+    /// remembered mode, chapter, verse and tool (issue #1224).
+    BookOpened {
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::book()"))]
+        book: BookId,
+    },
     /// A story. tC4 records its number as the chapter and its frame as the verse.
     Story {
         story: StoryNo,

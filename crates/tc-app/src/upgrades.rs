@@ -706,7 +706,7 @@ fn pin_changes(
 
 /// Why a check could not be made, by what Door43 did: one arm per failure, so the screen
 /// says one plain sentence (tC4 #833.1).
-fn check_failure(error: &Door43Error) -> UpdateCheckFailure {
+pub(crate) fn check_failure(error: &Door43Error) -> UpdateCheckFailure {
     match error {
         Door43Error::Offline { .. } | Door43Error::Unreachable { .. } => {
             UpdateCheckFailure::Unreachable
@@ -746,7 +746,6 @@ impl Handle<CheckUpdates> for App {
         if let Some(view) = lock(&self.inner.scripted_resources.updates).take() {
             return Ok(view);
         }
-        let client = self.resources_client()?;
         let Some(pins) = crate::resources::project_pins(&read)? else {
             return Ok(UpdatesView {
                 sets: Vec::new(),
@@ -768,11 +767,19 @@ impl Handle<CheckUpdates> for App {
             .iter()
             .filter_map(|r| r.slots.first().map(|(_, p)| p.repo.repo().clone()))
             .collect();
+        let set_scope =
+            tc_resources::catalog::RefreshScope::ReposLatest(set_repos.iter().cloned().collect());
+        let text_scope =
+            tc_resources::catalog::RefreshScope::ReposLatest(text_repos.iter().cloned().collect());
         let (latest, latest_texts) = tokio::join!(
-            updates::latest_releases(&client, &set_repos),
-            updates::latest_releases(&client, &text_repos),
+            self.inner.catalog.refresh(set_scope),
+            self.inner.catalog.refresh(text_scope),
         );
-        let latest = latest.map_err(|e| net_error(&e))?;
+        let latest = latest
+            .map(|entries| {
+                tc_resources::catalog::latest_releases_from_entries(&set_repos, &entries)
+            })
+            .map_err(crate::catalog::CatalogError::into_api_error)?;
         let sets = Rung::LADDER
             .into_iter()
             .filter_map(|rung| {
@@ -798,8 +805,12 @@ impl Handle<CheckUpdates> for App {
             .into_iter()
             .collect();
         let (texts, texts_error) = match latest_texts {
-            Ok(latest) => (updates::text_offers(&pins, &testaments, &latest).0, None),
-            Err(error) => (Vec::new(), Some(check_failure(&error))),
+            Ok(entries) => {
+                let latest =
+                    tc_resources::catalog::latest_releases_from_entries(&text_repos, &entries);
+                (updates::text_offers(&pins, &testaments, &latest).0, None)
+            }
+            Err(error) => (Vec::new(), Some(error.update_failure())),
         };
         Ok(UpdatesView {
             sets,

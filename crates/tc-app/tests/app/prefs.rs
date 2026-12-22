@@ -751,3 +751,97 @@ async fn fold_survives_a_restart() {
     );
     assert!(again.prefs.rail_folded(Tool::TranslationWords).is_empty());
 }
+
+#[tokio::test(start_paused = true)]
+async fn inv_opening_a_book_keeps_its_place_and_updates_order() {
+    let env = prefs();
+    let p = project(1);
+    let path = AppDataPath::project_prefs(&p);
+
+    // First, visit Titus at chapter 2 verse 5 in Draft, then Mark at chapter 1.
+    env.prefs.record_place(p.clone(), tit_at(2, "5"));
+    env.clock.advance(1_000);
+    env.prefs.record_place(
+        p.clone(),
+        PlaceUpdate::Book {
+            book: BookId::Mark,
+            mode: Some(PlaceMode::Check),
+            chapter: Some(3),
+            verse: PlaceChange::Set(verse("1")),
+            tool: Some(Tool::TranslationNotes),
+        },
+    );
+    env.prefs.flush().await;
+    let writes_before = writes_of(&env, &path).len();
+    let before_tit = env.prefs.place(&p, "TIT").unwrap();
+    let before_mrk = env.prefs.place(&p, "MRK").unwrap();
+    assert!(before_mrk.at.0 > before_tit.at.0);
+
+    // Opening Titus from the rail updates only its timestamp and schedules a write because
+    // another book (Mark) was more recent.
+    env.clock.advance(1_000);
+    env.prefs.record_place(
+        p.clone(),
+        PlaceUpdate::BookOpened {
+            book: BookId::Titus,
+        },
+    );
+    let after_tit = env.prefs.place(&p, "TIT").unwrap();
+    assert_eq!(
+        (
+            after_tit.mode,
+            after_tit.chapter,
+            after_tit.verse.clone(),
+            after_tit.tool
+        ),
+        (
+            before_tit.mode,
+            before_tit.chapter,
+            before_tit.verse.clone(),
+            before_tit.tool
+        ),
+        "INV-OPENING-A-BOOK-KEEPS-ITS-PLACE: chapter, verse, mode and tool must stay unchanged"
+    );
+    assert!(
+        after_tit.at.0 > before_mrk.at.0,
+        "INV-OPENING-A-BOOK-KEEPS-ITS-PLACE: Titus timestamp must now be newest"
+    );
+    assert_eq!(env.prefs.book_places(&p)[&BookId::Titus], after_tit.at);
+    settle().await;
+    step(500).await;
+    assert_eq!(
+        writes_of(&env, &path).len(),
+        writes_before + 1,
+        "reordering books must persist after debounce"
+    );
+
+    // Opening Titus again while it is already strictly the most recent starts no write.
+    env.clock.advance(1_000);
+    env.prefs.record_place(
+        p.clone(),
+        PlaceUpdate::BookOpened {
+            book: BookId::Titus,
+        },
+    );
+    settle().await;
+    step(5_000).await;
+    assert_eq!(
+        writes_of(&env, &path).len(),
+        writes_before + 1,
+        "repeating the most recent book must not trigger another write"
+    );
+
+    // Opening a brand-new book creates a Read chapter-1 record with no verse or tool.
+    env.clock.advance(1_000);
+    env.prefs.record_place(
+        p.clone(),
+        PlaceUpdate::BookOpened {
+            book: BookId::Jonah,
+        },
+    );
+    let jon = env.prefs.place(&p, "JON").unwrap();
+    assert_eq!(
+        (jon.mode, jon.chapter, jon.verse, jon.tool),
+        (PlaceMode::Read, 1, None, None)
+    );
+}

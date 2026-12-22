@@ -473,3 +473,57 @@ async fn repository_addresses_off_the_server_are_refused() {
         );
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn catalog_search_requests_and_decodes_gzip_answers() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    // Pre-compressed JSON for:
+    // {"ok":true,"data":[{"owner":"unfoldingWord","name":"en_tn","ref_type":"tag","branch_or_tag_name":"v91","commit_sha":"e586762e330f482a60c52aedd1c7b3a2f155df8a","books":["tit"]}]}
+    const GZIP_CATALOG: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 0, 10, 45, 204, 75, 10, 131, 48, 20, 70, 225, 189, 252, 227, 12,
+        52, 54, 106, 179, 145, 14, 68, 194, 53, 15, 21, 107, 82, 226, 181, 165, 136, 123, 47, 66,
+        167, 135, 195, 119, 32, 45, 208, 156, 119, 47, 224, 136, 9, 186, 59, 144, 62, 209, 103,
+        104, 236, 49, 164, 167, 155, 227, 248, 72, 217, 65, 32, 210, 234, 161, 225, 163, 225, 8,
+        129, 236, 131, 225, 239, 235, 74, 76, 35, 4, 134, 76, 209, 78, 38, 101, 195, 52, 154, 255,
+        253, 190, 151, 16, 176, 105, 93, 103, 54, 219, 68, 23, 160, 218, 186, 169, 165, 175, 170,
+        34, 220, 90, 73, 117, 97, 149, 36, 239, 92, 105, 155, 161, 34, 25, 74, 165, 92, 104, 233,
+        34, 83, 90, 54, 232, 14, 60, 51, 250, 179, 63, 127, 193, 99, 35, 48, 177, 0, 0, 0,
+    ];
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut buf = vec![0u8; 4096];
+        let n = socket.read(&mut buf).await.unwrap();
+        let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            GZIP_CATALOG.len()
+        );
+        socket.write_all(head.as_bytes()).await.unwrap();
+        socket.write_all(GZIP_CATALOG).await.unwrap();
+        req
+    });
+
+    let server_url: tc_door43::ServerUrl = format!("http://{addr}").parse().unwrap();
+    let switch = tc_door43::InternetSwitch::new();
+    switch.turn_on();
+    let client = tc_door43::Door43Client::new(server_url, switch).unwrap();
+    let result = client.catalog_search(&CatalogQuery::default()).await;
+    let raw_req = server.await.unwrap();
+    let accept_encoding = raw_req
+        .lines()
+        .find(|line| line.to_ascii_lowercase().starts_with("accept-encoding:"))
+        .unwrap_or_default();
+    assert!(
+        accept_encoding.to_ascii_lowercase().contains("gzip"),
+        "INV-VERSIONS-GZIP: expected Accept-Encoding to ask for gzip, got headers:\n{raw_req}"
+    );
+    let listing = result.expect("gzipped catalog answer must decode");
+    assert_eq!(listing.items.len(), 1);
+    assert_eq!(listing.items[0].repo, repo("unfoldingWord/en_tn"));
+    assert_eq!(listing.items[0].git_ref, CatalogRef::Tag(tag("v91")));
+    assert_eq!(listing.items[0].books, ["tit"]);
+}

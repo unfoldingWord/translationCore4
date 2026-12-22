@@ -127,6 +127,8 @@ const PHASE_0: &[&str] = &[
     "uploads/drop",
     // C8: release upgrades, the gateway change and the guided fix.
     "resources/checkUpdates",
+    "resources/versions",
+    "resources/refreshVersions",
     "resources/planUpgrade",
     "resources/planGateway",
     "resources/applyPlan",
@@ -283,6 +285,7 @@ fn the_list_and_the_impls_agree() {
                 | "resources/catalog"
                 | "resources/download"
                 | "resources/checkUpdates"
+                | "resources/refreshVersions"
                 | "resources/planUpgrade"
                 | "resources/fixFetch"
                 | "import/versions"

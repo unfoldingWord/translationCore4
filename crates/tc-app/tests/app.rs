@@ -28,6 +28,7 @@ mod app {
     mod app_update;
     mod bts;
     mod bts_threads;
+    mod catalog;
     mod check;
     mod check_item;
     mod check_story;

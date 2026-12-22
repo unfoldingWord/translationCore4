@@ -1,0 +1,68 @@
+{
+  "path": "resources/refreshVersions",
+  "kind": "query",
+  "net": "sources",
+  "request": {
+    "target": {
+      "type": "repos",
+      "value": {
+        "repos": [
+          "es-419_gl/es-419_glt"
+        ]
+      }
+    },
+    "at": {
+      "project": "kr_ulb",
+      "epoch": 3
+    }
+  },
+  "reply": {
+    "type": "ok",
+    "value": {
+      "projectBooks": [
+        "MRK",
+        "TIT"
+      ],
+      "repos": [
+        {
+          "owner": "es-419_gl",
+          "name": "es-419_glt",
+          "language": "es-419",
+          "title": "Texto Bíblico Literal",
+          "subject": "Aligned Bible",
+          "flavor": "textTranslation",
+          "versions": [
+            {
+              "tag": "v42",
+              "sha": "e586762e330f482a60c52aedd1c7b3a2f155df8a",
+              "released": "2026-08-17T19:15:10Z",
+              "books": {
+                "type": "books",
+                "value": [
+                  "TIT"
+                ]
+              },
+              "fit": {
+                "type": "counted",
+                "value": {
+                  "have": 1,
+                  "total": 2,
+                  "missing": [
+                    "MRK"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "needsInternet",
+      "value": "sources"
+    }
+  }
+}

@@ -1236,6 +1236,7 @@ would miss damage that keeps them.
 | `installation.json` | `{secret: 32 random bytes hex, created}`, written once |
 | `ledger.json` | per Local device: `{project, folder, lastSeq, lastAt}`, updated after every seal and at close (§6.3) |
 | `prefs/<projectId>.json` | pane layout and other per-person UI preferences |
+| `catalog.json` | kept list of Door43 released source-text versions (`stage=prod`), their commits and books, per computer (never in a project; #1119 adds gateway languages to this same file) |
 | `bts/notice.json` | `{v: 1, told: true, at}`, written once after the person has seen what BT Servant receives and keeps, and said yes (J33) |
 | `bts/<projectId>/<book>.json` | this person's BT Servant conversation for one book of a Bible project (at most 200 pairs and 2 MB, J33); removed with `bts/<projectId>/` when the project is removed from this computer |
 | `bts/<projectId>/obs.json` | this person's BT Servant conversation for a story project (at most 200 pairs and 2 MB, J33); removed with `bts/<projectId>/` when the project is removed from this computer |
