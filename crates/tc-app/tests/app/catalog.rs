@@ -694,6 +694,152 @@ async fn inv_failed_refresh_keeps_the_list_on_door43_error_and_switch_off() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inv_failed_refresh_keeps_the_list_while_empty_history_clears_stale_releases() {
+    let fake = FakeDoor43::start_seeded().await.unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("app-data")).unwrap();
+
+    // Seed catalog.json with a stale repo, a stale language, and an unrelated repo; none exist
+    // on FakeDoor43 so successful history refreshes return empty results.
+    let raw = serde_json::json!({
+        "schemaVersion": 1,
+        "repos": [
+            {
+                "repo": { "owner": "unfoldingWord", "name": "en_stale" },
+                "language": "en",
+                "title": "Stale Notes",
+                "subject": "TSV Translation Notes",
+                "flavor": "x-bcvnotes",
+                "versions": [{
+                    "tag": "v1",
+                    "sha": "1111111111111111111111111111111111111111",
+                    "released": "2025-01-01T00:00:00Z",
+                    "books": { "type": "books", "value": ["TIT"] }
+                }]
+            },
+            {
+                "repo": { "owner": "gone_org", "name": "zz_stale" },
+                "language": "zz",
+                "title": "Gone Language",
+                "subject": "Aligned Bible",
+                "flavor": "textTranslation",
+                "versions": [{
+                    "tag": "v2",
+                    "sha": "2222222222222222222222222222222222222222",
+                    "released": "2025-01-01T00:00:00Z",
+                    "books": { "type": "books", "value": ["TIT"] }
+                }]
+            },
+            {
+                "repo": { "owner": "es-419_gl", "name": "es-419_keep" },
+                "language": "es-419",
+                "title": "Keep",
+                "subject": "Aligned Bible",
+                "flavor": "textTranslation",
+                "versions": [{
+                    "tag": "v3",
+                    "sha": "3333333333333333333333333333333333333333",
+                    "released": "2025-01-01T00:00:00Z",
+                    "books": { "type": "books", "value": ["TIT"] }
+                }]
+            }
+        ]
+    });
+    std::fs::write(
+        dir.path().join("app-data/catalog.json"),
+        serde_json::to_vec(&raw).unwrap(),
+    )
+    .unwrap();
+
+    let t = start_app_on_disk(dir.path(), &fake, false).await;
+    set_internet(&t.app, true, 1).await;
+    t.app.catalog().wait_idle().await;
+
+    let repo_target = VersionsTarget::Repos {
+        repos: vec!["unfoldingWord/en_stale".into()],
+    };
+    let lang_target = VersionsTarget::Language {
+        language: "zz".into(),
+        owner: Some("gone_org".into()),
+    };
+    let keep_target = VersionsTarget::Repos {
+        repos: vec!["es-419_gl/es-419_keep".into()],
+    };
+
+    // A failed refresh (HTTP 500) leaves the cached stale repo intact.
+    fake.inject(FaultRule::once(
+        "GET",
+        CATALOG_SEARCH,
+        Fault::Status {
+            status: 500,
+            message: "boom".into(),
+        },
+    ));
+    let failed = err(
+        &t.app,
+        &RefreshVersions {
+            target: repo_target.clone(),
+            at: None,
+        },
+    )
+    .await;
+    assert!(matches!(
+        failed,
+        ApiError::Refused(Refusal::Resources(
+            ResourceRefusal::UpdateCheckFailed { .. }
+        ))
+    ));
+    let after_fail = ok(
+        &t.app,
+        &Versions {
+            target: repo_target.clone(),
+            at: None,
+        },
+    )
+    .await;
+    assert_eq!(after_fail.repos.len(), 1);
+
+    // A successful empty ReposHistory refresh clears only en_stale.
+    let cleared_repo = ok(
+        &t.app,
+        &RefreshVersions {
+            target: repo_target.clone(),
+            at: None,
+        },
+    )
+    .await;
+    assert!(cleared_repo.repos.is_empty());
+
+    // A successful empty LanguageHistory refresh clears only gone_org/zz.
+    let cleared_lang = ok(
+        &t.app,
+        &RefreshVersions {
+            target: lang_target,
+            at: None,
+        },
+    )
+    .await;
+    assert!(cleared_lang.repos.is_empty());
+
+    // Unrelated repo remains untouched on disk too.
+    let kept = ok(
+        &t.app,
+        &Versions {
+            target: keep_target,
+            at: None,
+        },
+    )
+    .await;
+    assert_eq!(kept.repos.len(), 1);
+    assert_eq!(kept.repos[0].versions[0].tag, "v3");
+    let persisted: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.path().join("app-data/catalog.json")).unwrap())
+            .unwrap();
+    assert_eq!(persisted["repos"].as_array().unwrap().len(), 1);
+    assert_eq!(persisted["repos"][0]["repo"]["name"], "es-419_keep");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn inv_versions_asked_only_when_told_offline_and_unpinned_language_survives_restart() {
     let fake = FakeDoor43::start_seeded().await.unwrap();
     add_versioned_repo(

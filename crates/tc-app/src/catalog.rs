@@ -356,7 +356,7 @@ async fn run_refresh(inner: &CatalogInner, scope: &RefreshScope) -> RefreshResul
     }
     let mut candidate = lock(&inner.list).clone();
     if scope.includes_history() {
-        candidate.merge_history(&entries);
+        candidate.merge_history_for_scope(scope, &entries);
     } else {
         candidate.merge_latest(&entries);
     }

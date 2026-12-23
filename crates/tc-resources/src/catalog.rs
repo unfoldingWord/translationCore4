@@ -339,26 +339,33 @@ impl CatalogList {
     /// Replaces the full version list of every repository present in `entries`, leaving all
     /// other repositories untouched.
     pub fn merge_history(&mut self, entries: &[CatalogEntry]) {
-        let mut grouped: BTreeMap<RepoRef, RepoCatalog> = BTreeMap::new();
-        for entry in entries {
-            if !is_prod_tag(entry) {
-                continue;
+        for (repo, mut repo_cat) in group_history_entries(entries) {
+            repo_cat.sort_and_dedup();
+            self.repos.insert(repo, repo_cat);
+        }
+    }
+
+    /// Reconciles a complete history response against `scope`: removes cached repositories
+    /// matching `scope` that returned zero production releases, keeps unrelated repositories
+    /// untouched, and replaces every repository present in `entries`.
+    pub fn merge_history_for_scope(&mut self, scope: &RefreshScope, entries: &[CatalogEntry]) {
+        let grouped = group_history_entries(entries);
+        match scope {
+            RefreshScope::ReposHistory(repos) => {
+                for repo in repos {
+                    if !grouped.contains_key(repo) {
+                        self.repos.remove(repo);
+                    }
+                }
             }
-            let Some(version) = catalog_version_of(entry) else {
-                continue;
-            };
-            let repo_cat = grouped
-                .entry(entry.repo.clone())
-                .or_insert_with(|| RepoCatalog {
-                    repo: entry.repo.clone(),
-                    language: entry.language.clone(),
-                    title: entry.title.clone(),
-                    subject: entry.subject.clone(),
-                    flavor: entry.flavor.clone(),
-                    versions: Vec::new(),
+            RefreshScope::LanguageHistory { language, owner } => {
+                self.repos.retain(|repo, cat| {
+                    grouped.contains_key(repo)
+                        || !(cat.language.eq_ignore_ascii_case(language)
+                            && owner.as_ref().is_none_or(|o| repo.owner == *o))
                 });
-            update_repo_metadata(repo_cat, entry);
-            repo_cat.versions.push(version);
+            }
+            RefreshScope::InstalledGateways(_) | RefreshScope::ReposLatest(_) => {}
         }
         for (repo, mut repo_cat) in grouped {
             repo_cat.sort_and_dedup();
@@ -579,6 +586,31 @@ fn language_of_repo_name(repo: &RepoRef) -> &str {
 
 fn is_prod_tag(entry: &CatalogEntry) -> bool {
     matches!(entry.git_ref, CatalogRef::Tag(_)) && entry.stage.eq_ignore_ascii_case("prod")
+}
+
+fn group_history_entries(entries: &[CatalogEntry]) -> BTreeMap<RepoRef, RepoCatalog> {
+    let mut grouped: BTreeMap<RepoRef, RepoCatalog> = BTreeMap::new();
+    for entry in entries {
+        if !is_prod_tag(entry) {
+            continue;
+        }
+        let Some(version) = catalog_version_of(entry) else {
+            continue;
+        };
+        let repo_cat = grouped
+            .entry(entry.repo.clone())
+            .or_insert_with(|| RepoCatalog {
+                repo: entry.repo.clone(),
+                language: entry.language.clone(),
+                title: entry.title.clone(),
+                subject: entry.subject.clone(),
+                flavor: entry.flavor.clone(),
+                versions: Vec::new(),
+            });
+        update_repo_metadata(repo_cat, entry);
+        repo_cat.versions.push(version);
+    }
+    grouped
 }
 
 fn catalog_version_of(entry: &CatalogEntry) -> Option<CatalogVersion> {
@@ -1207,7 +1239,9 @@ mod tests {
         )]);
         let pin = |name: &str, ch: char, tag: &str| {
             ResourcePin::new(
-                format!("git.door43.org/unfoldingWord/{name}").parse().unwrap(),
+                format!("git.door43.org/unfoldingWord/{name}")
+                    .parse()
+                    .unwrap(),
                 sha(ch),
             )
             .with_version(tag.parse().unwrap())
@@ -1220,9 +1254,15 @@ mod tests {
                     owner: "unfoldingWord".parse().unwrap(),
                 })
                 // A version the list lacks, of a repo it holds.
-                .with(crate::sets::SetSlot::TranslationNotes, pin("en_tn", 'b', "v85"))
+                .with(
+                    crate::sets::SetSlot::TranslationNotes,
+                    pin("en_tn", 'b', "v85"),
+                )
                 // A repo the list has never seen.
-                .with(crate::sets::SetSlot::TranslationQuestions, pin("en_tq", 'c', "v40")),
+                .with(
+                    crate::sets::SetSlot::TranslationQuestions,
+                    pin("en_tq", 'c', "v40"),
+                ),
             ),
             ..ProjectPins::default()
         };
@@ -1259,6 +1299,130 @@ mod tests {
             owner: Some("es-419_gl".parse().unwrap()),
         };
         assert!(list.answer(&other, Some(&ctx)).repos.is_empty());
+    }
+
+    #[test]
+    fn merge_history_for_scope_clears_stale_releases_on_empty_response() {
+        let mut list = CatalogList::new();
+        list.merge_latest(&[
+            entry(
+                "unfoldingWord",
+                "en_stale",
+                "v1",
+                'a',
+                "2025-01-01T00:00:00Z",
+                "TSV Translation Notes",
+                "x-bcvnotes",
+                &["tit"],
+            ),
+            entry(
+                "es-419_gl",
+                "es-419_keep",
+                "v2",
+                'b',
+                "2025-01-01T00:00:00Z",
+                "Aligned Bible",
+                "textTranslation",
+                &["tit"],
+            ),
+            entry(
+                "es-419_gl",
+                "es-419_gone",
+                "v3",
+                'c',
+                "2025-01-01T00:00:00Z",
+                "TSV Translation Notes",
+                "x-bcvnotes",
+                &["tit"],
+            ),
+            entry(
+                "other_org",
+                "es-419_other",
+                "v4",
+                'd',
+                "2025-01-01T00:00:00Z",
+                "Aligned Bible",
+                "textTranslation",
+                &["tit"],
+            ),
+        ]);
+
+        // Empty ReposHistory clears only the requested repo.
+        let stale_repo: RepoRef = "unfoldingWord/en_stale".parse().unwrap();
+        let keep_repo: RepoRef = "es-419_gl/es-419_keep".parse().unwrap();
+        let gone_repo: RepoRef = "es-419_gl/es-419_gone".parse().unwrap();
+        let other_repo: RepoRef = "other_org/es-419_other".parse().unwrap();
+        list.merge_history_for_scope(
+            &RefreshScope::ReposHistory(BTreeSet::from([stale_repo.clone()])),
+            &[],
+        );
+        assert!(!list.repos.contains_key(&stale_repo));
+        assert!(list.repos.contains_key(&keep_repo));
+
+        // Project-pin fallback still answers for the cleared repo.
+        let pins = ProjectPins {
+            primary: Some(
+                crate::sets::LanguageSet::new(crate::sets::GatewayLanguage {
+                    language: "en".to_owned(),
+                    owner: "unfoldingWord".parse().unwrap(),
+                })
+                .with(
+                    crate::sets::SetSlot::TranslationNotes,
+                    ResourcePin::new(
+                        "git.door43.org/unfoldingWord/en_stale".parse().unwrap(),
+                        sha('a'),
+                    )
+                    .with_version("v1".parse().unwrap())
+                    .with_books(BookCoverage::Books(vec![BookId::Titus])),
+                ),
+            ),
+            ..ProjectPins::default()
+        };
+        let books = [BookId::Titus];
+        let ctx = ProjectContext {
+            ordered_books: &books,
+            pins: Some(&pins),
+        };
+        let fallback = list.answer(&VersionsQuery::Repos(vec![stale_repo]), Some(&ctx));
+        assert_eq!(fallback.repos.len(), 1);
+        assert_eq!(
+            fallback.repos[0].versions[0].fit,
+            Some(BookFit::Counted {
+                have: 1,
+                total: 1,
+                missing: Vec::new(),
+            })
+        );
+
+        // LanguageHistory returning only es-419_keep clears es-419_gone under es-419_gl
+        // while keeping other_org/es-419_other untouched.
+        let kept_entry = entry(
+            "es-419_gl",
+            "es-419_keep",
+            "v5",
+            'e',
+            "2026-01-01T00:00:00Z",
+            "Aligned Bible",
+            "textTranslation",
+            &["tit"],
+        );
+        list.merge_history_for_scope(
+            &RefreshScope::LanguageHistory {
+                language: "es-419".to_owned(),
+                owner: Some("es-419_gl".parse().unwrap()),
+            },
+            &[kept_entry],
+        );
+        assert!(!list.repos.contains_key(&gone_repo));
+        assert!(list.repos.contains_key(&other_repo));
+        assert_eq!(
+            list.repos[&keep_repo]
+                .versions
+                .iter()
+                .map(|v| v.tag.as_str())
+                .collect::<Vec<_>>(),
+            ["v5"]
+        );
     }
 
     #[test]
