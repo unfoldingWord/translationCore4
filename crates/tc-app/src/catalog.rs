@@ -248,7 +248,7 @@ impl CatalogStore {
     /// Called when the internet switch transitions from off to on: checks newest releases
     /// only for gateway languages downloaded on this computer, silently.
     pub(crate) fn on_internet_on(&self) {
-        if !self.inner.internet.is_on() {
+        if !self.inner.internet.is_on() || !self.inner.resources.has_dcs_installs() {
             return;
         }
         let start_epoch = *self.inner.cancel_epoch.borrow();
@@ -346,7 +346,18 @@ async fn run_refresh(inner: &CatalogInner, scope: &RefreshScope) -> RefreshResul
             return Err(CatalogError::Offline);
         }
     };
-    let entries = fetched.map_err(|e| CatalogError::from_door43(&e))?;
+    let fetched = fetched.map_err(|e| CatalogError::from_door43(&e))?;
+    // Do not reconcile cached history against an incomplete listing with skipped entries.
+    if scope.includes_history() && fetched.skipped > 0 {
+        return Err(CatalogError::Remote {
+            why: UpdateCheckFailure::Server,
+            reason: format!(
+                "door43 returned {} unreadable catalog entries",
+                fetched.skipped
+            ),
+        });
+    }
+    let entries = fetched.entries;
     if !inner.internet.is_on() || *inner.cancel_epoch.borrow() != start_epoch {
         return Err(CatalogError::Offline);
     }

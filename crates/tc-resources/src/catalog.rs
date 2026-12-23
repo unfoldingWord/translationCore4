@@ -762,11 +762,22 @@ impl RefreshScope {
     }
 }
 
+/// Entries and skipped-entry count returned by [`fetch_catalog`].
+#[derive(Debug, Clone, Default)]
+pub struct FetchedCatalog {
+    pub entries: Vec<CatalogEntry>,
+    pub skipped: usize,
+}
+
 /// Sends the Door43 catalog search requests required by `scope`.
+///
+/// # Errors
+///
+/// Returns [`Door43Error`] if any catalog search request fails.
 pub async fn fetch_catalog(
     client: &Door43Client,
     scope: &RefreshScope,
-) -> Result<Vec<CatalogEntry>, Door43Error> {
+) -> Result<FetchedCatalog, Door43Error> {
     let queries = match scope {
         RefreshScope::InstalledGateways(by_owner) => by_owner
             .iter()
@@ -789,12 +800,13 @@ pub async fn fetch_catalog(
         }],
         RefreshScope::ReposHistory(repos) => repo_queries(repos, true),
     };
-    let mut all = Vec::new();
+    let mut fetched = FetchedCatalog::default();
     for query in queries {
         let listing = client.catalog_search(&query).await?;
-        all.extend(listing.items);
+        fetched.skipped += listing.skipped.len();
+        fetched.entries.extend(listing.items);
     }
-    Ok(all)
+    Ok(fetched)
 }
 
 fn repo_queries(repos: &BTreeSet<RepoRef>, include_history: bool) -> Vec<CatalogQuery> {

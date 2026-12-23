@@ -26,7 +26,14 @@ const opts = { door43: true };
 
 const state = (page) => trigger(page).getAttribute('data-state');
 const internet = (page) => trigger(page).getAttribute('data-internet');
-const userRequests = async (door43) => (await door43.requests()).filter((r) => r.path.startsWith('/api/'));
+const isSwitchOnCatalog = (r) =>
+  r.method === 'GET'
+  && r.path === '/api/v1/catalog/search'
+  && (r.query ?? '').includes('stage=prod')
+  && !(r.query ?? '').includes('includeHistory=true')
+  && r.auth === 'none';
+const nonSwitchOnRequests = async (door43) => (await door43.requests()).filter((r) => !isSwitchOnCatalog(r));
+const userRequests = async (door43) => (await door43.requests()).filter((r) => r.path === '/api/v1/user');
 
 async function openSignIn(page) {
   await openMenu(page);
@@ -200,7 +207,7 @@ browserTest('c. sign-in saved but not checked: no identity, nothing sent; Check 
     await page.getByTestId('net-confirm').click();
     await until('signed in', async () => (await state(page)) === 'in');
     assert.equal(await internet(page), 'on');
-    assert.deepEqual((await env.door43.requests()).map((r) => [r.method, r.path, r.auth]), [['GET', '/api/v1/user', 'token']]);
+    assert.deepEqual((await nonSwitchOnRequests(env.door43)).map((r) => [r.method, r.path, r.auth]), [['GET', '/api/v1/user', 'token']]);
   }, opts);
 });
 
@@ -299,7 +306,7 @@ browserTest('d. Cancel while the sign-in is sent signs nothing in; the step open
     await page.getByLabel(en['signIn.stay']).check();
     await page.getByTestId('signin-submit').click();
     await page.getByTestId('net-confirm').click();
-    await until('Door43 holds the sign-in', async () => (await env.door43.requests()).length === 1);
+    await until('Door43 holds the sign-in', async () => (await userRequests(env.door43)).length === 1);
     await page.getByTestId('signin-cancel').click();
     await openSignIn(page);
     await env.door43.release();
@@ -327,7 +334,7 @@ browserTest('d. a cancelled sign-in that Door43 answers late changes nothing; th
     await openSignIn(page);
     await fill(page, FAKE_USER.username, FAKE_USER.password);
     await page.getByTestId('signin-submit').click();
-    await until('Door43 holds the sign-in', async () => (await env.door43.requests()).length === 1);
+    await until('Door43 holds the sign-in', async () => (await userRequests(env.door43)).length === 1);
     await page.getByTestId('signin-cancel').click();
     await signIn(page);
     await env.door43.release();
@@ -346,9 +353,9 @@ browserTest('d. two quick Sign in presses send one sign-in; Cancel then signs no
     await openSignIn(page);
     await fill(page, FAKE_USER.username, FAKE_USER.password);
     await page.getByTestId('signin-submit').dblclick();
-    await until('Door43 holds the sign-in', async () => (await env.door43.requests()).length === 1);
+    await until('Door43 holds the sign-in', async () => (await userRequests(env.door43)).length === 1);
     await sleep(300);
-    assert.equal((await env.door43.requests()).filter((r) => r.auth.startsWith('basic:')).length, 1, 'one sign-in');
+    assert.equal((await env.door43.requests()).filter((r) => (r.auth ?? '').startsWith('basic:')).length, 1, 'one sign-in');
     await page.getByTestId('signin-cancel').click();
     await env.door43.release();
     await quiet(env);
@@ -367,8 +374,12 @@ browserTest('e. (Home half) startup, idle and the menu send nothing, before and 
     assert.deepEqual(await env.door43.requests(), []);
     assert.deepEqual(env.refused(), []);
     await turnOn(page);
+    await quiet(env);
     await sleep(2_000);
-    assert.deepEqual(await env.door43.requests(), [], 'turning the internet on sends nothing by itself');
+    assert.deepEqual(await nonSwitchOnRequests(env.door43), [], 'turning the internet on sends only latest-only gateway catalog checks (#1224)');
+    await env.door43.clear();
+    await sleep(2_000);
+    assert.deepEqual(await env.door43.requests(), [], 'idle after turning internet on sends nothing more');
   }, { ...opts, timeout: 60_000 });
 });
 

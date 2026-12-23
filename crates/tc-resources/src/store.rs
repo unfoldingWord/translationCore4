@@ -726,6 +726,15 @@ impl ResourceStore {
             .collect())
     }
 
+    /// Whether any Door43 resource folder exists under `dcs/`.
+    #[must_use]
+    pub fn has_dcs_installs(&self) -> bool {
+        let Ok(mut entries) = std::fs::read_dir(self.root.join(DCS)) else {
+            return false;
+        };
+        entries.next().is_some()
+    }
+
     /// Copies into this store every install of `bundled` that it lacks, checking each
     /// file against the bundled receipt first. An installer ships the bundled store, so a
     /// first run works offline; seeding again after an update adds the new releases and

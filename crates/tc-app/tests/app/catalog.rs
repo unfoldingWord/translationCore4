@@ -14,7 +14,7 @@ use tc_api::ids::{JobId, Scope};
 use tc_api::jobs::{JobOutcome, JobState};
 use tc_api::net::Set;
 use tc_api::prefs::{PlaceChange, PlaceMode, PlaceUpdate, RecordPlace};
-use tc_api::refusal::{Refusal, ResourceRefusal};
+use tc_api::refusal::{Refusal, ResourceRefusal, UpdateCheckFailure};
 use tc_api::resources::{
     BookFitView, CheckUpdates, Download, Downloaded, GatewayRef, RefreshVersions, Sources,
     VersionBooksView, Versions, VersionsTarget, VersionsView,
@@ -837,6 +837,77 @@ async fn inv_failed_refresh_keeps_the_list_while_empty_history_clears_stale_rele
             .unwrap();
     assert_eq!(persisted["repos"].as_array().unwrap().len(), 1);
     assert_eq!(persisted["repos"][0]["repo"]["name"], "es-419_keep");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inv_failed_refresh_keeps_the_list_when_history_has_unreadable_entries() {
+    let fake = FakeDoor43::start_seeded().await.unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("app-data")).unwrap();
+
+    let raw = serde_json::json!({
+        "schemaVersion": 1,
+        "repos": [{
+            "repo": { "owner": "es-419_gl", "name": "es-419_glt" },
+            "language": "es-419",
+            "title": "GLT",
+            "subject": "Aligned Bible",
+            "flavor": "textTranslation",
+            "versions": [{
+                "tag": "v40",
+                "sha": "1111111111111111111111111111111111111111",
+                "released": "2025-01-01T00:00:00Z",
+                "books": { "type": "books", "value": ["TIT"] }
+            }]
+        }]
+    });
+    let catalog_path = dir.path().join("app-data/catalog.json");
+    std::fs::write(&catalog_path, serde_json::to_vec(&raw).unwrap()).unwrap();
+
+    let t = start_app_on_disk(dir.path(), &fake, false).await;
+    set_internet(&t.app, true, 1).await;
+    t.app.catalog().wait_idle().await;
+
+    let target = VersionsTarget::Repos {
+        repos: vec!["es-419_gl/es-419_glt".into()],
+    };
+    fake.inject(FaultRule::once(
+        "GET",
+        CATALOG_SEARCH,
+        Fault::Raw {
+            status: 200,
+            headers: vec![("Content-Type".into(), "application/json".into())],
+            body: serde_json::json!({
+                "ok": true,
+                "data": [{ "name": "no-owner" }]
+            })
+            .to_string()
+            .into_bytes(),
+        },
+    ));
+    let failed = err(
+        &t.app,
+        &RefreshVersions {
+            target: target.clone(),
+            at: None,
+        },
+    )
+    .await;
+    assert_eq!(
+        failed,
+        ApiError::Refused(Refusal::Resources(ResourceRefusal::UpdateCheckFailed {
+            why: UpdateCheckFailure::Server,
+        }))
+    );
+
+    let after = ok(&t.app, &Versions { target, at: None }).await;
+    assert_eq!(after.repos.len(), 1);
+    assert_eq!(after.repos[0].versions[0].tag, "v40");
+
+    let persisted: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&catalog_path).unwrap()).unwrap();
+    assert_eq!(persisted["repos"].as_array().unwrap().len(), 1);
+    assert_eq!(persisted["repos"][0]["versions"][0]["tag"], "v40");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
