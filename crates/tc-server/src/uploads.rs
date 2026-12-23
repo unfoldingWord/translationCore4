@@ -330,17 +330,28 @@ fn not_written(reason: impl std::fmt::Display) -> Response {
 
 /// Deletes the `.part` file when dropped, unless the rename disarmed it. hyper drops a
 /// handler's future when its connection dies, so cleanup on the error path alone would leave
-/// files behind.
+/// files behind. It owns the open file because closing a big file, like deleting it, blocks
+/// for tens of milliseconds on Windows while a virus scanner reads it: both go to a blocking
+/// thread, never the runtime's.
 struct PartFile {
     path: PathBuf,
     armed: bool,
+    writer: Option<BufWriter<tokio::fs::File>>,
 }
 
 impl Drop for PartFile {
     fn drop(&mut self) {
-        if self.armed {
-            // One unlink: short enough to run on the async side.
-            let _ = std::fs::remove_file(&self.path);
+        let file = self.writer.take();
+        let path = self.armed.then(|| std::mem::take(&mut self.path));
+        let close_and_delete = move || {
+            drop(file);
+            // Already gone is as good as deleted; one a scanner holds is emptied at the next
+            // start.
+            let _ = path.map(std::fs::remove_file);
+        };
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => drop(runtime.spawn_blocking(close_and_delete)),
+            Err(_) => close_and_delete(),
         }
     }
 }
@@ -379,6 +390,7 @@ pub(crate) async fn upload(State(shared): State<Arc<Shared>>, request: Request) 
     let mut part = PartFile {
         path: dir.join(format!("{}.part", id.as_str())),
         armed: false,
+        writer: None,
     };
     let file = match tokio::fs::OpenOptions::new()
         .write(true)
@@ -395,7 +407,9 @@ pub(crate) async fn upload(State(shared): State<Arc<Shared>>, request: Request) 
 
     // No fsync: `uploads/` is emptied at every start, so a crash never reads a partial
     // upload back, and an fsync of 4 GiB would cost seconds.
-    let mut writer = BufWriter::with_capacity(WRITE_BUFFER, file);
+    let writer = part
+        .writer
+        .insert(BufWriter::with_capacity(WRITE_BUFFER, file));
     let mut size: u64 = 0;
     let mut body = request.into_body().into_data_stream();
     while let Some(chunk) = body.next().await {
@@ -415,11 +429,15 @@ pub(crate) async fn upload(State(shared): State<Arc<Shared>>, request: Request) 
     if let Err(error) = writer.flush().await {
         return not_written(error);
     }
-    drop(writer);
 
     let path = dir.join(id.as_str());
     let (from, to) = (part.path.clone(), path.clone());
-    match tokio::task::spawn_blocking(move || rename_retrying(&from, &to)).await {
+    let file = part.writer.take();
+    let close_and_rename = move || {
+        drop(file);
+        rename_retrying(&from, &to)
+    };
+    match tokio::task::spawn_blocking(close_and_rename).await {
         Ok(Ok(())) => part.armed = false,
         Ok(Err(error)) => return not_written(error),
         Err(error) => return not_written(error),
