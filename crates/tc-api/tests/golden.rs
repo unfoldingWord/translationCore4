@@ -114,12 +114,14 @@ use tc_api::prefs::{
 };
 use tc_api::refusal::Message;
 use tc_api::resources::{
-    ApplyPlan, BlockReason, BlockedUnit, Carry, Catalog, CatalogView, CheckUpdates, Download,
-    FixFetch, FixRepin, FixSideload, FixState, FixView, FromInstalls, GatewayChange,
-    GatewayPackage, GatewayRef, ImageChange, OfferRef, PackageRole, PackageRow, PinLabel,
-    PlanApplied, PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat, RepoMove, Seen, SetOffer,
-    SetRung, SourceGateway, Sources as SourceTexts, SourcesView as SourceTextsView, TextKind,
-    TextOffer, UpdatesView,
+    ApplyPlan, BlockReason, BlockedUnit, BookFitView, Carry, Catalog, CatalogVersionView,
+    CatalogView, CheckUpdates, Download, FixFetch, FixRepin, FixSideload, FixState, FixView,
+    FromInstalls, GatewayChange, GatewayPackage, GatewayRef, ImageChange, OfferRef, PackageRole,
+    PackageRow, PinLabel, PlanApplied, PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat,
+    RefreshVersions, RepoMove, RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway,
+    Sources as SourceTexts, SourcesView as SourceTextsView, TextKind, TextOffer, UpdatesView,
+    VersionBooksView, Versions as CatalogVersions, VersionsTarget,
+    VersionsView as CatalogVersionsView,
 };
 use tc_api::session::{
     BufferSlot, Close, CopyProject, DiscardDraft, DraftKind, DraftOffer, Drafts, Keep, KeepDraft,
@@ -1307,6 +1309,56 @@ impl Example for UpdatesView {
                 },
             }],
             texts_error: Some(tc_api::refusal::UpdateCheckFailure::Unreachable),
+        }
+    }
+}
+
+impl Example for CatalogVersions {
+    fn example() -> Self {
+        CatalogVersions {
+            target: VersionsTarget::Language {
+                language: "es-419".into(),
+                owner: Some("es-419_gl".into()),
+            },
+            at: Some(scope()),
+        }
+    }
+}
+
+impl Example for RefreshVersions {
+    fn example() -> Self {
+        RefreshVersions {
+            target: VersionsTarget::Repos {
+                repos: vec!["es-419_gl/es-419_glt".into()],
+            },
+            at: Some(scope()),
+        }
+    }
+}
+
+impl Example for CatalogVersionsView {
+    fn example() -> Self {
+        CatalogVersionsView {
+            project_books: vec![BookId::Mark, BookId::Titus],
+            repos: vec![RepoVersionsView {
+                owner: "es-419_gl".into(),
+                name: "es-419_glt".into(),
+                language: "es-419".into(),
+                title: "Texto Bíblico Literal".into(),
+                subject: "Aligned Bible".into(),
+                flavor: "textTranslation".into(),
+                versions: vec![CatalogVersionView {
+                    tag: "v42".into(),
+                    sha: "e586762e330f482a60c52aedd1c7b3a2f155df8a".into(),
+                    released: Some("2026-08-17T19:15:10Z".into()),
+                    books: VersionBooksView::Books(vec![BookId::Titus]),
+                    fit: Some(BookFitView::Counted {
+                        have: 1,
+                        total: 2,
+                        missing: vec![BookId::Mark],
+                    }),
+                }],
+            }],
         }
     }
 }

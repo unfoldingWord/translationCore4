@@ -588,3 +588,132 @@ pub struct FixRepin {
     /// The installed commit to move to, one of [`FixView::candidates`].
     pub sha: String,
 }
+
+// ---------------------------------------------------------------------------------------
+// Kept catalog versions and book coverage (issue #1224)
+// ---------------------------------------------------------------------------------------
+
+/// Which versions to ask for or read from the kept catalog list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum VersionsTarget {
+    /// Every repository of one language, optionally narrowed to one Door43 owner.
+    Language {
+        language: String,
+        owner: Option<String>,
+    },
+    /// Specific repositories in `owner/repo` form.
+    Repos {
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+        repos: Vec<String>,
+    },
+}
+
+/// `resources/versions`: reads the kept list of released versions and their books without
+/// touching the network. When `at` is given, computes each version's fit against that
+/// project's books, ordered most-recently-opened first then Bible order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Versions {
+    pub target: VersionsTarget,
+    pub at: Option<Scope>,
+}
+
+/// `resources/refreshVersions` [sources]: refreshes the kept list from Door43 (with history
+/// for the requested language or repositories) and returns the updated view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RefreshVersions {
+    pub target: VersionsTarget,
+    pub at: Option<Scope>,
+}
+
+/// The books one released version holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(tag = "type", content = "value", rename_all = "camelCase")]
+pub enum VersionBooksView {
+    Books(
+        #[cfg_attr(
+            feature = "proptest",
+            proptest(strategy = "proptest::collection::vec(crate::arb::book(), 0..3)")
+        )]
+        Vec<BookId>,
+    ),
+    NotBookScoped,
+    Unknown,
+}
+
+/// How well one released version covers the open project's books.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum BookFitView {
+    Counted {
+        have: u32,
+        total: u32,
+        #[cfg_attr(
+            feature = "proptest",
+            proptest(strategy = "proptest::collection::vec(crate::arb::book(), 0..3)")
+        )]
+        missing: Vec<BookId>,
+    },
+    NotBookScoped,
+    Unknown,
+}
+
+/// One released production version in [`RepoVersionsView`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogVersionView {
+    pub tag: String,
+    pub sha: String,
+    pub released: Option<String>,
+    pub books: VersionBooksView,
+    pub fit: Option<BookFitView>,
+}
+
+/// One repository and its cached released versions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct RepoVersionsView {
+    pub owner: String,
+    pub name: String,
+    pub language: String,
+    pub title: String,
+    pub subject: String,
+    pub flavor: String,
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub versions: Vec<CatalogVersionView>,
+}
+
+/// Reply of `resources/versions` and `resources/refreshVersions`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct VersionsView {
+    /// The open project's books, ordered most-recently-opened first then Bible order.
+    #[cfg_attr(
+        feature = "proptest",
+        proptest(strategy = "proptest::collection::vec(crate::arb::book(), 0..3)")
+    )]
+    pub project_books: Vec<BookId>,
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub repos: Vec<RepoVersionsView>,
+}

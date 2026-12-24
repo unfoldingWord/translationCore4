@@ -146,7 +146,15 @@ browserTest('Get source texts reads a package only after the internet question, 
     await ask.waitFor();
     await page.getByTestId('net-confirm').click();
     await page.getByTestId('sources-download').waitFor();
-    const asked = (await apiRequests(env.door43)).map((r) => `${r.path}?${r.query ?? ''}`);
+    const isSwitchOnCatalog = (r) =>
+      r.method === 'GET'
+      && r.path === '/api/v1/catalog/search'
+      && (r.query ?? '').includes('stage=prod')
+      && !(r.query ?? '').includes('includeHistory=true')
+      && r.auth === 'none';
+    const asked = (await apiRequests(env.door43))
+      .filter((r) => !isSwitchOnCatalog(r))
+      .map((r) => `${r.path}?${r.query ?? ''}`);
     assert.deepEqual(asked, ['/api/v1/catalog/search?owner=unfoldingWord']);
   }, { door43: true });
 });

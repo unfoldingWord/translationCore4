@@ -338,6 +338,7 @@ macro_rules! sync_port_contract {
                 let w = <$fixture>::world().await;
                 let app = &w.t.app;
                 internet_on(app).await;
+                app.catalog().wait_idle().await;
                 sign_in(app).await;
                 let before = card_with_counts(app).await;
                 let error = <$fixture>::sync_fails_before_intake(&w).await;
@@ -355,6 +356,7 @@ macro_rules! sync_port_contract {
                 let w = <$fixture>::world().await;
                 let app = &w.t.app;
                 internet_on(app).await;
+                app.catalog().wait_idle().await;
                 sign_in(app).await;
                 let project = <$fixture>::open_succeeds(&w).await;
                 let opener = <$fixture>::opener(&w).await;
@@ -380,6 +382,7 @@ macro_rules! sync_port_contract {
                 let w = <$fixture>::world().await;
                 let app = &w.t.app;
                 internet_on(app).await;
+                app.catalog().wait_idle().await;
                 sign_in(app).await;
                 let words = "Pablo, siervo, como Door43 lo tiene";
                 save_titus_1_1(app, &folder(SAMPLE), 50, words).await;
@@ -401,6 +404,7 @@ macro_rules! sync_port_contract {
                 let w = <$fixture>::share_world().await;
                 let app = &w.t.app;
                 internet_on(app).await;
+                app.catalog().wait_idle().await;
                 sign_in(app).await;
                 let project = folder(SAMPLE);
                 // The translator shares from Home with the project still open in the screens.
@@ -433,6 +437,7 @@ macro_rules! sync_port_contract {
                 let w = <$fixture>::world().await;
                 let app = &w.t.app;
                 internet_on(app).await;
+                app.catalog().wait_idle().await;
                 sign_in(app).await;
                 let opener = <$fixture>::opener(&w).await;
                 let other = &opener.app;
@@ -450,6 +455,7 @@ macro_rules! sync_port_contract {
                 let w = <$fixture>::world().await;
                 let app = &w.t.app;
                 internet_on(app).await;
+                app.catalog().wait_idle().await;
                 sign_in(app).await;
                 let sample = folder(SAMPLE);
                 <$fixture>::sync_succeeds(&w, &sample, 92).await;
@@ -490,6 +496,7 @@ macro_rules! sync_port_contract {
                 let w = <$fixture>::world().await;
                 let app = &w.t.app;
                 internet_on(app).await;
+                app.catalog().wait_idle().await;
                 sign_in(app).await;
                 let stories = folder(STORIES);
                 <$fixture>::sync_succeeds(&w, &stories, 94).await;
@@ -1019,16 +1026,39 @@ async fn scripting_a_port_that_is_not_scripted_is_refused() {
 async fn no_door43_request_at_launch_or_60_s_idle() {
     let w = <Door43 as SyncPortFixture>::world().await;
     let app = &w.t.app;
+    assert!(
+        w.fake.requests().is_empty(),
+        "INV-NO-REQUEST-WITHOUT-CONSENT: launch while offline sent {:?}",
+        w.fake.requests()
+    );
     internet_on(app).await;
     // Paused time: a minute passes at once, and every timer due in it fires; then real time,
     // so a request one of them started reaches the fake.
     tokio::time::sleep(std::time::Duration::from_secs(60)).await;
     tokio::time::resume();
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    app.catalog().wait_idle().await;
     let heard = w.fake.requests();
+    for r in &heard {
+        let q = r.query.as_deref().unwrap_or_default();
+        assert!(
+            r.method == "GET"
+                && r.path == "/api/v1/catalog/search"
+                && r.authorization == tc_door43_fake::AuthSeen::None
+                && q.contains("stage=prod")
+                && !q.contains("includeHistory=true"),
+            "INV-NO-REQUEST-WITHOUT-CONSENT: unexpected request on switch-on: {r:?}"
+        );
+    }
+    w.fake.clear_requests();
+    tokio::time::pause();
+    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+    tokio::time::resume();
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let after = w.fake.requests();
     assert!(
-        heard.is_empty(),
-        "INV-NO-REQUEST-WITHOUT-CONSENT: Door43 heard {heard:?}"
+        after.is_empty(),
+        "INV-NO-REQUEST-WITHOUT-CONSENT: Door43 heard during 60s idle after switch-on: {after:?}"
     );
 }
 

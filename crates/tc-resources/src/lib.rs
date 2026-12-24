@@ -48,6 +48,7 @@
 //! (D95). Loading and everything else here works offline.
 
 mod aquifer;
+pub mod catalog;
 mod choice;
 mod dcs;
 mod error;

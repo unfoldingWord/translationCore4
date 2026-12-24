@@ -884,6 +884,12 @@ impl App {
                     tool: place.tool,
                 })
         });
+        if let Some(OpenUnit::Book(book)) = req.unit {
+            self.inner.prefs.record_place(
+                session.id.clone(),
+                tc_api::prefs::PlaceUpdate::BookOpened { book },
+            );
+        }
         self.inner.bts.cancel_other_projects(&session.id).await;
         Ok(Box::new(OpenedProject {
             draft_unit: self

@@ -465,6 +465,14 @@ impl Actions {
                 this.bts_stop_for_navigation();
             }
             u.book.try_set(Some(book));
+            if let Some(project) = this.s().project.get_untracked() {
+                let place = RecordPlace {
+                    at: project.at,
+                    request: js::random_request_id(),
+                    place: PlaceUpdate::BookOpened { book },
+                };
+                let _ = this.runtime().api().call(&place).await;
+            }
         });
     }
 

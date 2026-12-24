@@ -18,6 +18,7 @@ pub mod bts_threads;
 pub mod bundle;
 mod burrito;
 mod burrito_review;
+pub mod catalog;
 mod check;
 pub mod clock;
 mod comments;

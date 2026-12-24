@@ -102,6 +102,11 @@ impl AppDataPath {
         Self(REPORTS_FILE.to_owned())
     }
 
+    /// `catalog.json`: kept list of Door43 source-text versions and books (docs/STORAGE.md §3.7).
+    pub fn catalog() -> Self {
+        Self(crate::catalog::CATALOG_FILE.to_owned())
+    }
+
     /// `summaries/<32 hex>.json`: the Home card's summary of a folder (§4.5), named by the
     /// first 16 bytes of the SHA-256 of the folder's name, so any name makes a file name.
     pub fn summary(folder: &ProjectRef) -> Self {
@@ -196,6 +201,7 @@ impl DiskFiles {
             (root.join(SUMMARIES), None),
             (root.join(crate::bts_threads::BTS_DIR), Some("notice.json")),
             (root.to_owned(), Some(REPORTS_FILE)),
+            (root.to_owned(), Some(crate::catalog::CATALOG_FILE)),
         ] {
             sweep_temp_files(files.vfs.as_ref(), &dir, only);
         }
@@ -629,7 +635,7 @@ impl EditUnit {
 /// one grammar, so a book code can never be read as a story).
 fn place_key(update: &PlaceUpdate) -> String {
     match update {
-        PlaceUpdate::Book { book, .. } => book.code().to_owned(),
+        PlaceUpdate::Book { book, .. } | PlaceUpdate::BookOpened { book } => book.code().to_owned(),
         PlaceUpdate::Story { story, .. } => format!("story:{}", story.get()),
     }
 }
@@ -639,6 +645,21 @@ fn place_key(update: &PlaceUpdate) -> String {
 /// the mode is Check.
 fn record_place(prior: Option<&PlaceRecord>, update: &PlaceUpdate, now: WallMs) -> PlaceRecord {
     let (mode, chapter, verse, tool) = match update {
+        PlaceUpdate::BookOpened { .. } => {
+            if let Some(prior) = prior {
+                return PlaceRecord {
+                    at: now,
+                    ..prior.clone()
+                };
+            }
+            return PlaceRecord {
+                mode: PlaceMode::Read,
+                chapter: 1,
+                verse: None,
+                tool: None,
+                at: now,
+            };
+        }
         PlaceUpdate::Book {
             mode,
             chapter,
@@ -815,6 +836,34 @@ impl Doc {
         serde_json::from_value(self.members.get("places")?.get(key)?.clone()).ok()
     }
 
+    fn book_places(&self) -> BTreeMap<BookId, WallMs> {
+        let Some(places) = self.members.get("places").and_then(Value::as_object) else {
+            return BTreeMap::new();
+        };
+        let mut out = BTreeMap::new();
+        for (key, value) in places {
+            let Ok(book) = key.parse::<BookId>() else {
+                continue;
+            };
+            if let Ok(record) = serde_json::from_value::<PlaceRecord>(value.clone()) {
+                out.insert(book, record.at);
+            }
+        }
+        out
+    }
+
+    fn has_other_book_at_least(&self, key: &str, at: WallMs) -> bool {
+        let Some(places) = self.members.get("places").and_then(Value::as_object) else {
+            return false;
+        };
+        places.iter().any(|(other_key, value)| {
+            other_key != key
+                && other_key.parse::<BookId>().is_ok()
+                && serde_json::from_value::<PlaceRecord>(value.clone())
+                    .is_ok_and(|record| record.at.0 >= at.0)
+        })
+    }
+
     /// Sets the record's members and keeps any other member the stored record has.
     fn set_place(&mut self, key: &str, record: &PlaceRecord) {
         let Ok(Value::Object(new)) = serde_json::to_value(record) else {
@@ -943,6 +992,29 @@ impl Shared {
             None => unreachable!("the project document was just loaded"),
         }
     }
+
+    /// Folds one place observation into memory immediately; returns whether a debounced write
+    /// should be scheduled (either the place moved or its book order changed).
+    fn observe_place(&self, project: &ProjectId, update: &PlaceUpdate) -> bool {
+        let now = self.clock.now();
+        let key = place_key(update);
+        self.with_project(project, |doc| {
+            let prior = doc.place(&key);
+            let record = record_place(prior.as_ref(), update, now);
+            let moved = prior.as_ref().is_none_or(|prior| {
+                *prior
+                    != PlaceRecord {
+                        at: prior.at,
+                        ..record.clone()
+                    }
+            });
+            let reordered = prior.as_ref().is_some_and(|prior| {
+                key.parse::<BookId>().is_ok() && doc.has_other_book_at_least(&key, prior.at)
+            });
+            doc.set_place(&key, &record);
+            moved || reordered
+        })
+    }
 }
 
 // ---- the writer ----------------------------------------------------------------------------
@@ -988,13 +1060,13 @@ enum Msg {
         folder: ProjectRef,
         at: WallMs,
     },
-    Place {
+    SchedulePlaceWrite {
         project: ProjectId,
-        update: PlaceUpdate,
     },
     LastEdit {
         project: ProjectId,
         edit: LastEdit,
+        schedule_place_write: bool,
     },
     Summary {
         folder: ProjectRef,
@@ -1092,15 +1164,27 @@ impl PrefsWriter {
         self.send(Msg::LastUsed { folder, at });
     }
 
-    /// One observation of the place, written 500 ms after the last move.
+    /// One observation of the place, applied in memory immediately and written 500 ms after
+    /// the last move or book reorder.
     pub fn record_place(&self, project: ProjectId, update: PlaceUpdate) {
-        self.send(Msg::Place { project, update });
+        if self.shared.observe_place(&project, &update) {
+            self.send(Msg::SchedulePlaceWrite { project });
+        }
     }
 
     /// A change was made: it becomes the Resume record, and a place observation of its unit.
-    /// Written 5 s after the last change, or when the person leaves.
+    /// The place folds in memory immediately (preserving call order with [`Self::record_place`])
+    /// and is written 500 ms after the last move; the Resume record is written 5 s after the
+    /// last change, or when the person leaves.
     pub fn record_last_edit(&self, project: ProjectId, edit: LastEdit) {
-        self.send(Msg::LastEdit { project, edit });
+        let schedule_place_write = self
+            .shared
+            .observe_place(&project, &edit.unit.place_update(edit.mode, edit.tool));
+        self.send(Msg::LastEdit {
+            project,
+            edit,
+            schedule_place_write,
+        });
     }
 
     /// The person goes Home: the Resume record, the places and the reports are written now.
@@ -1127,6 +1211,10 @@ impl PrefsWriter {
 
     pub fn place(&self, project: &ProjectId, key: &str) -> Option<PlaceRecord> {
         self.shared.with_project(project, |doc| doc.place(key))
+    }
+
+    pub fn book_places(&self, project: &ProjectId) -> BTreeMap<BookId, WallMs> {
+        self.shared.with_project(project, |doc| doc.book_places())
     }
 
     pub fn last_edit(&self) -> Option<LastEdit> {
@@ -1220,9 +1308,19 @@ impl Task {
                 lock(&self.shared.docs).app.set_last_used(&folder, at);
                 self.write_now(&Target::App).await;
             }
-            Msg::Place { project, update } => self.observe(&project, &update),
-            Msg::LastEdit { project, edit } => {
-                self.observe(&project, &edit.unit.place_update(edit.mode, edit.tool));
+            Msg::SchedulePlaceWrite { project } => {
+                self.pending
+                    .insert(Target::Project(project), Instant::now() + PLACE_WRITE_AFTER);
+            }
+            Msg::LastEdit {
+                project,
+                edit,
+                schedule_place_write,
+            } => {
+                if schedule_place_write {
+                    self.pending
+                        .insert(Target::Project(project), Instant::now() + PLACE_WRITE_AFTER);
+                }
                 lock(&self.shared.docs).app.set_last_edit(&edit);
                 self.pending
                     .insert(Target::App, Instant::now() + LAST_EDIT_WRITE_AFTER);
@@ -1245,33 +1343,6 @@ impl Task {
                 self.reset().await;
                 let _ = reply.send(());
             }
-        }
-    }
-
-    /// tC4's `rememberPlace`: folds one observation into the unit's record. A move starts
-    /// the project file's 500 ms timer again; a visit that changes nothing but the time does
-    /// not, so editing in the verse the person is already in costs no write.
-    fn observe(&mut self, project: &ProjectId, update: &PlaceUpdate) {
-        let now = self.shared.clock.now();
-        let key = place_key(update);
-        let moved = self.shared.with_project(project, |doc| {
-            let prior = doc.place(&key);
-            let record = record_place(prior.as_ref(), update, now);
-            let moved = prior.as_ref().is_none_or(|prior| {
-                *prior
-                    != PlaceRecord {
-                        at: prior.at,
-                        ..record.clone()
-                    }
-            });
-            doc.set_place(&key, &record);
-            moved
-        });
-        if moved {
-            self.pending.insert(
-                Target::Project(project.clone()),
-                Instant::now() + PLACE_WRITE_AFTER,
-            );
         }
     }
 

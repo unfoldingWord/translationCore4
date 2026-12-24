@@ -392,6 +392,7 @@ async fn a_download_installs_the_latest_release_and_counts_the_package() {
     let (_dir, t) = start(Some(&fake)).await;
     let at = open_sample(&t.app).await;
     internet(&t.app, true, 1).await;
+    t.app.catalog().wait_idle().await;
     let job = ok(&t.app, &download(at.clone())).await;
     assert_eq!(
         ended(&t.app, job).await,

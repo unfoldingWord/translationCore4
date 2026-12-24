@@ -302,6 +302,7 @@ pub(crate) struct Inner {
     pub(crate) prints: crate::export::Prints,
     pub(crate) bts: crate::bts::BtsService,
     pub(crate) bts_threads: crate::bts_threads::ThreadStore,
+    pub(crate) catalog: crate::catalog::CatalogStore,
     /// Calls in flight, for `test/quiet`.
     pub(crate) calls: AtomicUsize,
     quit: watch::Sender<bool>,
@@ -559,6 +560,14 @@ impl App {
             &config.app_data,
             host.os(),
         );
+        let catalog = crate::catalog::CatalogStore::open(
+            files.clone(),
+            reports.clone(),
+            clock.clone(),
+            internet.clone(),
+            resources_door43.clone(),
+            resources.clone(),
+        );
         let bts = crate::bts::BtsService::open(
             &bts_source,
             bts_stories,
@@ -605,6 +614,7 @@ impl App {
             prints: crate::export::Prints::default(),
             bts,
             bts_threads,
+            catalog,
             #[cfg(feature = "test-hooks")]
             scripted_resources: crate::upgrades::ScriptedResources::default(),
             calls: AtomicUsize::new(0),
@@ -694,6 +704,10 @@ impl App {
         &self.inner.bts_threads
     }
 
+    pub fn catalog(&self) -> &crate::catalog::CatalogStore {
+        &self.inner.catalog
+    }
+
     pub fn reports(&self) -> &ReportLog {
         &self.inner.reports
     }
@@ -760,6 +774,7 @@ impl App {
         // `app.lock` only when no seed writer runs (unit A9).
         self.stop_seed().await;
         self.inner.bts.cancel_and_wait_quit().await;
+        self.inner.catalog.cancel_and_wait_quit().await;
         self.inner.sessions.close_all().await;
         self.inner.prefs.flush().await;
         self.inner.bts_threads.flush().await;
@@ -776,16 +791,23 @@ impl App {
     /// Turns the internet switch and tells the UI, under one lock so the last `Internet`
     /// frame always equals the switch. The frame goes out before the caller replies (§5.4).
     pub(crate) fn set_internet(&self, on: bool) {
-        let _guard = lock(&self.inner.net_lock);
-        let was = self.inner.internet.is_on();
-        if on {
-            self.inner.internet.turn_on();
-        } else {
-            self.inner.internet.turn_off();
-            self.inner.bts.cancel_offline();
-        }
-        if was != on {
-            self.inner.bus.publish(Event::Internet { on });
+        let switched_on = {
+            let _guard = lock(&self.inner.net_lock);
+            let was = self.inner.internet.is_on();
+            if on {
+                self.inner.internet.turn_on();
+            } else {
+                self.inner.internet.turn_off();
+                self.inner.bts.cancel_offline();
+                self.inner.catalog.cancel_offline();
+            }
+            if was != on {
+                self.inner.bus.publish(Event::Internet { on });
+            }
+            on && was != on
+        };
+        if switched_on {
+            self.inner.catalog.on_internet_on();
         }
     }
 
