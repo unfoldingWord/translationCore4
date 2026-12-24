@@ -965,6 +965,7 @@ impl Shared {
         );
     }
 
+    /// One owner: report a failed app data write (report log, preferences, catalog, not durable)
     /// The outcome of a write in the report log: nothing for a durable one.
     fn report_write(&self, path: &AppDataPath, outcome: &Result<Written, AppDataError>) {
         match outcome {

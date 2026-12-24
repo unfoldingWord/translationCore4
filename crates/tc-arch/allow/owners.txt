@@ -40,12 +40,14 @@ answer source-text versions and book coverage from the kept list (catalog versio
 # High impact
 # Share the match predicate across displayed, projected and file versions. The text it gives is
 # what a decision is judged against, so the copies have to agree (STORAGE 7.7, H12).
+# They do not today: Check finds no text for the second verse of a bridge; the fold and Home do.
 match check text to a drafted verse or exact bridge (selection, decision, reevaluation)	-	let inside = match v.number(),chapter.ends.get(&first)?,ch_parts.verses.get(by)?	crates/tc-journal/src/fold/project.rs,crates/tc-app/src/check/item.rs,crates/tc-store/src/commands.rs,crates/tc-app/src/home.rs	crate::fold::project::verse_content (crates/tc-journal/src/fold/project.rs)
 # The shell replays the tc-api BufferLine contract independently of the UI.
 replay unsaved edits by field and server run (buffer mirror, recovery, removals)	-	fn current_lines(,class Reduction	crates/tc-ui/src/app/buffer.rs,shell/mirror.cjs	crate::app::buffer::current_lines (crates/tc-ui/src/app/buffer.rs)
 # The capture listener must also protect unreadable entries before WebAssembly starts.
 replace a local draft on input (keystroke capture, foreign run, mirror write)	-	fn write_entry(store: &mut dyn Store,function inputToEntry(	crates/tc-ui/src/app/buffer.rs,crates/tc-ui/app/recovery.js	crate::app::buffer::write_entry (crates/tc-ui/src/app/buffer.rs)
 # Share the usable pin lookup in tc-journal for opening, saving and reviewing alignments.
+# original_sha reads the sha without the usable test the others make.
 resolve the original-language pin for an alignment (testament, OT, NT, source version)	-	dcs::{tail}@,group(PinGroup::OriginalLanguage),fn original_sha(	crates/tc-app/src/align/open.rs,crates/tc-app/src/burrito_review.rs,crates/tc-journal/src/fold/attach.rs,crates/tc-store/src/commands.rs	crate::align::open::original_language (crates/tc-app/src/align/open.rs)
 # Share common fields while keeping alignment handling in storage.
 project a saved field to draft text (recovery, words, layout, frames, comments)	-	fn field_text(field: &DraftField,fn field_text(kind: DraftKind	crates/tc-store/src/drafts.rs,crates/tc-app/src/drafts.rs	crate::drafts::field_text (crates/tc-store/src/drafts.rs)
@@ -86,9 +88,12 @@ decide whether a story frame is drafted (OBS progress, print, blank text)	-	fn i
 recognize JavaScript whitespace (ECMAScript trim, TSV, regex, UTF-16)	-	fn is_space(c: char,c.is_whitespace() || c == '\u{feff}',const JS_SPACE:,fn is_space(unit: u16,const WHITESPACE: &[(u16	crates/tc-core/src/js.rs,crates/tc-helps/src/blocks.rs,crates/tc-helps/src/tsv.rs,crates/tc-usfm/src/derivations/js.rs,crates/tc-usfm/src/words/tables.rs	crate::js::is_space (crates/tc-core/src/js.rs)
 # Share the rule for a copy that is already there: only BT Servant threads keep a second one.
 keep an unreadable app data file aside (corrupt preferences, catalog, reports, threads)	-	.unreadable_copy()	crates/tc-app/src/prefs.rs,crates/tc-app/src/catalog.rs,crates/tc-app/src/bts_threads.rs	crate::prefs::Shared::load (crates/tc-app/src/prefs.rs)
-# Home repeats the pin choice of the loader Check reads through.
-choose the articles pin for word links (Translation Words, tW, rung, fallback set)	-	fn tw_articles_pin(,.or_else(|| first_pinned(	crates/tc-resources/src/load.rs,crates/tc-app/src/home.rs	crate::load::load_articles (crates/tc-resources/src/load.rs)
-read a verse number or range as two numbers (verse key, bridge, 4-5, digits)	-	let digits = |s: &str| !s.is_empty(),fn digits_range(	crates/tc-journal/src/keys.rs,crates/tc-api/src/model/section.rs,crates/tc-app/src/sources.rs,crates/tc-ui/src/app/understand.rs	crate::keys::RefPart::span (crates/tc-journal/src/keys.rs)
+# The loader and Home fall back to another set that pins the articles; the others take only the
+# answering set's. Settle which rule is right before merging them.
+choose the articles pin for word links (Translation Words, tW, rung, fallback set)	-	fn tw_articles_pin(,.or_else(|| first_pinned(,next.held(rung,pins.held(answer.rung(),pins.held(resolution.rung,readable_pin(SetSlot::TranslationWords)	crates/tc-resources/src/load.rs,crates/tc-resources/src/choice.rs,crates/tc-resources/src/resolve.rs,crates/tc-app/src/home.rs,crates/tc-app/src/plans.rs,crates/tc-check/src/change.rs,crates/tc-check/src/fix.rs	crate::load::load_articles (crates/tc-resources/src/load.rs)
+# The readers differ on zero, a reversed range and leading zeros. Keep what each caller accepts.
+read a verse number or range as two numbers (verse key, bridge, 4-5, digits)	-	.split_once('-').unwrap_or(,= text.split_once('-'),self.as_str().split_once('-'),match s.split_once('-')	crates/tc-core/src/lib.rs,crates/tc-api/src/model/section.rs,crates/tc-app/src/sources.rs,crates/tc-journal/src/keys.rs,crates/tc-ui/src/app/align.rs,crates/tc-ui/src/app/translate.rs,crates/tc-ui/src/app/understand.rs,crates/tc-versification/src/reference.rs	tc_core::VerseSpan::from_str (crates/tc-core/src/lib.rs)
+report a failed app data write (report log, preferences, catalog, not durable)	-	Ok(Written::NotDurable(reason))	crates/tc-app/src/prefs.rs,crates/tc-app/src/catalog.rs	crate::prefs::Shared::report_write (crates/tc-app/src/prefs.rs)
 
 # Lower impact
 # Share the consequence line between keep_bar and keep_bar_for_orphan.
@@ -105,5 +110,5 @@ show a selected file and its validation result (USFM, Markdown, verdict row)	-	f
 choose the project writing direction (LTR, RTL, new project, settings)	-	let chip = |dir: Direction	crates/tc-ui/src/views/modals/project_settings.rs,crates/tc-ui/src/views/modals/new_bible.rs	crate::views::modals::project_settings::direction (crates/tc-ui/src/views/modals/project_settings.rs)
 show the button for an undrafted unit (draft pill, verse, story frame)	-	fn draft_pill(,style=pill.to_style() on:click=move |_| edit()	crates/tc-ui/src/views/draft_chrome.rs,crates/tc-ui/src/views/story_draft.rs	crate::views::draft_chrome::draft_pill (crates/tc-ui/src/views/draft_chrome.rs)
 draw the Understand header (Bible chapter, story, explanatory note)	-	t(keys::understand::NOTE,t(keys::understand::STORY_NOTE	crates/tc-ui/src/views/understand.rs,crates/tc-ui/src/views/story_understand.rs	crate::views::understand::header (crates/tc-ui/src/views/understand.rs)
-name a resource version without a release tag (pin label, short SHA)	-	pin.sha.to_hex().chars().take(12),pin.sha.chars().take(12)	crates/tc-app/src/upgrades.rs,crates/tc-ui/src/views/modals/guided_fix.rs	crate::upgrades::label (crates/tc-app/src/upgrades.rs)
+name a resource version without a release tag (pin label, short SHA)	-	sha.to_hex().chars().take(12),pin.sha.chars().take(12),sha.get(..12)	crates/tc-app/src/upgrades.rs,crates/tc-app/src/story.rs,crates/tc-check/src/fix.rs,crates/tc-ui/src/views/modals/guided_fix.rs	crate::upgrades::label (crates/tc-app/src/upgrades.rs)
 draw a table in a helps pane (article, BT Servant answer, rows, header cells)	-	<table style=table.to_style()>	crates/tc-ui/src/views/helps_panel.rs,crates/tc-ui/src/views/bts_tab.rs	crate::views::helps_panel::table_view (crates/tc-ui/src/views/helps_panel.rs)

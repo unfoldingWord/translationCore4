@@ -106,6 +106,7 @@ impl fmt::Display for VerseSpan {
 impl FromStr for VerseSpan {
     type Err = ParseError;
 
+    /// One owner: read a verse number or range as two numbers (verse key, bridge, 4-5, digits)
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let bad = || ParseError::InvalidVerse(s.to_owned());
         let number = |part: &str| digits(part).ok_or_else(bad);
