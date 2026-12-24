@@ -150,11 +150,22 @@ fn low_level_types_stay_in_their_owning_crate() {
 
 #[test]
 fn each_job_has_one_owner() {
-    // Every product source, read once for all the jobs.
+    // Recovery also runs in the shell and the page before WebAssembly is available.
+    // The shipped scripts sit directly in these directories, apart from the tests and tools.
+    let workspace = common::root();
+    let scripts = [("shell", "cjs"), ("crates/tc-ui/app", "js")]
+        .into_iter()
+        .flat_map(|(dir, ext)| {
+            std::fs::read_dir(workspace.join(dir))
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .filter(move |path| path.extension().is_some_and(|e| e == ext))
+        });
     let sources: Vec<(String, String)> = crate_dirs()
         .iter()
         .filter(|(name, _)| name != "tc-arch")
         .flat_map(|(_, dir)| common::product_sources(dir))
+        .chain(scripts)
         .map(|file| (common::rel(&file), std::fs::read_to_string(&file).unwrap()))
         .collect();
     let mut problems = Vec::new();
@@ -175,6 +186,10 @@ fn each_job_has_one_owner() {
         let items: Vec<&str> = items.iter().map(String::as_str).collect();
         let mut using = BTreeSet::new();
         for (path, text) in &sources {
+            // Only raw tokens apply to scripts. Qualified names are Rust paths.
+            if root != "-" && !path.ends_with(".rs") {
+                continue;
+            }
             // The scan is slow in a test build; most files hold none of the items.
             if !items.iter().any(|item| text.contains(item)) {
                 continue;
@@ -196,7 +211,7 @@ fn each_job_has_one_owner() {
             }
             for f in found {
                 problems.push(format!(
-                    "INV-ONE-JOB-ONE-OWNER: {}:{} {}; this file is not one that may: {job}. Call {instead} (crates/tc-arch/allow/owners.txt)",
+                    "INV-ONE-JOB-ONE-OWNER: {}:{} {} outside the allowed files for “{job}”. Reuse or extract the logic in {instead} (crates/tc-arch/allow/owners.txt)",
                     f.path, f.line, f.what
                 ));
             }
@@ -212,8 +227,11 @@ fn each_job_has_one_owner() {
         let function = function.rsplit("::").next().unwrap_or_default();
         let file = file.trim_end_matches(')');
         let marker = format!("/// One owner: {job}");
-        let text = std::fs::read_to_string(common::root().join(file)).unwrap_or_default();
-        if !tc_arch::owner_is_marked(&text, &marker, function) {
+        let marked = sources
+            .iter()
+            .find(|(path, _)| path == file)
+            .is_some_and(|(_, text)| tc_arch::owner_is_marked(text, &marker, function));
+        if !marked {
             problems.push(format!(
                 "INV-ONE-JOB-ONE-OWNER: {function} in {file} needs the doc comment line `{marker}`, with the job's words as crates/tc-arch/allow/owners.txt has them"
             ));

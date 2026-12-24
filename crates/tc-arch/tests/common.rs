@@ -12,7 +12,10 @@ use std::path::{Path, PathBuf};
 pub fn root() -> PathBuf {
     // cargo's own root: canonicalize() gives Windows' `\\?\` form, which the manifest paths
     // cargo reports do not have, so no path would strip.
-    PathBuf::from(metadata()["workspace_root"].as_str().unwrap())
+    // Resolve it once, since each source path and owner lookup goes through here.
+    static ROOT: std::sync::LazyLock<PathBuf> =
+        std::sync::LazyLock::new(|| PathBuf::from(metadata()["workspace_root"].as_str().unwrap()));
+    ROOT.clone()
 }
 
 /// A path relative to the workspace root, with `/` on every platform (the Windows nightly runs

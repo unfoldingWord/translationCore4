@@ -295,6 +295,7 @@ pub fn usfm_step(
     }
 }
 
+/// One owner: show a selected file and its validation result (USFM, Markdown, verdict row)
 fn usfm_row(actions: &Actions, row: UsfmRow, prefix: &'static str) -> impl IntoView + use<> {
     let valid = matches!(row.state, RowState::Adds(_) | RowState::Reading);
     let remove = {

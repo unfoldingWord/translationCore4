@@ -265,6 +265,7 @@ impl Actions {
         self.patch_im(|im| im.pick_versification(name, js::random_request_id()));
     }
 
+    /// One owner: track import and book update jobs (start, progress, completion, cancellation)
     /// "Import as a new Bible" and "Try the import again" (tC4 `importRun`): one job that
     /// makes the whole project or none. `listing` is Home's, for the name check.
     pub fn import_run(&self, listing: Vec<String>) {

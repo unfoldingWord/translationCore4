@@ -186,6 +186,7 @@ pub struct Written {
     pub failure: Option<StoreError>,
 }
 
+/// One owner: replace a local draft on input (keystroke capture, foreign run, mirror write)
 /// What a `Write` command of the save machine does to the storage, the same in the browser glue
 /// and in the tests' pages. The entry is written over this run's item, keeping the keys this
 /// build does not know. An item of another run, or one this build cannot read, is left as it is
@@ -388,6 +389,7 @@ pub fn removed_line_if(
     })
 }
 
+/// One owner: replay unsaved edits by field and server run (buffer mirror, recovery, removals)
 /// What the shell's `takeBuffered` returns from the lines it holds (5.7): the last line per
 /// field and server run, with the entries a removal of the same run ended left out. A removal
 /// that names a text ends the entry only while the entry holds that text (NFC). A line that does

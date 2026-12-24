@@ -104,6 +104,7 @@ fn preview(text: &str) -> String {
     text.chars().take(SHOWN).collect()
 }
 
+/// One owner: count completed alignments (Align progress, rail, valid and undrafted verses)
 /// The Align card's count (tC4 `alignPickerEntry`): every drafted verse counts, one is done
 /// when its alignment is valid, and the next is the first drafted verse not done.
 pub(crate) fn progress(read: &CountingSnapshot, book: BookId) -> tc_api::check::AlignProgress {

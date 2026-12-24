@@ -914,6 +914,7 @@ struct Shared {
 }
 
 impl Shared {
+    /// One owner: keep an unreadable app data file aside (corrupt preferences, catalog, reports, threads)
     /// The document at `path`: empty when there is no file, and empty again, with the bytes
     /// copied aside and a report, when the file is not a JSON object.
     fn load(&self, path: &AppDataPath) -> Doc {
@@ -964,6 +965,7 @@ impl Shared {
         );
     }
 
+    /// One owner: report a failed app data write (report log, preferences, catalog, not durable)
     /// The outcome of a write in the report log: nothing for a durable one.
     fn report_write(&self, path: &AppDataPath, outcome: &Result<Written, AppDataError>) {
         match outcome {

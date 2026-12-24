@@ -930,6 +930,7 @@ pub trait PicksUsfm {
     /// The list changed: what the next press sends is another request.
     fn edited(&mut self);
 
+    /// One owner: track selected files by ID and discard late replies (USFM, Markdown, import)
     /// A file picked: its row reads until the server says what it is. Its id finds the row
     /// again.
     fn add_file(&mut self, name: String) -> u32 {

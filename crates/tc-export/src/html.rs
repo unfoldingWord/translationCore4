@@ -157,6 +157,7 @@ pub fn stories_markup(view: &StoriesView<'_>, words: Words<'_>) -> String {
     body
 }
 
+/// One owner: render printable Bible chapters as HTML (print preview, export, flow blocks)
 /// The flow's parts (`PrintParts` without the preview's test handles).
 pub fn flow_markup(blocks: &[FlowBlock<'_>], dir: Direction, words: Words<'_>) -> String {
     let mut out = String::new();

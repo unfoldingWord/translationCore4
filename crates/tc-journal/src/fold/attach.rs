@@ -31,6 +31,7 @@ pub(crate) fn target_chapter(check: &CheckKey) -> Option<u16> {
     }
 }
 
+/// One owner: locate the first verse of a check (check target, span, comments)
 /// The chapter and first verse a decision's target names, when the chapter is a number and
 /// the verse a number or a span of numbers.
 fn target_verse(check: &CheckKey) -> Option<(u16, u16)> {
@@ -1028,6 +1029,7 @@ fn set_chained(state: &mut FoldState, book: BookId, k: KeyIdx, chained: bool) {
     }
 }
 
+/// One owner: follow a moved check and its comments (MovedTo chain, destination, scope)
 /// Follows `MovedTo` from a check key to the key its decision lives at now (at most 64
 /// steps, §7.7).
 pub(crate) fn follow_moves(state: &FoldState, check: &CheckKey) -> CheckKey {

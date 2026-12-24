@@ -34,6 +34,7 @@ pub fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// One owner: compare typed and saved text in Unicode NFC (draft equality, mirror removal)
 /// Returns whether `a` and `b` are equal in Unicode Normalization Form C (NFC) without
 /// allocating when the raw bytes already match or both are already NFC.
 #[must_use]
@@ -105,6 +106,7 @@ impl fmt::Display for VerseSpan {
 impl FromStr for VerseSpan {
     type Err = ParseError;
 
+    /// One owner: read a verse number or range as two numbers (verse key, bridge, 4-5, digits)
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let bad = || ParseError::InvalidVerse(s.to_owned());
         let number = |part: &str| digits(part).ok_or_else(bad);

@@ -42,6 +42,7 @@ pub(super) enum Prepared {
     Ready(Box<Ready>),
 }
 
+/// One owner: resolve the original-language pin for an alignment (testament, OT, NT, source version)
 /// The original-language pin of a book's testament and its tC4 label, as the store stamps an
 /// alignment with them (`dcs::<owner>/<repo>@<version>`).
 pub(super) fn original_language(

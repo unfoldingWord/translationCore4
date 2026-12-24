@@ -18,6 +18,8 @@
 #   owner; no other file may start, and a file or folder that stops is taken off the list (the
 #   check fails as stale until it is).
 # - call instead: the owner function (`path::to::fn (file)`); the failure message names it.
+# Raw text also covers the shell's .cjs and the browser's .js files. The Rust owner defines
+# the behavior for recovery code that has to run independently in JavaScript.
 # When a review finds a second copy of a job, merge the copies and add the job here.
 text direction of a gateway, language or resource (rtl, ltr, right to left, left to right, script direction, writing direction)	gateways	Direction	crates/tc-app/src/resources.rs	crate::resources::gateway_dir (crates/tc-app/src/resources.rs)
 draw scripture text: its face, direction and language (Bible text, verse, passage, source text, gateway Bible, Hebrew, Greek, Arabic, font)	-	var(--font-scripture),var(--font-hebrew),var(--font-greek),var(--font-arabic),.face(),TextRole::Scripture,TextRole::Quote,ScriptureLook::of_script	crates/tc-ui/src/ds/translation/look.rs,crates/tc-ui/src/ds/translation/mod.rs,crates/tc-ui/src/tokens.rs,crates/tc-ui/src/ds/primitives/input.rs,crates/tc-ui/src/ds/primitives/text.rs,crates/tc-ui/src/ds/surfaces/mod.rs,crates/tc-ui/src/gallery/components.rs	crate::ds::ScriptureText (crates/tc-ui/src/ds/translation/text.rs)
@@ -30,3 +32,83 @@ read translation notes leniently so one bad row hides only itself (tN, TSV, note
 read translation words links leniently so one bad row hides only itself (tWL, TSV, word links table, parse_word_links)	tsv	parse_word_links	-	tc_helps::tsv::parse_word_links_leniently (crates/tc-helps/src/tsv.rs)
 refresh the kept list of Door43 source-text versions (catalog refresh, version list, check updates)	-	catalog_search	crates/tc-door43/src/client.rs,crates/tc-door43-fake/src/api.rs,crates/tc-resources/src/catalog.rs,crates/tc-resources/src/updates.rs,crates/tc-app/src/resources.rs	crate::catalog::CatalogStore::refresh (crates/tc-app/src/catalog.rs)
 answer source-text versions and book coverage from the kept list (catalog versions, book fit, recent book order)	-	-	-	crate::catalog::CatalogStore::answer (crates/tc-app/src/catalog.rs)
+
+# Jobs with copies to consolidate, in order of impact. Start from the named function when
+# extracting shared code across crates. The check catches matching code in another file.
+# Within a file the comments below identify the copies that still need to be merged.
+
+# High impact
+# Share the match predicate across displayed, projected and file versions. The text it gives is
+# what a decision is judged against, so the copies have to agree (STORAGE 7.7, H12).
+# They do not today: Check finds no text for the second verse of a bridge; the fold and Home do.
+match check text to a drafted verse or exact bridge (selection, decision, reevaluation)	-	let inside = match v.number(),chapter.ends.get(&first)?,ch_parts.verses.get(by)?	crates/tc-journal/src/fold/project.rs,crates/tc-app/src/check/item.rs,crates/tc-store/src/commands.rs,crates/tc-app/src/home.rs	crate::fold::project::verse_content (crates/tc-journal/src/fold/project.rs)
+# The shell replays the tc-api BufferLine contract independently of the UI.
+replay unsaved edits by field and server run (buffer mirror, recovery, removals)	-	fn current_lines(,class Reduction	crates/tc-ui/src/app/buffer.rs,shell/mirror.cjs	crate::app::buffer::current_lines (crates/tc-ui/src/app/buffer.rs)
+# The capture listener must also protect unreadable entries before WebAssembly starts.
+replace a local draft on input (keystroke capture, foreign run, mirror write)	-	fn write_entry(store: &mut dyn Store,function inputToEntry(	crates/tc-ui/src/app/buffer.rs,crates/tc-ui/app/recovery.js	crate::app::buffer::write_entry (crates/tc-ui/src/app/buffer.rs)
+# Share the usable pin lookup in tc-journal for opening, saving and reviewing alignments.
+# original_sha reads the sha without the usable test the others make.
+resolve the original-language pin for an alignment (testament, OT, NT, source version)	-	dcs::{tail}@,group(PinGroup::OriginalLanguage),fn original_sha(	crates/tc-app/src/align/open.rs,crates/tc-app/src/burrito_review.rs,crates/tc-journal/src/fold/attach.rs,crates/tc-store/src/commands.rs	crate::align::open::original_language (crates/tc-app/src/align/open.rs)
+# Share common fields while keeping alignment handling in storage.
+project a saved field to draft text (recovery, words, layout, frames, comments)	-	fn field_text(field: &DraftField,fn field_text(kind: DraftKind	crates/tc-store/src/drafts.rs,crates/tc-app/src/drafts.rs	crate::drafts::field_text (crates/tc-store/src/drafts.rs)
+# Share record selection for OutsideFile, preserving unknown and empty bases.
+find records for a file edited outside the app (metadata, derived files, heads)	-	fn current_heads(&self,fn base_at(&self,fn current_base(&self,fn edited_heads(	crates/tc-journal/src/outside.rs,crates/tc-store/src/classify.rs,crates/tc-store/src/outside.rs	crate::fold::FoldState::current_base (crates/tc-journal/src/outside.rs)
+# Share the loop over a book's verses. The import report repeats the test the store applies.
+take the alignments out of a book's USFM (import, Update a book, zaln markup, markup kept)	-	split_aligned(&content	crates/tc-journal/src/outside.rs,crates/tc-store/src/commands.rs,crates/tc-app/src/import.rs	crate::fold::FoldState::plan_update_book_from (crates/tc-journal/src/outside.rs)
+
+# Medium impact
+# Move the Rust copies to the comparator in tc-core and keep shell normalization equivalent.
+compare typed and saved text in Unicode NFC (draft equality, mirror removal)	-	fn nfc_eq(a: &str,fn same_text(a: &str,const sameText =	crates/tc-core/src/lib.rs,crates/tc-api/src/model/draft.rs,crates/tc-store/src/drafts.rs,crates/tc-ui/src/app/buffer.rs,shell/mirror.cjs	tc_core::nfc_eq (crates/tc-core/src/lib.rs)
+follow a moved check and its comments (MovedTo chain, destination, scope)	-	key_idx(&RecordKey::Check(at.clone()))	crates/tc-journal/src/fold/attach.rs,crates/tc-journal/src/fold/scope.rs	crate::fold::attach::follow_moves (crates/tc-journal/src/fold/attach.rs)
+# Share request construction while preserving each field's choice of displayed tokens.
+build a draft request from a buffered edit (recovery, verse, comment, DraftCall)	-	body.remove("request"),function draftRequests(	crates/tc-ui/src/app/web/translate.rs,crates/tc-ui/app/recovery.js,crates/tc-ui/src/app/web/check.rs	crate::app::web::translate::writer::draft_call (crates/tc-ui/src/app/web/translate.rs)
+# Unify confirm_upgrade and confirm_gateway_change with their state transitions.
+apply a resource plan and handle replanning (upgrade, gateway change, stale plan)	-	let request = ApplyPlan {,fn confirm_started(	crates/tc-ui/src/app/web/upgrades.rs,crates/tc-ui/src/app/upgrades.rs	crate::app::web::Actions::confirm_upgrade (crates/tc-ui/src/app/web/upgrades.rs)
+# Share the runner for import_run and update_book_run and the progress transitions.
+track import and book update jobs (start, progress, completion, cancellation)	-	fn run_started(,.run_started(job)	crates/tc-ui/src/app/web/import.rs,crates/tc-ui/src/app/forms.rs,crates/tc-ui/src/app/update_book.rs	crate::app::web::Actions::import_run (crates/tc-ui/src/app/web/import.rs)
+# Keep the kind and scope conversions alongside the journal field mapping.
+map project metadata to Scripture Burrito (field paths, project kind, scope ranges)	-	=> "identification.name",fn burrito_kind(,fn scope_ranges(	crates/tc-journal/src/keys.rs,crates/tc-journal/src/fold/metadata.rs,crates/tc-store/src/commands.rs	crate::keys::MetaField::path (crates/tc-journal/src/keys.rs)
+# Share the preference order in tc-api.
+choose the literal gateway Bible pane (ULT, GLT, fallback)	-	fn literal_pane(	crates/tc-app/src/understand.rs,crates/tc-ui/src/app/understand.rs	crate::understand::literal_pane (crates/tc-app/src/understand.rs)
+render printable Bible chapters as HTML (print preview, export, flow blocks)	-	FlowBlock::Gap(run) =>	crates/tc-export/src/html.rs,crates/tc-ui/src/app/print.rs	crate::html::flow_markup (crates/tc-export/src/html.rs)
+# Guard the token once before dispatch to the four step_resume_* reply handlers.
+ignore obsolete Door43 resume replies (account, pending token)	-	ResumeStep::Door43 { token: cur }	crates/tc-app/src/account/machine.rs	crate::account::machine::step (crates/tc-app/src/account/machine.rs)
+# Share the RailState count in tc-api. Only the server needs the next item.
+count completed alignments (Align progress, rail, valid and undrafted verses)	-	*state != RailState::Undrafted,item.status.state == tc_api::align::RailState::Undrafted	crates/tc-app/src/align/index.rs,crates/tc-ui/src/app/align.rs	crate::align::index::progress (crates/tc-app/src/align/index.rs)
+locate the record a comment targets (draft recovery, sync, verse, check, frame)	-	CommentTarget::Check(check) => RecordKey::Check(	crates/tc-app/src/drafts.rs,crates/tc-app/src/sync.rs	crate::drafts::comment_place (crates/tc-app/src/drafts.rs)
+locate the first verse of a check (check target, span, comments)	-	verse.span()?.0	crates/tc-journal/src/fold/attach.rs,crates/tc-journal/src/fold/project.rs	crate::fold::attach::target_verse (crates/tc-journal/src/fold/attach.rs)
+# Share the numeric label within chapter references. Keep localized display separate.
+format a verse or bridge key (USFM label, range, resume, alignment)	-	fn label(first: u16,fn label(head: u16,fn label(verse: u16,text.last > text.verse,if last > verse.get(),if self.last > self.verse	crates/tc-usfm/src/codec.rs,crates/tc-api/src/align.rs,crates/tc-app/src/export.rs,crates/tc-app/src/section.rs,crates/tc-app/src/translate.rs	crate::codec::label (crates/tc-usfm/src/codec.rs)
+# Share the selection list across PicksUsfm, MarkdownFiles and ImportForm.
+track selected files by ID and discard late replies (USFM, Markdown, import)	-	.files.push(UsfmEntry {,.files.push(MdEntry {,.files.push(ImportEntry {	crates/tc-ui/src/app/forms.rs	crate::app::forms::PicksUsfm::add_file (crates/tc-ui/src/app/forms.rs)
+load an open story and its helps (OBS, Understand, Draft, loading and errors)	-	runtime.cache().read(HelpsStory {	crates/tc-ui/src/views/story_understand.rs,crates/tc-ui/src/views/story_draft.rs	crate::views::story_understand::screen (crates/tc-ui/src/views/story_understand.rs)
+load chapter sources and helps and bind the selected pane (Understand, Translate)	-	runtime.cache().read(Passage {	crates/tc-ui/src/views/understand.rs,crates/tc-ui/src/views/translate.rs	crate::views::understand::chapter_view (crates/tc-ui/src/views/understand.rs)
+# Distinguish raw input from normalized story text when sharing this predicate.
+decide whether a story frame is drafted (OBS progress, print, blank text)	-	fn is_frame_drafted(,story.frames.iter().filter(|f| !f.text.is_empty(),if !frame.text.is_empty()	crates/tc-ui/src/app/story.rs,crates/tc-obs/src/print.rs,crates/tc-obs/src/progress.rs	crate::app::story::is_frame_drafted (crates/tc-ui/src/app/story.rs)
+recognize JavaScript whitespace (ECMAScript trim, TSV, regex, UTF-16)	-	fn is_space(c: char,c.is_whitespace() || c == '\u{feff}',const JS_SPACE:,fn is_space(unit: u16,const WHITESPACE: &[(u16	crates/tc-core/src/js.rs,crates/tc-helps/src/blocks.rs,crates/tc-helps/src/tsv.rs,crates/tc-usfm/src/derivations/js.rs,crates/tc-usfm/src/words/tables.rs	crate::js::is_space (crates/tc-core/src/js.rs)
+# Share the rule for a copy that is already there: only BT Servant threads keep a second one.
+keep an unreadable app data file aside (corrupt preferences, catalog, reports, threads)	-	.unreadable_copy()	crates/tc-app/src/prefs.rs,crates/tc-app/src/catalog.rs,crates/tc-app/src/bts_threads.rs	crate::prefs::Shared::load (crates/tc-app/src/prefs.rs)
+# The loader and Home fall back to another set that pins the articles; the others take only the
+# answering set's. Settle which rule is right before merging them.
+choose the articles pin for word links (Translation Words, tW, rung, fallback set)	-	fn tw_articles_pin(,.or_else(|| first_pinned(,next.held(rung,pins.held(answer.rung(),pins.held(resolution.rung,readable_pin(SetSlot::TranslationWords)	crates/tc-resources/src/load.rs,crates/tc-resources/src/choice.rs,crates/tc-resources/src/resolve.rs,crates/tc-app/src/home.rs,crates/tc-app/src/plans.rs,crates/tc-check/src/change.rs,crates/tc-check/src/fix.rs	crate::load::load_articles (crates/tc-resources/src/load.rs)
+# The readers differ on zero, a reversed range and leading zeros. Keep what each caller accepts.
+read a verse number or range as two numbers (verse key, bridge, 4-5, digits)	-	.split_once('-').unwrap_or(,= text.split_once('-'),self.as_str().split_once('-'),match s.split_once('-')	crates/tc-core/src/lib.rs,crates/tc-api/src/model/section.rs,crates/tc-app/src/sources.rs,crates/tc-journal/src/keys.rs,crates/tc-ui/src/app/align.rs,crates/tc-ui/src/app/translate.rs,crates/tc-ui/src/app/understand.rs,crates/tc-versification/src/reference.rs	tc_core::VerseSpan::from_str (crates/tc-core/src/lib.rs)
+report a failed app data write (report log, preferences, catalog, not durable)	-	Ok(Written::NotDurable(reason))	crates/tc-app/src/prefs.rs,crates/tc-app/src/catalog.rs	crate::prefs::Shared::report_write (crates/tc-app/src/prefs.rs)
+
+# Lower impact
+# Share the consequence line between keep_bar and keep_bar_for_orphan.
+show which conflict version will be kept (review, consequence, orphan)	-	after) = consequence(	crates/tc-ui/src/views/review.rs	crate::views::review::keep_bar (crates/tc-ui/src/views/review.rs)
+draw Previous and Next buttons for a tool (Check, Align, item navigation)	-	fn item_nav_button(	crates/tc-ui/src/views/item_nav.rs,crates/tc-ui/src/views/check/detail.rs	crate::views::item_nav::item_nav_button (crates/tc-ui/src/views/item_nav.rs)
+activate an Understand card by mouse or keyboard (verse, section, story frame)	-	aria-current=move || focused.get().then_some("true")	crates/tc-ui/src/views/understand.rs,crates/tc-ui/src/views/story_understand.rs	crate::views::understand::understand_unit (crates/tc-ui/src/views/understand.rs)
+record the last edit for Home (snippet, resume, translation, comment, story)	-	.prefs.record_last_edit(	crates/tc-app/src/translate.rs,crates/tc-app/src/comments.rs,crates/tc-app/src/story.rs	crate::app::App::record_translate_edit (crates/tc-app/src/translate.rs)
+# Share both directions in tc-core, including dates before the epoch.
+convert UTC calendar dates to and from epoch days (civil date, timestamp)	-	719_468	crates/tc-burrito/src/time.rs,crates/tc-app/src/feedback.rs,crates/tc-app/src/import.rs,crates/tc-app/src/js.rs,crates/tc-door43-fake/src/json.rs,crates/tc-journal/src/fold/project.rs,crates/tc-journal/src/pack.rs,crates/tc-store/src/appdata.rs,crates/tc-sync/src/exchange.rs	crate::time::civil_from_days (crates/tc-burrito/src/time.rs)
+convert a string to a JavaScript number (Number, UTF-16, numeric coercion)	-	fn to_number(text: &str,fn to_number(units: &[u16]	crates/tc-check/src/js.rs,crates/tc-obs/src/js.rs,crates/tc-usfm/src/derivations/js.rs	crate::js::to_number (crates/tc-check/src/js.rs)
+shorten an article by UTF-16 length (preview, spans, JavaScript slice)	-	fn take_spans(,fn js_slice(text: &str,fn js_len(text: &str	crates/tc-api/src/model.rs,crates/tc-helps/src/blocks.rs,crates/tc-ui/src/app/understand.rs	crate::model::take_spans (crates/tc-api/src/model.rs)
+draw the tool rail header and filters (Check, Align, filter chips)	-	fn rail_chip(	crates/tc-ui/src/views/align/mod.rs,crates/tc-ui/src/views/check/rail.rs	crate::views::align::align_rail (crates/tc-ui/src/views/align/mod.rs)
+show a selected file and its validation result (USFM, Markdown, verdict row)	-	fn usfm_row(,fn md_row(	crates/tc-ui/src/views/modals/add_book.rs,crates/tc-ui/src/views/modals/new_bible.rs	crate::views::modals::add_book::usfm_row (crates/tc-ui/src/views/modals/add_book.rs)
+choose the project writing direction (LTR, RTL, new project, settings)	-	let chip = |dir: Direction	crates/tc-ui/src/views/modals/project_settings.rs,crates/tc-ui/src/views/modals/new_bible.rs	crate::views::modals::project_settings::direction (crates/tc-ui/src/views/modals/project_settings.rs)
+show the button for an undrafted unit (draft pill, verse, story frame)	-	fn draft_pill(,style=pill.to_style() on:click=move |_| edit()	crates/tc-ui/src/views/draft_chrome.rs,crates/tc-ui/src/views/story_draft.rs	crate::views::draft_chrome::draft_pill (crates/tc-ui/src/views/draft_chrome.rs)
+draw the Understand header (Bible chapter, story, explanatory note)	-	t(keys::understand::NOTE,t(keys::understand::STORY_NOTE	crates/tc-ui/src/views/understand.rs,crates/tc-ui/src/views/story_understand.rs	crate::views::understand::header (crates/tc-ui/src/views/understand.rs)
+name a resource version without a release tag (pin label, short SHA)	-	sha.to_hex().chars().take(12),pin.sha.chars().take(12),sha.get(..12)	crates/tc-app/src/upgrades.rs,crates/tc-app/src/story.rs,crates/tc-check/src/fix.rs,crates/tc-ui/src/views/modals/guided_fix.rs	crate::upgrades::label (crates/tc-app/src/upgrades.rs)
+draw a table in a helps pane (article, BT Servant answer, rows, header cells)	-	<table style=table.to_style()>	crates/tc-ui/src/views/helps_panel.rs,crates/tc-ui/src/views/bts_tab.rs	crate::views::helps_panel::table_view (crates/tc-ui/src/views/helps_panel.rs)

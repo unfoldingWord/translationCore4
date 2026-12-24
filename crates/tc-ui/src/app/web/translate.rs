@@ -504,6 +504,7 @@ mod writer {
         Some(Box::pin(async move { api.call(&request).await }))
     }
 
+    /// One owner: build a draft request from a buffered edit (recovery, verse, comment, DraftCall)
     fn draft_call(key: &BufferKey, scope: Option<Scope>, entry: &BufferEntry) -> Option<DraftCall> {
         let mut body = serde_json::to_value(draft_request(key, scope, entry)?).ok()?;
         let body = body.as_object_mut()?;

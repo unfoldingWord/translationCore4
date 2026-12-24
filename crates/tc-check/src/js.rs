@@ -5,6 +5,7 @@ use std::cmp::Ordering;
 
 pub(crate) use tc_core::js::is_space as is_whitespace;
 
+/// One owner: convert a string to a JavaScript number (Number, UTF-16, numeric coercion)
 /// `Number(text)`.
 pub(crate) fn to_number(text: &str) -> f64 {
     let t = text.trim_matches(is_whitespace);

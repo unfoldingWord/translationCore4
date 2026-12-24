@@ -287,6 +287,7 @@ fn refused_gateway(reason: String) -> ApiError {
     }))
 }
 
+/// One owner: name a resource version without a release tag (pin label, short SHA)
 /// A label for a pin, as tC4 writes a release: its tag, else the first 12 digits of its commit.
 fn label(pin: &ResourcePin) -> String {
     pin.version.as_ref().map_or_else(

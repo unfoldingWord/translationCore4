@@ -865,6 +865,7 @@ impl FoldState {
         plan
     }
 
+    /// One owner: find records for a file edited outside the app (metadata, derived files, heads)
     /// The base an unknown-base examination compares with: the records the project reads for
     /// `file`, with their current heads.
     fn current_base(&self, file: &OutsideFile) -> Vec<BaseRecord> {
@@ -987,6 +988,7 @@ impl FoldState {
         self.plan_update_book_from(book, bytes, file_name, &Base::Unknown)
     }
 
+    /// One owner: take the alignments out of a book's USFM (import, Update a book, zaln markup, markup kept)
     /// [`FoldState::plan_update_book`] for a file whose base is known (§13.6 U2 a: the
     /// kept copy of a book file another program changed, compared with the placement it was
     /// found against). A record (a verse, the header, a chapter's front) the file changed

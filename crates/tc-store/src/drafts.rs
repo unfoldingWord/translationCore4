@@ -325,6 +325,7 @@ fn same_text(a: &str, b: &str) -> bool {
     a == b || a.nfc().eq(b.nfc())
 }
 
+/// One owner: project a saved field to draft text (recovery, words, layout, frames, comments)
 /// The text a record holds now in the field of a draft.
 fn field_text(field: &DraftField, record: Option<&Record>) -> Option<String> {
     match (field, record?) {

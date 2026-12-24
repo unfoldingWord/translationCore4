@@ -345,6 +345,7 @@ impl MarkerWs {
     }
 }
 
+/// One owner: format a verse or bridge key (USFM label, range, resume, alignment)
 /// `4`, or `4-5` for a span.
 pub fn label(first: u16, last: u16) -> String {
     if last > first {
