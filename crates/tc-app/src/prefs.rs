@@ -102,6 +102,11 @@ impl AppDataPath {
         Self(REPORTS_FILE.to_owned())
     }
 
+    /// `catalog.json`: kept list of Door43 source-text versions and books (docs/STORAGE.md §3.7).
+    pub fn catalog() -> Self {
+        Self(crate::catalog::CATALOG_FILE.to_owned())
+    }
+
     /// `summaries/<32 hex>.json`: the Home card's summary of a folder (§4.5), named by the
     /// first 16 bytes of the SHA-256 of the folder's name, so any name makes a file name.
     pub fn summary(folder: &ProjectRef) -> Self {
@@ -118,6 +123,22 @@ impl AppDataPath {
         Self(format!("{}.unreadable", self.0))
     }
 
+    pub fn bts_notice() -> Self {
+        Self(format!("{}/notice.json", crate::bts_threads::BTS_DIR))
+    }
+
+    pub fn bts_thread(project: &ProjectId, file_name: &str) -> Self {
+        Self(format!(
+            "{}/{}/{file_name}",
+            crate::bts_threads::BTS_DIR,
+            project.as_str()
+        ))
+    }
+
+    pub(crate) fn with_suffix(&self, suffix: &str) -> Self {
+        Self(format!("{}{suffix}", self.0))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -127,7 +148,7 @@ const PREFS: &str = "prefs";
 const SUMMARIES: &str = "summaries";
 const REPORTS_FILE: &str = "reports.json";
 
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct AppDataError(pub String);
 
@@ -139,13 +160,21 @@ pub enum Written {
     NotDurable(String),
 }
 
+/// How far a removal got: gone and flushed, or gone with the disk's error after the unlink,
+/// which a power cut could still undo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Removed {
+    Durable,
+    NotDurable(String),
+}
+
 /// The app-data folder. Writes are atomic: after a failure or a crash a file holds the old
 /// bytes or the new, never a mixture (AGENTS.md).
 pub trait AppDataFiles: Send + Sync + 'static {
     fn read(&self, path: &AppDataPath) -> Result<Option<Vec<u8>>, AppDataError>;
     fn write(&self, path: &AppDataPath, bytes: &[u8]) -> Result<Written, AppDataError>;
     /// Removes the file; one that is not there is removed already.
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError>;
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError>;
     /// Whether a write waits on a disk, so the writer runs it on the blocking pool.
     fn blocks(&self) -> bool;
 }
@@ -170,20 +199,20 @@ impl DiskFiles {
         for (dir, only) in [
             (root.join(PREFS), None),
             (root.join(SUMMARIES), None),
+            (root.join(crate::bts_threads::BTS_DIR), Some("notice.json")),
             (root.to_owned(), Some(REPORTS_FILE)),
+            (root.to_owned(), Some(crate::catalog::CATALOG_FILE)),
         ] {
-            let Ok(entries) = files.vfs.read_dir(&dir) else {
-                continue;
-            };
-            for entry in entries {
-                let Some(name) = entry.name.to_str() else {
-                    continue;
-                };
-                let ours = tc_store::atomic::temp_target(name)
-                    .is_some_and(|target| only.is_none_or(|only| only == target));
-                if ours && entry.kind == tc_store::vfs::EntryKind::File {
-                    // A leftover that cannot be removed now is tried again at the next start.
-                    let _ = files.vfs.remove_file(&dir.join(name));
+            sweep_temp_files(files.vfs.as_ref(), &dir, only);
+        }
+        if let Ok(projects) = files.vfs.read_dir(&root.join(crate::bts_threads::BTS_DIR)) {
+            for entry in projects {
+                if entry.kind == tc_store::vfs::EntryKind::Dir {
+                    sweep_temp_files(
+                        files.vfs.as_ref(),
+                        &root.join(crate::bts_threads::BTS_DIR).join(&entry.name),
+                        None,
+                    );
                 }
             }
         }
@@ -198,6 +227,23 @@ impl DiskFiles {
             out.push(part);
         }
         out
+    }
+}
+
+fn sweep_temp_files(vfs: &dyn Vfs, dir: &Path, only: Option<&str>) {
+    let Ok(entries) = vfs.read_dir(dir) else {
+        return;
+    };
+    for entry in entries {
+        let Some(name) = entry.name.to_str() else {
+            continue;
+        };
+        let ours = tc_store::atomic::temp_target(name)
+            .is_some_and(|target| only.is_none_or(|only| only == target));
+        if ours && entry.kind == tc_store::vfs::EntryKind::File {
+            // A leftover that cannot be removed now is tried again at the next start.
+            let _ = vfs.remove_file(&dir.join(name));
+        }
     }
 }
 
@@ -226,13 +272,22 @@ impl AppDataFiles for DiskFiles {
         }
     }
 
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError> {
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError> {
         let full = self.path(path);
-        if self.vfs.metadata(&full).is_err() {
-            return Ok(());
+        match self.vfs.metadata(&full) {
+            Ok(_) => {}
+            Err(e) if tc_store::vfs::is_not_found(&e) => return Ok(Removed::Durable),
+            Err(e) => return Err(AppDataError(format!("{}: {e}", full.display()))),
         }
-        tc_store::atomic_remove(self.vfs.as_ref(), &full, SyncDir::Now)
-            .map_err(|e| AppDataError(e.to_string()))
+        match tc_store::atomic_remove(self.vfs.as_ref(), &full, SyncDir::Now) {
+            Ok(()) => Ok(Removed::Durable),
+            Err(error) => match self.vfs.metadata(&full) {
+                Err(meta_err) if tc_store::vfs::is_not_found(&meta_err) => {
+                    Ok(Removed::NotDurable(error.to_string()))
+                }
+                _ => Err(AppDataError(error.to_string())),
+            },
+        }
     }
 
     fn blocks(&self) -> bool {
@@ -287,12 +342,12 @@ impl AppDataFiles for MemoryFiles {
         Ok(Written::Durable)
     }
 
-    fn remove(&self, path: &AppDataPath) -> Result<(), AppDataError> {
+    fn remove(&self, path: &AppDataPath) -> Result<Removed, AppDataError> {
         if self.failing.load(Ordering::SeqCst) {
             return Err(AppDataError("the disk is full".to_owned()));
         }
         lock(&self.files).remove(path);
-        Ok(())
+        Ok(Removed::Durable)
     }
 
     /// Memory never waits, so the paused-clock tests keep their exact times.
@@ -301,10 +356,24 @@ impl AppDataFiles for MemoryFiles {
     }
 }
 
+/// Reads `path`, on the blocking pool when the files wait on a disk.
+pub(crate) async fn read_file(
+    files: &Arc<dyn AppDataFiles>,
+    path: AppDataPath,
+) -> Result<Option<Vec<u8>>, AppDataError> {
+    if !files.blocks() {
+        return files.read(&path);
+    }
+    let files = files.clone();
+    tokio::task::spawn_blocking(move || files.read(&path))
+        .await
+        .unwrap_or_else(|stopped| Err(AppDataError(crate::jobs::stop_reason(stopped))))
+}
+
 /// Writes `bytes` at `path`, on the blocking pool when the files wait on a disk. The writer
 /// awaits it, so writes still never overlap and each takes the document as it was when the
 /// bytes were made.
-async fn write_file(
+pub(crate) async fn write_file(
     files: &Arc<dyn AppDataFiles>,
     path: AppDataPath,
     bytes: Vec<u8>,
@@ -319,7 +388,10 @@ async fn write_file(
 }
 
 /// Removes `path`, on the blocking pool when the files wait on a disk.
-async fn remove_file(files: &Arc<dyn AppDataFiles>, path: AppDataPath) -> Result<(), AppDataError> {
+pub(crate) async fn remove_file(
+    files: &Arc<dyn AppDataFiles>,
+    path: AppDataPath,
+) -> Result<Removed, AppDataError> {
     if !files.blocks() {
         return files.remove(&path);
     }
@@ -563,7 +635,7 @@ impl EditUnit {
 /// one grammar, so a book code can never be read as a story).
 fn place_key(update: &PlaceUpdate) -> String {
     match update {
-        PlaceUpdate::Book { book, .. } => book.code().to_owned(),
+        PlaceUpdate::Book { book, .. } | PlaceUpdate::BookOpened { book } => book.code().to_owned(),
         PlaceUpdate::Story { story, .. } => format!("story:{}", story.get()),
     }
 }
@@ -573,6 +645,21 @@ fn place_key(update: &PlaceUpdate) -> String {
 /// the mode is Check.
 fn record_place(prior: Option<&PlaceRecord>, update: &PlaceUpdate, now: WallMs) -> PlaceRecord {
     let (mode, chapter, verse, tool) = match update {
+        PlaceUpdate::BookOpened { .. } => {
+            if let Some(prior) = prior {
+                return PlaceRecord {
+                    at: now,
+                    ..prior.clone()
+                };
+            }
+            return PlaceRecord {
+                mode: PlaceMode::Read,
+                chapter: 1,
+                verse: None,
+                tool: None,
+                at: now,
+            };
+        }
         PlaceUpdate::Book {
             mode,
             chapter,
@@ -749,6 +836,34 @@ impl Doc {
         serde_json::from_value(self.members.get("places")?.get(key)?.clone()).ok()
     }
 
+    fn book_places(&self) -> BTreeMap<BookId, WallMs> {
+        let Some(places) = self.members.get("places").and_then(Value::as_object) else {
+            return BTreeMap::new();
+        };
+        let mut out = BTreeMap::new();
+        for (key, value) in places {
+            let Ok(book) = key.parse::<BookId>() else {
+                continue;
+            };
+            if let Ok(record) = serde_json::from_value::<PlaceRecord>(value.clone()) {
+                out.insert(book, record.at);
+            }
+        }
+        out
+    }
+
+    fn has_other_book_at_least(&self, key: &str, at: WallMs) -> bool {
+        let Some(places) = self.members.get("places").and_then(Value::as_object) else {
+            return false;
+        };
+        places.iter().any(|(other_key, value)| {
+            other_key != key
+                && other_key.parse::<BookId>().is_ok()
+                && serde_json::from_value::<PlaceRecord>(value.clone())
+                    .is_ok_and(|record| record.at.0 >= at.0)
+        })
+    }
+
     /// Sets the record's members and keeps any other member the stored record has.
     fn set_place(&mut self, key: &str, record: &PlaceRecord) {
         let Ok(Value::Object(new)) = serde_json::to_value(record) else {
@@ -877,6 +992,29 @@ impl Shared {
             None => unreachable!("the project document was just loaded"),
         }
     }
+
+    /// Folds one place observation into memory immediately; returns whether a debounced write
+    /// should be scheduled (either the place moved or its book order changed).
+    fn observe_place(&self, project: &ProjectId, update: &PlaceUpdate) -> bool {
+        let now = self.clock.now();
+        let key = place_key(update);
+        self.with_project(project, |doc| {
+            let prior = doc.place(&key);
+            let record = record_place(prior.as_ref(), update, now);
+            let moved = prior.as_ref().is_none_or(|prior| {
+                *prior
+                    != PlaceRecord {
+                        at: prior.at,
+                        ..record.clone()
+                    }
+            });
+            let reordered = prior.as_ref().is_some_and(|prior| {
+                key.parse::<BookId>().is_ok() && doc.has_other_book_at_least(&key, prior.at)
+            });
+            doc.set_place(&key, &record);
+            moved || reordered
+        })
+    }
 }
 
 // ---- the writer ----------------------------------------------------------------------------
@@ -922,13 +1060,13 @@ enum Msg {
         folder: ProjectRef,
         at: WallMs,
     },
-    Place {
+    SchedulePlaceWrite {
         project: ProjectId,
-        update: PlaceUpdate,
     },
     LastEdit {
         project: ProjectId,
         edit: LastEdit,
+        schedule_place_write: bool,
     },
     Summary {
         folder: ProjectRef,
@@ -1026,15 +1164,27 @@ impl PrefsWriter {
         self.send(Msg::LastUsed { folder, at });
     }
 
-    /// One observation of the place, written 500 ms after the last move.
+    /// One observation of the place, applied in memory immediately and written 500 ms after
+    /// the last move or book reorder.
     pub fn record_place(&self, project: ProjectId, update: PlaceUpdate) {
-        self.send(Msg::Place { project, update });
+        if self.shared.observe_place(&project, &update) {
+            self.send(Msg::SchedulePlaceWrite { project });
+        }
     }
 
     /// A change was made: it becomes the Resume record, and a place observation of its unit.
-    /// Written 5 s after the last change, or when the person leaves.
+    /// The place folds in memory immediately (preserving call order with [`Self::record_place`])
+    /// and is written 500 ms after the last move; the Resume record is written 5 s after the
+    /// last change, or when the person leaves.
     pub fn record_last_edit(&self, project: ProjectId, edit: LastEdit) {
-        self.send(Msg::LastEdit { project, edit });
+        let schedule_place_write = self
+            .shared
+            .observe_place(&project, &edit.unit.place_update(edit.mode, edit.tool));
+        self.send(Msg::LastEdit {
+            project,
+            edit,
+            schedule_place_write,
+        });
     }
 
     /// The person goes Home: the Resume record, the places and the reports are written now.
@@ -1061,6 +1211,10 @@ impl PrefsWriter {
 
     pub fn place(&self, project: &ProjectId, key: &str) -> Option<PlaceRecord> {
         self.shared.with_project(project, |doc| doc.place(key))
+    }
+
+    pub fn book_places(&self, project: &ProjectId) -> BTreeMap<BookId, WallMs> {
+        self.shared.with_project(project, |doc| doc.book_places())
     }
 
     pub fn last_edit(&self) -> Option<LastEdit> {
@@ -1154,9 +1308,19 @@ impl Task {
                 lock(&self.shared.docs).app.set_last_used(&folder, at);
                 self.write_now(&Target::App).await;
             }
-            Msg::Place { project, update } => self.observe(&project, &update),
-            Msg::LastEdit { project, edit } => {
-                self.observe(&project, &edit.unit.place_update(edit.mode, edit.tool));
+            Msg::SchedulePlaceWrite { project } => {
+                self.pending
+                    .insert(Target::Project(project), Instant::now() + PLACE_WRITE_AFTER);
+            }
+            Msg::LastEdit {
+                project,
+                edit,
+                schedule_place_write,
+            } => {
+                if schedule_place_write {
+                    self.pending
+                        .insert(Target::Project(project), Instant::now() + PLACE_WRITE_AFTER);
+                }
                 lock(&self.shared.docs).app.set_last_edit(&edit);
                 self.pending
                     .insert(Target::App, Instant::now() + LAST_EDIT_WRITE_AFTER);
@@ -1179,33 +1343,6 @@ impl Task {
                 self.reset().await;
                 let _ = reply.send(());
             }
-        }
-    }
-
-    /// tC4's `rememberPlace`: folds one observation into the unit's record. A move starts
-    /// the project file's 500 ms timer again; a visit that changes nothing but the time does
-    /// not, so editing in the verse the person is already in costs no write.
-    fn observe(&mut self, project: &ProjectId, update: &PlaceUpdate) {
-        let now = self.shared.clock.now();
-        let key = place_key(update);
-        let moved = self.shared.with_project(project, |doc| {
-            let prior = doc.place(&key);
-            let record = record_place(prior.as_ref(), update, now);
-            let moved = prior.as_ref().is_none_or(|prior| {
-                *prior
-                    != PlaceRecord {
-                        at: prior.at,
-                        ..record.clone()
-                    }
-            });
-            doc.set_place(&key, &record);
-            moved
-        });
-        if moved {
-            self.pending.insert(
-                Target::Project(project.clone()),
-                Instant::now() + PLACE_WRITE_AFTER,
-            );
         }
     }
 
@@ -1258,9 +1395,15 @@ impl Task {
             .collect();
         for folder in summaries {
             let path = AppDataPath::summary(&folder);
-            if let Err(error) = remove_file(&self.shared.files, path.clone()).await {
-                self.shared
-                    .report(&path, &format!("could not be removed: {error}"));
+            match remove_file(&self.shared.files, path.clone()).await {
+                Ok(Removed::Durable) => {}
+                Ok(Removed::NotDurable(reason)) => self.shared.report(
+                    &path,
+                    &format!("was removed, but the disk reported an error after it: {reason}"),
+                ),
+                Err(error) => self
+                    .shared
+                    .report(&path, &format!("could not be removed: {error}")),
             }
         }
         if self.shared.reports.version() != self.reports_written {

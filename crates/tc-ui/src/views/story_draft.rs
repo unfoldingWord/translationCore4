@@ -13,30 +13,31 @@
 use std::sync::Arc;
 
 use leptos::{html, prelude::*};
-use send_wrapper::SendWrapper;
 use tc_api::buffer::BufferKey;
 use tc_api::helps::{PassageView, Story as HelpsStory};
 use tc_api::ids::{Scope, StoryNo};
 use tc_api::shown::Direction as TextDir;
 use tc_api::story::{List, Open, StoryLine, StoryList, StoryView};
-use wasm_bindgen::JsCast;
 
 use super::draft_chrome::{CardHeight, FooterPress, editing_card, filling_cell};
 use super::helps_panel::{HelpsPanel, HelpsToggleButton, StoryPanel};
 use super::panel_icons::rail_icon;
+use super::scripture_editor::{ScriptureEditor, tidy};
 use super::story_rail::story_rail;
+use super::typed_field::{FocusOnOpen, Locked, TypedField};
 use crate::app::load::Load;
-use crate::app::save::{FieldSave, FieldScope, Pair, Source, View};
+use crate::app::save::{FieldSave, FieldScope, Pair, View};
 use crate::app::shell::Editing;
 use crate::app::story::{
     StoryUnit, draft_units, image_note, is_frame_drafted, offers_download, source_notice,
     story_label, unit_key,
 };
+use crate::app::typed::ScriptureFormat;
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
     Badge, BadgeSize, BadgeTone, Button, ButtonVariant, Callout, CalloutTone, IconButton, Overline,
-    OverlineTone, Size,
+    OverlineTone, ScriptureLook, ScriptureText, Size, first_with_letters, scripture_family_plain,
 };
 use crate::i18n::{keys, t};
 
@@ -45,17 +46,6 @@ const HAIR: &str = "var(--stroke-hair) solid var(--border-hair)";
 
 fn cell() -> crate::css::Css {
     crate::css! { "padding": "14px 26px 20px", "border-top": HAIR }
-}
-
-fn read() -> crate::css::Css {
-    crate::css! {
-        "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-verse-lg)",
-        "line-height": "var(--lh-verse-lg)",
-        "margin": 0,
-        "white-space": "pre-wrap",
-        "text-align": "start",
-    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -409,6 +399,10 @@ fn unit_row(
     shown: &Shown,
     view: Memo<Option<Arc<StoryView>>>,
 ) -> AnyView {
+    let gateway = Memo::new(move |_| {
+        view.with(|view| gateway_look(view.as_deref()))
+            .unwrap_or_else(ScriptureLook::unknown)
+    });
     let live_unit = {
         let unit = unit.clone();
         Memo::new(move |_| {
@@ -444,15 +438,25 @@ fn unit_row(
             style=row.to_style()
             on:click=on_click
         >
-            {move || source_cell(&live_unit.get(), dir)}
-            {target_cell(s, actions, shown, live_unit, dir, view)}
+            {move || source_cell(&live_unit.get(), dir, gateway.get())}
+            {target_cell(s, actions, shown, live_unit, view)}
         </div>
     }
     .into_any()
 }
 
+/// How the gateway story reads: the direction and language the server gives for it, and the
+/// script of its first frame with words (#1166). With no gateway story, nothing is known.
+pub(super) fn gateway_look(view: Option<&StoryView>) -> Option<ScriptureLook> {
+    view.and_then(|view| view.gateway.as_ref()).map(|gateway| {
+        let texts = std::iter::once(&gateway.title).chain(&gateway.frames);
+        let sample = first_with_letters(texts.map(String::as_str));
+        ScriptureLook::of(gateway.dir, gateway.lang.as_deref(), sample)
+    })
+}
+
 /// The unit's label, its picture (a frame only) and the gateway text or the unavailable notice.
-fn source_cell(unit: &StoryUnit, dir: &'static str) -> AnyView {
+fn source_cell(unit: &StoryUnit, dir: &'static str, gateway: ScriptureLook) -> AnyView {
     let style = cell().merge(&crate::css! { "border-inline-end": HAIR });
     let image = unit.image.clone().map(|uri| {
         let style = crate::css! {
@@ -470,25 +474,39 @@ fn source_cell(unit: &StoryUnit, dir: &'static str) -> AnyView {
         );
         view! { <img src=uri alt=alt style=style.to_style() /> }
     });
-    let text = unit.gateway.clone().filter(|g| !g.is_empty());
-    let mut p = read();
-    match &text {
-        Some(_) => {
-            p.extend(&crate::css! { "color": "var(--text-scripture)", "font-style": "normal" })
+    let text = match unit.gateway.clone().filter(|g| !g.is_empty()) {
+        Some(text) => view! {
+            <ScriptureText
+                look=gateway
+                pre_wrap=true
+                style=crate::css! { "margin": 0, "font-style": "normal" }
+            >
+                {text}
+            </ScriptureText>
         }
-        None => p.extend(&crate::css! {
-            "color": "var(--uw-haze)",
-            "font-style": "italic",
-            "font-size": "var(--fs-ui-sm)",
-        }),
-    }
-    let text = text.unwrap_or_else(|| t(keys::story_draft::SOURCE_MISSING, &[]));
+        .into_any(),
+        // An interface line where the gateway text would be: it reads as the project does.
+        None => {
+            let style = crate::css! {
+                "font-family": scripture_family_plain(),
+                "font-size": "var(--fs-ui-sm)",
+                "line-height": "var(--lh-verse-lg)",
+                "margin": 0,
+                "white-space": "pre-wrap",
+                "text-align": "start",
+                "color": "var(--uw-haze)",
+                "font-style": "italic",
+            };
+            view! { <p dir=dir style=style.to_style()>{t(keys::story_draft::SOURCE_MISSING, &[])}</p> }
+                .into_any()
+        }
+    };
     let label = unit.label.clone();
     view! {
         <div style=style.to_style()>
             <Overline tone=OverlineTone::Muted style=crate::css! { "margin-bottom": 6 }>{label}</Overline>
             {image}
-            <p dir=dir style=p.to_style()>{text}</p>
+            {text}
         </div>
     }
     .into_any()
@@ -501,7 +519,6 @@ fn target_cell(
     actions: &Actions,
     open: &Shown,
     unit: Memo<StoryUnit>,
-    dir: &'static str,
     view: Memo<Option<Arc<StoryView>>>,
 ) -> AnyView {
     let Some(project) = s.project.get_untracked() else {
@@ -541,6 +558,7 @@ fn target_cell(
     let style = cell().merge(&crate::css! { "position": "relative" });
     let gap = crate::css! { "min-height": 14, "margin-bottom": 6 };
     let body = {
+        let app = s.clone();
         let (actions, key, at) = (actions.clone(), key.clone(), open.at.clone());
         move || {
             if editing.get() {
@@ -549,7 +567,17 @@ fn target_cell(
                     Some(_) => StoryLine::Frame,
                     None => StoryLine::Reference,
                 };
-                return view! { <UnitEditor key=key.clone() current=current at=at.clone() dir=dir actions=actions.clone() label=unit.with_untracked(|unit| unit.label.clone()) line=line /> }.into_any();
+                // An empty unit takes its script from the story's drafted text on the screen.
+                let look = view.with_untracked(|view| {
+                    let own = current.get_untracked().map(|pair| pair.value);
+                    let rest = view.iter().flat_map(|view| {
+                        std::iter::once(view.title.as_str())
+                            .chain(view.frames.iter().map(|frame| frame.text.as_str()))
+                            .chain(std::iter::once(view.reference.as_str()))
+                    });
+                    app.target_look(first_with_letters(own.as_deref().into_iter().chain(rest)))
+                });
+                return view! { <UnitEditor key=key.clone() current=current at=at.clone() look=look actions=actions.clone() label=unit.with_untracked(|unit| unit.label.clone()) line=line /> }.into_any();
             }
             let edit = {
                 let (actions, key) = (actions.clone(), key.clone());
@@ -557,25 +585,28 @@ fn target_cell(
             };
             let unit = unit.get();
             if is_frame_drafted(&unit.draft) {
-                let mut p = read();
-                p.extend(&crate::css! { "color": "var(--text-scripture)", "cursor": "text" });
+                let hint = t(keys::story_draft::EDIT_UNIT, &[]);
+                let draft = unit.draft.clone();
                 view! {
-            <p
-                dir=dir
-                title=t(keys::story_draft::EDIT_UNIT, &[])
-                role="button"
-                tabindex="0"
-                data-testid="story-unit-text"
-                style=p.to_style()
-                on:click={let edit = edit.clone(); move |_| edit()}
-                on:keydown=move |event: web_sys::KeyboardEvent| {
-                    if event.key() == "Enter" || event.key() == " " { event.prevent_default(); edit(); }
+                    <ScriptureText
+                        look=app.target_look(&draft)
+                        pre_wrap=true
+                        style=crate::css! { "margin": 0, "cursor": "text" }
+                        attrs=Attrs::from([
+                            ("title", hint.as_str()),
+                            ("role", "button"),
+                            ("tabindex", "0"),
+                            ("data-testid", "story-unit-text"),
+                        ])
+                        on:click={let edit = edit.clone(); move |_| edit()}
+                        on:keydown=move |event: web_sys::KeyboardEvent| {
+                            if event.key() == "Enter" || event.key() == " " { event.prevent_default(); edit(); }
+                        }
+                    >
+                        {draft}
+                    </ScriptureText>
                 }
-            >
-                {unit.draft.clone()}
-            </p>
-        }
-        .into_any()
+                .into_any()
             } else {
                 let pill = crate::css! {
                     "border": "var(--stroke-selected) dashed var(--border-strong)",
@@ -615,39 +646,32 @@ fn target_cell(
     .into_any()
 }
 
-/// One OBS unit uses the same blur/idle field as a verse, including a recovered entry
-/// without a mounted editor. Its card keeps the editing lock until Save, Cancel or blur.
-/// Save and blur first put the text in the form it is stored in, as tC4's `blurStoryUnit`
-/// does, so the stored text is what the card shows when it closes.
+/// One OBS unit: a field that saves on blur or after two seconds idle (A-1, A-18), where a
+/// verse saves only on Save (#1061). Its card keeps the editing lock until Save, Cancel or
+/// blur. Save and blur first put the text in the form it is stored in, as tC4's
+/// `blurStoryUnit` does, so the stored text is what the card shows when it closes.
 #[component]
 fn UnitEditor(
     key: BufferKey,
     current: Memo<Option<Pair>>,
     at: Scope,
-    dir: &'static str,
+    look: ScriptureLook,
     actions: Actions,
     label: String,
     line: StoryLine,
 ) -> impl IntoView {
-    let multiline = line == StoryLine::Frame;
+    let format = match line {
+        StoryLine::Frame => ScriptureFormat::Frame,
+        StoryLine::Title | StoryLine::Reference => ScriptureFormat::Line,
+    };
+    let multiline = format.multiline();
     let (Some(runtime), Some(pair)) = (use_runtime(), current.get_untracked()) else {
         return ().into_any();
     };
     let before = pair.value.clone();
-    let saves = runtime.saves().clone();
-    let shown = saves.open(&key, FieldScope::Project(Some(at)), pair);
+    let field = TypedField::open(runtime.saves(), &key, FieldScope::Project(Some(at)), pair);
     let finishing = RwSignal::new(false);
-    let state = {
-        let (saves, key, changes) = (
-            SendWrapper::new(saves.clone()),
-            key.clone(),
-            saves.changes(),
-        );
-        Memo::new(move |_| {
-            changes.track();
-            saves.state(&key)
-        })
-    };
+    let state = field.state();
     let saving = Memo::new(move |_| {
         finishing.get() && matches!(state.get(), Some(FieldSave::Saving { .. }))
     });
@@ -664,107 +688,40 @@ fn UnitEditor(
             }
         });
     }
-    {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        Effect::new(move |_| {
-            if let Some(pair) = current.get() {
-                saves.refresh(&key, pair, None);
-            }
-        });
-    }
-    {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        on_cleanup(move || saves.close(&key));
-    }
-    let area = NodeRef::<html::Textarea>::new();
-    let input = NodeRef::<html::Input>::new();
-    let tidy = {
-        let (saves, key, shown) = (SendWrapper::new(saves.clone()), key.clone(), shown.clone());
-        move |typed: String| {
-            let stored = tc_api::story::stored_text(line, &typed);
-            if stored != typed {
-                shown.set(stored.clone());
-                saves.typed(&key, &stored, Source::Program);
-            }
-        }
-    };
-    super::each_frame(1, move || {
-        if let Some(area) = area.get_untracked() {
-            let _ = area.focus();
-        }
-        if let Some(input) = input.get_untracked() {
-            let _ = input.focus();
-        }
-        false
-    });
-    let on_input = {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        move |event: leptos::ev::Event| {
-            saves.typed(&key, &event_target_value(&event), Source::Input)
-        }
-    };
-    let on_focus = {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        move |event: leptos::ev::FocusEvent| {
-            if let Some(element) = event
-                .target()
-                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
-            {
-                saves.focus(&key, &element);
-            }
-        }
-    };
-    let on_composition = {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
-        move |_: leptos::ev::CompositionEvent| saves.composition(&key)
-    };
-    let on_blur = {
-        let (saves, key, tidy) = (SendWrapper::new(saves.clone()), key.clone(), tidy.clone());
-        // A card that closes takes its focused field away and blurs it after the editor is
-        // gone, so the text comes from the event, never from the editor's own node.
-        move |event: leptos::ev::FocusEvent| {
-            tidy(event_target_value(&event));
-            saves.blur(&key);
-            finishing.set(true);
-        }
-    };
+    field.follow(current);
     let save = {
-        let (saves, key) = (SendWrapper::new(saves.clone()), key.clone());
+        let (field, format) = (field.clone(), format.clone());
         move |_| {
-            let typed = area
-                .get_untracked()
-                .map(|area| area.value())
-                .or_else(|| input.get_untracked().map(|input| input.value()));
-            if let Some(typed) = typed {
-                tidy(typed);
+            if let Some(typed) = field.typed_now() {
+                tidy(&field, &format, &typed);
             }
-            saves.save(&key);
+            field.save();
             finishing.set(true);
         }
     };
     let cancel = {
-        let (saves, key) = (SendWrapper::new(saves), key.clone());
+        let field = field.clone();
         move |_| {
-            saves.typed(&key, &before, Source::Program);
-            saves.blur(&key);
+            field.write(&before);
+            field.blur();
             finishing.set(true);
         }
     };
-    let field = read().merge(&crate::css! {
-        "width": "100%", "box-sizing": "border-box", "border": 0, "outline": "none",
-        "resize": "vertical", "color": "var(--text-scripture)", "background": "transparent",
-    });
-    let field = if multiline {
-        view! { <textarea node_ref=area aria-label=label.clone() dir=dir prop:value=move || shown.get() disabled=move || saving.get()
-            placeholder=t(keys::story_draft::PLACEHOLDER, &[]) rows="3" style=field.to_style()
-            on:input=on_input on:focus=on_focus on:blur=on_blur on:compositionstart=on_composition
-        ></textarea> }.into_any()
-    } else {
-        view! { <input node_ref=input aria-label=label.clone() dir=dir prop:value=move || shown.get() disabled=move || saving.get()
-            placeholder=t(keys::story_draft::PLACEHOLDER, &[]) style=field.to_style()
-            on:input=on_input on:focus=on_focus on:blur=on_blur on:compositionstart=on_composition
-        /> }.into_any()
-    };
+    let editor = view! {
+        <ScriptureEditor
+            field=field
+            format=format
+            look=look
+            label=label.clone()
+            placeholder=t(keys::story_draft::PLACEHOLDER, &[])
+            locked=Locked::Disabled(saving.into())
+            focus=FocusOnOpen::Yes
+            on_leave=Callback::new(move |()| {
+                finishing.try_set(true);
+            })
+        />
+    }
+    .into_any();
     let header = view! { <Overline tone=OverlineTone::Accent>{t(keys::draft::DRAFTING, &[])}" "{label}</Overline> }.into_any();
     let footer = view! {
         <Button size=Size::Sm disabled=Signal::derive(move || saving.get()) on_click=Callback::new(save)>{t(keys::story_draft::SAVE, &[])}</Button>
@@ -774,7 +731,7 @@ fn UnitEditor(
     }.into_any();
     editing_card(
         header,
-        field,
+        editor,
         footer,
         FooterPress::KeepsFocus,
         // A frame's text fills the row its picture and text set; a title or a reference is one

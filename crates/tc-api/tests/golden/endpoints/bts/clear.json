@@ -1,0 +1,34 @@
+{
+  "path": "bts/clear",
+  "kind": "command",
+  "net": null,
+  "request": {
+    "at": {
+      "project": "kr_ulb",
+      "epoch": 3
+    },
+    "request": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+    "scope": {
+      "type": "book",
+      "value": {
+        "book": "TIT"
+      }
+    }
+  },
+  "reply": {
+    "type": "ok",
+    "value": {
+      "cleared": true,
+      "durable": true
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}

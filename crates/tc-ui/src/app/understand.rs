@@ -4,19 +4,15 @@
 
 use std::collections::BTreeMap;
 
-use tc_api::editor::{
-    CommentView, FrameRow, PaneChapter, PaneText, PaneVerse, RowSource, SourcePane,
-};
+use tc_api::editor::{CommentView, FrameRow, PaneChapter, PaneVerse, RowSource};
 use tc_api::helps::{LitVerse, PaneFocus, Slot, WordCard};
 use tc_api::jobs::{OpenPhase, Phase, Progress};
 use tc_api::model::{ArticleBlock, ArticleSpan, js_len, take_spans};
-use tc_api::shown::Direction;
 use tc_api::token::ShownToken;
 use tc_core::BookId;
 use tc_core::js::is_space as js_space;
 
 use crate::i18n::{Key, book_name, keys, t, t_dyn};
-use crate::tokens::Script;
 
 // ---------------------------------------------------------------------------------------
 // The open overlay (S14)
@@ -288,20 +284,38 @@ pub enum UnitMode {
     Verse,
 }
 
+/// One verse shown inside a unit's passage: the key to look up in `PaneChapter::verses` and
+/// the verse number displayed beside it (in another numbering, the source verse number).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassageVerse {
+    pub key: String,
+    pub number: String,
+}
+
 /// One unit of the passage: a section, a verse, or the whole chapter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unit {
-    /// `s4`, `v4` or `whole`; in another numbering `m2:1`, `x2:1` or `u2:1`.
+    /// `s4`, `v4` or `whole`; in another numbering `ms2:1`, `m2:1`, `x2:1` or `u2:1`.
     pub key: String,
     /// Its first verse key.
     pub head: String,
-    /// "Titus 1:1–3"; in another numbering, the source verse's place.
+    /// "Titus 1:1–3"; in another numbering, the source verse or range label.
     pub label: String,
     pub verses: Vec<String>,
-    /// In another numbering, the source verse's number, which the passage shows for it.
-    pub number: Option<String>,
+    /// The pane verses rendered for this unit, each paired with its displayed verse number.
+    pub passage: Vec<PassageVerse>,
     /// In another numbering, why the unit has no passage.
     pub notice: Option<UnitNotice>,
+}
+
+fn same_passage(verses: &[String]) -> Vec<PassageVerse> {
+    verses
+        .iter()
+        .map(|k| PassageVerse {
+            key: k.clone(),
+            number: k.clone(),
+        })
+        .collect()
 }
 
 /// Why a unit of another numbering shows no passage (tC4's `unitNotice`).
@@ -309,7 +323,8 @@ pub struct Unit {
 pub enum UnitNotice {
     /// The project verse (`2:1`) has no place in the sources' numbering.
     Unmapped { at: String },
-    /// The sources have it in another book (`NEH 1:1`), whose text this book never shows.
+    /// The sources have it in a book outside the 66-book canon (`DAG 13:1`), whose text cannot
+    /// be loaded as a canonical book.
     OtherBook { at: String, to: String },
 }
 
@@ -365,13 +380,16 @@ pub fn units(
     match mode {
         UnitMode::Verse => keys
             .iter()
-            .map(|k| Unit {
-                key: format!("v{k}"),
-                head: k.clone(),
-                label: ref_label(book, chapter, std::slice::from_ref(k)),
-                verses: vec![k.clone()],
-                number: None,
-                notice: None,
+            .map(|k| {
+                let verses = vec![k.clone()];
+                Unit {
+                    key: format!("v{k}"),
+                    head: k.clone(),
+                    label: ref_label(book, chapter, std::slice::from_ref(k)),
+                    passage: same_passage(&verses),
+                    verses,
+                    notice: None,
+                }
             })
             .collect(),
         UnitMode::Section => {
@@ -392,8 +410,8 @@ pub fn units(
                             key,
                             head: head.clone(),
                             label,
+                            passage: same_passage(&keys),
                             verses: keys.clone(),
-                            number: None,
                             notice: None,
                         }
                     })
@@ -409,8 +427,8 @@ pub fn units(
                         key: format!("s{from}"),
                         head,
                         label: ref_label(book, chapter, &within),
+                        passage: same_passage(&within),
                         verses: within,
-                        number: None,
                         notice: None,
                     })
                 })
@@ -419,71 +437,170 @@ pub fn units(
     }
 }
 
-/// tC4's `crossFrameUnits`: in another numbering, one unit per project verse, labelled with
-/// the source verse it shows, or stating why it shows none. The comment box keeps the project's
-/// verse (#121).
-pub fn frame_units(book: BookId, chapter: u16, rows: &[FrameRow]) -> Vec<Unit> {
-    rows.iter()
-        .map(|row| {
-            let verse = row.verse.as_str().to_owned();
-            let at = format!("{chapter}:{verse}");
-            let (key, label, number, notice) = match &row.source {
+fn notice_unit(chapter: u16, row: &FrameRow, source: &RowSource) -> Option<Unit> {
+    let verse = row.verse.as_str().to_owned();
+    let at = format!("{chapter}:{verse}");
+    let (key, notice) = match source {
+        RowSource::OtherBook { to } => (
+            format!("x{at}"),
+            UnitNotice::OtherBook { at, to: to.clone() },
+        ),
+        RowSource::Unmapped => (format!("u{at}"), UnitNotice::Unmapped { at }),
+        RowSource::Verse { .. } => return None,
+    };
+    Some(Unit {
+        key,
+        head: verse.clone(),
+        label: String::new(),
+        verses: vec![verse],
+        passage: Vec::new(),
+        notice: Some(notice),
+    })
+}
+
+fn mapped_section_unit(chapter: u16, group: Vec<(&FrameRow, BookId, u16, &str)>) -> Option<Unit> {
+    let (first, src_book, src_chapter, _) = group.first()?;
+    let head = first.verse.as_str().to_owned();
+    let (src_book, src_chapter) = (*src_book, *src_chapter);
+    let verses: Vec<String> = group
+        .iter()
+        .map(|(row, _, _, _)| row.verse.as_str().to_owned())
+        .collect();
+    let mut passage = Vec::new();
+    let mut src_keys: Vec<String> = Vec::new();
+    for (row, _, _, src_v) in group {
+        if !src_keys.iter().any(|k| k == src_v) {
+            src_keys.push(src_v.to_owned());
+            passage.push(PassageVerse {
+                key: row.verse.as_str().to_owned(),
+                number: src_v.to_owned(),
+            });
+        }
+    }
+    Some(Unit {
+        key: format!("ms{chapter}:{head}"),
+        head,
+        label: ref_label(src_book, src_chapter, &src_keys),
+        verses,
+        passage,
+        notice: None,
+    })
+}
+
+/// In another numbering (#118, #121), groups consecutive mapped rows by the source's `\ts\*`
+/// sections (across source-book and source-chapter boundaries) in Section view, or returns one
+/// unit per project verse in Verse view. Comments always keep the project's verbatim verse keys.
+pub fn frame_units(
+    mode: UnitMode,
+    chapter: u16,
+    rows: &[FrameRow],
+    pane: Option<&PaneChapter>,
+) -> Vec<Unit> {
+    match mode {
+        UnitMode::Verse => rows
+            .iter()
+            .filter_map(|row| match &row.source {
                 RowSource::Verse {
+                    book,
                     chapter: c,
                     verse: v,
-                } => (
-                    format!("m{at}"),
-                    format!("{} {c}:{v}", book_name(book)),
-                    Some(v.as_str().to_owned()),
-                    None,
-                ),
-                RowSource::OtherBook { to } => (
-                    format!("x{at}"),
-                    String::new(),
-                    None,
-                    Some(UnitNotice::OtherBook {
-                        at: at.clone(),
-                        to: to.clone(),
-                    }),
-                ),
-                RowSource::Unmapped => (
-                    format!("u{at}"),
-                    String::new(),
-                    None,
-                    Some(UnitNotice::Unmapped { at: at.clone() }),
-                ),
-            };
-            Unit {
-                key,
-                head: verse.clone(),
-                label,
-                verses: vec![verse],
-                number,
-                notice,
+                } => {
+                    let verse = row.verse.as_str().to_owned();
+                    let number = v.as_str().to_owned();
+                    Some(Unit {
+                        key: format!("m{chapter}:{verse}"),
+                        head: verse.clone(),
+                        label: ref_label(*book, *c, std::slice::from_ref(&number)),
+                        verses: vec![verse.clone()],
+                        passage: vec![PassageVerse { key: verse, number }],
+                        notice: None,
+                    })
+                }
+                other => notice_unit(chapter, row, other),
+            })
+            .collect(),
+        UnitMode::Section => {
+            let starts = pane.map_or(&[][..], |p| p.sections.as_slice());
+            let mut out = Vec::new();
+            let mut current: Vec<(&FrameRow, BookId, u16, &str)> = Vec::new();
+            let mut prev: Option<u32> = None;
+            for row in rows {
+                let RowSource::Verse {
+                    book: src_book,
+                    chapter: src_ch,
+                    verse: src_v,
+                } = &row.source
+                else {
+                    if let Some(unit) = mapped_section_unit(chapter, std::mem::take(&mut current)) {
+                        out.push(unit);
+                    }
+                    prev = None;
+                    if let Some(notice) = notice_unit(chapter, row, &row.source) {
+                        out.push(notice);
+                    }
+                    continue;
+                };
+                let n = leading_num(row.verse.as_str());
+                let starts_here = n.is_some_and(|n| {
+                    starts.iter().any(|&s| {
+                        let s = u32::from(s);
+                        match prev {
+                            Some(p) => p < s && s <= n,
+                            None => s == n,
+                        }
+                    })
+                });
+                let head = current
+                    .first()
+                    .and_then(|(r, _, _, _)| leading_num(r.verse.as_str()));
+                let book_or_ch_changed = current
+                    .first()
+                    .is_some_and(|(_, b, c, _)| *b != *src_book || *c != *src_ch);
+                if !current.is_empty()
+                    && (book_or_ch_changed || (starts_here && n != head))
+                    && let Some(unit) = mapped_section_unit(chapter, std::mem::take(&mut current))
+                {
+                    out.push(unit);
+                }
+                if n.is_some() {
+                    prev = n;
+                }
+                current.push((row, *src_book, *src_ch, src_v.as_str()));
             }
-        })
-        .collect()
+            if let Some(unit) = mapped_section_unit(chapter, current) {
+                out.push(unit);
+            }
+            out
+        }
+    }
 }
 
 /// A unit's display paragraphs (tC4's `paragraphsOf` and `paragraphLevel`): a verse opens a
 /// paragraph when it is the unit's first, or a paragraph marker ends the verse before it or
-/// opens its own text. Each paragraph is its verses with its poetry level.
-pub fn paragraphs<'a>(unit: &Unit, pane: &'a PaneChapter) -> Vec<(Vec<&'a PaneVerse>, u8)> {
-    let verses: Vec<&PaneVerse> = unit
-        .verses
+/// opens its own text. Each paragraph is its `(verse, displayed_number)` pairs with its poetry
+/// level.
+pub fn paragraphs<'a>(
+    unit: &'a Unit,
+    pane: &'a PaneChapter,
+) -> Vec<(Vec<(&'a PaneVerse, &'a str)>, u8)> {
+    let verses: Vec<(&PaneVerse, &str)> = unit
+        .passage
         .iter()
-        .filter_map(|k| pane.verses.iter().find(|v| v.key.as_str() == k))
+        .filter_map(|p| {
+            let verse = pane.verses.iter().find(|v| v.key.as_str() == p.key)?;
+            Some((verse, p.number.as_str()))
+        })
         .collect();
-    let mut out: Vec<(Vec<&PaneVerse>, u8)> = Vec::new();
-    for (i, verse) in verses.iter().enumerate() {
+    let mut out: Vec<(Vec<(&PaneVerse, &str)>, u8)> = Vec::new();
+    for (i, (verse, number)) in verses.into_iter().enumerate() {
         let opens = i == 0 || verse.before.is_some() || verse.lead.is_some();
         if opens || out.is_empty() {
             // The previous paragraph's last verse is in the unit only after the first.
             let before = if out.is_empty() { None } else { verse.before };
             let level = verse.lead.or(before).unwrap_or(0);
-            out.push((vec![verse], level));
+            out.push((vec![(verse, number)], level));
         } else if let Some((para, _)) = out.last_mut() {
-            para.push(verse);
+            para.push((verse, number));
         }
     }
     out
@@ -532,7 +649,10 @@ pub fn shown_comment(comments: &[CommentView], chapter: u16, unit: &Unit) -> Sho
             .collect(),
         _ => Vec::new(),
     };
-    let exact = entries.iter().find(|(v, _)| v.to_string() == unit.head);
+    let head_num = leading_num(&unit.head);
+    let exact = entries
+        .iter()
+        .find(|(v, _)| head_num == Some(u32::from(*v)));
     let shown = exact.or(if entries.len() == 1 {
         entries.first()
     } else {
@@ -621,60 +741,6 @@ pub fn blocks_len(blocks: &[ArticleBlock]) -> usize {
     blocks.iter().map(|b| js_len(&b.text())).sum()
 }
 
-/// How a gateway Bible's text reads (#1137): the direction and language tag the server gives
-/// for the text that loaded, and the design system's face for the script it is written in.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TextLook {
-    pub dir: Direction,
-    pub lang: Option<String>,
-    pub script: Script,
-}
-
-impl Default for TextLook {
-    fn default() -> Self {
-        Self {
-            dir: Direction::Ltr,
-            lang: None,
-            script: Script::Latin,
-        }
-    }
-}
-
-impl TextLook {
-    /// The look of a text of `dir` and `lang` whose words include `sample`.
-    pub fn of(dir: Direction, lang: Option<&str>, sample: &str) -> Self {
-        Self {
-            dir,
-            lang: lang.map(str::to_owned),
-            script: Script::of_text(sample),
-        }
-    }
-
-    /// The look of a pane's text, judged by its chapter's first verse that has words.
-    pub fn of_pane(pane: &SourcePane) -> Self {
-        let sample = match &pane.text {
-            PaneText::Ready(chapter) => chapter
-                .verses
-                .iter()
-                .map(|v| v.text.as_str())
-                .find(|t| t.chars().any(char::is_alphabetic))
-                .unwrap_or_default(),
-            _ => "",
-        };
-        Self::of(pane.dir, pane.lang.as_deref(), sample)
-    }
-
-    /// The `dir` attribute and `direction` value.
-    pub fn dir_attr(&self) -> &'static str {
-        crate::app::print::dir_attr(self.dir)
-    }
-
-    /// The face, and for a face not drawn for Latin its size adjustment.
-    pub fn face(&self) -> crate::css::Css {
-        self.script.face()
-    }
-}
-
 /// A source Bible's name on a tab, a chip or a card: the abbreviation in its metadata (`TPL`),
 /// else what the app showed before, the pane's catalog name (`ULT`) or its id uppercased
 /// (`GLT`), #1045.
@@ -753,6 +819,8 @@ pub enum HelpsTab {
     Simplified,
     /// Translate's own tab (#252): the user comments of the chapter, or of the story.
     Comments,
+    /// Ask BT Servant about the verse or frame in focus (J33, #1116).
+    BtServant,
 }
 
 impl HelpsTab {
@@ -763,6 +831,7 @@ impl HelpsTab {
             Self::Questions => "questions",
             Self::Simplified => "simplified",
             Self::Comments => "comments",
+            Self::BtServant => "btServant",
         }
     }
 
@@ -773,18 +842,20 @@ impl HelpsTab {
             Self::Questions,
             Self::Simplified,
             Self::Comments,
+            Self::BtServant,
         ]
         .into_iter()
         .find(|tab| tab.as_str() == text)
     }
 
     /// The tab a panel shows when the one chosen is not among its own (tC4's `shownTab`):
-    /// Comments is Translate's only, so a panel with no comments shows Notes in its place, and a
-    /// story has no simplified text.
-    pub fn shown(self, comments: bool, story: bool) -> Self {
+    /// Comments is Translate's only, so a panel with no comments shows Notes in its place, a
+    /// story has no simplified text, and BT Servant waits on its gate for stories.
+    pub fn shown(self, comments: bool, story: bool, bts: bool) -> Self {
         match self {
             Self::Comments if !comments => Self::Notes,
             Self::Simplified if story => Self::Notes,
+            Self::BtServant if !bts => Self::Notes,
             tab => tab,
         }
     }
@@ -802,6 +873,18 @@ pub fn clamp_helps(width: f64) -> f64 {
 /// The panel's width while dragging (tC4's `widthAt`): it grows toward the editing pane.
 pub fn drag_width(start_x: f64, start_width: f64, rtl: bool, x: f64) -> f64 {
     clamp_helps(start_width + if rtl { x - start_x } else { start_x - x })
+}
+
+/// Banner message when rows in a helps table could not be parsed and were skipped.
+pub fn skipped_rows_message(skipped: u32) -> Option<String> {
+    match skipped {
+        0 => None,
+        1 => Some(t(keys::helps::SKIPPED_ROWS_ONE, &[])),
+        n => {
+            let count = n.to_string();
+            Some(t(keys::helps::SKIPPED_ROWS_MANY, &[("count", &count)]))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -824,64 +907,5 @@ mod shown_tab_tests {
         );
         assert_eq!(shown_source_tab(&fallback, "glt").as_deref(), Some("ult"));
         assert_eq!(shown_source_tab(&russian, "ult").as_deref(), Some("glt"));
-    }
-}
-
-#[cfg(test)]
-mod text_look_tests {
-    use tc_api::editor::{PaneChapter, PaneText, PaneVerse, SourcePane};
-    use tc_api::ids::RefPart;
-    use tc_api::shown::Direction;
-
-    use super::TextLook;
-    use crate::tokens::Script;
-
-    fn pane(dir: Direction, lang: Option<&str>, verses: &[&str]) -> SourcePane {
-        SourcePane {
-            id: "glt".into(),
-            abbreviation: None,
-            title: None,
-            version: None,
-            dir,
-            lang: lang.map(str::to_owned),
-            text: PaneText::Ready(PaneChapter {
-                sections: vec![1],
-                verses: verses
-                    .iter()
-                    .enumerate()
-                    .map(|(i, text)| PaneVerse {
-                        key: RefPart::parse(&(i + 1).to_string()).unwrap(),
-                        text: (*text).to_owned(),
-                        tokens: vec![(*text).to_owned()],
-                        lead: None,
-                        before: None,
-                    })
-                    .collect(),
-            }),
-        }
-    }
-
-    /// #1137: an Arabic Bible pane reads right to left, under its own `lang`, in the design
-    /// system's Arabic face, judged by its first verse with words (an empty verse does not
-    /// decide); an English one keeps Charis.
-    #[test]
-    fn a_pane_reads_in_its_direction_language_and_face() {
-        let arabic = TextLook::of_pane(&pane(Direction::Rtl, Some("ar"), &["", "بولس، عبد الله"]));
-        assert_eq!(arabic.dir_attr(), "rtl");
-        assert_eq!(arabic.lang.as_deref(), Some("ar"));
-        assert_eq!(arabic.script, Script::Arabic);
-        let face = arabic.face().to_style();
-        assert!(face.contains("var(--font-arabic)"), "{face}");
-        assert!(face.contains("font-size-adjust"), "{face}");
-
-        let english = TextLook::of_pane(&pane(Direction::Ltr, Some("en"), &["Paul, a servant"]));
-        assert_eq!(english.dir_attr(), "ltr");
-        assert!(english.face().to_style().contains("var(--font-scripture)"));
-
-        let not_ready = SourcePane {
-            text: PaneText::Missing,
-            ..pane(Direction::Rtl, None, &[])
-        };
-        assert_eq!(TextLook::of_pane(&not_ready).script, Script::Latin);
     }
 }

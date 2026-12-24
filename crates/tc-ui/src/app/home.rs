@@ -31,17 +31,33 @@ fn percent_of(drafted: &Known<u8>) -> Option<u8> {
     }
 }
 
-/// Every book's progress is known.
+/// Every book's progress is known: drafted is known, or checked is known above 0 (so a project
+/// whose checking resources are not installed yet still counts drafted books in progress).
 pub fn all_known(books: &[BookTileView]) -> bool {
-    books.iter().all(|b| percent_of(&b.drafted).is_some())
+    books
+        .iter()
+        .all(|b| percent_of(&b.drafted).is_some() || percent_of(&b.checked).is_some_and(|n| n > 0))
 }
 
-/// The books whose progress is known and above 0.
+/// The books whose drafted or checked progress is known and above 0.
 pub fn in_progress(books: &[BookTileView]) -> Vec<&BookTileView> {
     books
         .iter()
-        .filter(|b| percent_of(&b.drafted).is_some_and(|n| n > 0))
+        .filter(|b| {
+            percent_of(&b.drafted).is_some_and(|n| n > 0)
+                || percent_of(&b.checked).is_some_and(|n| n > 0)
+        })
         .collect()
+}
+
+/// A Bible book tile's figure: `"88% · 24%"`, `"11% · —"`, `"— · 24%"`, or `"—"`.
+pub fn book_tile_meta(tile: &BookTileView) -> Option<String> {
+    match (percent_of(&tile.drafted), percent_of(&tile.checked)) {
+        (Some(d), Some(c)) => Some(format!("{d}% · {c}%")),
+        (Some(d), None) => Some(format!("{d}% · {DASH}")),
+        (None, Some(c)) => Some(format!("{DASH} · {c}%")),
+        (None, None) => Some(DASH.to_owned()),
+    }
 }
 
 fn books_of(card: &HomeCard) -> &[BookTileView] {

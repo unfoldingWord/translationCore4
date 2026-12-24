@@ -117,7 +117,15 @@ pub fn history_parts(h: RecordHistory, icon: Option<fn() -> AnyView>) -> History
                     at: at.clone(),
                     shown,
                 });
-                Some(history_section(read, reference.get(), restore, busy))
+                // A record with its own History is a comment, a check or an alignment: none holds
+                // the project's text.
+                Some(history_section(
+                    read,
+                    reference.get(),
+                    restore,
+                    busy,
+                    super::review::RecordText::Other,
+                ))
             })
             .flatten();
         Some(view! {

@@ -16,7 +16,7 @@ use tc_api::helps::{
     WordCard,
 };
 use tc_api::ids::{RefPart, StoryNo, WallMs};
-use tc_api::shown::Known;
+use tc_api::shown::{Direction, Known};
 use tc_api::story::{
     FrameComment, FrameView, GatewayStory, ImageNote, List, Open, PackReport, PackVia,
     SourceNotice, StoryList, StoryRow, StoryView,
@@ -356,6 +356,17 @@ fn comments_of(
     Ok(out)
 }
 
+/// The direction and language tag the gateway story reads in, by the rule of the helps and the
+/// source panes ([`crate::understand::helps_language`]); left to right when neither its
+/// metadata nor its package says.
+pub(crate) fn stories_language(loaded: &LoadedObs) -> (Direction, Option<String>) {
+    let language = crate::understand::helps_language(
+        loaded.pins.as_ref(),
+        Some(&loaded.resources.stories_status),
+    );
+    (language.dir.unwrap_or(Direction::Ltr), language.lang)
+}
+
 /// Why the gateway story is not shown, and the story when it is (tC4's `ObsSourceState`).
 fn gateway_of(
     loaded: &LoadedObs,
@@ -391,11 +402,14 @@ fn gateway_of(
             };
             let mismatch = tc_obs::frame_set::frame_set_mismatch([story], [gateway])
                 .map(|message| SourceNotice::Mismatch { message });
+            let (dir, lang) = stories_language(loaded);
             (
                 Some(GatewayStory {
                     title: gateway.title.clone(),
                     reference: gateway.reference.clone().unwrap_or_default(),
                     frames: gateway.frames.iter().map(|f| f.text.clone()).collect(),
+                    dir,
+                    lang,
                 }),
                 mismatch,
             )

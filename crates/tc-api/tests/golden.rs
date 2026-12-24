@@ -37,6 +37,12 @@ use tc_api::app_update::{
     AppUpdateOffer, AppUpdateStatus, AppUpdateView, CheckUpdate, DownloadUpdate, InstallerKind,
     ReadyUpdate, ReleaseVersion, Sha256Hex, UpdateStatusQuery,
 };
+use tc_api::bts::{
+    ActiveAskView, Ask as BtsAsk, AskStarted, BtsAskId, BtsEvent, BtsFailureKind, BtsPlace,
+    BtsQuestion, BtsScope, BtsStatusView, BtsTurn, BtsTurnOutcome, BtsUnfinishedReason,
+    Clear as BtsClear, ClearView as BtsClearView, Stop as BtsStop, StopView as BtsStopView,
+    ThreadNotice, ThreadQuery as BtsThreadQuery, ThreadView as BtsThreadView,
+};
 use tc_api::buffer::{
     BufferEntry, BufferKey, BufferLine, DraftCall, FieldKey, FieldKind, FieldPlace, SentSave,
 };
@@ -108,12 +114,14 @@ use tc_api::prefs::{
 };
 use tc_api::refusal::Message;
 use tc_api::resources::{
-    ApplyPlan, BlockReason, BlockedUnit, Carry, Catalog, CatalogView, CheckUpdates, Download,
-    FixFetch, FixRepin, FixSideload, FixState, FixView, FromInstalls, GatewayChange,
-    GatewayPackage, GatewayRef, ImageChange, OfferRef, PackageRole, PackageRow, PinLabel,
-    PlanApplied, PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat, RepoMove, Seen, SetOffer,
-    SetRung, SourceGateway, Sources as SourceTexts, SourcesView as SourceTextsView, TextKind,
-    TextOffer, UpdatesView,
+    ApplyPlan, BlockReason, BlockedUnit, BookFitView, Carry, Catalog, CatalogVersionView,
+    CatalogView, CheckUpdates, Download, FixFetch, FixRepin, FixSideload, FixState, FixView,
+    FromInstalls, GatewayChange, GatewayPackage, GatewayRef, ImageChange, OfferRef, PackageRole,
+    PackageRow, PinLabel, PlanApplied, PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat,
+    RefreshVersions, RepoMove, RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway,
+    Sources as SourceTexts, SourcesView as SourceTextsView, TextKind, TextOffer, UpdatesView,
+    VersionBooksView, Versions as CatalogVersions, VersionsTarget,
+    VersionsView as CatalogVersionsView,
 };
 use tc_api::session::{
     BufferSlot, Close, CopyProject, DiscardDraft, DraftKind, DraftOffer, Drafts, Keep, KeepDraft,
@@ -324,6 +332,11 @@ impl Example for HelloView {
                 reason: "the disk is full".into(),
                 code: None,
             }],
+            bts: BtsStatusView {
+                available: true,
+                told: false,
+                stories_enabled: false,
+            },
         }
     }
 }
@@ -397,6 +410,116 @@ impl Example for DownloadUpdate {
         DownloadUpdate {
             request: request(91),
             version: ReleaseVersion::parse("4.2.0").unwrap(),
+        }
+    }
+}
+
+impl Example for BtsThreadQuery {
+    fn example() -> Self {
+        Self {
+            at: scope(),
+            scope: BtsScope::Book {
+                book: "TIT".parse().unwrap(),
+            },
+        }
+    }
+}
+
+impl Example for BtsThreadView {
+    fn example() -> Self {
+        let project = ProjectId::parse("6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50").unwrap();
+        let tit = "TIT".parse().unwrap();
+        Self {
+            status: BtsStatusView {
+                available: true,
+                told: true,
+                stories_enabled: false,
+            },
+            turns: vec![
+                BtsTurn {
+                    place: BtsPlace::verse(tit, 1, 3).unwrap(),
+                    question: "Who is speaking?".into(),
+                    outcome: BtsTurnOutcome::Answered {
+                        text: "Paul writes to Titus.".into(),
+                    },
+                },
+                BtsTurn {
+                    place: BtsPlace::verse(tit, 1, 4).unwrap(),
+                    question: "What does common faith mean?".into(),
+                    outcome: BtsTurnOutcome::Unfinished {
+                        text: "Paul calls".into(),
+                        why: BtsUnfinishedReason::Stopped,
+                    },
+                },
+            ],
+            active: Some(ActiveAskView {
+                ask: BtsAskId::new(2),
+                project,
+                scope: BtsScope::Book { book: tit },
+                place: BtsPlace::verse(tit, 1, 5).unwrap(),
+                question: "Why leave Titus in Crete?".into(),
+                so_far: "To set".into(),
+                queued: false,
+            }),
+            notice: Some(ThreadNotice::SetAside),
+        }
+    }
+}
+
+impl Example for BtsAsk {
+    fn example() -> Self {
+        Self {
+            at: scope(),
+            request: request(92),
+            place: BtsPlace::verse("TIT".parse().unwrap(), 1, 3).unwrap(),
+            question: BtsQuestion::parse("Who is speaking?").unwrap(),
+            told: true,
+        }
+    }
+}
+
+impl Example for AskStarted {
+    fn example() -> Self {
+        Self {
+            ask: BtsAskId::new(1),
+            kept: true,
+            notice: None,
+        }
+    }
+}
+
+impl Example for BtsStop {
+    fn example() -> Self {
+        Self {
+            request: request(93),
+            ask: Some(BtsAskId::new(1)),
+        }
+    }
+}
+
+impl Example for BtsStopView {
+    fn example() -> Self {
+        Self { stopped: true }
+    }
+}
+
+impl Example for BtsClear {
+    fn example() -> Self {
+        Self {
+            at: scope(),
+            request: request(94),
+            scope: BtsScope::Book {
+                book: "TIT".parse().unwrap(),
+            },
+        }
+    }
+}
+
+impl Example for BtsClearView {
+    fn example() -> Self {
+        Self {
+            cleared: true,
+            durable: true,
         }
     }
 }
@@ -1190,6 +1313,56 @@ impl Example for UpdatesView {
     }
 }
 
+impl Example for CatalogVersions {
+    fn example() -> Self {
+        CatalogVersions {
+            target: VersionsTarget::Language {
+                language: "es-419".into(),
+                owner: Some("es-419_gl".into()),
+            },
+            at: Some(scope()),
+        }
+    }
+}
+
+impl Example for RefreshVersions {
+    fn example() -> Self {
+        RefreshVersions {
+            target: VersionsTarget::Repos {
+                repos: vec!["es-419_gl/es-419_glt".into()],
+            },
+            at: Some(scope()),
+        }
+    }
+}
+
+impl Example for CatalogVersionsView {
+    fn example() -> Self {
+        CatalogVersionsView {
+            project_books: vec![BookId::Mark, BookId::Titus],
+            repos: vec![RepoVersionsView {
+                owner: "es-419_gl".into(),
+                name: "es-419_glt".into(),
+                language: "es-419".into(),
+                title: "Texto Bíblico Literal".into(),
+                subject: "Aligned Bible".into(),
+                flavor: "textTranslation".into(),
+                versions: vec![CatalogVersionView {
+                    tag: "v42".into(),
+                    sha: "e586762e330f482a60c52aedd1c7b3a2f155df8a".into(),
+                    released: Some("2026-08-17T19:15:10Z".into()),
+                    books: VersionBooksView::Books(vec![BookId::Titus]),
+                    fit: Some(BookFitView::Counted {
+                        have: 1,
+                        total: 2,
+                        missing: vec![BookId::Mark],
+                    }),
+                }],
+            }],
+        }
+    }
+}
+
 impl Example for PlanUpgrade {
     fn example() -> Self {
         PlanUpgrade {
@@ -1850,11 +2023,13 @@ fn bible_card() -> HomeCard {
             BookTileView {
                 book: BookId::Titus,
                 drafted: Known::Known(11),
+                checked: Known::Known(24),
                 conflicts: 1,
             },
             BookTileView {
                 book: BookId::Jonah,
                 drafted: Known::Unknown,
+                checked: Known::Unknown,
                 conflicts: 0,
             },
         ]),
@@ -2293,24 +2468,34 @@ impl Example for SourcesView {
                 lang: Some("el".into()),
                 text: PaneText::Missing,
             }),
-            // A project in another numbering: `rsc` Jonah 2 holds `eng` 1:17 and 2:1-10.
+            // A project in another numbering: `rsc` Jonah 2 holds `eng` 1:17; canonical cross-book
+            // mappings carry the target `book` (`NEH 1:1`); non-canonical books stay `OtherBook`.
             frame: SourceFrame::Mapped {
                 rows: vec![
                     FrameRow {
                         verse: RefPart::parse("1").unwrap(),
                         source: RowSource::Verse {
+                            book: BookId::Jonah,
                             chapter: 1,
                             verse: RefPart::parse("17").unwrap(),
                         },
                     },
                     FrameRow {
                         verse: RefPart::parse("2").unwrap(),
-                        source: RowSource::OtherBook {
-                            to: "NEH 1:1".into(),
+                        source: RowSource::Verse {
+                            book: BookId::Nehemiah,
+                            chapter: 1,
+                            verse: RefPart::parse("1").unwrap(),
                         },
                     },
                     FrameRow {
                         verse: RefPart::parse("3").unwrap(),
+                        source: RowSource::OtherBook {
+                            to: "DAG 13:1".into(),
+                        },
+                    },
+                    FrameRow {
+                        verse: RefPart::parse("4").unwrap(),
                         source: RowSource::Unmapped,
                     },
                 ],
@@ -2442,6 +2627,7 @@ impl Example for PassageView {
                 dir: Some(Direction::Ltr),
                 lang: Some("en".into()),
                 fallback: false,
+                skipped: 0,
             }),
             words: Slot::Ready(ReadySlot {
                 items: vec![WordCard {
@@ -2462,6 +2648,7 @@ impl Example for PassageView {
                 dir: None,
                 lang: None,
                 fallback: true,
+                skipped: 0,
             }),
             questions: Slot::Fetch,
             simplified: Slot::Ready(ReadySlot {
@@ -2473,6 +2660,7 @@ impl Example for PassageView {
                 dir: Some(Direction::Ltr),
                 lang: Some("en".into()),
                 fallback: false,
+                skipped: 0,
             }),
             simplified_pin: Some("en_ust".into()),
             simplified_abbreviation: Some("UST".into()),
@@ -2856,6 +3044,7 @@ impl Example for PickerView {
                             count: 2,
                             scheme: Some("rsc".into()),
                         }),
+                        skipped: 0,
                         next: Some(NextCheck {
                             title: "knowledge".into(),
                             place: verse_place(BookId::Titus, "1", "1"),
@@ -2955,6 +3144,8 @@ impl Example for story::StoryView {
                 title: "The Creation".into(),
                 reference: "A Bible story from: Genesis 1-2".into(),
                 frames: vec!["This is how God made everything.".into(), String::new()],
+                dir: tc_api::shown::Direction::Ltr,
+                lang: Some("en".into()),
             }),
             source: Some(story::SourceNotice::Mismatch {
                 message: "the gateway story has 15 frames, the project's has 16".into(),
@@ -3022,6 +3213,7 @@ impl Example for CheckSessionView {
                 rung: Rung::Primary,
             }),
             dropped: None,
+            skipped: 0,
             empty: Some(CheckEmpty::AllDropped),
             start: 7,
         }
@@ -3963,6 +4155,8 @@ fn a_write_names_its_scope_exactly_when_its_json_has_at() {
             "editor/draft",
             "editor/discardDraft",
             "import/updateBook",
+            "bts/ask",
+            "bts/clear",
         ])
     );
 }
@@ -4281,6 +4475,26 @@ fn events() -> Vec<Event> {
             event: SessionEvent::Opened,
         },
         Event::Startup(StartupState::Ready),
+        Event::Bts(BtsEvent::NoticeAccepted),
+        Event::Bts(BtsEvent::Piece {
+            ask: BtsAskId::new(1),
+            project: ProjectId::parse("6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50").unwrap(),
+            scope: BtsScope::Book {
+                book: "TIT".parse().unwrap(),
+            },
+            text: "Paul writes.".into(),
+        }),
+        Event::Bts(BtsEvent::Failed {
+            ask: BtsAskId::new(1),
+            project: ProjectId::parse("6f1c0e9a-2b7d-4c3e-8a5f-0b1d2c3e4f50").unwrap(),
+            scope: BtsScope::Book {
+                book: "TIT".parse().unwrap(),
+            },
+            so_far: "Paul".into(),
+            reason: BtsFailureKind::Offline,
+            kept: true,
+            notice: None,
+        }),
     ]
 }
 

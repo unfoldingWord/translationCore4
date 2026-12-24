@@ -182,6 +182,7 @@ fn a_place_refuses_a_field_it_does_not_know_wherever_it_stands() {
         json!({"type": "book", "value": {"book": "TIT", "verse": {"type": "clear"}}}),
         json!({"type": "book", "value": {"book": "TIT", "mode": "check", "chapter": 1,
                "verse": {"type": "set", "value": "4"}, "tool": "translationWords"}}),
+        json!({"type": "bookOpened", "value": {"book": "TIT"}}),
         json!({"type": "story", "value": {"story": 3, "frame": {"type": "keep"}}}),
         json!({"type": "story", "value": {"story": 3, "frame": {"type": "clear"}}}),
         json!({"type": "story", "value": {"story": 3, "mode": "read",
@@ -195,4 +196,20 @@ fn a_place_refuses_a_field_it_does_not_know_wherever_it_stands() {
             "{request} reads an unknown key in {accepted:?}"
         );
     }
+}
+
+#[test]
+fn opening_a_book_records_only_the_book() {
+    let place = read(json!({
+        "type": "bookOpened",
+        "value": { "book": "MRK" },
+    }));
+    assert_eq!(place, Ok(PlaceUpdate::BookOpened { book: BookId::Mark }));
+    assert!(
+        read(json!({
+            "type": "bookOpened",
+            "value": { "book": "MRK", "chapter": 1 },
+        }))
+        .is_err()
+    );
 }

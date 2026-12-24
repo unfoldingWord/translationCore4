@@ -57,6 +57,8 @@ pub enum Event {
     },
     /// First-launch seeding (unit A9).
     Startup(StartupState),
+    /// BT Servant streaming and consent state (J33).
+    Bts(crate::bts::BtsEvent),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

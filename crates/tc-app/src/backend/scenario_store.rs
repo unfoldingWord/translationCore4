@@ -438,7 +438,9 @@ fn write_project(
     let checkpoint = handle
         .checkpoint(tc_store::CheckpointReason::AfterImport)
         .wait();
-    handle.wait_idle();
+    // No `wait_idle`: it waits out the watcher's 1 s debounce of the open's own writes, 1 s a
+    // project, and nothing else touches the folder; `close` stops the watcher, which hands its
+    // batch on at once, and drains the writer.
     let fold = handle.snapshot().fold().clone();
     let closed = handle.close();
     checkpoint.map_err(|e| failed(e.to_string()))?;
@@ -464,6 +466,10 @@ fn write_project(
 }
 
 impl ProjectStore for ScenarioStore {
+    fn installation_secret(&self) -> [u8; 32] {
+        self.backend.installation_secret()
+    }
+
     fn list(&self) -> Result<Listing, StoreError> {
         self.backend.list()
     }

@@ -6,6 +6,7 @@ use leptos::prelude::*;
 use tc_api::editor::PaneVerse;
 
 use crate::app::understand::HelpFocus;
+use crate::ds::Lit;
 
 /// The verse `verse` of pane `pane` under `focus`.
 pub fn source_verse(verse: &PaneVerse, pane: &str, focus: Option<&HelpFocus>) -> AnyView {
@@ -15,25 +16,5 @@ pub fn source_verse(verse: &PaneVerse, pane: &str, focus: Option<&HelpFocus>) ->
     if lit.is_empty() {
         return verse.text.clone().into_any();
     }
-    let mark = crate::css! {
-        "background": "var(--tc-highlight-soft)",
-        "color": "var(--text-heading)",
-        "border-radius": "var(--radius-xs)",
-        "padding": "0 .06em",
-    }
-    .to_style();
-    verse
-        .tokens
-        .iter()
-        .enumerate()
-        .map(|(i, token)| {
-            if lit.contains(&i) {
-                view! { <mark data-testid="source-hl" style=mark.clone()>{token.clone()}</mark> }
-                    .into_any()
-            } else {
-                token.clone().into_any()
-            }
-        })
-        .collect_view()
-        .into_any()
+    view! { <Lit tokens=verse.tokens.clone() lit=lit mark="source-hl" /> }.into_any()
 }

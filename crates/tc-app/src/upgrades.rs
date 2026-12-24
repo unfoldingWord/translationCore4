@@ -27,7 +27,7 @@ use tc_check::{Collection, Coverage, ResourceRef, ToolId};
 use tc_core::{BookId, Testament};
 use tc_door43::{Door43Client, Door43Error, RepoRef};
 use tc_helps::WordArticleId;
-use tc_helps::tsv::{TsvScope, parse_notes, parse_word_links};
+use tc_helps::tsv::{TsvScope, parse_notes_leniently, parse_word_links_leniently};
 use tc_journal::command::{PlannedChange, UpgradeGuard, UpgradePlan};
 use tc_journal::keys::PinGroup;
 use tc_journal::record::{PinGroupValue, Record};
@@ -151,6 +151,8 @@ impl ScriptedResources {
 pub(crate) struct StoreSources<'a> {
     pub store: &'a ResourceStore,
     coverage: std::sync::Mutex<std::collections::HashMap<ResourceRef, Option<Coverage>>>,
+    articles:
+        std::sync::Mutex<std::collections::HashMap<ResourceRef, Option<BTreeSet<WordArticleId>>>>,
 }
 
 impl<'a> StoreSources<'a> {
@@ -158,6 +160,7 @@ impl<'a> StoreSources<'a> {
         Self {
             store,
             coverage: std::sync::Mutex::default(),
+            articles: std::sync::Mutex::default(),
         }
     }
 }
@@ -182,8 +185,13 @@ impl PlanSources for StoreSources<'_> {
     }
 
     fn articles(&self, resource: &ResourceRef) -> Option<BTreeSet<WordArticleId>> {
-        let installed = self.store.dcs(&pin_of(resource)?).ok()??;
-        Some(installed.metadata()?.word_articles())
+        lock(&self.articles)
+            .entry(resource.clone())
+            .or_insert_with(|| {
+                let installed = self.store.dcs(&pin_of(resource)?).ok()??;
+                Some(installed.metadata()?.word_articles())
+            })
+            .clone()
     }
 
     fn list(
@@ -216,14 +224,16 @@ impl PlanSources for StoreSources<'_> {
         };
         let (notes, links) = match tool {
             ToolId::TranslationNotes => (
-                parse_notes(&text, scope)
+                parse_notes_leniently(&text, scope)
                     .map_err(|e| unreadable(e.to_string()))?
                     .notes,
                 Vec::new(),
             ),
             _ => (
                 Vec::new(),
-                parse_word_links(&text, scope).map_err(|e| unreadable(e.to_string()))?,
+                parse_word_links_leniently(&text, scope)
+                    .map_err(|e| unreadable(e.to_string()))?
+                    .links,
             ),
         };
         let articles = source.articles.as_ref().and_then(|r| self.articles(r));
@@ -697,7 +707,7 @@ fn pin_changes(
 
 /// Why a check could not be made, by what Door43 did: one arm per failure, so the screen
 /// says one plain sentence (tC4 #833.1).
-fn check_failure(error: &Door43Error) -> UpdateCheckFailure {
+pub(crate) fn check_failure(error: &Door43Error) -> UpdateCheckFailure {
     match error {
         Door43Error::Offline { .. } | Door43Error::Unreachable { .. } => {
             UpdateCheckFailure::Unreachable
@@ -737,7 +747,6 @@ impl Handle<CheckUpdates> for App {
         if let Some(view) = lock(&self.inner.scripted_resources.updates).take() {
             return Ok(view);
         }
-        let client = self.resources_client()?;
         let Some(pins) = crate::resources::project_pins(&read)? else {
             return Ok(UpdatesView {
                 sets: Vec::new(),
@@ -759,11 +768,19 @@ impl Handle<CheckUpdates> for App {
             .iter()
             .filter_map(|r| r.slots.first().map(|(_, p)| p.repo.repo().clone()))
             .collect();
+        let set_scope =
+            tc_resources::catalog::RefreshScope::ReposLatest(set_repos.iter().cloned().collect());
+        let text_scope =
+            tc_resources::catalog::RefreshScope::ReposLatest(text_repos.iter().cloned().collect());
         let (latest, latest_texts) = tokio::join!(
-            updates::latest_releases(&client, &set_repos),
-            updates::latest_releases(&client, &text_repos),
+            self.inner.catalog.refresh(set_scope),
+            self.inner.catalog.refresh(text_scope),
         );
-        let latest = latest.map_err(|e| net_error(&e))?;
+        let latest = latest
+            .map(|entries| {
+                tc_resources::catalog::latest_releases_from_entries(&set_repos, &entries)
+            })
+            .map_err(crate::catalog::CatalogError::into_api_error)?;
         let sets = Rung::LADDER
             .into_iter()
             .filter_map(|rung| {
@@ -789,8 +806,12 @@ impl Handle<CheckUpdates> for App {
             .into_iter()
             .collect();
         let (texts, texts_error) = match latest_texts {
-            Ok(latest) => (updates::text_offers(&pins, &testaments, &latest).0, None),
-            Err(error) => (Vec::new(), Some(check_failure(&error))),
+            Ok(entries) => {
+                let latest =
+                    tc_resources::catalog::latest_releases_from_entries(&text_repos, &entries);
+                (updates::text_offers(&pins, &testaments, &latest).0, None)
+            }
+            Err(error) => (Vec::new(), Some(error.update_failure())),
         };
         Ok(UpdatesView {
             sets,
@@ -938,6 +959,7 @@ impl Handle<PlanUpgrade> for App {
                 ctx.progress.phase(Phase::Plan { book: None }, None);
                 let view = app.plan_recipe(&session, recipe, Some(&ctx)).await;
                 // What was missing may be here now (tC4 bumps `installEpoch`).
+                app.invalidate_home_resources();
                 session.books().forget().await;
                 let view = view?.ok_or(JobEnd::Cancelled)?;
                 Ok(Box::new(view))

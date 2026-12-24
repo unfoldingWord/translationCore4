@@ -28,21 +28,23 @@ use super::icons;
 use super::rail::category_name;
 use crate::app::check::{draft_target, place_parts};
 use crate::app::check_item::{self, MarkFailure, WordKey, WordNav, WordStep};
-use crate::app::save::Source;
-use crate::app::understand::{TextLook, bible_name, simplified_label};
+use crate::app::understand::{bible_name, simplified_label};
 use crate::app::web::check::{Academy, Detail, Marking};
 use crate::app::web::{Actions, AppState, WriteCap};
 use crate::attrs::Attrs;
 use crate::css::Css;
 use crate::ds::{
-    Button, ButtonVariant, Callout, CalloutTone, Drawer, Overline, OverlineTone, Size,
+    Button, ButtonVariant, Callout, CalloutTone, Drawer, Lit, Overline, OverlineTone, PhraseDir,
+    ScriptureLook, ScriptureRef, ScriptureStep, ScriptureText, ScriptureTone, Size,
+    first_with_letters, scripture_family_plain,
 };
 use crate::i18n::{Key, TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t};
-use crate::tokens::Script;
+use crate::views::comment_field::{CommentField, CommentLook};
 use crate::views::helps_panel::{
     block_text, expandable_note, list_indent, number_mark, quoted, with_tables,
 };
 use crate::views::off_look;
+use crate::views::typed_field::{FocusOnOpen, Hooks, Locked, TypedField, Typing, hook};
 
 fn dir_attr(dir: TextDir) -> &'static str {
     match dir {
@@ -115,38 +117,33 @@ pub(super) fn source_card() -> Css {
     }
 }
 
-fn verse_text_style() -> Css {
-    crate::css! {
-        "text-align": "start",
-        "font-size": "var(--fs-verse)",
-        "line-height": "var(--lh-verse-md)",
-        "color": "var(--text-scripture)",
-        "margin": "8px 0 0",
-        "max-width": "80ch",
-    }
-}
-
-/// A verse's tokens with the `lit` ones in a `<mark>` (tC4's `UltPane` highlight).
-fn marked(tokens: &[String], lit: &[u32], testid: &'static str) -> impl IntoView + use<> {
-    let mark = crate::css! {
-        "background": "var(--tc-highlight-soft)",
-        "color": "var(--text-heading)",
-        "border-radius": "var(--radius-xs)",
-        "padding": "0 .06em",
-    }
-    .to_style();
-    tokens
+/// A source text's verse or frame with the quote's words lit (tC4's `UltPane` highlight), in
+/// the look of that text.
+pub(super) fn source_text(
+    look: ScriptureLook,
+    tokens: &[String],
+    lit: &[u32],
+    pre_wrap: bool,
+    testid: &'static str,
+    lit_testid: &'static str,
+) -> AnyView {
+    let lit: Vec<usize> = lit
         .iter()
-        .enumerate()
-        .map(|(i, token)| {
-            if u32::try_from(i).is_ok_and(|i| lit.contains(&i)) {
-                view! { <mark data-testid=testid style=mark.clone()>{token.clone()}</mark> }
-                    .into_any()
-            } else {
-                token.clone().into_any()
-            }
-        })
-        .collect_view()
+        .filter_map(|i| usize::try_from(*i).ok())
+        .collect();
+    let tokens = tokens.to_vec();
+    view! {
+        <ScriptureText
+            look=look
+            step=ScriptureStep::Compare
+            pre_wrap=pre_wrap
+            style=crate::css! { "margin": "8px 0 0", "max-width": "80ch" }
+            attrs=Attrs::from([("data-testid", testid)])
+        >
+            <Lit tokens=tokens lit=lit mark=lit_testid />
+        </ScriptureText>
+    }
+    .into_any()
 }
 
 /// The original-language card (tC4's `OrigPane`).
@@ -162,23 +159,14 @@ fn original_pane(original: &OriginalView) -> AnyView {
         OriginalView::Ready {
             verse: Some(OriginalVerse { tokens, lit }),
             ..
-        } => {
-            let mut style = verse_text_style();
-            style.set(
-                "font-family",
-                if ot {
-                    "var(--font-hebrew)"
-                } else {
-                    "var(--font-greek)"
-                },
-            );
-            view! {
-                <p data-testid="orig-pane-text" dir=if ot { "rtl" } else { "ltr" } lang=if ot { "hbo" } else { "el" } style=style.to_style()>
-                    {marked(tokens, lit, "orig-hl")}
-                </p>
-            }
-            .into_any()
-        }
+        } => source_text(
+            ScriptureLook::original(testament),
+            tokens,
+            lit,
+            false,
+            "orig-pane-text",
+            "orig-hl",
+        ),
         OriginalView::Ready { verse: None, .. } => pane_absent(t(keys::check::PANE_ABSENT, &[])),
         OriginalView::CrossFrame { .. } => pane_absent(t(keys::check::CROSS_FRAME, &[])),
         OriginalView::Unavailable { .. } => pane_absent(t(keys::check::ORIG_UNAVAILABLE, &[])),
@@ -208,15 +196,15 @@ fn gateway_verse(
     testid: &'static str,
     lit_testid: &'static str,
 ) -> AnyView {
-    let sample = tokens
-        .iter()
-        .find(|t| t.chars().any(char::is_alphabetic))
-        .map_or("", String::as_str);
-    let look = TextLook::of(dir, lang, sample);
-    let mut style = verse_text_style();
-    style.extend(&look.face());
-    view! { <p data-testid=testid dir=look.dir_attr() lang=look.lang.clone() style=style.to_style()>{marked(tokens, lit, lit_testid)}</p> }
-        .into_any()
+    let sample = first_with_letters(tokens.iter().map(String::as_str));
+    source_text(
+        ScriptureLook::of(dir, lang, sample),
+        tokens,
+        lit,
+        false,
+        testid,
+        lit_testid,
+    )
 }
 
 /// The gateway card (tC4's `UltPane`): the project's literal text with the quote's words lit.
@@ -402,7 +390,7 @@ fn item_nav_button(
     .into_any()
 }
 
-fn focus_word(root: NodeRef<html::P>, at: usize) {
+fn focus_word(root: ScriptureRef, at: usize) {
     let Some(root) = root.get_untracked() else {
         return;
     };
@@ -449,7 +437,7 @@ fn target_words(
         move |words: BTreeSet<u32>| actions.select_words(words)
     };
     let nav = StoredValue::new_local(WordNav::default());
-    let root: NodeRef<html::P> = NodeRef::new();
+    let root: ScriptureRef = NodeRef::new();
     let len = words.len();
     // The word that is the line's Tab stop follows the caret (tC4's roving tab index).
     let stop_at = RwSignal::new(0usize);
@@ -525,16 +513,8 @@ fn target_words(
             nav.try_update_value(WordNav::left_the_line);
         }
     };
-    let line = crate::css! {
-        "direction": dir_attr(direction),
-        "text-align": "start",
-        "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-title-lg)",
-        "line-height": 1.9,
-        "color": "var(--text-scripture)",
-        "margin": "8px 0 0",
-        "max-width": "80ch",
-    };
+    // The line reads as the project does, in the face of the script its words are written in.
+    let look = s.target_look(&words.join(" "));
     let spans = words
         .into_iter()
         .enumerate()
@@ -620,22 +600,27 @@ fn target_words(
             }
         })
         .collect_view();
+    let label = t(keys::check::TARGET_WORDS_LABEL, &[]);
     view! {
-        <p
+        <ScriptureText
+            look=look
+            step=ScriptureStep::Words
             node_ref=root
-            data-testid="check-target"
-            data-words="target"
-            data-drafted="1"
-            data-saving=move || if saving.get() { "1" } else { "0" }
-            aria-disabled=move || if saving.get() { "true" } else { "false" }
-            role="group"
-            aria-label=t(keys::check::TARGET_WORDS_LABEL, &[])
+            style=crate::css! { "margin": "8px 0 0", "max-width": "80ch" }
+            attrs=Attrs::from([
+                ("data-testid", "check-target"),
+                ("data-words", "target"),
+                ("data-drafted", "1"),
+                ("role", "group"),
+                ("aria-label", label.as_str()),
+            ])
+            attr:data-saving=move || if saving.get() { "1" } else { "0" }
+            attr:aria-disabled=move || if saving.get() { "true" } else { "false" }
             on:keydown=on_keydown
             on:focusout=on_blur
-            style=line.to_style()
         >
             {spans}
-        </p>
+        </ScriptureText>
     }
     .into_any()
 }
@@ -814,16 +799,27 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
     // ---- the quote, "What to check" and the Academy link
     let title = {
         let style = crate::css! {
-            "font-family": "var(--font-scripture)",
+            "font-family": scripture_family_plain(),
             "font-size": "var(--fs-h1)",
             "font-weight": "var(--fw-bold)",
             "color": "var(--text-heading)",
             "margin": "0 0 14px",
         };
         let heading = move || {
+            // The marks and the phrase are one isolated run in the phrase's direction,
+            // language and face (#1139); the heading around it keeps its own.
             let phrase = quote.get();
-            let face = Script::of_text(&phrase).face().to_style();
-            crate::quotation::quoted(&phrase).inline_in(quote_lang.get(), face)
+            let look = ScriptureLook::of_phrase(
+                &phrase,
+                quote_lang.get().as_deref(),
+                PhraseDir::FirstLetter,
+            );
+            let quoted = crate::quotation::quoted(&phrase);
+            view! {
+                <ScriptureText tag="bdi" look=look step=ScriptureStep::Inherit tone=ScriptureTone::Inherit>
+                    {quoted.first}{quoted.phrase}{quoted.last}
+                </ScriptureText>
+            }
         };
         view! { <h1 data-testid="check-quote" data-check-index=move || index.get() style=style.to_style()>{heading}</h1> }
     };
@@ -1014,7 +1010,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
             "display": "flex",
             "flex-wrap": "wrap",
             "gap": 6,
-            "font-family": "var(--font-scripture)",
+            "font-family": scripture_family_plain(),
             "font-size": "var(--fs-verse)",
         };
         let yours = crate::css! {
@@ -1564,13 +1560,8 @@ fn comment_editor(
     };
     let cap = write_cap(actions);
     let stored = pair.value.clone();
-    let saves = send_wrapper::SendWrapper::new(actions.runtime().saves().clone());
-    let text = saves.open(&key, scope, pair);
-    // The editor leaving saves what is typed in it (A-10), whatever closed it.
-    {
-        let (saves, key) = (saves.clone(), key.clone());
-        on_cleanup(move || saves.close(&key));
-    }
+    let field = TypedField::open(actions.runtime().saves(), &key, scope, pair);
+    let text = field.shown();
     // What is in the box now, for the Delete button; the machine's own text follows the reads.
     let draft = ArcRwSignal::new(text.get_untracked());
     {
@@ -1579,32 +1570,12 @@ fn comment_editor(
             draft.try_set(text.get());
         });
     }
-    let on_input = {
-        let (actions, key, draft) = (actions.clone(), key.clone(), draft.clone());
-        move |e: leptos::ev::Event| {
-            let typed = event_target_value(&e);
-            draft.try_set(typed.clone());
-            actions.comment_typed(&key, &typed);
-        }
-    };
-    let on_focus = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |e: leptos::ev::FocusEvent| {
-            if let Some(element) = e
-                .target()
-                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
-            {
-                saves.focus(&key, &element);
-            }
-        }
-    };
-    let on_blur = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |_: leptos::ev::FocusEvent| saves.blur(&key)
-    };
-    let on_composition = {
-        let (saves, key) = (saves.clone(), key.clone());
-        move |_: leptos::ev::CompositionEvent| saves.composition(&key)
+    let before_input = {
+        let draft = draft.clone();
+        hook(move |typed: String| {
+            draft.try_set(typed);
+            Typing::Take
+        })
     };
     let close = {
         let c = actions.clone();
@@ -1618,42 +1589,28 @@ fn comment_editor(
             });
         }
     };
-    // What is typed is in the box: the field's signal holds only what the machine put there.
-    let area_ref: NodeRef<html::Textarea> = NodeRef::new();
-    if initial_focus == OpenFocus::Textarea {
-        request_animation_frame(move || {
-            if let Some(area) = area_ref.get_untracked() {
-                let _ = area.focus();
-            }
-        });
-    }
-    let typed_now = move || {
-        area_ref
-            .get_untracked()
-            .map(|a| a.value())
-            .unwrap_or_default()
-    };
     let done = {
-        let (saves, key, stored, close) =
-            (saves.clone(), key.clone(), stored.clone(), close.clone());
+        let (field, stored, close) = (field.clone(), stored.clone(), close.clone());
         move |_| {
-            let draft = typed_now();
+            // What is typed is in the box: the field's signal holds only what the machine put
+            // there.
+            let draft = field.typed_now().unwrap_or_default();
             match check_item::done_text(&draft, Some(stored.as_str()).filter(|s| !s.is_empty())) {
                 Some(trimmed) => {
-                    saves.typed(&key, &trimmed, Source::Program);
-                    saves.save(&key);
+                    field.write(&trimmed);
+                    field.save();
                 }
                 // Nothing to save: only spaces were typed, or the text is the stored one.
-                None => saves.typed(&key, &stored, Source::Program),
+                None => field.write(&stored),
             }
             close();
         }
     };
     let delete = {
-        let (saves, key, close) = (saves.clone(), key.clone(), close.clone());
+        let (field, close) = (field.clone(), close.clone());
         move |_| {
-            saves.typed(&key, "", Source::Program);
-            saves.save(&key);
+            field.write("");
+            field.save();
             close();
         }
     };
@@ -1661,24 +1618,19 @@ fn comment_editor(
         let (draft, stored) = (draft.clone(), stored.clone());
         move || stored.is_empty() && draft.get().is_empty()
     };
+    let focus = match initial_focus {
+        OpenFocus::Textarea => FocusOnOpen::Yes,
+        OpenFocus::KeepToggle => FocusOnOpen::No,
+    };
+    let locked = Locked::ReadOnly(Signal::derive(move || cap.get().is_none()));
+    let hooks = Hooks {
+        before_input: Some(before_input),
+        ..Hooks::default()
+    };
     let boxed = crate::css! {
         "margin-top": 12,
         "padding-top": 12,
         "border-top": "var(--stroke) solid var(--accent-ring)",
-    };
-    let area = crate::css! {
-        "width": "100%",
-        "box-sizing": "border-box",
-        "margin-top": 8,
-        "border": "var(--stroke) solid var(--border-input)",
-        "border-radius": "var(--radius-md)",
-        "padding": "10px 12px",
-        "font-family": "inherit",
-        "font-size": "var(--fs-ui-md)",
-        "line-height": "var(--lh-body)",
-        "color": "var(--text-body)",
-        "background": "var(--surface-card)",
-        "resize": "vertical",
     };
     let actions_row =
         crate::css! { "display": "flex", "align-items": "center", "gap": 8, "margin-top": 10 };
@@ -1686,20 +1638,15 @@ fn comment_editor(
     view! {
         <div data-testid="comment-editor" style=boxed.to_style()>
             <Overline tone=OverlineTone::Accent>{t(keys::check::comment::TITLE, &[])}</Overline>
-            <textarea
-                node_ref=area_ref
-                data-testid="comment-text"
-                rows="3"
-                dir="auto"
-                prop:value=move || text.get()
-                readonly=move || cap.get().is_none()
+            <CommentField
+                field=field
+                look=CommentLook::Check
+                name=t(keys::check::comment::TITLE, &[])
                 placeholder=t(keys::check::comment::PLACEHOLDER, &[])
-                on:input=on_input
-                on:focus=on_focus
-                on:blur=on_blur
-                on:compositionstart=on_composition
-                style=area.to_style()
-            ></textarea>
+                locked=locked
+                focus=focus
+                hooks=hooks
+            />
             <div style=actions_row.to_style()>
                 <Button size=Size::Sm attrs=Attrs::from([("data-testid", "comment-done")]) on_click=Callback::new(done)>
                     {t(keys::check::comment::DONE, &[])}

@@ -141,6 +141,8 @@ fn count(n: usize) -> u32 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ListKey {
     resolution: ResourceRef,
+    /// Article titles and their language can change while the list's links stay pinned.
+    sets: [Option<tc_resources::LanguageSet>; 2],
     literal: Option<ResourceRef>,
     numbering: Option<&'static str>,
     scope: Option<BookScope>,
@@ -153,11 +155,12 @@ struct Derived {
     order: Vec<u32>,
     terms: Vec<String>,
     term_of: Vec<Option<u32>>,
-    /// Each term's heading By figure: a tN figure's Translation Academy title (tC4 #769).
+    /// Each term's article title, or its slug when the article is not loaded.
     group_titles: Vec<String>,
     titles: Vec<String>,
     places: Vec<CheckPlace>,
     dropped: Option<DroppedNote>,
+    skipped: u32,
     citation: ResourceCitation,
     /// The resource the list derives from, which assesses a decision shown on another key.
     resolution: ResourceRef,
@@ -419,15 +422,11 @@ fn next_session() -> CheckSessionId {
     CheckSessionId::new(SESSIONS.fetch_add(1, Ordering::Relaxed) + 1)
 }
 
-/// The resources installed here as tc-check's preflight reads them. A store that cannot be
-/// listed is stated (tC4's `preflightError`), never read as "nothing installed".
-fn installed(app: &App) -> Result<Vec<fix::Installed>, ApiError> {
-    let pins = app.inner.resources.installed_dcs_pins().map_err(|e| {
-        app.internal(
-            "the installed resources could not be listed",
-            crate::reports::facts(serde_json::json!({ "error": e.to_string() })),
-        )
-    })?;
+/// The resources installed here as tc-check's preflight reads them.
+pub(crate) fn installed_for_preflight(
+    store: &tc_resources::ResourceStore,
+) -> Result<Vec<fix::Installed>, tc_resources::StoreError> {
+    let pins = store.installed_dcs_pins()?;
     Ok(pins
         .iter()
         .map(|pin| {
@@ -439,6 +438,17 @@ fn installed(app: &App) -> Result<Vec<fix::Installed>, ApiError> {
             }
         })
         .collect())
+}
+
+/// The resources installed here as tc-check's preflight reads them. A store that cannot be
+/// listed is stated (tC4's `preflightError`), never read as "nothing installed".
+fn installed(app: &App) -> Result<Vec<fix::Installed>, ApiError> {
+    installed_for_preflight(&app.inner.resources).map_err(|e| {
+        app.internal(
+            "the installed resources could not be listed",
+            crate::reports::facts(serde_json::json!({ "error": e.to_string() })),
+        )
+    })
 }
 
 fn pins_of(read: &CountingSnapshot) -> Result<Option<ProjectPins>, ApiError> {
@@ -522,21 +532,22 @@ fn derive(
         pin: citation(resolution.0),
         rung: rung(resolution.1),
     };
-    let empty_with = |empty, dropped| empty_derived(&citation, resolution.0, empty, dropped);
+    let empty_with =
+        |empty, dropped, skipped| empty_derived(&citation, resolution.0, empty, dropped, skipped);
     let part = match tool {
         Tool::TranslationNotes => HelpsPart::Notes,
         Tool::TranslationWords => HelpsPart::WordLinks,
     };
-    match loaded.resources.parts.get(&part) {
-        Some(PartStatus::Loaded { .. }) => {}
+    let skipped = match loaded.resources.parts.get(&part) {
+        Some(PartStatus::Loaded { refused, .. }) => count(refused.len()),
         Some(PartStatus::Missing(Missing::BookNotInResource { .. })) => {
-            return Ok(empty_with(CheckEmpty::Missing, None));
+            return Ok(empty_with(CheckEmpty::Missing, None, 0));
         }
         Some(PartStatus::Missing(missing)) => return Err(format!("{missing:?}")),
         None => return Err(format!("no {part:?} were read")),
-    }
+    };
     let Some(project_frame) = numbering.project_scheme() else {
-        return Ok(empty_with(CheckEmpty::VersificationUnknown, None));
+        return Ok(empty_with(CheckEmpty::VersificationUnknown, None, skipped));
     };
     let ranges = match scope {
         Some(BookScope::Ranges(ranges)) => ranges.as_slice(),
@@ -580,7 +591,7 @@ fn derive(
         } else {
             CheckEmpty::None
         };
-        return Ok(empty_with(empty, dropped));
+        return Ok(empty_with(empty, dropped, skipped));
     }
     let ids = loaded.pane_ids();
     let literal = crate::understand::literal_pane(&ids)
@@ -592,17 +603,38 @@ fn derive(
     assemble(
         list.items,
         dropped,
+        skipped,
         citation,
         resolution.0,
         |item| title(loaded, literal, item),
-        |slug| academy_title(helps, slug),
+        |item| group_title(&loaded.resources_ref(), item),
+        word_language(&loaded.resources_ref(), tool, part),
     )
 }
 
-/// A figure's heading: its Translation Academy article's title, else its slug (tC4
-/// `readTaTitle`).
-fn academy_title(helps: &tc_helps::Helps, slug: &str) -> String {
-    crate::understand::academy_title(helps, slug).unwrap_or_else(|| slug.to_owned())
+/// The same article title the check's Learn more link shows, with its slug as fallback.
+fn group_title(resources: &crate::understand::BookResourcesRef<'_>, item: &CheckItem) -> String {
+    crate::understand::resources_article_title(
+        resources,
+        &item::link_of(item),
+        (HelpsPart::Notes, HelpsPart::WordLinks),
+    )
+    .unwrap_or_else(|| item.group_id.clone())
+}
+
+fn word_language(
+    resources: &crate::understand::BookResourcesRef<'_>,
+    tool: Tool,
+    part: HelpsPart,
+) -> Option<String> {
+    match tool {
+        Tool::TranslationWords => Some(
+            crate::understand::shown_language(resources, part)
+                .lang
+                .unwrap_or_else(|| "und".to_owned()),
+        ),
+        Tool::TranslationNotes => None,
+    }
 }
 
 /// Derives `tool`'s list of one story from the loaded story resources: the open story's
@@ -621,11 +653,11 @@ fn derive_story(
         Tool::TranslationNotes => HelpsPart::ObsNotes,
         Tool::TranslationWords => HelpsPart::ObsWordLinks,
     };
-    match loaded.resources.parts.get(&part) {
-        Some(PartStatus::Loaded { .. }) => {}
+    let skipped = match loaded.resources.parts.get(&part) {
+        Some(PartStatus::Loaded { refused, .. }) => count(refused.len()),
         Some(PartStatus::Missing(missing)) => return Err(format!("{missing:?}")),
         None => return Err(format!("no {part:?} were read")),
-    }
+    };
     let helps = &loaded.resources.helps;
     let list = match tool {
         Tool::TranslationNotes => notes_for_stories(helps.notes(), Some(story.get())),
@@ -637,6 +669,7 @@ fn derive_story(
             resolution.0,
             CheckEmpty::None,
             None,
+            skipped,
         ));
     }
     // A story has one source text and no original language: a check is titled by its quote,
@@ -644,10 +677,12 @@ fn derive_story(
     assemble(
         list.items,
         None,
+        skipped,
         citation,
         resolution.0,
         CheckItem::original_title,
-        |slug| academy_title(helps, slug),
+        |item| group_title(&loaded.resources_ref(), item),
+        word_language(&loaded.resources_ref(), tool, part),
     )
 }
 
@@ -657,6 +692,7 @@ fn empty_derived(
     resolution: &Pin,
     empty: CheckEmpty,
     dropped: Option<DroppedNote>,
+    skipped: u32,
 ) -> Derived {
     Derived {
         items: Vec::new(),
@@ -667,6 +703,7 @@ fn empty_derived(
         titles: Vec::new(),
         places: Vec::new(),
         dropped,
+        skipped,
         citation: citation.clone(),
         resolution: resolution.resource.clone(),
         empty: Some(empty),
@@ -676,13 +713,19 @@ fn empty_derived(
 }
 
 /// The list's rows' fixed parts, from its items.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "derived list inputs: items, counts, citation, and closures"
+)]
 fn assemble(
     items: Vec<CheckItem>,
     dropped: Option<DroppedNote>,
+    skipped: u32,
     citation: ResourceCitation,
     resolution: &Pin,
     title_of: impl Fn(&CheckItem) -> String,
-    group_title: impl Fn(&str) -> String,
+    group_title: impl Fn(&CheckItem) -> String,
+    language: Option<String>,
 ) -> Result<Derived, String> {
     let places = items
         .iter()
@@ -694,9 +737,23 @@ fn assemble(
     tc_check::rail::sort_by_reference(&items, &mut order);
     // The group ids of both tools: By word groups a tW rail by them, and every row's tooltip
     // names its own.
-    let mut slugs: Vec<&str> = items.iter().map(|i| i.group_id.as_str()).collect();
-    slugs.sort_by(|a, b| tc_check::rail::locale_cmp(a, b));
-    slugs.dedup();
+    let groups: BTreeMap<&str, &CheckItem> =
+        items.iter().map(|i| (i.group_id.as_str(), i)).collect();
+    let mut headings: Vec<(&str, String)> = groups
+        .into_iter()
+        .map(|(slug, item)| (slug, group_title(item)))
+        .collect();
+    let collation = tc_check::rail::Collation::new(language.as_deref().unwrap_or("und"))
+        .map_err(|e| e.to_string())?;
+    headings.sort_by(|(a, at), (b, bt)| {
+        let (at, bt) = if language.is_some() {
+            (at.as_str(), bt.as_str())
+        } else {
+            (*a, *b)
+        };
+        collation.compare(at, bt).then_with(|| a.cmp(b))
+    });
+    let slugs: Vec<&str> = headings.iter().map(|(slug, _)| *slug).collect();
     let at: HashMap<&str, u32> = slugs
         .iter()
         .enumerate()
@@ -707,7 +764,7 @@ fn assemble(
         .map(|item| at.get(item.group_id.as_str()).copied())
         .collect();
     let terms: Vec<String> = slugs.into_iter().map(str::to_owned).collect();
-    let group_titles = terms.iter().map(|slug| group_title(slug)).collect();
+    let group_titles = headings.into_iter().map(|(_, title)| title).collect();
     let titles = items.iter().map(title_of).collect();
     let (by_key, by_part) = indexes(&items);
     Ok(Derived {
@@ -721,6 +778,7 @@ fn assemble(
         titles,
         places,
         dropped,
+        skipped,
         citation,
         resolution: resolution.resource.clone(),
         empty: None,
@@ -751,15 +809,14 @@ struct Assessed {
     placing: Option<Placing>,
 }
 
-/// What `tc_check::carry` places a decision by, besides its key: its quote and its group id.
-fn placed_by(decision: &ProjectedDecision) -> (String, String) {
+/// What `tc_check::carry` places a decision by, besides its key: its normalized quote
+/// comparison key (INV-QUOTE-NFC) and its group id.
+fn placed_by(decision: &ProjectedDecision) -> (tc_check::carry::QuoteKey, String) {
     let stored = tc_check::carry::StoredDecision::of(decision.key.clone(), decision.record.clone());
-    (stored.quote, stored.group_id)
-}
-
-/// The place a carry's second pass matches a decision or a check by (`carry::place_of`).
-fn place_key(target: &CheckTarget, quote: &str, occurrence: u32) -> (CheckTarget, String, u32) {
-    (target.clone(), quote.to_owned(), occurrence)
+    (
+        tc_check::carry::QuoteKey::of(&stored.quote),
+        stored.group_id,
+    )
 }
 
 /// The row of check `i` as `state` shows it.
@@ -838,8 +895,14 @@ fn rows(read: &CountingSnapshot, derived: &Derived, tool: Tool, unit: CheckUnit)
                 shown_on.entry(d).or_default().push(i);
             }
             for &d in on {
+                let stored_quote = decisions[d]
+                    .record
+                    .context
+                    .get("quoteString")
+                    .and_then(tc_journal::json::Json::as_str)
+                    .unwrap_or_default();
                 identity[d] |= decisions[d].key == derived.items[i].key
-                    && placed_by(&decisions[d]).0 == derived.items[i].quote.as_str();
+                    && tc_core::nfc_eq(stored_quote, derived.items[i].quote.as_str());
             }
         }
         Placing {
@@ -998,19 +1061,24 @@ fn reassess(
                     return false;
                 };
                 let item = &derived.items[i];
-                if placed_by(new).0 != item.quote.as_str() {
+                if placed_by(new).0 != tc_check::carry::QuoteKey::of(item.quote.as_str()) {
                     return false;
                 }
+                let item_place = tc_check::carry::place_of(
+                    &item.key.target,
+                    item.quote.as_str(),
+                    item.key.occurrence,
+                );
                 let reaches = placing.waiting.iter().any(|&w| {
                     entry.decisions.get(w).is_none_or(|d| {
-                        let (quote, _) = placed_by(d);
+                        let stored =
+                            tc_check::carry::StoredDecision::of(d.key.clone(), d.record.clone());
                         d.key.check_id == item.key.check_id
-                            || place_key(&d.key.target, &quote, d.key.occurrence)
-                                == place_key(
-                                    &item.key.target,
-                                    item.quote.as_str(),
-                                    item.key.occurrence,
-                                )
+                            || tc_check::carry::place_of(
+                                &d.key.target,
+                                &stored.quote,
+                                d.key.occurrence,
+                            ) == item_place
                     })
                 });
                 if reaches {
@@ -1129,6 +1197,8 @@ impl App {
             (PreflightState::Ready, Some(resolution)) => Ready {
                 key: ListKey {
                     resolution: resolution.pin.resource.clone(),
+                    sets: [tc_check::Rung::Primary, tc_check::Rung::Fallback]
+                        .map(|rung| pins.as_ref().and_then(|p| p.set(rung)).cloned()),
                     literal: match unit {
                         CheckUnit::Book(_) => pins.as_ref().and_then(|p| {
                             let ids: Vec<_> =
@@ -1307,6 +1377,7 @@ fn session_view(
         progress: entry.progress(),
         citation: Some(entry.derived.citation.clone()),
         dropped: entry.derived.dropped.clone(),
+        skipped: entry.derived.skipped,
         empty: entry.derived.empty,
         start: count(entry.first_undecided().unwrap_or(0)),
     }
@@ -1327,6 +1398,7 @@ impl Handle<Picker> for App {
                     decided: progress.decided,
                     total: progress.total,
                     dropped: entry.derived.dropped.clone(),
+                    skipped: entry.derived.skipped,
                     next: entry.first_undecided().map(|i| NextCheck {
                         title: entry.derived.titles[i].clone(),
                         place: entry.derived.places[i].clone(),

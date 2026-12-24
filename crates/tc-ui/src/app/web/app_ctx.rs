@@ -291,6 +291,8 @@ pub struct AppState {
     pub c: super::check::CheckState,
     /// The Align tool (B6).
     pub a: super::align::AlignState,
+    /// BT Servant conversation state in the helps panel (#1116).
+    pub bts: super::bts::BtsState,
     /// The conflict review over Translate (B11, tC4 `conflictReview`).
     pub review: ArcRwSignal<Option<crate::app::review::ReviewState>>,
     /// The question before leaving a dirty inline edit in Review conflicts (#1014).
@@ -303,6 +305,18 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// The look of the project's own text: the project's direction and language tag, and the
+    /// script of `sample`. For a text with no letters yet, give the first drafted text the
+    /// screen holds.
+    pub fn target_look(&self, sample: &str) -> crate::ds::ScriptureLook {
+        self.project.with_untracked(|p| {
+            p.as_ref()
+                .map_or_else(crate::ds::ScriptureLook::unknown, |p| {
+                    crate::ds::ScriptureLook::target(p, sample)
+                })
+        })
+    }
+
     /// The form of the dialog that shows, when `pick` finds it there.
     fn form<T: Clone + Send + Sync + 'static>(
         &self,
@@ -527,6 +541,7 @@ impl AppState {
             ),
             c: super::check::CheckState::new(),
             a: super::align::AlignState::new(),
+            bts: super::bts::BtsState::new(),
             review: ArcRwSignal::new(None),
             review_leave_ask: ArcRwSignal::new(false),
             base: Arc::from(base),
@@ -545,6 +560,14 @@ pub struct AppCtx {
 /// The app the page provides, from the reactive context.
 pub fn use_app() -> Option<AppCtx> {
     use_context::<AppCtx>()
+}
+
+/// The look of the open project's own text, from the app the page provides
+/// ([`AppState::target_look`]); a text that did not load when no app is provided.
+pub fn project_look(sample: &str) -> crate::ds::ScriptureLook {
+    use_app().map_or_else(crate::ds::ScriptureLook::unknown, |AppCtx { s, .. }| {
+        s.target_look(sample)
+    })
 }
 
 /// Puts `ctx` in the reactive context of the current owner.
@@ -584,6 +607,12 @@ pub struct Actions(SendWrapper<Rc<Inner>>);
 
 impl Actions {
     pub fn new(runtime: Runtime, s: AppState) -> Self {
+        let bts = s.bts.clone();
+        runtime.listen(move |frame| {
+            if let tc_api::event::Event::Bts(ev) = &frame.event {
+                bts.on_event(ev);
+            }
+        });
         Self(SendWrapper::new(Rc::new(Inner {
             runtime,
             s,
@@ -666,6 +695,7 @@ impl Actions {
     /// page goes Home at once, with no gate, which could only save into the new run over tokens
     /// of the old one. The fields of the old run keep their entries for the offer.
     pub(crate) fn home_after_restart(&self) {
+        self.bts_reconcile_after_restart();
         self.leave_project(false);
     }
 
@@ -820,6 +850,7 @@ impl Actions {
             Pending::ImportVersions => self.import_versions_now(),
             Pending::AppUpdateCheck(check) => self.app_update_check_now(check),
             Pending::AppUpdateDownload(version) => self.app_update_download_now(version),
+            Pending::BtServant => self.bts_internet_confirmed(),
         }
     }
 
@@ -846,6 +877,7 @@ impl Actions {
                 self.app_update(AppUpdateEvent::CheckDeclined { check });
             }
             Pending::AppUpdateDownload(_) => self.app_update(AppUpdateEvent::DownloadDeclined),
+            Pending::BtServant => self.bts_consent_not_now(),
             // The sign-in step stays open and sends nothing (tC4: "Not now keeps the dialog").
             // Not now: the guided fix is as it was.
             Pending::Fix(_)

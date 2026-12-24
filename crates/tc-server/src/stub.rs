@@ -156,6 +156,11 @@ impl Stub {
             },
             startup: StartupState::Ready,
             checkpoints: Vec::new(),
+            bts: tc_api::bts::BtsStatusView {
+                available: false,
+                told: false,
+                stories_enabled: false,
+            },
         }
     }
 

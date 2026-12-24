@@ -12,7 +12,7 @@ use std::sync::Arc;
 use leptos::prelude::*;
 use tc_api::editor::{
     Book as BookRead, BookView, Chapters, ChaptersView, CommentTarget, PaneChapter, PaneText,
-    SourceFrame, Sources, SourcesView,
+    RowSource, SourceFrame, Sources, SourcesView,
 };
 use tc_api::helps::{Passage, PassageView, Slot};
 use tc_api::ids::Scope;
@@ -26,14 +26,14 @@ use super::source_verse::source_verse;
 use crate::app::load::Load;
 use crate::app::save::{Pair, View};
 use crate::app::understand::{
-    HelpFocus, TextLook, Unit, UnitMode, UnitNotice, bible_long_name, bible_name, frame_units,
-    paragraphs, shown_comment, shown_source_tab, units,
+    HelpFocus, Unit, UnitMode, UnitNotice, bible_long_name, bible_name, frame_units, paragraphs,
+    shown_comment, shown_source_tab, units,
 };
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
 use crate::attrs::Attrs;
 use crate::ds::{
-    Button, ButtonVariant, Callout, CalloutTone, FilterChip, IconButton, Indicator, Overline, Size,
-    Status, StatusDot, Switcher, SwitcherOption, Tone,
+    Button, ButtonVariant, Callout, CalloutTone, FilterChip, IconButton, Indicator, Overline,
+    Paragraph, ScriptureLook, Size, Status, StatusDot, Switcher, SwitcherOption, Tone, VerseNumber,
 };
 use crate::i18n::{book_name, keys, t};
 
@@ -208,18 +208,10 @@ fn chapter_view(
         panes.with(|p| {
             p.as_ref()
                 .and_then(|v| v.panes.iter().find(|pane| Some(&pane.id) == id.as_ref()))
-                .map(TextLook::of_pane)
-                .unwrap_or_default()
+                .map_or_else(ScriptureLook::unknown, ScriptureLook::of_pane)
         })
     });
-    // tC4's `crossFrame`: the project numbers its verses otherwise, or its numbering is not
-    // known (#118).
-    let cross_frame = Memo::new(move |_| {
-        panes.with(|p| {
-            p.as_ref()
-                .is_some_and(|v| !matches!(v.frame, SourceFrame::Same))
-        })
-    });
+    let frame = Memo::new(move |_| panes.with(|p| p.as_ref().map(|v| v.frame.clone())));
     let translation_sections = Memo::new(move |_| {
         text.with(|read| {
             read.as_ref()
@@ -236,35 +228,40 @@ fn chapter_view(
     });
     let all = Memo::new(move |_| {
         let mode = mode.get();
-        let rows = panes.with(|p| match p.as_ref().map(|v| &v.frame) {
-            Some(SourceFrame::Mapped { rows }) => Some(rows.clone()),
-            Some(SourceFrame::Unknown) => Some(Vec::new()),
-            _ => None,
-        });
-        match rows {
-            Some(rows) => frame_units(book_id, chapter, &rows),
-            None => translation_sections.with(|own| {
+        match frame.get() {
+            Some(SourceFrame::Mapped { rows }) => {
+                chapter_text.with(|c| frame_units(mode, chapter, &rows, c.as_ref()))
+            }
+            Some(SourceFrame::Unknown) => Vec::new(),
+            Some(SourceFrame::Same) | None => translation_sections.with(|own| {
                 fallback_sections.with(|fallback| {
                     chapter_text.with(|c| units(mode, book_id, chapter, c.as_ref(), own, fallback))
                 })
             }),
         }
     });
-    // A word lights by Translate's sections in either mode, so it lights alike in both screens.
-    let sections = Memo::new(move |_| {
-        let cross = cross_frame.get();
-        text.with(|read| {
+    // A word lights by the screen's sections so every instance in the section lights together.
+    let sections = Memo::new(move |_| match frame.get() {
+        Some(SourceFrame::Mapped { rows }) => chapter_text.with(|c| {
+            frame_units(UnitMode::Section, chapter, &rows, c.as_ref())
+                .into_iter()
+                .filter(|u| u.notice.is_none())
+                .map(|u| u.verses)
+                .collect()
+        }),
+        Some(SourceFrame::Unknown) => Vec::new(),
+        Some(SourceFrame::Same) | None => text.with(|read| {
             read.as_ref()
                 .and_then(|v| v.chapters.iter().find(|c| c.chapter == chapter))
                 .map(|text| {
                     fallback_sections.with(|fallback| {
                         chapter_text.with(|pane| {
-                            crate::app::translate::sections(pane.as_ref(), text, fallback, cross)
+                            crate::app::translate::sections(pane.as_ref(), text, fallback, false)
                         })
                     })
                 })
                 .unwrap_or_default()
-        })
+        }),
     });
     let active_key: RwSignal<Option<String>> = RwSignal::new(None);
     let focused_key = Memo::new(move |_| {
@@ -355,16 +352,17 @@ fn chapter_view(
     let switch = {
         let (s, actions) = (s.clone(), actions.clone());
         move || {
-            if cross_frame.get() {
-                // Round 32 (D30): one unit per project verse, so no Section or Verse choice.
-                view! {
-                    <Overline attrs=Attrs::from([("data-testid", "understand-verse-only")])>
-                        {t(keys::understand::CROSS_FRAME_VERSE_ONLY, &[])}
-                    </Overline>
-                }
-                .into_any()
-            } else {
+            let show = frame.with(|f| match f {
+                Some(SourceFrame::Unknown) => false,
+                Some(SourceFrame::Mapped { rows }) => rows
+                    .iter()
+                    .any(|r| matches!(r.source, RowSource::Verse { .. })),
+                Some(SourceFrame::Same) | None => true,
+            });
+            if show {
                 unit_switch(&s, &actions).into_any()
+            } else {
+                ().into_any()
             }
         }
     };
@@ -399,7 +397,8 @@ fn chapter_view(
     // tC4's `FrameUnavailableNote`: no unit in another numbering, the passage loaded.
     let unavailable = move || {
         let loaded = sources.with(|l| l.value().is_some());
-        (cross_frame.get() && loaded && all.with(Vec::is_empty)).then(|| {
+        let not_same = frame.with(|f| f.as_ref().is_some_and(|f| !matches!(f, SourceFrame::Same)));
+        (not_same && loaded && all.with(Vec::is_empty)).then(|| {
             view! {
                 <Callout tone=CalloutTone::Warn style=crate::css! { "margin-top": 10 } attrs=Attrs::from([("data-testid", "understand-frame-unavailable")])>
                     {t(keys::understand::FRAME_UNAVAILABLE, &[])}
@@ -413,31 +412,35 @@ fn chapter_view(
             let pane = chosen.get().unwrap_or_default();
             let look = pane_look.get();
             chapter_text.with(|text| {
-                text.as_ref().map(|text| {
-                    all.with(|units| {
-                        units
-                            .iter()
-                            .map(|unit| {
-                                understand_unit(
-                                    &s,
-                                    chapter,
-                                    unit,
-                                    text,
-                                    &pane,
-                                    &look,
-                                    focus,
-                                    focused_key,
-                                    active_key,
-                                    book,
-                                    &at,
-                                    book_id,
-                                    helps,
-                                    sections,
-                                )
-                            })
-                            .collect_view()
-                    })
-                })
+                // Keep mapped-frame units visible when the mapped book is unavailable in this
+                // pane, so their target labels, notices, and comment boxes stay accessible (#121).
+                let is_mapped = frame.with(|f| matches!(f, Some(SourceFrame::Mapped { .. })));
+                if text.is_none() && !is_mapped {
+                    return None;
+                }
+                Some(all.with(|units| {
+                    units
+                        .iter()
+                        .map(|unit| {
+                            understand_unit(
+                                &s,
+                                chapter,
+                                unit,
+                                text.as_ref(),
+                                &pane,
+                                &look,
+                                focus,
+                                focused_key,
+                                active_key,
+                                book,
+                                &at,
+                                book_id,
+                                helps,
+                                sections,
+                            )
+                        })
+                        .collect_view()
+                }))
             })
         }
     };
@@ -697,9 +700,9 @@ fn understand_unit(
     s: &AppState,
     chapter: u16,
     unit: &Unit,
-    text: &PaneChapter,
+    text: Option<&PaneChapter>,
     pane: &str,
-    look: &TextLook,
+    look: &ScriptureLook,
     focus: Memo<Option<HelpFocus>>,
     focused_key: Memo<Option<String>>,
     active_key: RwSignal<Option<String>>,
@@ -777,51 +780,27 @@ fn understand_unit(
         "padding-bottom": 8,
         "border-bottom": "var(--stroke-hair) solid var(--border)",
     };
-    let sup = crate::css! {
-        "font-size": "var(--fs-label)",
-        "letter-spacing": "var(--track-11)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--text-tertiary)",
-        "margin-inline-end": 3,
-        "vertical-align": "super",
-    }
-    .to_style();
-    let paras = paragraphs(unit, text)
-        .into_iter()
-        .map(|(verses, level)| {
-            let mut p = crate::css! {
-                "direction": look.dir_attr(),
-                "text-align": "start",
-                "font-size": "var(--fs-verse-lg)",
-                "line-height": "var(--lh-verse-lg)",
-                "color": "var(--text-scripture)",
-                "margin": "10px 0",
-            };
-            p.extend(&look.face());
-            match level {
-                1 => p.set("padding-inline-start", "1.5em"),
-                2 => p.set("padding-inline-start", "3em"),
-                _ => {}
-            }
-            let body = verses
-                .into_iter()
-                .map(|v| {
-                    let verse = v.clone();
-                    let pane = pane.to_owned();
-                    let number = unit
-                        .number
-                        .clone()
-                        .unwrap_or_else(|| v.key.as_str().to_owned());
-                    view! {
-                        <sup style=sup.clone()>{number}</sup>
-                        {move || focus.with(|f| source_verse(&verse, &pane, f.as_ref()))}
-                        " "
-                    }
-                })
-                .collect_view();
-            view! { <p dir=look.dir_attr() lang=look.lang.clone() style=p.to_style()>{body}</p> }
-        })
-        .collect_view();
+    let paras = text.map(|text| {
+        paragraphs(unit, text)
+            .into_iter()
+            .map(|(verses, level)| {
+                let body = verses
+                    .into_iter()
+                    .map(|(v, number)| {
+                        let verse = v.clone();
+                        let pane = pane.to_owned();
+                        let number = number.to_owned();
+                        view! {
+                            <VerseNumber n=number />
+                            {move || focus.with(|f| source_verse(&verse, &pane, f.as_ref()))}
+                            " "
+                        }
+                    })
+                    .collect_view();
+                view! { <Paragraph look=look.clone() level=level style=crate::css! { "margin": "10px 0" }>{body}</Paragraph> }
+            })
+            .collect_view()
+    });
     let on_focus = {
         let s = s.clone();
         let unit = unit.clone();

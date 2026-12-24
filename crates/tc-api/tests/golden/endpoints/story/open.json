@@ -36,7 +36,9 @@
         "frames": [
           "This is how God made everything.",
           ""
-        ]
+        ],
+        "dir": "ltr",
+        "lang": "en"
       },
       "source": {
         "type": "mismatch",

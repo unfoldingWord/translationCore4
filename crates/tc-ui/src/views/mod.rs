@@ -8,8 +8,10 @@
 pub mod account_menu;
 pub mod align;
 pub mod book_rail;
+pub mod bts_tab;
 pub mod check;
 pub mod comment_box;
+pub mod comment_field;
 pub mod community_checking;
 pub mod conflict_markers;
 pub mod draft_chrome;
@@ -24,6 +26,7 @@ pub mod panel_icons;
 pub mod pin_download;
 pub mod rail_chrome;
 pub mod review;
+pub mod scripture_editor;
 pub mod section_editor;
 pub mod source_verse;
 pub mod story_draft;
@@ -31,6 +34,7 @@ pub mod story_rail;
 pub mod story_understand;
 pub mod sync_result;
 pub mod translate;
+pub mod typed_field;
 pub mod understand;
 
 use std::cell::{Cell, RefCell};

@@ -144,7 +144,7 @@ pub enum SourcePlace {
     /// The source verse at `chapter:verse`, which the pane carries under the project's key; its
     /// number is the one the passage shows.
     Verse { label: String, number: String },
-    /// Another book (#121): stated, never shown as this book's text.
+    /// A book outside the 66-book canon (`DAG 13:1`): stated, never shown as this book's text.
     OtherBook { at: String, to: String },
     /// No place in the sources' numbering: stated.
     Unmapped { at: String },
@@ -153,7 +153,7 @@ pub enum SourcePlace {
 }
 
 /// The source place of a project verse `key` of `chapter` under `frame`.
-pub fn source_place(book: BookId, chapter: u16, key: &str, frame: &SourceFrame) -> SourcePlace {
+pub fn source_place(chapter: u16, key: &str, frame: &SourceFrame) -> SourcePlace {
     let rows = match frame {
         SourceFrame::Same => return SourcePlace::Same,
         SourceFrame::Unknown => return SourcePlace::Unknown,
@@ -165,8 +165,12 @@ pub fn source_place(book: BookId, chapter: u16, key: &str, frame: &SourceFrame) 
         .find(|r| r.verse.as_str() == key)
         .map(|r| &r.source)
     {
-        Some(RowSource::Verse { chapter, verse }) => SourcePlace::Verse {
-            label: format!("{} {chapter}:{verse}", book_name(book)),
+        Some(RowSource::Verse {
+            book,
+            chapter,
+            verse,
+        }) => SourcePlace::Verse {
+            label: format!("{} {chapter}:{verse}", book_name(*book)),
             number: verse.as_str().to_owned(),
         },
         Some(RowSource::OtherBook { to }) => SourcePlace::OtherBook { at, to: to.clone() },
@@ -241,7 +245,7 @@ pub fn source_unit(keys: &[String], pane: &PaneChapter) -> Unit {
         head: verses.first().cloned().unwrap_or_default(),
         label: String::new(),
         verses,
-        number: None,
+        passage: Vec::new(),
         notice: None,
     }
 }

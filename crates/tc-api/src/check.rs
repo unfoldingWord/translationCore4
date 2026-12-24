@@ -401,6 +401,9 @@ pub struct CheckProgress {
     pub decided: u32,
     pub total: u32,
     pub dropped: Option<DroppedNote>,
+    /// Rows skipped because they could not be parsed; the rest loaded.
+    #[serde(default)]
+    pub skipped: u32,
     /// The first check not decided.
     pub next: Option<NextCheck>,
 }
@@ -477,8 +480,8 @@ pub struct CheckSessionView {
     /// order By word lists them; a row's `term` indexes it.
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub terms: Vec<String>,
-    /// Each term's heading By figure, parallel to `terms`: a tN figure's Translation Academy
-    /// title, else its slug (tC4 #769).
+    /// Each group's article title, parallel to `terms`: Translation Words for a term,
+    /// Translation Academy for a figure, else its slug (#769, #1044).
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub group_titles: Vec<String>,
     /// The groups this tool's rail has folded on this computer, by id (tC4 #769 `railFolded`).
@@ -488,6 +491,9 @@ pub struct CheckSessionView {
     /// The resource the list derives from (tC4 `cs.resource`).
     pub citation: Option<ResourceCitation>,
     pub dropped: Option<DroppedNote>,
+    /// Rows skipped because they could not be parsed; the rest loaded.
+    #[serde(default)]
+    pub skipped: u32,
     /// Set when the tool has no check to show (tC4 `CheckEmpty`).
     pub empty: Option<CheckEmpty>,
     /// The check the session opens at: the index of the remembered check, else the first not
@@ -933,6 +939,9 @@ pub enum StoryPane {
         tokens: Vec<String>,
         #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
         lit: Vec<u32>,
+        /// The direction and language tag of the gateway story, as a Bible pane's (#1166).
+        dir: Direction,
+        lang: Option<String>,
     },
     /// The gateway story is not on this computer, or has no text for the frame
     /// (`storyDraft.sourceMissing`).

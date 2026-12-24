@@ -3,8 +3,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use super::property::property;
 use proptest::prelude::*;
-use proptest::test_runner::{Config, TestCaseError, TestRunner};
+use proptest::test_runner::TestCaseError;
 use tc_api::account::{AccountView, KeepState, KeychainState};
 use tc_api::align::AlignSave;
 use tc_api::app::{OpenSession, SessionRole};
@@ -174,28 +175,13 @@ fn a_session_event_acts_on_its_open() {
 #[test]
 fn no_frame_is_ignored() {
     // Every event tc-api can generate has an effect, whatever it holds.
-    let outcome = std::thread::Builder::new()
-        .stack_size(64 << 20)
-        .spawn(|| {
-            let mut runner = TestRunner::new(Config {
-                cases: 512,
-                failure_persistence: None,
-                ..Config::default()
-            });
-            runner
-                .run(&any::<EventFrame>(), |frame| {
-                    let effects = react(&Incoming::Frame(frame));
-                    if effects.is_empty() {
-                        return Err(TestCaseError::fail("a frame with no effect"));
-                    }
-                    Ok(())
-                })
-                .map_err(|e| e.to_string())
-        })
-        .unwrap()
-        .join()
-        .unwrap();
-    assert_eq!(outcome, Ok(()));
+    property(512, any::<EventFrame>, |frame| {
+        let effects = react(&Incoming::Frame(frame));
+        if effects.is_empty() {
+            return Err(TestCaseError::fail("a frame with no effect"));
+        }
+        Ok(())
+    });
 }
 
 /// The events the smoke writes into the page's stream (`crates/tc-ui/app/smoke-events.json`).

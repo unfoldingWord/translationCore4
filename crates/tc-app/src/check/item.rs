@@ -466,7 +466,7 @@ fn note_blocks(cell: &str) -> Vec<tc_api::model::ArticleBlock> {
 }
 
 /// The article a check links to: a note's Translation Academy article, a word's article.
-fn link_of(item: &CheckItem) -> ArticleLink {
+pub(super) fn link_of(item: &CheckItem) -> ArticleLink {
     match item.category {
         tc_check::Category::Note(_) => ArticleLink::Academy {
             slug: item.group_id.clone(),
@@ -501,9 +501,12 @@ fn story_pane(loaded: &crate::story::LoadedObs, place: &CheckPlace, item: &Check
                 .into_iter()
                 .map(count)
                 .collect();
+            let (dir, lang) = crate::story::stories_language(loaded);
             StoryPane::Text {
                 tokens: tokens.into_iter().map(|t| t.text).collect(),
                 lit,
+                dir,
+                lang,
             }
         }
         None => StoryPane::Missing,

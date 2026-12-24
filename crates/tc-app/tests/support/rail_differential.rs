@@ -100,6 +100,7 @@ pub fn assert_groups_agree(
     tool: Tool,
     rows: &[RailRow],
     terms: &[String],
+    titles: &[String],
     items: &[CheckItem],
     states: &[CheckState],
 ) -> usize {
@@ -121,18 +122,31 @@ pub fn assert_groups_agree(
                     (label, g.rows.iter().map(|&at| rows[at].index).collect())
                 })
                 .collect();
-            let theirs: Vec<(String, Vec<u32>)> =
-                check_rail::groups(items, states, check_filter(filter), check_mode(mode))
-                    .into_iter()
-                    .map(|g| {
-                        let label = match g.label {
-                            CheckLabel::Unit => "unit".to_owned(),
-                            CheckLabel::Term(term) => term,
-                            CheckLabel::Figure(figure) => figure,
-                        };
-                        (label, g.rows.iter().map(|&i| i as u32).collect())
-                    })
-                    .collect();
+            let theirs: Vec<(String, Vec<u32>)> = check_rail::groups_with_titles(
+                items,
+                states,
+                check_filter(filter),
+                check_mode(mode),
+                &check_rail::Collation::new("en").unwrap(),
+                |slug| {
+                    terms
+                        .iter()
+                        .position(|t| t == slug)
+                        .and_then(|i| titles.get(i))
+                        .cloned()
+                        .unwrap_or_else(|| slug.to_owned())
+                },
+            )
+            .into_iter()
+            .map(|g| {
+                let label = match g.label {
+                    CheckLabel::Unit => "unit".to_owned(),
+                    CheckLabel::Term(term) => term,
+                    CheckLabel::Figure(figure) => figure,
+                };
+                (label, g.rows.iter().map(|&i| i as u32).collect())
+            })
+            .collect();
             assert_eq!(ours, theirs, "{tool:?} {filter:?} {mode:?}");
         }
     }

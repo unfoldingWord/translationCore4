@@ -32,12 +32,14 @@ mod app {
     mod offer;
     mod outside;
     mod print;
+    pub mod property;
     mod recovery;
     mod review;
     mod save;
     pub mod save_kit;
     mod save_props;
     mod save_refresh;
+    mod scripture_look;
     mod section;
     mod share;
     mod shell;
@@ -48,6 +50,7 @@ mod app {
     mod submit;
     mod sync;
     mod translate;
+    mod typed;
     mod understand;
     mod upgrades;
 }

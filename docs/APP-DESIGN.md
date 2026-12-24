@@ -787,7 +787,7 @@ pub struct HomeView { pub cards: Vec<HomeCard>, pub unusable: Vec<UnusableCard>,
 pub struct HomeCard { pub project: ProjectRef, pub name: String, pub tag: Known<String>, pub dir: Direction,
                       pub kind: ProjectKind,                      // Bible | Stories
                       pub door43: Door43Card,                     // Local | Shared { place: RepoPlace { owner, name, server } } *(A-30, A1, B2 D5)*
-                      pub books: Known<Vec<BookTileView>>,        // { book, drafted: Known<u8>, conflicts: u32 }
+                      pub books: Known<Vec<BookTileView>>,        // { book, drafted: Known<u8>, checked: Known<u8>, conflicts: u32 }
                       pub stories: Option<StoriesView>,           // { drafted: Known<u8>, stories: Vec<StoryTileView>, recent }
                       pub conflicts: Known<u32> }                 // verse conflicts; Unknown or 0: no chip
 pub struct UnusableCard { pub name: String, pub reason: UnusableReason }  // implements Message: home.unusable.*
@@ -1403,12 +1403,15 @@ B1b).
   the store and the fold, owner ruling H12; a declared difference from tC4's `draftPercent` and
   `verseTextIndex`, which read a verse's body only up to its first paragraph marker, so tC4's
   Home, Check and aligner all show a poem verse whose words start on a `\q` line as not
-  drafted), the verse conflicts by book, and a story
+  drafted), per-book checked percentages (`checked`, pooled `decided / total` across ready
+  `TranslationWords` and `TranslationNotes` tools from derived files and installed resources,
+  #139), the verse conflicts by book, and a story
   project's stories (`tc_obs::obs_progress`) with each story's title: the drafted one, else the
   title of the pinned gateway story when it is on this computer (#328), kept in the summary so a
   later launch reads no resource for it. The in-progress count is the UI's, from the tiles *(B2)*.
 - The summary's stamp is SHA-256 over the sorted names in `.tc/pending/` (the saves not sealed
-  yet; content hashes, STORAGE §4.3) plus `.tc/materialized.json`'s size and mtime: one listing
+  yet; content hashes, STORAGE §4.3) plus `.tc/materialized.json`'s size and mtime, combined
+  with a fingerprint of the installed checking resources (`SummaryStamp::with_resources`): one listing
   and one stat per card, at any history *(C1a, D8: packs are not one folder, they are nested by
   sealer and month under `ingredients/tc/changes/`, so listing them grows with the history; and
   every seal, consolidation or intake rewrites `materialized.json`, which records the md5 of every
@@ -1417,10 +1420,11 @@ B1b).
   rewrites the manifest, so a summary is never invalidated by hand. The memory backend's stamp is
   its fold's version *(B2 D8)*. A folder with no `materialized.json` (copied or received without
   `.tc/`, which Door43 and Git leave out) would share one stamp with every such copy whatever it
-  holds, so its stamp also covers the name, size and mtime of `metadata.json`, `conflicts.json`
-  and each book and story file the summary reads: one more listing (two for stories), only for a
-  copy never opened here. A summary, of this launch or kept in app data, is used only when the
-  project id it names is the listed folder's *(B2 fix, C1a's D8)*.
+  holds, so its stamp also covers the name, size and mtime of `metadata.json`, `conflicts.json`,
+  `ingredients/vrs.json`, `ingredients/checking/resources.json`, each book and story file, and
+  derived `translationWords`/`translationNotes` decision files the summary reads: one more listing
+  (two for stories), only for a copy never opened here. A summary, of this launch or kept in app
+  data, is used only when the project id it names is the listed folder's *(B2 fix, C1a's D8)*.
 - Summaries are kept across launches *(C1a's D7; B2 built Home's half)*: a card with no summary of
   this launch reads the one app data keeps (`PrefsWriter::summary`) and uses it when its stamp is
   the card's; each new summary is kept with `record_summary`. A repeat launch with fresh summaries
@@ -1883,6 +1887,10 @@ in Chromium against the real `tc4`, with the request filter of AD11
    It guards every destination: Door43, GitHub (Aquifer, the app update) and BT Servant
    (`tc-bts`, J33).
    `hello` and `Internet` events mirror it into the account menu's dot (`tC4:src/views/AccountMenu.jsx:67-68`).
+   For BT Servant (`bts/thread`, `bts/ask`, `bts/stop`, `bts/clear`; `Event::Bts`), the server
+   also enforces one-time consent (`bts/notice.json`): when no valid notice record is stored on
+   this installation, `bts/ask` requires `told: true` and refuses with `BtsRefusal::NeedsNotice`
+   before sending anything (`INV-BTS-TOLD-BEFORE-FIRST-SEND`).
 2. Before a request whose endpoint has `NET`, the UI opens M15 with `net.ask.<kind>` if the switch
    is off. "Not now" sends nothing. "Turn on internet" calls `net/set {on:true}` and then the
    request. A failed `net/set` shows "tC4 could not use the internet". Two quick presses share one
@@ -2783,8 +2791,8 @@ tC4 has no global shortcuts; the only global key is Alt+Shift+I for the dev Insp
 | Enter and Space on Understand units, story units, the Resume card, picker cards | Home, Understand, Check picker, OBS Understand | screen scenarios |
 | Check rail is one Tab stop with roving focus; ↑ ↓ Home End | S6 | `check-keyboard` |
 | Target words: ← → in visual order, Shift+arrows, Space, Enter; drag-select | S6 | `check-keyboard`, J4 drag (DELTA:122, 889-905) |
-| Section editor: Tab and Shift+Tab indent; Place mode Enter, Space, Escape | S3 | J2 |
-| Verse editor: Tab and Shift+Tab indent a line inside the verse; Escape focuses Save without saving or closing (#1061). Enter or Space on Save or Cancel activates that button. Both cards draw one tab two characters wide (`tab-size: 2ch`). | B4a | `tab_indents_a_poem_line_and_only_save_stores_it` |
+| Scripture editor, section format (the section card): Tab and Shift+Tab indent; Place mode Enter, Space, Escape | S3 | J2 |
+| Scripture editor, verse format (the verse card): Tab and Shift+Tab indent a line inside the verse; Escape focuses Save without saving or closing (#1061). Enter or Space on Save or Cancel activates that button. Both formats draw one tab two characters wide (`tab-size: 2ch`), and leave Tab to an input method while it composes. In a story frame, title or reference, and in a comment field, Tab moves to the next control (#1167). | B4a | `tab_indents_a_poem_line_and_only_save_stores_it` |
 | Align bank: Ctrl/Cmd/Shift + click, Enter, Space | S7 | J5 |
 | Focus returns to the card that opened a session | S5 | `check-keyboard` |
 | Marking row geometry within 1 px, en and ar | S6, S7 | `item-navigation` (DELTA:1118) |
@@ -3351,7 +3359,7 @@ last.
 | Q-17 | **Storage requests** R2, R3, R6, R7, R15, R17, R18, R20 and R24: provide them, or keep the fallbacks? | Provide R2, R6, R7, R15 and R20; R3 and R18 can keep their fallbacks; R17 follows Q-5 and R24 follows Q-24. |
 | Q-18 | **tc-export** has no owner in the storage chain. The app track builds it (B8, D2). | Confirm. |
 | Q-19 | **Help pages** vendored from tc-website `cdfdf9b`: who updates them, and where is the licence recorded? | A `LICENSE` record beside them; updated with each tC4 reference move. **Built in A5 (2026-10-19):** the record is the header of `crates/tc-ui/help-pages.txt`. tc-website holds no licence file at `cdfdf9b` (its root has none), so the record says that tC4 4.0 ships these pages inside its GPL-2.0-or-later build; the owner is asked to confirm that the rebuild may ship them under the same terms. `vendor-help.sh [REV]` updates them when the reference moves. **Answered 2026-11-13 (#1031):** the pages come from translationCore-Suite-website, which holds no licence file either; the owner decided the record is CC BY-SA 4.0, and the header of `help-pages.txt` says so. tc-website's pages at `cdfdf9b` described tC4 build b04c70f (v4.0.0-rc.1) and said so on every page; DELTA-10-19 Q31's question about that banner applied to them. The pages at `c8ec5fea` name no build (journey `help_home_shows_no_rc1_build_text_offline`). **#1036 (2026-11-19):** moved to the site's built help in each language (initially pinned at `835fb965`). The licence record stays CC BY-SA 4.0. The header of `help-pages.txt` also names the Noto fonts the pages load (OFL-1.1); `THIRD-PARTY-NOTICES.txt` carries their licence (`the_notices_carry_the_licence_of_every_help_font`). **2026-11-30:** the pin moves when the site's help changes, and does not wait for a native review of the help translations (`docs/rulings/2026-11-30-help-native-review.md`, `docs/RELEASE.md` "Refreshing the help"). The current pin lives only in the `commit` line of `crates/tc-ui/help-pages.txt` (`HELP_PIN` in `crates/tc-ui/tests/help_pages.rs` and the default `REV` in `crates/tc-ui/vendor-help.sh` are checked against it), so a help refresh does not edit this row. |
-| Q-20 | **Verse editor content.** The rebuild edits STORAGE `words`; tC4 edits the trimmed raw body. *(B4a, tC4 #786: the first text said they differ only when a verse ends in a layout-only line (STORAGE §2.4), which is wrong. tC4's body stops at the verse's first paragraph marker, so its box holds only the first line of a poem verse, and a verse that opens on its own poem line (`\v 2 \q2 …`) opens empty and undrafted; a save then leaves the other lines behind. The rebuild's box holds all of `words`, every poem line with its markers, so nothing is left behind; the owner is told.)* | Accept and list. |
+| Q-20 | **Verse editor content.** The rebuild edits STORAGE `words`; tC4 edits the trimmed raw body. *(B4a, tC4 #786: the first text said they differ only when a verse ends in a layout-only line (STORAGE §2.4), which is wrong. tC4's body stops at the verse's first paragraph marker, so its box holds only the first line of a poem verse, and a verse that opens on its own poem line (`\v 2 \q2 …`) opens empty and undrafted; a save then leaves the other lines behind. The rebuild's box holds all of `words`, so nothing is left behind; the owner is told. Since #54 a poem line shows as leading tabs and an empty line as a paragraph, and the box shows a verse's markers as written only where tabs would change its bytes (INV-EVERY-POEM-LINE-STAYS).)* | Accept and list. |
 | Q-21 | **The `open-door43-refused` sentence** under Q3 is not decided (`parity/tc4-baseline/README.md:391`). | A new key without "make sure the repository is public". |
 | Q-22 | **Test hooks** compile only under cargo features that release builds never enable. | Confirm that no hook may ship. |
 | Q-23 | **Storage task texts.** R1, R4, R5, R14 (tc-store's counters), R16 and R19 to R23 are in no storage unit's task text (`tracker:workflows/storage-chain-B.js:19-22, 30-33`), and this design cannot change those texts. Add them? | Yes, now: R1 and R19 to unit C, which is editing tc-journal; R4, R5, R14, R16, R20, R22 and R23 to S1, with §4.2's contract cases as their tests; R21 to S2; R9 to P *(A-5)*. |

@@ -1,0 +1,106 @@
+{
+  "format": "scripture burrito",
+  "meta": {
+    "version": "1.0.0",
+    "category": "source",
+    "generator": {
+      "softwareName": "go-rc2sb",
+      "softwareVersion": "v0.9.1",
+      "userName": ""
+    },
+    "defaultLocale": "en",
+    "dateCreated": "2025-12-30T06:32:37.000Z",
+    "normalization": "NFC"
+  },
+  "idAuthorities": {
+    "dcs": {
+      "id": "https://git.door43.org",
+      "name": {
+        "en": "Door43 Content Service"
+      }
+    }
+  },
+  "identification": {
+    "primary": {
+      "dcs": {
+        "translationCore-Create-BCS/hi_tn": {
+          "revision": "65f70656bc3a68ae736d8030de667c1dc36d5992",
+          "timestamp": "2025-12-30T06:32:37.000Z"
+        }
+      }
+    },
+    "name": {
+      "en": "हिंदी अनुवाद टिप्पणीयाँ"
+    },
+    "description": {
+      "en": "हिंदी अनुवाद टिप्पणीयाँ"
+    },
+    "abbreviation": {
+      "en": "TN"
+    }
+  },
+  "languages": [
+    {
+      "tag": "hi",
+      "name": {
+        "en": "हिन्दी"
+      },
+      "scriptDirection": "ltr"
+    }
+  ],
+  "type": {
+    "flavorType": {
+      "name": "parascriptural",
+      "flavor": {
+        "name": "x-bcvnotes"
+      },
+      "currentScope": {
+        "ACT": []
+      }
+    }
+  },
+  "confidential": false,
+  "localizedNames": {
+    "book-act": {
+      "abbr": {
+        "en": "Act"
+      },
+      "short": {
+        "en": "Acts",
+        "hi": "Acts"
+      },
+      "long": {
+        "en": "The Acts of the Apostles",
+        "hi": "Acts"
+      }
+    }
+  },
+  "ingredients": {
+    "ingredients/ACT.tsv": {
+      "checksum": {
+        "md5": "c004f3a892ec5c65a8e530dbdb844c42"
+      },
+      "mimeType": "text/tab-separated-values",
+      "size": 2571760,
+      "scope": {
+        "ACT": []
+      }
+    },
+    "ingredients/LICENSE.md": {
+      "checksum": {
+        "md5": "01dcd862b9c94609a813037a794087b9"
+      },
+      "mimeType": "text/markdown",
+      "size": 1485
+    }
+  },
+  "copyright": {
+    "shortStatements": [
+      {
+        "statement": "© BCS 2025, CC BY-SA 4.0",
+        "mimetype": "text/plain",
+        "lang": "en"
+      }
+    ]
+  }
+}

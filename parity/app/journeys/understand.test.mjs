@@ -4,12 +4,17 @@
 //
 //   TC4_BIN=target/debug/tc4 TC4_UI=target/tc-ui-app node --test parity/app/journeys/understand.test.mjs
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { sideloadBundledHelps } from '../bundled-helps.mjs';
-import { newRequestId } from '../env-rust.mjs';
-import { browserTest, recordRequests, sleep, until, withApp } from './kit.mjs';
+import { REPO, newRequestId } from '../env-rust.mjs';
+import { browserTest, catalog, recordRequests, sleep, until, withApp } from './kit.mjs';
 
 const BIBLE = 'sample_burrito';
 const titus = (page) => page.getByTestId(`project-${BIBLE}`).getByRole('button', { name: /Titus/ });
+const jonah = (page) => page.getByTestId(`project-${BIBLE}`).getByRole('button', { name: /Jonah/ });
 const overlay = (page) => page.getByTestId('open-progress');
 
 /** Opens Titus from its tile and waits for Understand with its passage. */
@@ -209,21 +214,102 @@ browserTest('article_close_button_visible_after_scroll', async () => {
   }, { scenario: 'en-pins' });
 });
 
-// tC4 #118, #121: a project in another numbering (New Bible offers six) reads one unit per
-// project verse, labelled with the source verse it shows, with the verse-only statement in
-// place of the switch; a verse the sources have in another book is stated. The sample is in
-// `eng`, so the reply is the server's for an `rsc` project of this shape: Titus 1 with its
-// verse 2 in another book.
-browserTest('cross_frame_project_shows_the_verse_only_statement_instead_of_the_switch', async () => {
+function patchBurritoEntry(dir, rel, content) {
+  const metaPath = path.join(dir, 'metadata.json');
+  const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  const entry = meta.ingredients[rel];
+  entry.size = content.length;
+  entry.checksum = { md5: crypto.createHash('md5').update(content).digest('hex') };
+  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+  fs.writeFileSync(path.join(dir, rel), content);
+}
+
+function rscJonahState(state) {
+  const projDir = path.join(state, 'repos', '_local_', '_local_', BIBLE);
+  const vrs = fs.readFileSync(path.join(REPO, 'crates', 'tc-versification', 'schemes', 'rsc.json'));
+  patchBurritoEntry(projDir, 'ingredients/vrs.json', vrs);
+  const projJon = Buffer.from(
+    '\\id JON ejemplo_tj\n\\usfm 3.0\n\\h Jonás\n\\toc1 El Libro de Jonás\n\\toc2 Jonás\n\\toc3 Jon\n\\mt Jonás\n'
+    + '\\c 1\n\\p\n\\v 16 ___\n'
+    + '\\c 2\n\\p\n' + Array.from({ length: 11 }, (_, i) => `\\v ${i + 1} ___`).join('\n') + '\n',
+  );
+  patchBurritoEntry(projDir, 'ingredients/JON.usfm', projJon);
+  const ultDir = path.join(state, 'repos', '_local_', '_sideloaded_', 'en_ult');
+  const ultJon = Buffer.from(
+    '\\id JON EN_ULT\n\\usfm 3.0\n'
+    + '\\c 1\n\\p\n\\ts\\*\n\\v 15 They threw Jonah.\n\\v 16 The men feared.\n\\v 17 A great fish swallowed Jonah.\n'
+    + '\\c 2\n\\p\n\\ts\\*\n\\v 1 Jonah prayed.\n\\v 2 He cried out.\n\\v 3 Deep water.\n'
+    + '\\ts\\*\n\\v 4 Driven out.\n\\v 5 Waters surrounded me.\n\\v 6 You brought up my life.\n'
+    + '\\ts\\*\n\\v 7 My soul fainted.\n\\v 8 Worthless idols.\n\\v 9 Voice of thanksgiving.\n'
+    + '\\ts\\*\n\\v 10 The fish vomited Jonah.\n',
+  );
+  patchBurritoEntry(ultDir, 'ingredients/JON.usfm', ultJon);
+}
+
+// #118: a real non-eng (`rsc`) Jonah 2 project supports Section and Verse views in Understand.
+// Section groups consecutive mapped rows by the source's `\ts\*` markers across source-chapter
+// boundaries; Verse keeps every project verse separate; comments follow M2 over verbatim
+// project references (I1).
+browserTest('cross_frame_project_supports_section_and_verse_views_with_project_keyed_notes', async () => {
+  await withApp(async ({ page, env }) => {
+    await jonah(page).click();
+    await page.getByTestId('understand').waitFor();
+    await page.getByRole('button', { name: '2', exact: true }).click();
+    await page.getByTestId('understand-unit-ms2:1').waitFor();
+    assert.equal(await page.getByTestId('understand-verse-only').count(), 0, 'no verse-only statement on Understand');
+    assert.equal(await page.getByRole('tab', { name: 'Section', exact: true }).getAttribute('aria-selected'), 'true');
+    const sectionIds = await page.locator('[data-testid^="understand-unit-"]').evaluateAll((els) => els.map((e) => e.dataset.testid));
+    assert.deepEqual(sectionIds, [
+      'understand-unit-ms2:1',
+      'understand-unit-ms2:2',
+      'understand-unit-ms2:5',
+      'understand-unit-ms2:8',
+      'understand-unit-ms2:11',
+    ]);
+    assert.deepEqual(await page.getByTestId('understand-unit-ms2:1').locator('sup').allTextContents(), ['17']);
+    assert.deepEqual(await page.getByTestId('understand-unit-ms2:2').locator('sup').allTextContents(), ['1', '2', '3']);
+    assert.deepEqual(await page.getByTestId('understand-unit-ms2:5').locator('sup').allTextContents(), ['4', '5', '6']);
+    assert.match(await page.getByTestId('understand-unit-ms2:1').textContent(), /Jonah 1:17/);
+    assert.match(await page.getByTestId('understand-unit-ms2:2').textContent(), /Jonah 2:1–3/);
+
+    const saveStatus = page.getByTestId('save-indicator');
+    const secBox = page.getByTestId('understand-unit-ms2:2').locator('textarea');
+    await secBox.fill('note on 2:2');
+    await secBox.blur();
+    await until('section note saved', async () => (await saveStatus.getAttribute('data-state')) === 'saved');
+
+    await page.getByRole('tab', { name: 'Verse', exact: true }).click();
+    await page.getByTestId('understand-unit-m2:11').waitFor();
+    const verseIds = await page.locator('[data-testid^="understand-unit-"]').evaluateAll((els) => els.map((e) => e.dataset.testid));
+    assert.deepEqual(verseIds, Array.from({ length: 11 }, (_, i) => `understand-unit-m2:${i + 1}`));
+    assert.equal(await page.getByTestId('understand-unit-m2:2').locator('textarea').inputValue(), 'note on 2:2');
+    assert.equal(await page.getByTestId('understand-unit-m2:1').locator('textarea').inputValue(), '', 'verbatim project ref I1');
+
+    const v3Box = page.getByTestId('understand-unit-m2:3').locator('textarea');
+    await v3Box.fill('note on 2:3');
+    await v3Box.blur();
+    await until('verse 3 note saved', async () => (await env.call('editor/book', { at: (await env.call('app/hello', {})).sessions[0].at, book: 'JON' })).comments.some((c) => c.chapter === 2 && c.verse === 3 && c.text === 'note on 2:3'));
+
+    await page.getByRole('tab', { name: 'Section', exact: true }).click();
+    await page.getByTestId('understand-unit-ms2:2').waitFor();
+    assert.equal(await page.getByTestId('understand-unit-ms2:2').locator('textarea').inputValue(), 'note on 2:2');
+    assert.match(await page.getByTestId('understand-unit-ms2:2').getByTestId('understand-notes-in-section').textContent(), /1 more saved user comment\(s\)/);
+  }, { scenario: 'en-pins', editState: rscJonahState });
+});
+
+// #118, #121: an interleaved OtherBook verse splits a mapped section, an all-OtherBook chapter
+// (like vul Daniel 13 / DAG 13) hides the Section/Verse switch (D30), and an Unknown versification
+// hides the switch and shows understand-frame-unavailable.
+browserTest('cross_frame_unknown_hides_switch_and_other_book_splits_section', async () => {
   await withApp(async ({ page }) => {
     await page.route('**/api/v1/editor/sources', async (route) => {
       const reply = await (await route.fetch()).json();
       const rows = reply.value.panes[0].text.value.verses.map((v) => (v.key === '2'
-        ? { verse: v.key, source: { type: 'otherBook', value: { to: 'NEH 1:1' } } }
-        : { verse: v.key, source: { type: 'verse', value: { chapter: 1, verse: v.key } } }));
+        ? { verse: v.key, source: { type: 'otherBook', value: { to: 'DAG 13:1' } } }
+        : { verse: v.key, source: { type: 'verse', value: { book: 'TIT', chapter: 1, verse: v.key } } }));
       for (const pane of reply.value.panes) {
         if (pane.text.type === 'ready') {
-          pane.text.value.sections = [];
+          pane.text.value.sections = [1, 3];
           pane.text.value.verses = pane.text.value.verses.filter((v) => v.key !== '2');
         }
       }
@@ -231,14 +317,173 @@ browserTest('cross_frame_project_shows_the_verse_only_statement_instead_of_the_s
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
     });
     await titus(page).click();
-    await page.getByTestId('understand-unit-m1:1').waitFor();
-    assert.equal(await page.getByTestId('understand-verse-only').textContent(), 'Verse view. This project\'s verse numbering differs from the source, so sections are not available.');
-    assert.equal(await page.getByRole('tab', { name: 'Verse', exact: true }).count(), 0, 'no Section or Verse switch');
-    const units = await page.locator('[data-testid^="understand-unit-"]').count();
-    assert.equal(units, 16, 'one unit per project verse');
-    assert.match(await page.getByTestId('understand-unit-x1:2').textContent(), /Project verse 1:2 corresponds to NEH 1:1/);
-    assert.equal(await page.getByTestId('understand-unit-m1:3').locator('sup').first().textContent(), '3');
+    await page.getByTestId('understand-unit-ms1:1').waitFor();
+    const ids = await page.locator('[data-testid^="understand-unit-"]').evaluateAll((els) => els.map((e) => e.dataset.testid));
+    assert.deepEqual(ids, ['understand-unit-ms1:1', 'understand-unit-x1:2', 'understand-unit-ms1:3']);
+    assert.match(await page.getByTestId('understand-unit-x1:2').textContent(), /Project verse 1:2 corresponds to DAG 13:1/);
+    assert.deepEqual(await page.getByTestId('understand-unit-ms1:3').locator('sup').first().textContent(), '3');
   });
+
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      const rows = reply.value.panes[0].text.value.verses.map((v, i) => (
+        { verse: v.key, source: { type: 'otherBook', value: { to: `DAG 13:${i + 1}` } } }
+      ));
+      for (const pane of reply.value.panes) {
+        if (pane.text.type === 'ready') {
+          pane.text.value.sections = [];
+          pane.text.value.verses = [];
+        }
+      }
+      reply.value.frame = { type: 'mapped', value: { rows } };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await titus(page).click();
+    await page.getByTestId('understand-unit-x1:1').waitFor();
+    assert.equal(await page.getByRole('tab', { name: 'Section', exact: true }).count(), 0, 'D30: no switch with zero mapped verse rows');
+    assert.equal(await page.getByRole('tab', { name: 'Verse', exact: true }).count(), 0, 'D30: no switch with zero mapped verse rows');
+  });
+
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      reply.value.frame = { type: 'unknown' };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await titus(page).click();
+    await page.getByTestId('understand-frame-unavailable').waitFor();
+    assert.equal(await page.getByRole('tab', { name: 'Section', exact: true }).count(), 0);
+    assert.equal(await page.getByRole('tab', { name: 'Verse', exact: true }).count(), 0);
+  });
+});
+
+// Sideloads the real bundled en_ult release with NEH.usfm only, so adding blank Ezra in an
+// `lxx` project seeds all 23 chapters from lxx.json while cross-book source reads load NEH.
+function sideloadBundledUltNehemiah(state) {
+  const modules = process.env.PLAYWRIGHT_MODULE
+    ? path.dirname(process.env.PLAYWRIGHT_MODULE)
+    : path.join(REPO, 'parity', 'tc4-baseline', 'node_modules');
+  const { unzipSync, strFromU8 } = createRequire(import.meta.url)(path.join(modules, 'fflate'));
+  const dir = path.join(REPO, 'bundle', 'en');
+  const [name] = fs.readdirSync(dir).filter((file) => file.startsWith('en_ult_') && file.endsWith('.sb.zip'));
+  const version = name.slice('en_ult_'.length, -'.sb.zip'.length);
+  const entries = unzipSync(fs.readFileSync(path.join(dir, name)));
+  const metaBytes = entries['en_ult/metadata.json'];
+  const nehBytes = entries['en_ult/ingredients/NEH.usfm'];
+  const to = path.join(state, 'repos', '_local_', '_sideloaded_', 'bundled-en_ult');
+  fs.mkdirSync(path.join(to, 'ingredients'), { recursive: true });
+  fs.writeFileSync(path.join(to, 'metadata.json'), metaBytes);
+  fs.writeFileSync(path.join(to, 'ingredients', 'NEH.usfm'), nehBytes);
+  const metadata = JSON.parse(strFromU8(metaBytes).replace(/^\uFEFF/, ''));
+  const [[ownerRepo, dcs]] = Object.entries(metadata.identification.primary.dcs);
+  const flavor = metadata.type.flavorType;
+  const recordsFile = path.join(state, 'client_settings', 'uw-tc4.json');
+  const records = JSON.parse(fs.readFileSync(recordsFile, 'utf8'));
+  records.installedResources['_local_/_sideloaded_/bundled-en_ult'] = {
+    repoPath: `git.door43.org/${ownerRepo}`,
+    version,
+    sha: dcs.revision,
+    flavor: `${flavor.name}/${flavor.flavor.name}`,
+  };
+  fs.writeFileSync(recordsFile, `${JSON.stringify(records, null, 2)}\n`);
+}
+
+// tC4 #121 review finding 1: when a mapped book is missing from an installed pane, Understand
+// still shows each unit's mapped book label and keeps its comment box (matching Translate).
+browserTest('cross_frame_missing_mapped_book_still_shows_mapped_labels_and_comments', async () => {
+  await withApp(async ({ page }) => {
+    await page.route('**/api/v1/editor/sources', async (route) => {
+      const reply = await (await route.fetch()).json();
+      const rows = [
+        { verse: '1', source: { type: 'verse', value: { book: 'NEH', chapter: 1, verse: '1' } } },
+        { verse: '2', source: { type: 'unmapped' } },
+      ];
+      for (const pane of reply.value.panes) {
+        pane.text = { type: 'missing' };
+      }
+      reply.value.frame = { type: 'mapped', value: { rows } };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reply) });
+    });
+    await titus(page).click();
+    await page.getByTestId('understand-unit-ms1:1').waitFor();
+    assert.match(await page.getByTestId('understand-unit-ms1:1').textContent(), /Nehemiah 1:1/);
+    assert.equal(await page.getByTestId('understand-unit-ms1:1').locator('textarea').count(), 1);
+    assert.match(await page.getByTestId('understand-unit-u1:2').textContent(), /no place in the source/);
+    assert.match(await page.locator('main').textContent(), /This source is not available for this book/);
+  });
+});
+
+// tC4 #121: end-to-end with zero mocked replies. In an `lxx` project, Ezra 11 maps to eng
+// Nehemiah 1 and Ezra 13:33 maps to eng Nehemiah 4:1. Understand and Translate display
+// Nehemiah's text under Nehemiah's labels while comprehension notes save against Ezra 11:1.
+browserTest('lxx_ezra_11_shows_nehemiah_source_text_and_saves_comment_on_ezra_11', async () => {
+  const en = catalog('en');
+  await withApp(async ({ page, env }) => {
+    await page.getByTestId('add-project').click();
+    await page.getByTestId('add-project-bible').click();
+    await page.getByTestId('nb-start-blank').click();
+    await page.getByLabel('Language name').waitFor();
+    await page.getByLabel('Bible name').fill('Esdras LXX');
+    await page.getByLabel('Language name').fill('Español');
+    await page.getByLabel('Code', { exact: true }).click();
+    await page.getByLabel('Code', { exact: true }).fill('es-419');
+    await page.getByRole('button', { name: 'Left to right' }).click();
+    await page.getByRole('button', { name: /Versification/ }).click();
+    await page.getByRole('combobox', { name: 'Versification' }).click();
+    await page.getByRole('option', { name: 'lxx', exact: true }).click();
+    await page.getByRole('button', { name: en['newBible.create'] }).click();
+    await page.getByRole('button', { name: en['addBook.blankTitle'] }).click();
+    await page.getByRole('combobox', { name: en['addBook.book'], exact: true }).click();
+    await page.getByRole('option', { name: 'Ezra' }).click();
+    await page.getByRole('button', { name: en['addBook.create'] }).click();
+    await page.getByTestId('understand').waitFor();
+
+    await page.getByRole('button', { name: '11', exact: true }).click();
+    await page.getByRole('heading', { name: 'Ezra 11', exact: true }).waitFor();
+    const unit11 = page.getByTestId('understand-unit-ms11:1');
+    await unit11.waitFor();
+    const text11 = await unit11.textContent();
+    assert.match(text11, /Nehemiah 1:1/, 'unit label names mapped book');
+    assert.equal(await unit11.locator('sup').first().textContent(), '1');
+    assert.match(text11, /The words of Nehemiah the son of Hacaliah/);
+    assert.match(await page.getByTestId('helps-cross-book').textContent(), /NEH 1:1/);
+
+    const note = 'Note on Ezra 11:1';
+    const box = unit11.locator('textarea');
+    await box.fill(note);
+    await box.blur();
+    await until('comment saved on Ezra 11:1', async () => (await page.getByTestId('save-indicator').getAttribute('data-state')) === 'saved');
+
+    const hello = await env.call('app/hello', {});
+    const bookView = await env.call('editor/book', { at: hello.sessions[0].at, book: 'EZR' });
+    assert.ok(
+      bookView.comments.some((c) => c.chapter === 11 && c.verse === 1 && c.text === note),
+      `expected comment on EZR 11:1, got ${JSON.stringify(bookView.comments)}`,
+    );
+
+    await page.getByRole('button', { name: '13', exact: true }).click();
+    await page.getByRole('heading', { name: 'Ezra 13', exact: true }).waitFor();
+    const unit13 = page.getByTestId('understand-unit-ms13:33');
+    await unit13.waitFor();
+    const text13 = await unit13.textContent();
+    assert.match(text13, /Nehemiah 4:1/, 'Ezra 13:33 maps to Nehemiah 4:1');
+    assert.equal(await unit13.locator('sup').first().textContent(), '1');
+    assert.match(text13, /Sanballat heard/);
+
+    await page.getByRole('button', { name: '11', exact: true }).click();
+    await page.getByRole('heading', { name: 'Ezra 11', exact: true }).waitFor();
+    await page.reload();
+    await page.getByTestId('understand-unit-ms11:1').waitFor();
+    assert.equal(await page.getByTestId('understand-unit-ms11:1').locator('textarea').inputValue(), note);
+
+    await page.getByTestId('mode-switch').getByRole('tab', { name: 'Translate' }).click();
+    const draftSource = page.getByTestId('draft-source-text').first();
+    await draftSource.waitFor();
+    assert.match(await draftSource.textContent(), /The words of Nehemiah the son of Hacaliah/);
+    const labels = await page.locator('main span').filter({ hasText: /^Nehemiah 1:/ }).allTextContents();
+    assert.equal(labels[0], 'Nehemiah 1:1');
+  }, { editState: sideloadBundledUltNehemiah });
 });
 
 // tC4 #628: an article's table is a table, its numbered items keep their numbers, and a
@@ -354,6 +599,8 @@ browserTest('an_arabic_bible_pane_reads_right_to_left_in_understand_and_translat
     assert.equal(await direction(source), 'rtl', 'Translate');
     assert.equal(await source.getAttribute('lang'), 'ar', 'Translate: the language of its Bible');
     assert.match(await font(source), /Amiri/, 'Translate: the Arabic face');
+    // The translation keeps its face only because this project's own text is Latin: a text in
+    // Arabic letters takes the Arabic face (#1166, `scripture-look.test.mjs`).
     assert.doesNotMatch(await font(page.getByTestId('draft-target-text').first()), /Amiri/, 'the translation keeps its face');
     assert.equal(await direction(page.getByTestId('draft-target-text').first()), 'ltr', 'the translation keeps its own');
     assert.equal(await page.evaluate(() => document.documentElement.dir || 'ltr'), 'ltr', 'the interface stays English');

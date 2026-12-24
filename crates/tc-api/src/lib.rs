@@ -27,6 +27,7 @@ pub mod account;
 pub mod align;
 pub mod app;
 pub mod app_update;
+pub mod bts;
 pub mod buffer;
 pub mod check;
 pub mod conflicts;
@@ -232,6 +233,10 @@ macro_rules! endpoint_table {
             job [Sources] "resources/download": $crate::resources::Download => $crate::ids::JobId;
             query [Sources] "resources/checkUpdates": $crate::resources::CheckUpdates
                 => $crate::resources::UpdatesView;
+            query "resources/versions": $crate::resources::Versions
+                => $crate::resources::VersionsView;
+            query [Sources] "resources/refreshVersions": $crate::resources::RefreshVersions
+                => $crate::resources::VersionsView;
             job [Sources] "resources/planUpgrade": $crate::resources::PlanUpgrade
                 => $crate::ids::JobId;
             job "resources/planGateway": $crate::resources::PlanGateway => $crate::ids::JobId;
@@ -255,6 +260,11 @@ macro_rules! endpoint_table {
                 => $crate::ids::JobId;
             job "import/run": $crate::import::Run => $crate::ids::JobId;
             job "import/updateBook": $crate::import::UpdateBook => $crate::ids::JobId;
+
+            query "bts/thread": $crate::bts::ThreadQuery => $crate::bts::ThreadView;
+            command [BtServant] "bts/ask": $crate::bts::Ask => $crate::bts::AskStarted;
+            command "bts/stop": $crate::bts::Stop => $crate::bts::StopView;
+            command "bts/clear": $crate::bts::Clear => $crate::bts::ClearView;
         }
     };
 }

@@ -21,11 +21,11 @@
 //! count.
 
 use std::collections::HashMap;
+use tc_core::nfc;
 use tc_journal::alignment::AlignedRun;
 use tc_journal::ids::VerseNo;
 use tc_journal::json::Json;
 use tc_journal::record::{AlignmentGroup, AlignmentValue, ResourceRef, SourceWord, TargetWord};
-use unicode_normalization::UnicodeNormalization;
 
 use crate::edit::Alignment;
 use crate::words::{SourceVerse, TargetVerse};
@@ -144,7 +144,7 @@ impl<'a> Pin<'a> {
             .iter()
             .enumerate()
             .map(|(at, w)| {
-                let text = nfc(&w.word);
+                let text = nfc(&w.word).into_owned();
                 let n = seen.entry(text.clone()).or_default();
                 *n += 1;
                 ((text, *n), at)
@@ -157,7 +157,7 @@ impl<'a> Pin<'a> {
                 continue;
             };
             let verse = format!("{}:{}", own.chapter, own.verse);
-            let text = nfc(&w.word);
+            let text = nfc(&w.word).into_owned();
             let n = seen.entry((text.clone(), verse.clone())).or_default();
             *n += 1;
             by_verse.insert((w.word.clone(), verse.clone(), own.occurrence), at);
@@ -179,12 +179,15 @@ impl<'a> Pin<'a> {
             return self
                 .by_verse
                 .get(&(w.word.clone(), verse.clone(), w.occurrence))
-                .or_else(|| self.by_verse.get(&(nfc(&w.word), verse, w.occurrence)))
+                .or_else(|| {
+                    self.by_verse
+                        .get(&(nfc(&w.word).into_owned(), verse, w.occurrence))
+                })
                 .copied();
         }
         self.as_written
             .get(&(w.word.as_str(), w.occurrence))
-            .or_else(|| self.in_nfc.get(&(nfc(&w.word), w.occurrence)))
+            .or_else(|| self.in_nfc.get(&(nfc(&w.word).into_owned(), w.occurrence)))
             .copied()
     }
 
@@ -244,10 +247,6 @@ pub fn counted_by_verse(value: &AlignmentValue, pin: &SourceVerse) -> Option<Ali
         }
     }
     Some(out)
-}
-
-fn nfc(text: &str) -> String {
-    text.nfc().collect()
 }
 
 /// How a value breaks the rules every edit keeps. See the module documentation.

@@ -107,7 +107,8 @@ pub enum SourceFrame {
     Same,
     /// Another numbering (#118): the chapter's project verses in order, each with where the
     /// sources have it, and each pane's verses are the source verses under the project verse's
-    /// key. One unit per verse, and no sections.
+    /// key. Each pane's `sections` carries the project leading verse numbers where a source
+    /// `\ts\*` section starts across source books and chapters.
     Mapped {
         #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
         rows: Vec<FrameRow>,
@@ -137,9 +138,15 @@ pub struct FrameRow {
     rename_all_fields = "camelCase"
 )]
 pub enum RowSource {
-    /// This book's chapter and verse in the sources' numbering: the unit's label.
-    Verse { chapter: u16, verse: RefPart },
-    /// Another book (#121), `NEH 1:1`: stated, never shown as this book's text.
+    /// The source book, chapter, and verse in the sources' numbering: the unit's label and
+    /// where its source text loads from.
+    Verse {
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::book()"))]
+        book: BookId,
+        chapter: u16,
+        verse: RefPart,
+    },
+    /// A book outside the 66-book canon (`DAG 13:1`): stated, never shown as this book's text.
     OtherBook { to: String },
     /// No place in the sources' numbering.
     Unmapped,

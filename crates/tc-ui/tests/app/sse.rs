@@ -1,7 +1,7 @@
 //! The event stream's parser and reader (APP-DESIGN 5.4), on the bytes tc-server writes.
 
+use super::property::property;
 use proptest::prelude::*;
-use proptest::test_runner::{Config, TestCaseError, TestRunner};
 use tc_api::event::{ChangeCause, ChangeScope, Event, EventFrame, SessionEvent};
 use tc_api::ids::{Epoch, ProjectRef, Scope, ServerInstance, ViewSeq};
 use tc_ui::app::events::{EventReader, Incoming, LineTooLong, SseEvent, SseParser};
@@ -364,33 +364,10 @@ fn cut(bytes: &[u8], mut points: Vec<usize>) -> Vec<&[u8]> {
     chunks
 }
 
-/// Runs a property on a thread with room for proptest's nested strategies, whose debug-build
-/// frames overflow the default test stack for the deeper types (as in tc-api's tests).
-fn property<S: Strategy>(
-    strategy: impl FnOnce() -> S + Send + 'static,
-    check: impl Fn(S::Value) -> Result<(), TestCaseError> + Send + 'static,
-) {
-    let outcome = std::thread::Builder::new()
-        .stack_size(64 << 20)
-        .spawn(move || {
-            let mut runner = TestRunner::new(Config {
-                cases: 128,
-                failure_persistence: None,
-                ..Config::default()
-            });
-            runner.run(&strategy(), check).map_err(|e| e.to_string())
-        })
-        .unwrap()
-        .join()
-        .unwrap();
-    if let Err(failure) = outcome {
-        panic!("{failure}");
-    }
-}
-
 #[test]
 fn any_split_of_the_stream_gives_the_same_frames() {
     property(
+        128,
         || {
             (
                 numbered_frames(),
@@ -414,6 +391,7 @@ fn any_split_of_the_stream_gives_the_same_frames() {
 #[test]
 fn replays_with_repeats_are_read_once() {
     property(
+        128,
         || {
             (
                 numbered_frames(),

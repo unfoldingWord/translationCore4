@@ -698,6 +698,7 @@ impl Handle<Quiet> for App {
             || self.inner.replies.running() > 0
             || self.inner.jobs.live() > 0
             || self.inner.sessions.busy()
+            || self.inner.catalog.in_flight() > 0
             || hooks.holds.holding() > 0;
         Ok(QuietView { busy })
     }
@@ -992,6 +993,8 @@ impl Handle<Reset> for App {
         // The log after anything that reports, and before the prefs reset, which writes
         // `reports.json` as the log then holds it.
         self.inner.reports.clear();
+        self.inner.bts.reset().await;
+        self.inner.catalog.reset().await;
         self.inner.prefs.reset().await;
         self.set_internet(false);
         Ok(())

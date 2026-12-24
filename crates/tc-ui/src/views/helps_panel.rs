@@ -7,29 +7,31 @@ use std::sync::Arc;
 
 use leptos::html;
 use leptos::prelude::*;
+use tc_api::bts::{BtsPlace, BtsScope};
 use tc_api::editor::CommentView;
 use tc_api::helps::{ArticleLink, ArticleView, PassageView, ReadySlot, Slot};
+use tc_api::ids::StoryNo;
 use tc_api::model::{ArticleBlock, BlockKind};
 use tc_api::shown::Direction as TextDir;
 use tc_api::story::FrameComment;
 
+use super::bts_tab::BtsTab;
 use super::panel_icons::helps_icon;
 use crate::app::load::Load;
 use crate::app::understand::{
-    HelpFocus, HelpsTab, PREVIEW_CHARS, TextLook, blocks_len, drag_width, in_focus, preview_blocks,
-    simplified_label, slot_state, word_panes,
+    HelpFocus, HelpsTab, PREVIEW_CHARS, blocks_len, drag_width, in_focus, leading_num,
+    preview_blocks, simplified_label, skipped_rows_message, slot_state, word_panes,
 };
 use crate::app::web::understand::ArticleState;
 use crate::app::web::{Actions, AppCtx, use_app};
 use crate::attrs::Attrs;
-#[cfg(feature = "test-hooks")]
-use crate::ds::helps_icons::bt_servant_icon;
 use crate::ds::helps_icons::{
-    comments_icon, notes_icon, questions_icon, simplified_icon, words_icon,
+    bt_servant_icon, comments_icon, notes_icon, questions_icon, simplified_icon, words_icon,
 };
 use crate::ds::{
     Button, ButtonVariant, Callout, CalloutTone, HelpCard, HelpKind, IconButton, Indicator,
-    Overline, Size, Switcher, SwitcherOption,
+    Overline, ScriptureLook, ScriptureStep, ScriptureText, Size, Switcher, SwitcherOption,
+    VerseNumber, first_with_letters, scripture_family_plain,
 };
 use crate::i18n::{keys, t};
 
@@ -94,9 +96,13 @@ pub fn HelpsPanel(
     let width = s.u.helps_width.clone();
     let has_comments = comments.is_some() || story.as_ref().is_some_and(|s| s.comments.is_some());
     let is_story = story.is_some();
+    let show_bts = {
+        let bts = s.server.bts.clone();
+        Memo::new(move |_| !is_story || bts.get().stories_enabled)
+    };
     let tab = {
         let tab = s.u.helps_tab.clone();
-        Memo::new(move |_| tab.get().shown(has_comments, is_story))
+        Memo::new(move |_| tab.get().shown(has_comments, is_story, show_bts.get()))
     };
     let panel = NodeRef::<html::Aside>::new();
     let style = move || {
@@ -159,9 +165,10 @@ pub fn HelpsPanel(
                         .icon(comments_icon),
                 );
             }
-            #[cfg(feature = "test-hooks")]
-            if crate::app::web::probe::sixth_helps_tab() {
-                options.push(SwitcherOption::new("btServant", "BT Servant").icon(bt_servant_icon));
+            if show_bts.get() {
+                options.push(
+                    SwitcherOption::new("btServant", t(keys::bts::TAB, &[])).icon(bt_servant_icon),
+                );
             }
             let value = Signal::derive(move || Some(tab.get().as_str().to_owned()));
             let actions = actions.clone();
@@ -182,10 +189,48 @@ pub fn HelpsPanel(
         "flex-direction": "column",
         "gap": 10,
     };
+    let bts_scope = {
+        let book = s.u.book.clone();
+        Memo::new(move |_| {
+            if is_story {
+                Some(BtsScope::Stories)
+            } else {
+                book.get().map(|book| BtsScope::Book { book })
+            }
+        })
+    };
+    let bts_place = {
+        let book = s.u.book.clone();
+        let story_frame = story.as_ref().map(|s| s.focus_frame);
+        Memo::new(move |_| {
+            if let Some(story_frame) = story_frame {
+                let story_no = u8::try_from(chapter).ok().and_then(StoryNo::new)?;
+                Some(BtsPlace::Frame {
+                    story: story_no,
+                    frame: story_frame.get().unwrap_or(1),
+                })
+            } else {
+                let book = book.get()?;
+                let verse = focus_verses
+                    .with(|fv| {
+                        fv.as_deref()
+                            .and_then(|vs| vs.first())
+                            .and_then(|v| leading_num(v))
+                            .and_then(|n| u16::try_from(n).ok())
+                            .filter(|n| *n >= 1)
+                    })
+                    .unwrap_or(1);
+                BtsPlace::verse(book, chapter, verse).ok()
+            }
+        })
+    };
     let content = {
         let (s, actions, story) = (s.clone(), actions.clone(), story.clone());
         move || {
             let tab = tab.get();
+            if tab == HelpsTab::BtServant {
+                return view! { <BtsTab place=bts_place scope=bts_scope /> }.into_any();
+            }
             helps.with(|loaded| match loaded {
                 Load::Loading => {
                     let style = crate::css! {
@@ -220,16 +265,30 @@ pub fn HelpsPanel(
         let article = s.u.article.clone();
         move || article.get().map(|state| article_view(&actions, state))
     };
+    let list_style = list.to_style();
     (move || {
         shown.get().then(|| {
+            let list_style = list_style.clone();
             view! {
-                <aside node_ref=panel data-testid="helps-panel" style=style.clone()>
-                    {helps_divider(&actions, panel)}
-                    {switcher.clone()}
-                    <div node_ref=list_ref style=list.to_style()>{content.clone()}</div>
-                    {article.clone()}
-                </aside>
-            }
+                    <aside node_ref=panel data-testid="helps-panel" style=style.clone()>
+                        {helps_divider(&actions, panel)}
+                        {switcher.clone()}
+                        <div node_ref=list_ref style=move || {
+                if tab.get() == HelpsTab::BtServant {
+                    crate::css! {
+                        "flex": 1,
+                        "min-height": 0,
+                        "display": "flex",
+                        "flex-direction": "column",
+                    }
+                    .to_style()
+                } else {
+                    list_style.clone()
+                }
+            }>{content.clone()}</div>
+                        {article.clone()}
+                    </aside>
+                }
         })
     })
     .into_any()
@@ -372,6 +431,7 @@ fn helps_tab(
             Some(comments) => story_comments_tab(s, comments, focus),
             None => ().into_any(),
         },
+        HelpsTab::BtServant => ().into_any(),
     }
 }
 
@@ -502,16 +562,23 @@ fn slot_status<T>(actions: &Actions, slot: &Slot<T>) -> AnyView {
     }
 }
 
-/// tC4's `SlotBanners`: English answered for an absent primary.
-fn banners<T>(ready: &ReadySlot<T>) -> Option<AnyView> {
-    ready.fallback.then(|| {
+/// tC4's `SlotBanners`: English answered for an absent primary, or skipped rows in the table.
+fn banners<T>(ready: &ReadySlot<T>) -> AnyView {
+    let fallback = ready.fallback.then(|| {
         view! {
             <Callout tone=CalloutTone::Warn attrs=Attrs::from([("data-testid", "understand-fallback-warning")])>
                 {t(keys::understand::HELP_FALLBACK, &[])}
             </Callout>
         }
-        .into_any()
-    })
+    });
+    let skipped = skipped_rows_message(ready.skipped).map(|msg| {
+        view! {
+            <Callout tone=CalloutTone::Warn attrs=Attrs::from([("data-testid", "helps-skipped-rows")])>
+                {msg}
+            </Callout>
+        }
+    });
+    view! { {fallback} {skipped} }.into_any()
 }
 
 /// tC4's `emptyTab`.
@@ -873,62 +940,50 @@ fn simplified_tab(
     };
     // The Bible reads in its own language and face (#1139), judged by its first verse with
     // words, as the source panes are (#1137).
-    let sample = verses
-        .iter()
-        .map(|v| v.text.as_str())
-        .find(|t| t.chars().any(char::is_alphabetic))
-        .unwrap_or_default();
-    let look = TextLook::of(ready.dir.unwrap_or(TextDir::Ltr), lang, sample);
-    let mut p = crate::css! {
-        "text-align": "start",
-        "font-family": "var(--font-scripture)",
-        "font-size": "var(--fs-verse)",
-        "line-height": "var(--lh-verse)",
-        "color": "var(--text-scripture)",
-        "margin": "10px 0 0",
-    };
-    p.extend(&look.face());
-    let lang = (!verses.is_empty()).then(|| look.lang.clone()).flatten();
-    // #621: the verse numbers are superscript, as in the main passage.
-    let sup = crate::css! {
-        "font-size": "var(--fs-label)",
-        "letter-spacing": "var(--track-11)",
-        "font-weight": "var(--fw-bold)",
-        "color": "var(--text-tertiary)",
-        "margin-inline-end": 3,
-        "vertical-align": "super",
-    }
-    .to_style();
-    let dir = (!verses.is_empty()).then(|| dir_str(ready.dir)).flatten();
+    let sample = first_with_letters(verses.iter().map(|v| v.text.as_str()));
+    let look = ScriptureLook::of(ready.dir.unwrap_or(TextDir::Ltr), lang, sample);
+    let margin = crate::css! { "margin": "10px 0 0" };
     let body = if verses.is_empty() {
-        t(
+        // An interface line, in the face the Bible's verses take here: it carries neither the
+        // Bible's direction nor its language.
+        let line = crate::css! {
+            "text-align": "start",
+            "font-family": scripture_family_plain(),
+            "font-size": "var(--fs-verse)",
+            "line-height": "var(--lh-verse)",
+            "color": "var(--text-scripture)",
+        }
+        .merge(&margin);
+        let text = t(
             if focus.is_some() {
                 keys::understand::NONE_IN_FOCUS
             } else {
                 keys::understand::NONE_FOR_CHAPTER
             },
             &[],
-        )
-        .into_any()
+        );
+        view! { <p style=line.to_style()>{text}</p> }.into_any()
     } else {
-        verses
+        let verses = verses
             .into_iter()
             .map(|v| {
                 // In another numbering, the source verse's place (tC4's `simplifiedVerses`).
+                // #621: the verse numbers are superscript, as in the main passage.
                 let n = v
                     .source
                     .clone()
                     .unwrap_or_else(|| v.key.as_str().to_owned());
-                view! { <sup style=sup.clone()>{n}</sup>{v.text.clone()}" " }
+                view! { <VerseNumber n=n />{v.text.clone()}" " }
             })
-            .collect_view()
+            .collect_view();
+        view! { <ScriptureText look=look step=ScriptureStep::Verse style=margin>{verses}</ScriptureText> }
             .into_any()
     };
     view! {
         {banners(ready)}
         <div style=boxed.to_style() data-testid="understand-simplified">
             <Overline>{t(keys::understand::SIMPLIFIED_TITLE, &[])}</Overline>
-            <p dir=dir lang=lang style=p.to_style()>{body}</p>
+            {body}
         </div>
     }
     .into_any()

@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sideloadBundledHelps } from '../bundled-helps.mjs';
 import { REPO } from '../env-rust.mjs';
-import { browserTest, until, withApp } from './kit.mjs';
+import { applyLanguage, browserTest, until, withApp } from './kit.mjs';
 import { assertEnds, drawn } from './quote-ends.mjs';
 
 const BIBLE = 'sample_burrito';
@@ -180,6 +180,156 @@ async function openTool(page, tool) {
   await page.getByRole('tab', { name: 'Check', exact: true }).click();
   await page.getByTestId(`open-${tool}`).click();
   await page.getByTestId('check-quote').waitFor();
+}
+
+// INV-TW-GATEWAY-TITLE, INV-TW-GATEWAY-ORDER: package bytes to the rail, with no
+// intercepted replies. The interface language never chooses the article collation.
+function arabicTarget(state) {
+  const project = path.join(state, 'repos', '_local_', '_local_', BIBLE);
+  const file = 'ingredients/TIT.usfm';
+  const text = fs.readFileSync(path.join(RESOURCE_SLICES, 'ar_avd@v6.9', 'TIT.usfm'));
+  fs.writeFileSync(path.join(project, file), text);
+  const meta = readJson(path.join(project, 'metadata.json'));
+  meta.languages = [{ tag: 'ar', name: { en: 'Arabic' }, scriptDirection: 'rtl' }];
+  Object.assign(meta.ingredients[file], { checksum: { md5: crypto.createHash('md5').update(text).digest('hex') }, size: text.length });
+  writeJson(path.join(project, 'metadata.json'), meta);
+}
+
+for (const [gateway, locale] of [['ar', 'en'], ['ar', 'ar'], ['en', 'en']]) {
+  browserTest(`word_groups_use_${gateway}_titles_and_collation_under_${locale}_interface`, async () => {
+    await withApp(async ({ page, env }) => {
+      await openTitus(page);
+      await openTool(page, 'translationWords');
+      if (locale !== 'en') await applyLanguage(page, locale);
+      const at = (await env.call('app/hello', {})).sessions[0].at;
+      const list = { tool: 'translationWords', unit: { type: 'book', value: 'TIT' } };
+      const view = await env.call('check/open', { at, list, since: null });
+      const titleOf = (slug) => view.groupTitles[view.terms.indexOf(slug)];
+      assert.equal(titleOf('paul'), gateway === 'ar' ? 'بولس، شاول' : 'Paul, Saul');
+      assert.equal(titleOf('god'), gateway === 'ar' ? 'الله، إله' : 'God');
+      for (const slug of ['paul', 'god']) {
+        const row = view.rows.value.find((row) => row.term === view.terms.indexOf(slug));
+        const item = await env.call('check/item', { at, list, index: row.index });
+        assert.equal(item.article.title, titleOf(slug), 'the Learn more link uses the same title');
+      }
+      const collator = new Intl.Collator(gateway);
+      for (let i = 1; i < view.groupTitles.length; i += 1) {
+        assert.ok(collator.compare(view.groupTitles[i - 1], view.groupTitles[i]) <= 0,
+          `INV-TW-GATEWAY-ORDER: ${view.groupTitles[i - 1]} before ${view.groupTitles[i]}`);
+      }
+      if (gateway === 'ar') {
+        for (const [a, b] of [['envy', 'zealous'], ['receive', 'holy'], ['shame', 'sin'], ['god', 'faithful']]) {
+          assert.ok(view.terms.indexOf(a) >= 0 && view.terms.indexOf(a) < view.terms.indexOf(b), `${a} before ${b}`);
+        }
+        const arabic = view.groupTitles.filter((t) => /\p{Script=Arabic}/u.test(t));
+        const latin = view.groupTitles.filter((t) => !/\p{Script=Arabic}/u.test(t));
+        assert.equal(arabic[0], titleOf('believe'));
+        // The committed TWL v6 slice differs from the issue's earlier TWL v5.1 list.
+        assert.equal(latin.length, 13);
+        assert.deepEqual(view.groupTitles, [...arabic, ...latin]);
+      }
+      const headings = page.getByTestId('rail-group-title');
+      assert.deepEqual(await headings.allTextContents(), view.groupTitles, 'headings show titles alone in served order');
+      const paul = page.getByTestId('rail-group').filter({ has: page.getByTestId('rail-group-title').filter({ hasText: titleOf('paul') }) });
+      const text = paul.getByTestId('rail-group-title');
+      assert.equal(await text.getAttribute('dir'), 'auto');
+      assert.deepEqual(await text.evaluate((el) => {
+        const css = getComputedStyle(el);
+        return [css.direction, css.letterSpacing, css.textTransform];
+      }), [gateway === 'ar' ? 'rtl' : 'ltr', 'normal', 'none']);
+      await paul.scrollIntoViewIfNeeded();
+      await evidence(page, `word-rail-${gateway}-${locale}`);
+    }, { scenario: 'en-pins', editState: (state) => {
+      if (gateway === 'ar') arabicPackage({ helps: true })(state);
+      arabicTarget(state);
+    } });
+  });
+}
+
+browserTest('j22_word_groups_use_the_arabic_gateway_titles_and_order', async () => {
+  await withApp(async ({ page, env }) => {
+    const obs = env.projectId('_local_/_local_/sample_burrito_obs');
+    await page.getByTestId(`project-${obs}`).getByTestId('story-tile-1').click();
+    await page.getByTestId('story-understand').waitFor();
+    await openTool(page, 'translationWords');
+    const at = (await env.call('app/hello', {})).sessions[0].at;
+    const view = await env.call('check/open', { at, list: { tool: 'translationWords', unit: { type: 'story', value: 1 } }, since: null });
+    assert.equal(view.groupTitles[view.terms.indexOf('god')], 'الله، إله');
+    const collation = new Intl.Collator('ar');
+    for (let i = 1; i < view.groupTitles.length; i += 1) {
+      assert.ok(collation.compare(view.groupTitles[i - 1], view.groupTitles[i]) <= 0, 'INV-TW-GATEWAY-ORDER: OBS');
+    }
+    assert.deepEqual(await page.getByTestId('rail-group-title').allTextContents(), view.groupTitles);
+    await evidence(page, 'word-rail-obs-ar');
+  }, { scenario: 'en-pins', editState: (state) => {
+    arabicPackage({ helps: true })(state);
+    const resources = (project) => path.join(state, 'repos', '_local_', '_local_', project, 'ingredients', 'checking', 'resources.json');
+    const bible = readJson(resources(BIBLE));
+    const file = resources('sample_burrito_obs');
+    const pins = readJson(file);
+    pins.languageSets.primary.gatewayLanguage = bible.languageSets.primary.gatewayLanguage;
+    pins.languageSets.primary.translationWords = bible.languageSets.primary.translationWords;
+    writeJson(file, pins);
+  } });
+});
+
+browserTest('long_word_titles_fit_a_virtual_rail_without_covering_its_rows', async () => {
+  await withApp(async ({ page }) => {
+    let longTitle;
+    await page.route('**/api/v1/check/open', async (route) => {
+      const response = await route.fetch();
+      const reply = await response.json();
+      const view = reply.value;
+      longTitle = view.groupTitles.reduce((longest, title) => title.length > longest.length ? title : longest, '');
+      // The package's own rows, repeated to exercise the large-book renderer.
+      const rows = view.rows.value;
+      view.start = rows.find((row) => row.term === view.groupTitles.indexOf(longTitle)).index;
+      view.rows.value = Array.from({ length: rows.length * 3 }, (_, index) => ({ ...rows[index % rows.length], index }));
+      view.progress.total = view.rows.value.length;
+      await route.fulfill({ response, json: reply });
+    });
+    await openTitus(page);
+    await openTool(page, 'translationWords');
+    const title = page.getByTestId('rail-group-title').filter({ hasText: longTitle });
+    await title.waitFor();
+    const heading = page.getByTestId('rail-group').filter({ has: title });
+    assert.ok((await title.textContent()).length > 30, 'the real Arabic title needs more than one line');
+    const [textBox, headBox] = await Promise.all([title.boundingBox(), heading.boundingBox()]);
+    assert.ok(textBox.height <= headBox.height, 'INV-TW-GATEWAY-TITLE: a long title fits its virtual heading');
+    assert.equal(await page.getByTestId('check-list').evaluate((el) => el.scrollWidth <= el.clientWidth), true, 'the heading and its count fit the rail width');
+    assert.equal(await title.getAttribute('title'), await title.textContent(), 'the full title remains available');
+    await evidence(page, 'word-rail-virtual-ar');
+  }, { scenario: 'en-pins', editState: arabicPackage({ helps: true }) });
+});
+
+for (const missing of ['heading', 'articles']) {
+  browserTest(`word_group_falls_back_to_slug_without_${missing}`, async () => {
+    await withApp(async ({ page, env }) => {
+      await openTitus(page);
+      await openTool(page, 'translationWords');
+      const at = (await env.call('app/hello', {})).sessions[0].at;
+      const view = await env.call('check/open', { at, list: { tool: 'translationWords', unit: { type: 'book', value: 'TIT' } }, since: null });
+      assert.equal(view.groupTitles[view.terms.indexOf('paul')], 'paul');
+      assert.ok(view.groupTitles.every((title, i) => i === 0 || new Intl.Collator('en').compare(view.groupTitles[i - 1], title) <= 0));
+      if (missing === 'articles') assert.deepEqual(view.groupTitles, view.terms);
+      assert.deepEqual(await page.getByTestId('rail-group-title').allTextContents(), view.groupTitles);
+    }, { scenario: 'en-pins', editState: (state) => {
+      const dir = path.join(state, 'repos', '_local_', '_sideloaded_', 'en_tw');
+      if (missing === 'articles') {
+        const file = path.join(state, 'repos', '_local_', '_local_', BIBLE, 'ingredients', 'checking', 'resources.json');
+        const pins = readJson(file);
+        for (const set of Object.values(pins.languageSets)) if (set) delete set.translationWords;
+        writeJson(file, pins);
+      } else {
+        const file = 'ingredients/payload/names/paul.md';
+        const bytes = Buffer.from(fs.readFileSync(path.join(dir, file), 'utf8').replace(/^# .*\r?\n/, ''));
+        fs.writeFileSync(path.join(dir, file), bytes);
+        const meta = readJson(path.join(dir, 'metadata.json'));
+        Object.assign(meta.ingredients[file], { checksum: { md5: crypto.createHash('md5').update(bytes).digest('hex') }, size: bytes.length });
+        writeJson(path.join(dir, 'metadata.json'), meta);
+      }
+    } });
+  });
 }
 
 /** The check heading's phrase, once a check with `text` in it is shown. */

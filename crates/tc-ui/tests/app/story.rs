@@ -47,6 +47,8 @@ fn view() -> StoryView {
             title: "The Creation".into(),
             reference: "A Bible story from: Genesis 1-2".into(),
             frames: vec!["This is how.".into(), "Then God said.".into()],
+            dir: tc_api::shown::Direction::Ltr,
+            lang: Some("en".into()),
         }),
         source: None,
         source_version: Some("v9".into()),
@@ -313,20 +315,38 @@ fn the_cards_of_the_frame_in_focus_are_marked() {
 /// tC4's `shownTab`: a story has no simplified text, and Comments is Translate's.
 #[test]
 fn a_stories_panel_shows_only_its_own_tabs() {
-    assert_eq!(HelpsTab::Simplified.shown(false, true), HelpsTab::Notes);
     assert_eq!(
-        HelpsTab::Simplified.shown(false, false),
+        HelpsTab::Simplified.shown(false, true, false),
+        HelpsTab::Notes
+    );
+    assert_eq!(
+        HelpsTab::Simplified.shown(false, false, true),
         HelpsTab::Simplified
     );
-    assert_eq!(HelpsTab::Comments.shown(false, true), HelpsTab::Notes);
-    assert_eq!(HelpsTab::Comments.shown(true, true), HelpsTab::Comments);
-    assert_eq!(HelpsTab::Words.shown(false, true), HelpsTab::Words);
+    assert_eq!(
+        HelpsTab::Comments.shown(false, true, false),
+        HelpsTab::Notes
+    );
+    assert_eq!(
+        HelpsTab::Comments.shown(true, true, false),
+        HelpsTab::Comments
+    );
+    assert_eq!(HelpsTab::Words.shown(false, true, false), HelpsTab::Words);
+    assert_eq!(
+        HelpsTab::BtServant.shown(false, true, false),
+        HelpsTab::Notes
+    );
+    assert_eq!(
+        HelpsTab::BtServant.shown(false, true, true),
+        HelpsTab::BtServant
+    );
     for tab in [
         HelpsTab::Notes,
         HelpsTab::Words,
         HelpsTab::Questions,
         HelpsTab::Simplified,
         HelpsTab::Comments,
+        HelpsTab::BtServant,
     ] {
         assert_eq!(HelpsTab::parse(tab.as_str()), Some(tab));
     }

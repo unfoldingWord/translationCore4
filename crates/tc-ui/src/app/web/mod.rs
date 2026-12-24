@@ -12,6 +12,7 @@ mod api;
 pub mod app_ctx;
 mod app_update;
 pub(crate) mod bridge;
+pub mod bts;
 pub mod check;
 mod create;
 mod exchange;
@@ -53,7 +54,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise, spawn_local};
 
 pub use api::Api;
-pub use app_ctx::{Actions, AppCtx, AppState, Dialog, Layers, use_app};
+pub use app_ctx::{Actions, AppCtx, AppState, Dialog, Layers, project_look, use_app};
 pub use panic::set_context;
 pub use query::QueryCache;
 pub use saves::{FieldWriter, GateHook, GateHookId, LocalBoxFuture, Saves, WriteCap};
@@ -282,6 +283,11 @@ impl Runtime {
             Effect::Internet(on) => state.internet.set(on),
             Effect::Account(account) => state.account.set(account),
             Effect::Startup(startup) => state.startup.set(startup),
+            Effect::Bts(ev) => {
+                if matches!(ev, tc_api::bts::BtsEvent::NoticeAccepted) {
+                    state.bts.update(|b| b.told = true);
+                }
+            }
             Effect::Job(view) => {
                 let mut active = 0;
                 state.jobs.update(|jobs| {

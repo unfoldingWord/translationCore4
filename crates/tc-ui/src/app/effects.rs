@@ -48,6 +48,7 @@ pub enum Effect {
     Internet(bool),
     Account(AccountView),
     Startup(StartupState),
+    Bts(tc_api::bts::BtsEvent),
     Job(JobView),
     Checkpoint {
         at: Scope,
@@ -92,6 +93,7 @@ pub fn react(incoming: &Incoming) -> Vec<Effect> {
                 vec![Effect::Topic(AppTopic::HomeCard(project.clone()))]
             }
             Event::Startup(state) => vec![Effect::Startup(state.clone())],
+            Event::Bts(event) => vec![Effect::Bts(event.clone())],
             Event::Session { at, event } => match event {
                 // The event names the open and nothing else; the list of sessions needs the
                 // project's id and role, which `hello` has.

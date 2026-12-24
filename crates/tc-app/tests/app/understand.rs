@@ -301,6 +301,7 @@ async fn a_project_in_another_numbering_reads_each_verse_where_the_sources_have_
         FrameRow {
             verse: "4".to_owned().try_into().unwrap(),
             source: RowSource::Verse {
+                book: BookId::Titus,
                 chapter: 1,
                 verse: "4".to_owned().try_into().unwrap(),
             },
@@ -311,12 +312,114 @@ async fn a_project_in_another_numbering_reads_each_verse_where_the_sources_have_
     else {
         panic!("{:?}", sources.panes[0].text)
     };
-    assert!(ult.sections.is_empty(), "one unit per verse");
+    assert_eq!(
+        ult.sections, eng_ult.sections,
+        "INV-CROSS-FRAME-SECTIONS: source sections preserved in mapped frame"
+    );
     assert_eq!(ult.verses, eng_ult.verses);
     assert_eq!(helps.notes, same_helps.notes, "the intro note included");
     assert_eq!(helps.words, same_helps.words);
     assert_eq!(helps.questions, same_helps.questions);
     assert_eq!(helps.other_book, None);
+}
+
+/// #118: a real `rsc` Jonah 2 project receives source `\ts\*` section starts across source
+/// chapters (`2:1` -> `1:17`, `2:2..2:11` -> `2:1..2:10`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cross_frame_jonah_sources_group_across_source_chapters_by_source_ts() {
+    let base = scenario("en-pins");
+    let proj_jon = "\
+\\id JON ejemplo_tj\n\
+\\usfm 3.0\n\
+\\c 1\n\\p\n\\v 16 ___\n\
+\\c 2\n\\p\n\\v 1 ___\n\\v 2 ___\n\\v 3 ___\n\\v 4 ___\n\\v 5 ___\n\\v 6 ___\n\\v 7 ___\n\\v 8 ___\n\\v 9 ___\n\\v 10 ___\n\\v 11 ___\n"
+        .as_bytes()
+        .to_vec();
+    let ult_jon = "\
+\\id JON EN_ULT\n\
+\\usfm 3.0\n\
+\\c 1\n\\p\n\\ts\\*\n\\v 15 They threw Jonah.\n\\v 16 The men feared.\n\\v 17 A great fish swallowed Jonah.\n\
+\\c 2\n\\p\n\\ts\\*\n\\v 1 Jonah prayed.\n\\v 2 He cried out.\n\\v 3 Deep water.\n\
+\\ts\\*\n\\v 4 Driven out.\n\\v 5 Waters surrounded me.\n\\v 6 You brought up my life.\n\
+\\ts\\*\n\\v 7 My soul fainted.\n\\v 8 Worthless idols.\n\\v 9 Voice of thanksgiving.\n\
+\\ts\\*\n\\v 10 The fish vomited Jonah.\n"
+        .as_bytes()
+        .to_vec();
+
+    let patch_entry = |bytes: &[u8], rel: &str, content: &[u8]| -> Vec<u8> {
+        let mut meta: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+        let entry = meta["ingredients"][rel].as_object_mut().unwrap();
+        entry.insert("size".to_owned(), serde_json::json!(content.len()));
+        entry.insert(
+            "checksum".to_owned(),
+            serde_json::json!({ "md5": tc_core::Md5::of(content).to_hex() }),
+        );
+        serde_json::to_vec_pretty(&meta).unwrap()
+    };
+
+    let mut files: Vec<(String, Vec<u8>)> = base
+        .files()
+        .iter()
+        .filter(|(path, _)| *path != "repos/_local_/_sideloaded_/en_ult/ingredients/JON.usfm")
+        .map(|(path, bytes)| {
+            if path.ends_with("sample_burrito/ingredients/vrs.json") {
+                (path.clone(), StandardScheme::Rsc.json().as_bytes().to_vec())
+            } else if path.ends_with("sample_burrito/ingredients/JON.usfm") {
+                (path.clone(), proj_jon.clone())
+            } else if path.ends_with("sample_burrito/metadata.json") {
+                (
+                    path.clone(),
+                    patch_entry(bytes, "ingredients/JON.usfm", &proj_jon),
+                )
+            } else if path == "repos/_local_/_sideloaded_/en_ult/metadata.json" {
+                (
+                    path.clone(),
+                    patch_entry(bytes, "ingredients/JON.usfm", &ult_jon),
+                )
+            } else {
+                (path.clone(), bytes.clone())
+            }
+        })
+        .collect();
+    files.push((
+        "repos/_local_/_sideloaded_/en_ult/ingredients/JON.usfm".to_owned(),
+        ult_jon,
+    ));
+
+    let (_dir, t) = start_over(&ScenarioState::from_files(files).unwrap()).await;
+    let session_at = at(&t).await;
+    let sources = ok(
+        &t.app,
+        &Sources {
+            at: session_at,
+            book: BookId::Jonah,
+            chapter: 2,
+        },
+    )
+    .await;
+    assert!(matches!(sources.frame, SourceFrame::Mapped { .. }));
+    let PaneText::Ready(ult) = &sources.panes[0].text else {
+        panic!("{:?}", sources.panes[0].text)
+    };
+    assert_eq!(
+        ult.sections,
+        vec![1, 2, 5, 8, 11],
+        "INV-CROSS-FRAME-SECTIONS: mapped Jonah 2 preserves source \\ts\\* sections across chapters"
+    );
+    let shown: Vec<(&str, &str)> = ult
+        .verses
+        .iter()
+        .take(3)
+        .map(|v| (v.key.as_str(), v.text.as_str()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("1", "A great fish swallowed Jonah."),
+            ("2", "Jonah prayed."),
+            ("3", "He cried out."),
+        ]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -867,5 +970,398 @@ async fn sources_returns_english_ult_fallback_sections_when_installed_and_same_n
     assert!(
         sources_look.fallback_sections.is_empty(),
         "another commit of en_ult is not the pinned English ULT"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn bad_rows_in_notes_or_word_links_load_good_items_and_report_skipped_count() {
+    use tc_api::check::{
+        CardCount, CheckListRef, CheckSessionView, CheckUnit, Open as CheckOpen, Picker,
+        PickerView, Tool, ToolState,
+    };
+    use tc_api::helps::PassageView;
+
+    let base = scenario("en-pins");
+    let tn_tsv = "Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote\n\
+        1:1\tg001\t\t\"translate-names\"\tΘεοῦ\t1\tQuoted support.\n\
+        1:1\tb002\t\t\t\t1\n\
+        1:1\tb003\t\t\u{200b}\tΘεοῦ\t1\tZero-width space.\n\
+        1:1\tb004\t\tfigs-metaphor\tΘεοῦ\t1zz\tBad occurrence.\n\
+        1:1\tg005\t\tfigs-metaphor\tΘεοῦ\t1\tGood note.\n";
+    let twl_tsv = "Reference\tID\tTags\tOrigWords\tOccurrence\tTWLink\n\
+        1:1\tw001\t\tΘεοῦ\t1\t./payload/kt/god.md\n\
+        1:1\tw002\t\tΘεοῦ\t1\t./payload/animals/dog.md\n\
+        1:1\tw003\t\tΘεοῦ\t1zz\t./payload/kt/god.md\n";
+
+    let patch_meta = |bytes: &[u8], rel: &str, content: &str| -> Vec<u8> {
+        let mut meta: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+        meta["ingredients"][rel]["size"] = serde_json::json!(content.len());
+        meta["ingredients"][rel]["checksum"]["md5"] =
+            serde_json::json!(tc_core::Md5::of(content.as_bytes()).to_hex());
+        serde_json::to_vec_pretty(&meta).unwrap()
+    };
+
+    let files: Vec<(String, Vec<u8>)> = base
+        .files()
+        .iter()
+        .map(|(path, bytes)| {
+            if path == "repos/_local_/_sideloaded_/en_tn/ingredients/TIT.tsv" {
+                (path.clone(), tn_tsv.as_bytes().to_vec())
+            } else if path == "repos/_local_/_sideloaded_/en_tn/metadata.json" {
+                (
+                    path.clone(),
+                    patch_meta(bytes, "ingredients/TIT.tsv", tn_tsv),
+                )
+            } else if path == "repos/_local_/_sideloaded_/en_twl/ingredients/TIT.tsv" {
+                (path.clone(), twl_tsv.as_bytes().to_vec())
+            } else if path == "repos/_local_/_sideloaded_/en_twl/metadata.json" {
+                (
+                    path.clone(),
+                    patch_meta(bytes, "ingredients/TIT.tsv", twl_tsv),
+                )
+            } else {
+                (path.clone(), bytes.clone())
+            }
+        })
+        .collect();
+    let (_dir, t) = start_over(&ScenarioState::from_files(files).unwrap()).await;
+    let at = opened(&t.app).await.session.at;
+
+    let passage: PassageView = ok(
+        &t.app,
+        &Passage {
+            at: at.clone(),
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    match &passage.notes {
+        Slot::Ready(ready) => {
+            assert_eq!(ready.skipped, 3, "3 bad note rows skipped");
+            assert_eq!(ready.items.len(), 2);
+            assert_eq!(ready.items[0].academy.as_deref(), Some("translate-names"));
+        }
+        other => panic!("expected Ready notes, got {other:?}"),
+    }
+    match &passage.words {
+        Slot::Ready(ready) => {
+            assert_eq!(ready.skipped, 2, "2 bad twl rows skipped");
+            assert_eq!(ready.items.len(), 1);
+        }
+        other => panic!("expected Ready words, got {other:?}"),
+    }
+
+    let picker: PickerView = ok(
+        &t.app,
+        &Picker {
+            at: at.clone(),
+            unit: CheckUnit::Book(BookId::Titus),
+        },
+    )
+    .await;
+    let tn_card = picker
+        .tools
+        .iter()
+        .find(|c| c.tool == Tool::TranslationNotes)
+        .unwrap();
+    assert_eq!(tn_card.state, ToolState::Ready);
+    match &tn_card.progress {
+        Some(CardCount::Counted(p)) => {
+            assert_eq!(p.total, 2);
+            assert_eq!(p.skipped, 3);
+        }
+        other => panic!("expected counted tN progress, got {other:?}"),
+    }
+    let tw_card = picker
+        .tools
+        .iter()
+        .find(|c| c.tool == Tool::TranslationWords)
+        .unwrap();
+    assert_eq!(tw_card.state, ToolState::Ready);
+    match &tw_card.progress {
+        Some(CardCount::Counted(p)) => {
+            assert_eq!(p.total, 1);
+            assert_eq!(p.skipped, 2);
+        }
+        other => panic!("expected counted tW progress, got {other:?}"),
+    }
+
+    let tn_session: CheckSessionView = ok(
+        &t.app,
+        &CheckOpen {
+            at,
+            list: CheckListRef {
+                tool: Tool::TranslationNotes,
+                unit: CheckUnit::Book(BookId::Titus),
+            },
+            since: None,
+        },
+    )
+    .await;
+    assert_eq!(tn_session.progress.total, 2);
+    assert_eq!(tn_session.skipped, 3);
+}
+
+/// tC4 #121: in an `lxx` project, Ezra 11 maps to `eng` Nehemiah 1 and Ezra 13:33 maps to
+/// `eng` Nehemiah 4:1. `editor/sources` loads Nehemiah's text (never Ezra's), reports
+/// `PaneText::Missing` when Nehemiah is absent from an installed pane, caches Nehemiah across
+/// chapter switches, keeps `helps/passage`'s `other_book` notice, and journals comments against
+/// the project's verbatim Ezra reference.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cross_book_sources_loads_mapped_book_and_journals_comments_on_project_ref() {
+    use tc_api::editor::{AddComment, CommentTarget};
+
+    let ezr_project_usfm = "\
+\\id EZR\n\
+\\c 10\n\\p\n\\v 1 Ezra chapter ten verse one.\n\
+\\c 11\n\\p\n\\v 1 Ezra chapter eleven verse one.\n\
+\\c 13\n\\p\n\\v 33 Ezra chapter thirteen verse thirty-three.\n";
+    let ezr_source_usfm = "\
+\\id EZR\n\
+\\c 10\n\\p\n\\v 1 Source Ezra 10:1.\n\
+\\c 11\n\\p\n\\v 1 WRONG SOURCE EZRA 11:1.\n\
+\\c 13\n\\p\n\\v 33 WRONG SOURCE EZRA 13:33.\n";
+    let neh_source_usfm = "\
+\\id NEH\n\
+\\c 1\n\\p\n\\v 1 The words of Nehemiah the son of Hacaliah.\n\
+\\c 4\n\\p\n\\v 1 And it happened that, when Sanballat heard.\n";
+
+    let patch_ult = |files: Vec<(String, Vec<u8>)>, include_neh: bool| -> ScenarioState {
+        let mut out: Vec<(String, Vec<u8>)> = files
+            .into_iter()
+            .map(|(path, bytes)| {
+                if path == "repos/_local_/_local_/sample_burrito/ingredients/vrs.json" {
+                    (path, StandardScheme::Lxx.json().as_bytes().to_vec())
+                } else if path == "repos/_local_/_local_/sample_burrito/metadata.json" {
+                    let mut meta: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                    meta["ingredients"]["ingredients/EZR.usfm"] = serde_json::json!({
+                        "checksum": { "md5": tc_core::Md5::of(ezr_project_usfm.as_bytes()).to_hex() },
+                        "mimeType": "text/usfm",
+                        "size": ezr_project_usfm.len(),
+                        "scope": { "EZR": [] }
+                    });
+                    (path, serde_json::to_vec_pretty(&meta).unwrap())
+                } else if path == "repos/_local_/_sideloaded_/en_ult/metadata.json" {
+                    let mut meta: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                    meta["ingredients"]["ingredients/EZR.usfm"] = serde_json::json!({
+                        "checksum": { "md5": tc_core::Md5::of(ezr_source_usfm.as_bytes()).to_hex() },
+                        "mimeType": "text/usfm",
+                        "size": ezr_source_usfm.len(),
+                        "scope": { "EZR": [] }
+                    });
+                    if include_neh {
+                        meta["ingredients"]["ingredients/NEH.usfm"] = serde_json::json!({
+                            "checksum": { "md5": tc_core::Md5::of(neh_source_usfm.as_bytes()).to_hex() },
+                            "mimeType": "text/usfm",
+                            "size": neh_source_usfm.len(),
+                            "scope": { "NEH": [] }
+                        });
+                    }
+                    (path, serde_json::to_vec_pretty(&meta).unwrap())
+                } else {
+                    (path, bytes)
+                }
+            })
+            .collect();
+        out.push((
+            "repos/_local_/_local_/sample_burrito/ingredients/EZR.usfm".to_owned(),
+            ezr_project_usfm.as_bytes().to_vec(),
+        ));
+        out.push((
+            "repos/_local_/_sideloaded_/en_ult/ingredients/EZR.usfm".to_owned(),
+            ezr_source_usfm.as_bytes().to_vec(),
+        ));
+        if include_neh {
+            out.push((
+                "repos/_local_/_sideloaded_/en_ult/ingredients/NEH.usfm".to_owned(),
+                neh_source_usfm.as_bytes().to_vec(),
+            ));
+        }
+        ScenarioState::from_files(out).unwrap()
+    };
+
+    let base_files: Vec<(String, Vec<u8>)> = scenario("en-pins")
+        .files()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+
+    // 1. With both EZR and NEH installed in en_ult, on a writable ScenarioStore so AddComment runs.
+    let state_with_neh = patch_ult(base_files.clone(), true);
+    let fs = tc_store::fault::FaultFs::new();
+    let (store, _report, _watch) = super::store_scenario::scenario_state_on(&fs, &state_with_neh);
+    let dir = tempfile::tempdir().unwrap();
+    install_resources_into(
+        &dir.path().join("app-data"),
+        &state_with_neh.resources().unwrap(),
+    )
+    .unwrap();
+    let t = TestApp::start_with(dir.path(), &Parts::new(), move |_, deps| {
+        deps.store = StoreChoice::Given(Arc::new(store));
+    })
+    .await;
+    let opened = match open(&t.app, "sample_burrito", Some(OpenUnit::Book(BookId::Ezra))).await {
+        JobState::Done(JobOutcome::Opened(opened)) => *opened,
+        other => panic!("{other:?}"),
+    };
+    let at = opened.session.at;
+    let before_loads = t.app.counters().book_resource_loads;
+
+    let sources_11 = ok(
+        &t.app,
+        &Sources {
+            at: at.clone(),
+            book: BookId::Ezra,
+            chapter: 11,
+        },
+    )
+    .await;
+    let SourceFrame::Mapped { rows } = &sources_11.frame else {
+        panic!("expected Mapped frame, got {:?}", sources_11.frame);
+    };
+    assert_eq!(
+        rows,
+        &[FrameRow {
+            verse: "1".to_owned().try_into().unwrap(),
+            source: RowSource::Verse {
+                book: BookId::Nehemiah,
+                chapter: 1,
+                verse: "1".to_owned().try_into().unwrap(),
+            },
+        }],
+        "INV-CROSS-BOOK-SOURCE-TEXT: lxx EZR 11:1 maps to eng NEH 1:1"
+    );
+    let ult_11 = sources_11.panes.iter().find(|p| p.id == "ult").unwrap();
+    let PaneText::Ready(ch_11) = &ult_11.text else {
+        panic!("expected Ready ult pane, got {:?}", ult_11.text);
+    };
+    assert_eq!(ch_11.verses.len(), 1);
+    assert_eq!(ch_11.verses[0].key.as_str(), "1");
+    assert_eq!(
+        ch_11.verses[0].text, "The words of Nehemiah the son of Hacaliah.",
+        "INV-CROSS-BOOK-SOURCE-TEXT: must render Nehemiah 1:1, never Ezra"
+    );
+    let loads_after_11 = t.app.counters().book_resource_loads;
+    assert_eq!(
+        loads_after_11 - before_loads,
+        2,
+        "loads Ezra and Nehemiah once"
+    );
+
+    // Reading Ezra 13 reuses the cached Nehemiah load.
+    let sources_13 = ok(
+        &t.app,
+        &Sources {
+            at: at.clone(),
+            book: BookId::Ezra,
+            chapter: 13,
+        },
+    )
+    .await;
+    let SourceFrame::Mapped { rows: rows_13 } = &sources_13.frame else {
+        panic!("expected Mapped frame, got {:?}", sources_13.frame);
+    };
+    assert_eq!(
+        rows_13,
+        &[FrameRow {
+            verse: "33".to_owned().try_into().unwrap(),
+            source: RowSource::Verse {
+                book: BookId::Nehemiah,
+                chapter: 4,
+                verse: "1".to_owned().try_into().unwrap(),
+            },
+        }]
+    );
+    let ult_13 = sources_13.panes.iter().find(|p| p.id == "ult").unwrap();
+    let PaneText::Ready(ch_13) = &ult_13.text else {
+        panic!("expected Ready ult pane, got {:?}", ult_13.text);
+    };
+    assert_eq!(ch_13.verses[0].key.as_str(), "33");
+    assert_eq!(
+        ch_13.verses[0].text,
+        "And it happened that, when Sanballat heard."
+    );
+    assert_eq!(
+        t.app.counters().book_resource_loads,
+        loads_after_11,
+        "Nehemiah stays cached in BookCache across Ezra chapters"
+    );
+
+    // Helps for a chapter wholly mapped to Nehemiah still state the other book.
+    let helps_11 = ok(
+        &t.app,
+        &Passage {
+            at: at.clone(),
+            book: BookId::Ezra,
+            chapter: 11,
+        },
+    )
+    .await;
+    assert_eq!(helps_11.other_book.as_deref(), Some("NEH 1:1"));
+
+    // Comment journals against verbatim project reference EZR 11:1 (NEH is not in the project).
+    let added = ok(
+        &t.app,
+        &AddComment {
+            at: at.clone(),
+            request: rid(99),
+            target: CommentTarget::Verse {
+                book: BookId::Ezra,
+                chapter: 11,
+                verse: 1,
+            },
+            shown: None,
+            text: "Note on Ezra 11:1 (Nehemiah 1:1)".to_owned(),
+        },
+    )
+    .await;
+    assert!(!added.tokens.is_empty());
+    let book_view = ok(
+        &t.app,
+        &Book {
+            at,
+            book: BookId::Ezra,
+        },
+    )
+    .await;
+    assert!(
+        book_view.comments.iter().any(|c| {
+            c.chapter == 11 && c.verse == 1 && c.text == "Note on Ezra 11:1 (Nehemiah 1:1)"
+        }),
+        "comment must read back on Ezra 11:1: {:?}",
+        book_view.comments
+    );
+
+    // 2. When NEH is missing from an installed pane (while EZR is present), pane reports Missing.
+    let (_dir_missing, t_missing) = start_over(&patch_ult(base_files, false)).await;
+    let opened_missing = match open(
+        &t_missing.app,
+        "sample_burrito",
+        Some(OpenUnit::Book(BookId::Ezra)),
+    )
+    .await
+    {
+        JobState::Done(JobOutcome::Opened(opened)) => *opened,
+        other => panic!("{other:?}"),
+    };
+    let sources_missing = ok(
+        &t_missing.app,
+        &Sources {
+            at: opened_missing.session.at,
+            book: BookId::Ezra,
+            chapter: 11,
+        },
+    )
+    .await;
+    let ult_missing = sources_missing
+        .panes
+        .iter()
+        .find(|p| p.id == "ult")
+        .unwrap();
+    assert_eq!(
+        ult_missing.text,
+        PaneText::Missing,
+        "INV-CROSS-BOOK-SOURCE-TEXT: missing NEH must report Missing, never EZR text"
     );
 }

@@ -23,6 +23,10 @@ from `d494a9d` to `d310bf3`, and `docs/TC4-DELTA-2026-10-23.md` (SWEEP) the chan
 
 ## Where the rebuild differs from tC4 4.0 on purpose
 
+- Translation Words groups show the gateway article's title and sort with its language's
+  CLDR collation, in Bible and OBS checks (#1044). The title reads in its own direction,
+  without letter spacing. tC4 4.0 labels and sorts these groups by their English slugs.
+
 - Add a book accepts the missing books of a Scripture Burrito after a review of language,
   identity, versification and sources. The receiving project keeps its own details and existing
   books; Import explains the New Bible and Add a book paths (#952, J34).
