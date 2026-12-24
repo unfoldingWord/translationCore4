@@ -92,6 +92,19 @@ impl SettingsForm {
         self.error = None;
     }
 
+    /// Updates only the checking-language card after an in-place gateway refresh, keeping any
+    /// unsaved direction or font edits untouched (#1119).
+    pub fn update_gateways(
+        &mut self,
+        project: &ProjectRef,
+        gateway: tc_api::settings::GatewayCard,
+    ) {
+        if *project != self.project || !self.loaded {
+            return;
+        }
+        self.gateway = GatewayState::Read(gateway);
+    }
+
     /// The read of `project` failed: the reason shows and Save stays disabled.
     pub fn failed(&mut self, project: &ProjectRef, reason: String) {
         if *project != self.project {

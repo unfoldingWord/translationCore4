@@ -567,6 +567,7 @@ impl App {
             internet.clone(),
             resources_door43.clone(),
             resources.clone(),
+            config.bundle.as_deref(),
         );
         let bts = crate::bts::BtsService::open(
             &bts_source,

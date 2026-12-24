@@ -60,7 +60,7 @@ pub fn merge_optional_pins(
         .iter()
         .find_map(|repo| gateways::preferred(installed, repo))
         .cloned();
-    let owner = gateways::account(gateway.owner);
+    let owner = gateways::account(gateway.owner.as_ref());
     let mut packs = installed.iter().filter(|p| {
         p.repo.owner() == &owner
             && p.flavor
@@ -186,10 +186,7 @@ pub fn adopt_package_bibles(
 }
 
 fn set_names_gateway(set: &LanguageSet, gateway: &Gateway) -> bool {
-    set.gateway.named().is_some_and(|named| {
-        named.language == gateway.language
-            && named.owner.as_str().eq_ignore_ascii_case(gateway.owner)
-    })
+    gateways::matches_set(set, gateway)
 }
 
 fn move_english_panes(
@@ -306,16 +303,19 @@ pub fn source_panes_for_gateway(
         .collect()
 }
 
-/// The gateway packages a project can change to (tC4 `gatewaysCoveringProject`): every
-/// complete package installed here that covers one of the project's books by its notes
-/// or its words links. With no books (or for stories), every complete package.
-pub fn gateways_covering_project(
+/// The gateway packages a project can change to from `gateways` (tC4
+/// `gatewaysCoveringProject`): every complete package installed here that covers one of the
+/// project's books by its notes or its words links. With no books (or for stories), every
+/// complete package.
+#[must_use]
+pub fn gateways_covering_project_in<'a>(
+    gateways: &'a [Gateway],
     installed: &[ResourcePin],
     local: &dyn LocalCoverage,
     books: &[BookId],
     kind: ProjectKind,
-) -> Vec<&'static Gateway> {
-    gateways::GATEWAYS
+) -> Vec<&'a Gateway> {
+    gateways
         .iter()
         .filter(|g| {
             let Some(set) = gateways::language_set_from_installed(installed, g, kind) else {
@@ -330,6 +330,16 @@ pub fn gateways_covering_project(
                 .any(|pin| books.iter().any(|b| covers(pin, *b, local)))
         })
         .collect()
+}
+
+/// The built-in gateway packages a project can change to (tC4 `gatewaysCoveringProject`).
+pub fn gateways_covering_project(
+    installed: &[ResourcePin],
+    local: &dyn LocalCoverage,
+    books: &[BookId],
+    kind: ProjectKind,
+) -> Vec<&'static Gateway> {
+    gateways_covering_project_in(&gateways::GATEWAYS, installed, local, books, kind)
 }
 
 #[cfg(test)]

@@ -540,9 +540,12 @@ fn found_pins(found: &[FoundVersion]) -> Result<Vec<(VersionSlot, ResourcePin)>,
 
 /// The gateway a `<language>_tw` repository is of, by its owner and language (tC4
 /// `gatewayOfTw`): the owner decides whether a `_twl` repository exists (D97 ruling 7).
-fn gateway_of_tw(repo: &tc_door43::RepoRef) -> Option<&'static tc_resources::gateways::Gateway> {
+fn gateway_of_tw<'a>(
+    repo: &tc_door43::RepoRef,
+    gateways: &'a [tc_resources::gateways::Gateway],
+) -> Option<&'a tc_resources::gateways::Gateway> {
     let language = repo.name.as_str().strip_suffix("_tw")?;
-    tc_resources::gateways::find(language, repo.owner.as_str())
+    tc_resources::gateways::find_in(gateways, language, repo.owner.as_str())
 }
 
 /// `git.door43.org/<owner>/<name>` as the client's repository.
@@ -579,9 +582,13 @@ fn epoch_seconds(text: &str) -> Option<i64> {
 /// Otherwise the `<language>_twl` release closest in date to the words release (the latest
 /// when that one has no date), each candidate's tag resolved to its commit, closest first.
 /// `None` when none can be pinned or Door43 did not answer: then the words stay unresolved.
-async fn twl_for(client: &tc_door43::Door43Client, tw: &FoundVersion) -> Option<FoundVersion> {
+async fn twl_for(
+    client: &tc_door43::Door43Client,
+    tw: &FoundVersion,
+    gateways: &[tc_resources::gateways::Gateway],
+) -> Option<FoundVersion> {
     let repo = door43_repo(&tw.repo_path)?;
-    let gateway = gateway_of_tw(&repo);
+    let gateway = gateway_of_tw(&repo, gateways);
     if gateway.is_some_and(|g| !g.has_twl) {
         let pin = tc_resources::suite::english_twl();
         return Some(FoundVersion {
@@ -659,7 +666,12 @@ fn found_of(found: &[(VersionSlot, ResourcePin)], slot: VersionSlot) -> Option<&
 /// The found versions laid over a new project's pins (tC4 `applyVersions`): each keeps the
 /// flavor of the pin it replaces. A helps pin records the books tC3 checked against it, and
 /// the set takes the gateway language the decisions were made in.
-fn lay_over(pins: &mut ProjectPins, found: &[(VersionSlot, ResourcePin)], import: &Tc3Import) {
+fn lay_over(
+    pins: &mut ProjectPins,
+    found: &[(VersionSlot, ResourcePin)],
+    import: &Tc3Import,
+    gateways: &[tc_resources::gateways::Gateway],
+) {
     let over = |old: Option<&ResourcePin>, new: &ResourcePin| ResourcePin {
         flavor: Some(
             old.and_then(|o| o.flavor.clone())
@@ -689,7 +701,7 @@ fn lay_over(pins: &mut ProjectPins, found: &[(VersionSlot, ResourcePin)], import
     }
     // The bundled `en_twl` of an owner with no `_twl` was not looked up: it gets no claim.
     let words = found_of(found, VersionSlot::TranslationWords)
-        .filter(|tw| gateway_of_tw(tw.repo.repo()).is_none_or(|g| g.has_twl));
+        .filter(|tw| gateway_of_tw(tw.repo.repo(), gateways).is_none_or(|g| g.has_twl));
     let claims = [
         (
             found_of(found, VersionSlot::TranslationNotes),
@@ -929,7 +941,8 @@ impl ImportPort for TcImport {
                 .iter()
                 .position(|f| f.slot == VersionSlot::TranslationWords)
             {
-                match twl_for(&client, &view.found[at]).await {
+                let known_gateways = app.inner.catalog.known_gateways();
+                match twl_for(&client, &view.found[at], &known_gateways).await {
                     Some(links) => view.found.push(links),
                     None => {
                         let words = view.found.remove(at);
@@ -975,7 +988,8 @@ impl ImportPort for TcImport {
             ctx.progress.add(1);
             ctx.cancel.check()?;
             let mut project_pins = tc_resources::suite::project_pins();
-            lay_over(&mut project_pins, &found, &import);
+            let known_gateways = app.inner.catalog.known_gateways();
+            lay_over(&mut project_pins, &found, &import, &known_gateways);
             let mut records = crate::create::project_records(
                 &imported_details(&details, &import),
                 &folder,

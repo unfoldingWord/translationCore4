@@ -105,6 +105,45 @@ pub enum FromInstalls<T> {
 pub struct SourceGateway {
     pub package: GatewayPackage,
     pub installed: u32,
+    /// Whether a complete package for this gateway and project kind is installed on this
+    /// computer (#1119).
+    #[serde(default)]
+    pub downloaded: bool,
+}
+
+/// `resources/gateways`: the effective gateway language list (18 built-in floor, build-time
+/// bundle list, last Door43 refresh, and any gateway installed on this computer), with no
+/// network call (#1119).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Gateways {}
+
+/// `resources/refreshGateways` [sources]: refreshes the computer-wide gateway language list
+/// from Door43 and returns the updated list (#1119).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RefreshGateways {}
+
+/// One entry in [`GatewaysView`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct GatewayListItem {
+    pub package: GatewayPackage,
+    /// Whether a complete package for this gateway (Bible or OBS) is installed on this
+    /// computer.
+    pub downloaded: bool,
+}
+
+/// Reply of `resources/gateways` and `resources/refreshGateways`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct GatewaysView {
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub gateways: Vec<GatewayListItem>,
 }
 
 /// `resources/catalog` [sources]: what one organization publishes that tC4 can use for one book

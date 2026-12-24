@@ -9,7 +9,7 @@ use tc_api::event::{Aspect, ChangeParts, ChangeScope};
 use tc_api::home::HomeCard;
 use tc_api::jobs::{Cancel, Phase};
 use tc_api::refusal::Message;
-use tc_api::resources::{Catalog, Download, GatewayPackage, PackageRow, Sources};
+use tc_api::resources::{Catalog, Download, GatewayPackage, PackageRow, RefreshGateways, Sources};
 use tc_api::settings::ViewFromHome;
 use tc_core::BookId;
 use wasm_bindgen_futures::spawn_local;
@@ -74,6 +74,34 @@ impl Actions {
                     Err(error) => st.failed(&project, said_call(&error)),
                 }
             });
+            if this.s().server.internet.get_untracked()
+                && this.runtime().api().call(&RefreshGateways {}).await.is_ok()
+                && let Ok(refreshed) = this
+                    .runtime()
+                    .api()
+                    .call(&ViewFromHome {
+                        project: project.clone(),
+                    })
+                    .await
+            {
+                this.s().st_slot().try_update(|st| {
+                    if let Some(st) = st {
+                        st.update_gateways(&project, refreshed.gateway);
+                    }
+                });
+            }
+        });
+    }
+
+    /// Silently refreshes the gateway language list when the internet switch is already on
+    /// (#1119). Never prompts to go online and ignores failures so the kept list stays.
+    pub(super) fn refresh_gateways_if_online(&self) {
+        if !self.s().server.internet.get_untracked() {
+            return;
+        }
+        let this = self.clone();
+        spawn_local(async move {
+            let _ = this.runtime().api().call(&RefreshGateways {}).await;
         });
     }
 
@@ -140,7 +168,13 @@ impl Actions {
         }
         let this = self.clone();
         spawn_local(async move {
-            this.read_packages(at).await;
+            this.read_packages(at.clone()).await;
+            if this.s().server.internet.get_untracked()
+                && this.runtime().api().call(&RefreshGateways {}).await.is_ok()
+                && this.shows(&at)
+            {
+                this.read_packages(at).await;
+            }
         });
     }
 

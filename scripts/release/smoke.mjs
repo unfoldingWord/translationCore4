@@ -194,6 +194,22 @@ if (!opt.reopen) {
     if (end.type !== 'ready') throw new Error(`installing the bundle ended ${JSON.stringify(end)}`);
   });
 
+  await step('embedded_gateways_without_network', async () => {
+    const file = path.join(path.resolve(opt.bundle), 'gateways.json');
+    const embedded = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (embedded.schemaVersion !== 1 || !Array.isArray(embedded.gateways) || embedded.gateways.length === 0) {
+      throw new Error(`gateways.json is invalid: ${JSON.stringify(embedded).slice(0, 200)}`);
+    }
+    const { gateways } = await state.app.call('resources/gateways');
+    const keys = new Set(gateways.map((g) => `${g.package.gateway.language.toLowerCase()}::${g.package.gateway.owner.toLowerCase()}`));
+    for (const gw of embedded.gateways) {
+      const key = `${gw.language.toLowerCase()}::${gw.owner.toLowerCase()}`;
+      if (!keys.has(key)) throw new Error(`resources/gateways missing embedded gateway ${key}`);
+    }
+    const english = gateways.find((g) => g.package.gateway.language === 'en' && g.package.gateway.owner === 'unfoldingWord');
+    if (!english?.downloaded) throw new Error(`expected bundled English gateway to be marked downloaded: ${JSON.stringify(english)}`);
+  });
+
   await step('create_a_project_with_one_book', async () => {
     const details = {
       name: 'Smoke Test', languageName: 'Spanish', code: 'es-419', door43Code: null,

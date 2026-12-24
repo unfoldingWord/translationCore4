@@ -116,12 +116,12 @@ use tc_api::refusal::Message;
 use tc_api::resources::{
     ApplyPlan, BlockReason, BlockedUnit, BookFitView, Carry, Catalog, CatalogVersionView,
     CatalogView, CheckUpdates, Download, FixFetch, FixRepin, FixSideload, FixState, FixView,
-    FromInstalls, GatewayChange, GatewayPackage, GatewayRef, ImageChange, OfferRef, PackageRole,
-    PackageRow, PinLabel, PlanApplied, PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat,
-    RefreshVersions, RepoMove, RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway,
-    Sources as SourceTexts, SourcesView as SourceTextsView, TextKind, TextOffer, UpdatesView,
-    VersionBooksView, Versions as CatalogVersions, VersionsTarget,
-    VersionsView as CatalogVersionsView,
+    FromInstalls, GatewayChange, GatewayListItem, GatewayPackage, GatewayRef, Gateways,
+    GatewaysView, ImageChange, OfferRef, PackageRole, PackageRow, PinLabel, PlanApplied,
+    PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat, RefreshGateways, RefreshVersions,
+    RepoMove, RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway, Sources as SourceTexts,
+    SourcesView as SourceTextsView, TextKind, TextOffer, UpdatesView, VersionBooksView,
+    Versions as CatalogVersions, VersionsTarget, VersionsView as CatalogVersionsView,
 };
 use tc_api::session::{
     BufferSlot, Close, CopyProject, DiscardDraft, DraftKind, DraftOffer, Drafts, Keep, KeepDraft,
@@ -1218,12 +1218,42 @@ impl Example for SourceTextsView {
             gateways: vec![SourceGateway {
                 package: english_package(),
                 installed: 1,
+                downloaded: true,
             }],
             current: Some(spanish()),
             checkable: FromInstalls::Failed {
                 reason: "resources/dcs: permission denied".into(),
             },
             pinned: true,
+        }
+    }
+}
+
+impl Example for Gateways {
+    fn example() -> Self {
+        Gateways {}
+    }
+}
+
+impl Example for RefreshGateways {
+    fn example() -> Self {
+        RefreshGateways {}
+    }
+}
+
+impl Example for GatewaysView {
+    fn example() -> Self {
+        GatewaysView {
+            gateways: vec![
+                GatewayListItem {
+                    package: english_package(),
+                    downloaded: true,
+                },
+                GatewayListItem {
+                    package: spanish_package(),
+                    downloaded: false,
+                },
+            ],
         }
     }
 }

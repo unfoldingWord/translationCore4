@@ -21,8 +21,8 @@ use crate::app::sources::{Dl, SourcesForm};
 use crate::app::upgrades::{Installing, UpgradeState};
 use crate::app::web::{Actions, AppCtx, use_app};
 use crate::ds::{
-    Attrs, Badge, BadgeTone, Button, ButtonVariant, Callout, CalloutTone, OptionCard, Overline,
-    Select, SelectOption, Size,
+    Attrs, Badge, BadgeSize, BadgeTone, Button, ButtonVariant, Callout, CalloutTone, OptionCard,
+    Overline, Select, SelectOption, Size,
 };
 use crate::i18n::{Key, book_name, keys, t};
 
@@ -392,7 +392,11 @@ fn language_step(actions: &Actions, gateways: Vec<SourceGateway>) -> impl IntoVi
 }
 
 fn package_card(actions: &Actions, g: SourceGateway) -> AnyView {
-    let SourceGateway { package, installed } = g;
+    let SourceGateway {
+        package,
+        installed,
+        downloaded,
+    } = g;
     let (dir, autonym) = (dir_attr(package.direction), package.autonym.clone());
     let seen = t(
         keys::sources::SUITE_SEEN,
@@ -403,11 +407,32 @@ fn package_card(actions: &Actions, g: SourceGateway) -> AnyView {
         ],
     );
     let owner = package.gateway.owner.clone();
-    let trailing = (installed > 0).then(|| {
+    let attrs = Attrs::new()
+        .with(
+            "data-testid",
+            format!("source-gateway-{}", package.gateway.key()),
+        )
+        .with("data-downloaded", if downloaded { "1" } else { "0" });
+    let trailing = (downloaded || installed > 0).then(|| {
         crate::ds::Content::from(move || {
+            let count = (installed > 0).then(|| {
+                view! {
+                    <span style="font-size: var(--fs-label); letter-spacing: var(--track-11); font-weight: var(--fw-heavy); color: var(--tc-valid-strong); white-space: nowrap;">
+                        {t(keys::sources::N_INSTALLED, &[("n", &installed)])}
+                    </span>
+                }
+            });
+            let badge = downloaded.then(|| {
+                view! {
+                    <Badge tone=BadgeTone::AccentSoft size=BadgeSize::Sm>
+                        {t(keys::sources::DOWNLOADED, &[])}
+                    </Badge>
+                }
+            });
             view! {
-                <span style="font-size: var(--fs-label); letter-spacing: var(--track-11); font-weight: var(--fw-heavy); color: var(--tc-valid-strong); white-space: nowrap;">
-                    {t(keys::sources::N_INSTALLED, &[("n", &installed)])}
+                <span style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+                    {count}
+                    {badge}
                 </span>
             }
         })
@@ -420,11 +445,11 @@ fn package_card(actions: &Actions, g: SourceGateway) -> AnyView {
     let description = move || view! { <span style="font-family: var(--font-mono);">{owner.clone()}" · "{seen.clone()}</span> };
     match trailing {
         Some(trailing) => view! {
-            <OptionCard on_click=pick title=title meta=package.name.clone() description=description trailing=trailing />
+            <OptionCard on_click=pick title=title meta=package.name.clone() description=description trailing=trailing attrs=attrs />
         }
         .into_any(),
         None => view! {
-            <OptionCard on_click=pick title=title meta=package.name.clone() description=description />
+            <OptionCard on_click=pick title=title meta=package.name.clone() description=description attrs=attrs />
         }
         .into_any(),
     }

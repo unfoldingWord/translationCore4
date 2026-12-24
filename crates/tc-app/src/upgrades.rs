@@ -328,6 +328,7 @@ fn next_pins(
     current: &ProjectPins,
     store: &ResourceStore,
     kind: tc_resources::ProjectKind,
+    known_gateways: &[Gateway],
 ) -> Result<Next, ApiError> {
     match recipe {
         Recipe::Set(offer) | Recipe::Repin(offer) => {
@@ -396,12 +397,12 @@ fn next_pins(
         }
         Recipe::Gateway(gateway) => {
             let package_found =
-                gateways::find(&gateway.language, &gateway.owner).ok_or_else(|| {
-                    ApiError::BadRequest {
+                gateways::find_in(known_gateways, &gateway.language, &gateway.owner).ok_or_else(
+                    || ApiError::BadRequest {
                         field: "gateway".to_owned(),
                         reason: format!("{} is not a gateway language package", gateway.key()),
-                    }
-                })?;
+                    },
+                )?;
             let installed = local_pins(store)?;
             let Some(primary) =
                 gateways::language_set_from_installed(&installed, package_found, kind)
@@ -435,8 +436,8 @@ fn next_pins(
             });
             let from = before
                 .as_ref()
-                .and_then(gateways::of_set)
-                .map(|g: &Gateway| package(g));
+                .and_then(|set| gateways::of_set_in(known_gateways, set))
+                .map(package);
             let what = PlanWhat::Gateway(Box::new(GatewayChange {
                 from,
                 to: package(package_found),
@@ -491,7 +492,7 @@ impl App {
     pub(crate) async fn adopt_downloaded_pins(
         &self,
         session: &Arc<ProjectSession>,
-        gateway: &'static Gateway,
+        gateway: &Gateway,
     ) -> Result<(), String> {
         self.adopt_pins_with(session, gateway, merge_optional_pins)
             .await
@@ -500,7 +501,7 @@ impl App {
     pub(crate) async fn adopt_package_bibles_on_open(
         &self,
         session: &Arc<ProjectSession>,
-        gateway: &'static Gateway,
+        gateway: &Gateway,
     ) -> Result<(), String> {
         self.adopt_pins_with(session, gateway, adopt_package_bibles)
             .await
@@ -509,7 +510,7 @@ impl App {
     async fn adopt_pins_with(
         &self,
         session: &Arc<ProjectSession>,
-        gateway: &'static Gateway,
+        gateway: &Gateway,
         merge: fn(&ProjectPins, &Gateway, &[ResourcePin]) -> Option<ProjectPins>,
     ) -> Result<(), String> {
         for _ in 0..4 {
@@ -580,13 +581,19 @@ impl App {
         let stories = self.project_stories(session);
         let kind = sets_kind(session.handle().facts().kind);
         let store = self.inner.resources.clone();
+        let known_gateways = if matches!(recipe, Recipe::Gateway(_)) {
+            let installed = self.installed_pins().await.unwrap_or_default();
+            self.inner.catalog.gateways(&installed)
+        } else {
+            Vec::new()
+        };
         let numbering = Numbering::of(crate::understand::versification(&read).as_ref());
         let cancel = job.map(|ctx| ctx.cancel.clone());
         let progress = job.map(|ctx| ctx.progress.clone());
         let work = {
             let recipe = recipe.clone();
             tokio::task::spawn_blocking(move || -> Result<Option<Planned>, ApiError> {
-                let next = next_pins(&recipe, &current, &store, kind)?;
+                let next = next_pins(&recipe, &current, &store, kind, &known_gateways)?;
                 let current = if matches!(recipe, Recipe::Gateway(_)) {
                     complete_language_sets(&current)
                 } else {
@@ -1062,7 +1069,7 @@ mod tests {
         .with_flavor("textTranslation");
         let dummy_set = |gw: &Gateway| tc_resources::LanguageSet {
             gateway: tc_resources::GatewayLanguage {
-                language: gw.language.to_owned(),
+                language: gw.language.as_ref().to_owned(),
                 owner: gw.owner.parse().unwrap(),
             }
             .into(),

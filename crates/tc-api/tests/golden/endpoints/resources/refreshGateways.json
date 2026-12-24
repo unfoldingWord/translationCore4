@@ -1,0 +1,54 @@
+{
+  "path": "resources/refreshGateways",
+  "kind": "query",
+  "net": "sources",
+  "request": {},
+  "reply": {
+    "type": "ok",
+    "value": {
+      "gateways": [
+        {
+          "package": {
+            "gateway": {
+              "language": "en",
+              "owner": "unfoldingWord"
+            },
+            "name": "English",
+            "autonym": "English",
+            "direction": "ltr",
+            "seen": {
+              "tn": "v89",
+              "tw": "v89",
+              "ta": "v89"
+            }
+          },
+          "downloaded": true
+        },
+        {
+          "package": {
+            "gateway": {
+              "language": "es-419",
+              "owner": "es-419_gl"
+            },
+            "name": "Latin American Spanish",
+            "autonym": "Español (Latinoamérica)",
+            "direction": "ltr",
+            "seen": {
+              "tn": "v66",
+              "tw": "v66",
+              "ta": "v66"
+            }
+          },
+          "downloaded": false
+        }
+      ]
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "needsInternet",
+      "value": "sources"
+    }
+  }
+}
