@@ -651,5 +651,6 @@
   "helps.skippedRowsMany": "{count} baris dalam sumber daya ini tidak dapat dibaca dan dilewati. Sisanya berhasil dimuat.",
   "helps.skippedRowsOne": "1 baris dalam sumber daya ini tidak dapat dibaca dan dilewati. Sisanya berhasil dimuat.",
   "importer.burritoPaths": "Untuk proyek baru, gunakan Proyek Alkitab baru → Dari Scripture Burrito. Untuk proyek yang sudah Anda miliki, gunakan Tambah kitab → Dari Scripture Burrito.",
-  "net.ask.btServant": "mengirimkan pertanyaan Anda, ayat atau bingkai yang dibahas, serta percakapan ini sejauh ini ke BT Servant. BT Servant menyimpan apa yang dikirim. Terjemahan Anda tidak dikirim."
+  "net.ask.btServant": "mengirimkan pertanyaan Anda, ayat atau bingkai yang dibahas, serta percakapan ini sejauh ini ke BT Servant. BT Servant menyimpan apa yang dikirim. Terjemahan Anda tidak dikirim.",
+  "sources.downloaded": "Diunduh"
 }

@@ -651,5 +651,6 @@
   "helps.skippedRowsMany": "{count} linhas neste recurso não puderam ser lidas e foram ignoradas. O restante foi carregado.",
   "helps.skippedRowsOne": "1 linha neste recurso não pôde ser lida e foi ignorada. O restante foi carregado.",
   "importer.burritoPaths": "Para um projeto novo, use Novo projeto de Bíblia → A partir de um Scripture Burrito. Para um projeto que você já tem, use Adicionar um livro → A partir de um Scripture Burrito.",
-  "net.ask.btServant": "enviar sua pergunta, o versículo ou quadro a que ela se refere e esta conversa até agora ao BT Servant. O BT Servant mantém o que é enviado. Sua tradução não é enviada."
+  "net.ask.btServant": "enviar sua pergunta, o versículo ou quadro a que ela se refere e esta conversa até agora ao BT Servant. O BT Servant mantém o que é enviado. Sua tradução não é enviada.",
+  "sources.downloaded": "Baixado"
 }
