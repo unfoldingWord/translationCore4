@@ -469,6 +469,7 @@ fn load_table(
     }
 }
 
+/// One owner: choose the articles pin for word links (Translation Words, tW, rung, fallback set)
 /// Reads the words or academy articles of `rung`'s set, or of the first rung that pins
 /// the slot when no rung answered the part that links to them.
 fn load_articles(

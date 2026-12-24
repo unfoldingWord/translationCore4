@@ -1028,6 +1028,7 @@ pub(crate) fn block_text(block: &ArticleBlock) -> AnyView {
         .into_any()
 }
 
+/// One owner: draw a table in a helps pane (article, BT Servant answer, rows, header cells)
 /// A table's rows (#628): the heading row's cells as `th`, the rest as `td`, each cell's marks
 /// drawn.
 fn table_view(rows: &[&ArticleBlock]) -> AnyView {

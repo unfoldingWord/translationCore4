@@ -39,7 +39,6 @@ use crate::buffer::BufferKey;
 use crate::ids::ServerInstance;
 use crate::session::{BufferSlot, Keep, StoredDraftId};
 
-/// One owner: compare typed and saved text in Unicode NFC (draft equality, mirror removal)
 /// Whether two texts are one text in NFC, the form the store keeps.
 pub fn same_text(a: &str, b: &str) -> bool {
     a == b || a.nfc().eq(b.nfc())

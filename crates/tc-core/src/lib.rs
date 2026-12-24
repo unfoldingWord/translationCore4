@@ -34,6 +34,7 @@ pub fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// One owner: compare typed and saved text in Unicode NFC (draft equality, mirror removal)
 /// Returns whether `a` and `b` are equal in Unicode Normalization Form C (NFC) without
 /// allocating when the raw bytes already match or both are already NFC.
 #[must_use]

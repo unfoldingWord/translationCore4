@@ -243,6 +243,7 @@ impl RefPart {
         }
     }
 
+    /// One owner: read a verse number or range as two numbers (verse key, bridge, 4-5, digits)
     /// The verse span this part names, when it is a number or `first-last` with numbers:
     /// the keys of tC4's draft-text index (`state.jsx` `verseTextIndex`).
     pub fn span(&self) -> Option<(u16, u16)> {
