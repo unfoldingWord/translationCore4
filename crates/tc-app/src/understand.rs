@@ -855,7 +855,10 @@ impl App {
             .and_then(Result::ok);
         let opened = self.read(&session.at).map_err(JobEnd::Failed)?;
         let kind = crate::home::api_kind(opened.handle().facts().kind);
-        let known_gateways = self.inner.catalog.known_gateways();
+        // Installed-aware: a gateway kept only by its local install (dropped from the catalog
+        // layers) must still adopt its installed Bibles on open (J13).
+        let installed = self.installed_pins().await.unwrap_or_default();
+        let known_gateways = self.inner.catalog.gateways(&installed);
         let adopt_gateway = project_pins(&opened.read())
             .ok()
             .flatten()
