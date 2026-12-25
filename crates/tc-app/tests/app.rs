@@ -48,6 +48,7 @@ mod app {
     mod flows;
     mod folders;
     mod gateway_span;
+    mod gateways;
     mod hello;
     mod helps_language;
     mod home;

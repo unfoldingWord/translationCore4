@@ -126,6 +126,8 @@ pub(crate) struct LoadedBook {
     /// Read with the Door43 helps, whatever the project's helps setting: the check lists'
     /// reading (Q33).
     door43: bool,
+    /// Effective gateway languages captured when this book was loaded.
+    gateways: Vec<tc_resources::gateways::Gateway>,
 }
 
 impl LoadedBook {
@@ -134,6 +136,7 @@ impl LoadedBook {
             helps: &self.resources.helps,
             parts: &self.resources.parts,
             pins: self.pins.as_ref(),
+            gateways: &self.gateways,
         }
     }
 
@@ -191,7 +194,8 @@ impl LoadedBook {
         let TextStatus::Loaded { pin, .. } = self.resources.text(&TextRole::Simplified)? else {
             return None;
         };
-        let package = tc_resources::gateways::of_set(self.pins()?.set(Rung::Primary)?)?;
+        let package =
+            tc_resources::gateways::of_set_in(&self.gateways, self.pins()?.set(Rung::Primary)?)?;
         if !package
             .simplified_candidates()
             .iter()
@@ -458,16 +462,22 @@ pub(crate) fn missing_slot<T>(missing: &Missing) -> Slot<T> {
 
 /// The direction of the helps a rung answered with (#650): its gateway's, when the app knows
 /// the gateway.
-pub(crate) fn rung_dir(pins: Option<&ProjectPins>, rung: Option<Rung>) -> Option<Direction> {
-    package_gateway(pins, rung).map(|gateway| crate::resources::gateway_dir(gateway.direction))
-}
-
-/// The registry's gateway of the set a rung names, when the app knows it.
-fn package_gateway(
+pub(crate) fn rung_dir(
     pins: Option<&ProjectPins>,
     rung: Option<Rung>,
-) -> Option<&'static tc_resources::gateways::Gateway> {
-    tc_resources::gateways::of_set(pins?.set(rung?)?)
+    gateways: &[tc_resources::gateways::Gateway],
+) -> Option<Direction> {
+    package_gateway(pins, rung, gateways)
+        .map(|gateway| crate::resources::gateway_dir(gateway.direction))
+}
+
+/// The registry's gateway of the set a rung names, when `gateways` knows it.
+fn package_gateway<'a>(
+    pins: Option<&ProjectPins>,
+    rung: Option<Rung>,
+    gateways: &'a [tc_resources::gateways::Gateway],
+) -> Option<&'a tc_resources::gateways::Gateway> {
+    tc_resources::gateways::of_set_in(gateways, pins?.set(rung?)?)
 }
 
 /// The direction and language a helps text reads in (#1145), by the rule of the source panes
@@ -483,6 +493,7 @@ pub(crate) struct HelpsLanguage {
 pub(crate) fn helps_language(
     pins: Option<&ProjectPins>,
     status: Option<&PartStatus>,
+    gateways: &[tc_resources::gateways::Gateway],
 ) -> HelpsLanguage {
     use tc_helps::metadata::ScriptDirection;
     let Some(PartStatus::Loaded { rung, declared, .. }) = status else {
@@ -491,11 +502,11 @@ pub(crate) fn helps_language(
     let dir = match declared.as_ref().and_then(|d| d.direction) {
         Some(ScriptDirection::Rtl) => Some(Direction::Rtl),
         Some(ScriptDirection::Ltr) => Some(Direction::Ltr),
-        None => rung_dir(pins, *rung),
+        None => rung_dir(pins, *rung, gateways),
     };
     let lang = match declared {
         Some(declared) => Some(declared.tag.clone()),
-        None => package_gateway(pins, *rung).map(|g| g.language.to_owned()),
+        None => package_gateway(pins, *rung, gateways).map(|g| g.language.as_ref().to_owned()),
     };
     HelpsLanguage { dir, lang }
 }
@@ -511,7 +522,7 @@ pub(crate) fn shown_language(resources: &BookResourcesRef<'_>, part: HelpsPart) 
         .and_then(|a| resources.parts.get(&a))
         .filter(|s| s.is_loaded())
         .or_else(|| resources.parts.get(&part));
-    helps_language(resources.pins, status)
+    helps_language(resources.pins, status, resources.gateways)
 }
 
 /// A part's slot, with `items` when it loaded.
@@ -546,6 +557,8 @@ fn load(
     app: &App,
 ) -> LoadedBook {
     let store = &app.inner.resources;
+    let installed = store.installed_dcs_pins().unwrap_or_default();
+    let gateways = app.inner.catalog.gateways(&installed);
     let read_pins = pins.clone().unwrap_or_default();
     let resources = tc_resources::load_book(store, &read_pins, choice, book);
     app.inner.counters.add(AppCounter::BookResourceLoads, 1);
@@ -591,7 +604,7 @@ fn load(
                     exact_english_sections = Some(sections());
                 }
             }
-            let (dir, lang) = text_language(pins.as_ref(), status, identity.as_ref());
+            let (dir, lang) = text_language(pins.as_ref(), status, identity.as_ref(), &gateways);
             LoadedPane {
                 id,
                 version,
@@ -651,6 +664,7 @@ fn load(
         pins.as_ref(),
         resources.text(&TextRole::Simplified),
         simplified_identity.as_ref(),
+        &gateways,
     );
     let simplified_abbreviation = simplified_identity.and_then(|i| i.abbreviation);
     let (simplified, simplified_lang) = match resources.text(&TextRole::Simplified) {
@@ -692,6 +706,7 @@ fn load(
         numbering,
         fallback_sections,
         door43: matches!(choice, HelpsChoice::Dcs),
+        gateways,
     }
 }
 
@@ -714,6 +729,7 @@ fn text_language(
     pins: Option<&ProjectPins>,
     status: Option<&TextStatus>,
     identity: Option<&ResourceIdentity>,
+    gateways: &[tc_resources::gateways::Gateway],
 ) -> (Direction, Option<String>) {
     use tc_helps::metadata::ScriptDirection;
     let rung = match status {
@@ -723,11 +739,11 @@ fn text_language(
     let dir = match identity.and_then(|i| i.direction) {
         Some(ScriptDirection::Rtl) => Direction::Rtl,
         Some(ScriptDirection::Ltr) => Direction::Ltr,
-        None => rung_dir(pins, Some(rung)).unwrap_or(Direction::Ltr),
+        None => rung_dir(pins, Some(rung), gateways).unwrap_or(Direction::Ltr),
     };
     let lang = match identity {
         Some(identity) => Some(identity.language.clone()),
-        None => package_gateway(pins, Some(rung)).map(|g| g.language.to_owned()),
+        None => package_gateway(pins, Some(rung), gateways).map(|g| g.language.as_ref().to_owned()),
     };
     (dir, lang)
 }
@@ -839,12 +855,16 @@ impl App {
             .and_then(Result::ok);
         let opened = self.read(&session.at).map_err(JobEnd::Failed)?;
         let kind = crate::home::api_kind(opened.handle().facts().kind);
+        // Installed-aware: a gateway kept only by its local install (dropped from the catalog
+        // layers) must still adopt its installed Bibles on open (J13).
+        let installed = self.installed_pins().await.unwrap_or_default();
+        let known_gateways = self.inner.catalog.gateways(&installed);
         let adopt_gateway = project_pins(&opened.read())
             .ok()
             .flatten()
             .and_then(|pins| {
                 let primary = pins.primary.as_ref()?;
-                let gateway = tc_resources::gateways::of_set(primary)?;
+                let gateway = tc_resources::gateways::of_set_in(&known_gateways, primary)?;
                 if gateway.language == "en" {
                     return None;
                 }
@@ -1731,6 +1751,7 @@ pub(crate) struct BookResourcesRef<'a> {
     pub(crate) helps: &'a tc_helps::Helps,
     pub(crate) parts: &'a std::collections::BTreeMap<HelpsPart, PartStatus>,
     pub(crate) pins: Option<&'a ProjectPins>,
+    pub(crate) gateways: &'a [tc_resources::gateways::Gateway],
 }
 
 /// The same article rendering for both resource kinds, retaining its repository path.
@@ -1751,7 +1772,7 @@ pub(crate) fn resources_article_view(
         .get(&articles)
         .filter(|s| s.is_loaded())
         .or_else(|| resources.parts.get(&part));
-    let language = helps_language(resources.pins, status);
+    let language = helps_language(resources.pins, status, resources.gateways);
     match found {
         Some(Found { title, body, path }) => {
             let body = match link {
@@ -1863,13 +1884,14 @@ mod tests {
             usfm: String::new(),
         };
         let pins = Some(&pins);
+        let built_ins = &tc_resources::gateways::GATEWAYS;
         assert_eq!(
-            text_language(pins, Some(&loaded(None)), None),
+            text_language(pins, Some(&loaded(None)), None, built_ins),
             (Direction::Rtl, Some("ar".to_owned())),
             "the pane's own text, with no metadata"
         );
         assert_eq!(
-            text_language(pins, Some(&loaded(Some(Rung::Fallback))), None),
+            text_language(pins, Some(&loaded(Some(Rung::Fallback))), None, built_ins),
             (Direction::Ltr, Some("en".to_owned())),
             "a book the pane lacks: the fallback set's English"
         );
@@ -1879,11 +1901,14 @@ mod tests {
         .unwrap()
         .identity;
         assert_eq!(
-            text_language(pins, Some(&loaded(None)), Some(&stated)),
+            text_language(pins, Some(&loaded(None)), Some(&stated), built_ins),
             (Direction::Ltr, Some("ar".to_owned())),
             "a stated direction wins"
         );
-        assert_eq!(text_language(None, None, None), (Direction::Ltr, None));
+        assert_eq!(
+            text_language(None, None, None, built_ins),
+            (Direction::Ltr, None)
+        );
     }
 
     /// tC4 #118: in `rsc`, Jonah 2:1 is the sources' 1:17. The pane shows that verse under the

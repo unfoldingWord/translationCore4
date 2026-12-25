@@ -651,5 +651,6 @@
   "helps.skippedRowsMany": "No se pudieron leer {count} filas en este recurso y se omitieron. El resto se cargó.",
   "helps.skippedRowsOne": "No se pudo leer 1 fila en este recurso y se omitió. El resto se cargó.",
   "importer.burritoPaths": "Para un proyecto nuevo, usa Nuevo proyecto de Biblia → Desde un Scripture Burrito. Para un proyecto que ya tienes, usa Agregar un libro → Desde un Scripture Burrito.",
-  "net.ask.btServant": "enviar tu pregunta, el versículo o marco al que se refiere y esta conversación hasta ahora a BT Servant. BT Servant conserva lo que se envía. Tu traducción no se envía."
+  "net.ask.btServant": "enviar tu pregunta, el versículo o marco al que se refiere y esta conversación hasta ahora a BT Servant. BT Servant conserva lo que se envía. Tu traducción no se envía.",
+  "sources.downloaded": "Descargado"
 }

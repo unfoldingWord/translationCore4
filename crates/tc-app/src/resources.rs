@@ -59,16 +59,16 @@ pub(crate) fn gateway_dir(direction: gateways::Direction) -> Direction {
 pub(crate) fn package(gateway: &Gateway) -> GatewayPackage {
     GatewayPackage {
         gateway: GatewayRef {
-            language: gateway.language.to_owned(),
-            owner: gateway.owner.to_owned(),
+            language: gateway.language.as_ref().to_owned(),
+            owner: gateway.owner.as_ref().to_owned(),
         },
-        name: gateway.name.to_owned(),
-        autonym: gateway.autonym.to_owned(),
+        name: gateway.name.as_ref().to_owned(),
+        autonym: gateway.autonym.as_ref().to_owned(),
         direction: gateway_dir(gateway.direction),
         seen: Seen {
-            tn: gateway.seen.tn.to_owned(),
-            tw: gateway.seen.tw.to_owned(),
-            ta: gateway.seen.ta.to_owned(),
+            tn: gateway.seen.tn.as_ref().to_owned(),
+            tw: gateway.seen.tw.as_ref().to_owned(),
+            ta: gateway.seen.ta.as_ref().to_owned(),
         },
     }
 }
@@ -173,13 +173,6 @@ pub fn package_rows(repos: &[CatalogRepo], book: BookId, stories: bool) -> Vec<P
         .collect()
 }
 
-fn gateway_of(gateway: &GatewayRef) -> Result<&'static Gateway, ApiError> {
-    gateways::find(&gateway.language, &gateway.owner).ok_or_else(|| ApiError::BadRequest {
-        field: "gateway".to_owned(),
-        reason: format!("{} is not a gateway language package", gateway.key()),
-    })
-}
-
 fn named(language: &tc_resources::GatewayLanguage) -> GatewayRef {
     GatewayRef {
         language: language.language.clone(),
@@ -198,6 +191,17 @@ pub(crate) fn project_pins(
 }
 
 impl App {
+    async fn find_gateway(&self, gateway: &GatewayRef) -> Result<Gateway, ApiError> {
+        let installed = self.installed_pins().await.unwrap_or_default();
+        self.inner
+            .catalog
+            .find_gateway(&gateway.language, &gateway.owner, &installed)
+            .ok_or_else(|| ApiError::BadRequest {
+                field: "gateway".to_owned(),
+                reason: format!("{} is not a gateway language package", gateway.key()),
+            })
+    }
+
     /// Every Door43 install on this computer as a pin, read on the blocking pool.
     pub(crate) async fn installed_pins(&self) -> Result<Vec<ResourcePin>, String> {
         let store = self.inner.resources.clone();
@@ -229,13 +233,17 @@ impl Handle<Sources> for App {
         let primary = pins.as_ref().and_then(|p| p.set(Rung::Primary));
         let current = primary.and_then(|set| set.gateway.named()).map(named);
         let installed = self.installed_pins().await;
+        // An unreadable install list is already stated by `checkable`; the cards then name
+        // tC4's releases.
+        let pins_here = installed.as_deref().unwrap_or_default();
+        let all_gateways = self.inner.catalog.gateways(pins_here);
+        let project_kind = sets_kind(kind);
         let checkable = match &installed {
             Ok(installed) => FromInstalls::Listed(
-                gateways::GATEWAYS
+                all_gateways
                     .iter()
                     .filter(|g| {
-                        gateways::language_set_from_installed(installed, g, sets_kind(kind))
-                            .is_some()
+                        gateways::language_set_from_installed(installed, g, project_kind).is_some()
                     })
                     .map(|g| package(g).gateway)
                     .collect(),
@@ -244,15 +252,13 @@ impl Handle<Sources> for App {
                 reason: reason.clone(),
             },
         };
-        // An unreadable install list is already stated by `checkable`; the cards then name
-        // tC4's releases.
-        let pins_here = installed.as_deref().unwrap_or_default();
         Ok(SourcesView {
-            gateways: gateways::GATEWAYS
+            gateways: all_gateways
                 .iter()
                 .map(|g| {
                     let key = g.key().to_string();
                     let installed = downloaded.iter().filter(|(k, _)| *k == key).count();
+                    let is_downloaded = gateways::is_downloaded(pins_here, g, Some(project_kind));
                     let release = |slot, seen: &str| {
                         gateways::installed_release(pins_here, g, slot, primary)
                             .unwrap_or(seen)
@@ -261,13 +267,14 @@ impl Handle<Sources> for App {
                     SourceGateway {
                         package: GatewayPackage {
                             seen: Seen {
-                                tn: release(SetSlot::TranslationNotes, g.seen.tn),
-                                tw: release(SetSlot::TranslationWords, g.seen.tw),
-                                ta: release(SetSlot::TranslationAcademy, g.seen.ta),
+                                tn: release(SetSlot::TranslationNotes, g.seen.tn.as_ref()),
+                                tw: release(SetSlot::TranslationWords, g.seen.tw.as_ref()),
+                                ta: release(SetSlot::TranslationAcademy, g.seen.ta.as_ref()),
                             },
                             ..package(g)
                         },
                         installed: u32::try_from(installed).unwrap_or(u32::MAX),
+                        downloaded: is_downloaded,
                     }
                 })
                 .collect(),
@@ -281,16 +288,16 @@ impl Handle<Sources> for App {
 impl Handle<Catalog> for App {
     async fn handle(&self, req: Catalog) -> Result<CatalogView, ApiError> {
         let kind = self.project_kind(&req.at)?;
-        let gateway = gateway_of(&req.gateway)?;
+        let gateway = self.find_gateway(&req.gateway).await?;
         let client = self.resources_client()?;
-        let owner =
-            gateway
-                .owner
-                .parse()
-                .map_err(|e: tc_door43::ParseError| ApiError::BadRequest {
-                    field: "gateway".to_owned(),
-                    reason: e.to_string(),
-                })?;
+        let owner = gateway
+            .owner
+            .as_ref()
+            .parse()
+            .map_err(|e: tc_door43::ParseError| ApiError::BadRequest {
+                field: "gateway".to_owned(),
+                reason: e.to_string(),
+            })?;
         let query = CatalogQuery {
             owners: vec![owner],
             ..CatalogQuery::default()
@@ -376,7 +383,7 @@ async fn fetch_one(
 impl Handle<Download> for App {
     async fn handle(&self, req: Download) -> Result<JobId, ApiError> {
         let session = self.read(&req.at)?;
-        let gateway = gateway_of(&req.gateway)?;
+        let gateway = self.find_gateway(&req.gateway).await?;
         let client = self.resources_client()?;
         let pins = project_pins(&session.read())?;
         let mut paths = Vec::new();
@@ -457,7 +464,7 @@ impl Handle<Download> for App {
                 // (`adoptDownloadedPins`), including repositories that finished before a cancel.
                 if (fetched_any || (stopped.is_none() && failed.len() < paths.len()))
                     && let Err(error) =
-                        runtime.block_on(app.adopt_downloaded_pins(&session, gateway))
+                        runtime.block_on(app.adopt_downloaded_pins(&session, &gateway))
                     && stopped.is_none()
                 {
                     return Err(JobEnd::Failed(ApiError::Refused(Refusal::Resources(

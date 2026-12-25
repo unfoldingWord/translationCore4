@@ -1215,6 +1215,7 @@ impl Actions {
                 .layers
                 .dialog
                 .try_set(Some(Dialog::NewProject(form)));
+            this.refresh_gateways_if_online();
         });
     }
 
@@ -1222,6 +1223,7 @@ impl Actions {
     pub fn open_new_obs(&self) {
         let form = NewProjectForm::stories();
         self.s().layers.dialog.try_set(Some(Dialog::NewObs(form)));
+        self.refresh_gateways_if_online();
     }
 
     /// Import, at its kind step (tC4 `openImport`).

@@ -104,6 +104,32 @@ fn a_failed_read_keeps_save_disabled_and_states_why() {
     assert_eq!(st.gateway, GatewayState::Failed);
 }
 
+#[test]
+fn settings_update_gateways_keeps_unsaved_edits_and_ignores_other_projects() {
+    let mut st = SettingsForm::of(&card("alef", &[BookId::Titus]));
+    let alef = st.project.clone();
+    st.read(&alef, view());
+    st.dir = Direction::Ltr;
+    st.font = "Noto Sans (default)".into();
+    let updated = GatewayCard {
+        current: Some(CurrentGateway {
+            gateway: gateway("sw", "NewOrg"),
+            autonym: "Kiswahili".into(),
+        }),
+        options: FromInstalls::Listed(vec![package("sw", "NewOrg")]),
+    };
+    let bet = ProjectRef::parse("bet").unwrap();
+    st.update_gateways(&bet, updated.clone());
+    assert!(matches!(
+        &st.gateway,
+        GatewayState::Read(card) if card.current.as_ref().unwrap().gateway.language == "ar"
+    ));
+    st.update_gateways(&alef, updated.clone());
+    assert_eq!(st.gateway, GatewayState::Read(updated));
+    assert_eq!(st.dir, Direction::Ltr);
+    assert_eq!(st.font, "Noto Sans (default)");
+}
+
 fn package(language: &str, owner: &str) -> GatewayPackage {
     GatewayPackage {
         gateway: gateway(language, owner),

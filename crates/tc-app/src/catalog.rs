@@ -12,22 +12,27 @@
 //!   waiting on Door43 (`INV-UNKNOWN-IS-NOT-MISSING`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use tc_api::endpoint::NetKind;
 use tc_api::refusal::{Refusal, ResourceRefusal, UpdateCheckFailure};
 use tc_api::resources::{
-    BookFitView, CatalogVersionView, RefreshVersions, RepoVersionsView, VersionBooksView, Versions,
-    VersionsTarget, VersionsView,
+    BookFitView, CatalogVersionView, GatewayListItem, Gateways, GatewaysView, RefreshGateways,
+    RefreshVersions, RepoVersionsView, VersionBooksView, Versions, VersionsTarget, VersionsView,
 };
 use tc_api::{ApiError, Scope};
 use tc_door43::{AccountName, CatalogEntry, Door43Client, Door43Error, GitOid, RepoRef};
-use tc_resources::ResourceStore;
 use tc_resources::catalog::{
     AnsweredVersion, BookFit, CatalogList, ProjectContext, RefreshScope, VersionBooks,
     VersionsAnswer, VersionsQuery, fetch_catalog, installed_gateway_languages, order_project_books,
 };
+use tc_resources::gateways::{
+    self, BUNDLED_GATEWAYS_FILE, Gateway, StoredGateway, discover_gateways, effective_gateways,
+    parse_bundled_gateways,
+};
+use tc_resources::{ResourcePin, ResourceStore};
 use tokio::sync::{Notify, watch};
 
 use crate::app::lock;
@@ -48,6 +53,8 @@ pub enum CatalogError {
     ClientUnavailable(String),
     #[error("could not write catalog.json: {0}")]
     Disk(#[from] AppDataError),
+    #[error("could not read installed resources: {0}")]
+    Resources(String),
     #[error("door43 error ({why:?}): {reason}")]
     Remote {
         why: UpdateCheckFailure,
@@ -70,7 +77,9 @@ impl CatalogError {
         match self {
             Self::Offline => UpdateCheckFailure::Unreachable,
             Self::Remote { why, .. } => *why,
-            Self::ClientUnavailable(_) | Self::Disk(_) => UpdateCheckFailure::Server,
+            Self::ClientUnavailable(_) | Self::Disk(_) | Self::Resources(_) => {
+                UpdateCheckFailure::Server
+            }
         }
     }
 
@@ -131,6 +140,7 @@ struct CatalogInner {
     internet: tc_door43::InternetSwitch,
     client: Result<Door43Client, String>,
     resources: ResourceStore,
+    bundled_gateways: Vec<StoredGateway>,
     list: Mutex<CatalogList>,
     write_lock: Arc<tokio::sync::Mutex<()>>,
     in_flight: InFlightMap,
@@ -141,7 +151,8 @@ struct CatalogInner {
 }
 
 impl CatalogStore {
-    /// Loads `catalog.json` from app data, copying aside unreadable bytes if present.
+    /// Loads `catalog.json` from app data (copying aside unreadable bytes if present) and
+    /// the optional build-time `gateways.json` from `bundle`.
     pub(crate) fn open(
         files: Arc<dyn AppDataFiles>,
         reports: ReportLog,
@@ -149,8 +160,10 @@ impl CatalogStore {
         internet: tc_door43::InternetSwitch,
         client: Result<Door43Client, String>,
         resources: ResourceStore,
+        bundle: Option<&Path>,
     ) -> Self {
         let list = load_initial(files.as_ref(), &reports, clock.as_ref());
+        let bundled_gateways = load_bundled_gateways(bundle, &reports, clock.as_ref());
         let (cancel_epoch, _) = watch::channel(0u64);
         Self {
             inner: Arc::new(CatalogInner {
@@ -160,6 +173,7 @@ impl CatalogStore {
                 internet,
                 client,
                 resources,
+                bundled_gateways,
                 list: Mutex::new(list),
                 write_lock: Arc::new(tokio::sync::Mutex::new(())),
                 in_flight: Arc::new(Mutex::new(HashMap::new())),
@@ -236,6 +250,40 @@ impl CatalogStore {
         project: Option<&ProjectContext<'_>>,
     ) -> VersionsAnswer {
         lock(&self.inner.list).answer(query, project)
+    }
+
+    /// One owner: list the effective gateway languages from built-in floor, build-time bundle, refreshed catalog and local installs (gateway list, effective gateways, dynamic gateways)
+    #[must_use]
+    pub fn gateways(&self, installed: &[ResourcePin]) -> Vec<Gateway> {
+        let list = lock(&self.inner.list);
+        effective_gateways(&self.inner.bundled_gateways, list.gateways(), installed)
+    }
+
+    /// Returns the effective gateway list without scanning local installs (for synchronous
+    /// lookups that already have a pin or set in hand).
+    #[must_use]
+    pub fn known_gateways(&self) -> Vec<Gateway> {
+        self.gateways(&[])
+    }
+
+    /// Finds a gateway language by `(language, owner)` in the effective list.
+    #[must_use]
+    pub fn find_gateway(
+        &self,
+        language: &str,
+        owner: &str,
+        installed: &[ResourcePin],
+    ) -> Option<Gateway> {
+        let list = self.gateways(installed);
+        gateways::find_in(&list, language, owner).cloned()
+    }
+
+    /// Finds a gateway language by `(language, owner)` from the built-in, bundled, and
+    /// refreshed layers without scanning local installs.
+    #[must_use]
+    pub fn find_known_gateway(&self, language: &str, owner: &str) -> Option<Gateway> {
+        let list = self.known_gateways();
+        gateways::find_in(&list, language, owner).cloned()
     }
 
     /// Computes how well `(repo, sha)` covers `project`'s books from the kept list and pin
@@ -326,7 +374,7 @@ fn is_empty_scope(scope: &RefreshScope) -> bool {
     match scope {
         RefreshScope::InstalledGateways(by_owner) => by_owner.values().all(BTreeSet::is_empty),
         RefreshScope::ReposLatest(repos) | RefreshScope::ReposHistory(repos) => repos.is_empty(),
-        RefreshScope::LanguageHistory { .. } => false,
+        RefreshScope::LanguageHistory { .. } | RefreshScope::Gateways => false,
     }
 }
 
@@ -361,12 +409,32 @@ async fn run_refresh(inner: &CatalogInner, scope: &RefreshScope) -> RefreshResul
     if !inner.internet.is_on() || *inner.cancel_epoch.borrow() != start_epoch {
         return Err(CatalogError::Offline);
     }
+    let (discovered_gateways, installed_keys) = if matches!(scope, RefreshScope::Gateways) {
+        let discovered = discover_gateways(&entries);
+        // Never wipe the kept gateway list on a degraded empty catalog answer.
+        if discovered.is_empty() {
+            return Err(CatalogError::Remote {
+                why: UpdateCheckFailure::Server,
+                reason: "door43 catalog search discovered zero gateway languages".to_owned(),
+            });
+        }
+        let resources = inner.resources.clone();
+        let installed = tokio::task::spawn_blocking(move || resources.installed_dcs_pins())
+            .await
+            .map_err(|e| CatalogError::Resources(e.to_string()))?
+            .map_err(|e| CatalogError::Resources(e.to_string()))?;
+        (Some(discovered), installed_gateway_keys(&installed))
+    } else {
+        (None, BTreeSet::new())
+    };
     let _write = inner.write_lock.lock().await;
     if !inner.internet.is_on() || *inner.cancel_epoch.borrow() != start_epoch {
         return Err(CatalogError::Offline);
     }
     let mut candidate = lock(&inner.list).clone();
-    if scope.includes_history() {
+    if let Some(discovered) = discovered_gateways {
+        candidate.replace_gateways(discovered, &installed_keys);
+    } else if scope.includes_history() {
         candidate.merge_history_for_scope(scope, &entries);
     } else {
         candidate.merge_latest(&entries);
@@ -378,6 +446,54 @@ async fn run_refresh(inner: &CatalogInner, scope: &RefreshScope) -> RefreshResul
     written?;
     *lock(&inner.list) = candidate;
     Ok(entries)
+}
+
+fn installed_gateway_keys(installed: &[ResourcePin]) -> BTreeSet<(String, String)> {
+    installed_gateway_languages(installed)
+        .into_iter()
+        .flat_map(|(owner, langs)| {
+            let owner_lower = owner.as_str().to_ascii_lowercase();
+            langs
+                .into_iter()
+                .map(move |lang| (lang.to_ascii_lowercase(), owner_lower.clone()))
+        })
+        .collect()
+}
+
+fn load_bundled_gateways(
+    bundle: Option<&Path>,
+    reports: &ReportLog,
+    clock: &dyn Clock,
+) -> Vec<StoredGateway> {
+    let Some(bundle) = bundle else {
+        return Vec::new();
+    };
+    let path = bundle.join(BUNDLED_GATEWAYS_FILE);
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(error) => {
+            report_catalog(
+                reports,
+                clock,
+                &AppDataPath::catalog(),
+                &format!("bundled {BUNDLED_GATEWAYS_FILE} could not be read: {error}"),
+            );
+            return Vec::new();
+        }
+    };
+    match parse_bundled_gateways(&bytes) {
+        Ok(gateways) => gateways,
+        Err(error) => {
+            report_catalog(
+                reports,
+                clock,
+                &AppDataPath::catalog(),
+                &format!("bundled {BUNDLED_GATEWAYS_FILE} could not be parsed: {error}"),
+            );
+            Vec::new()
+        }
+    }
 }
 
 fn load_initial(files: &dyn AppDataFiles, reports: &ReportLog, clock: &dyn Clock) -> CatalogList {
@@ -586,6 +702,42 @@ impl Handle<Versions> for crate::app::App {
     async fn handle(&self, req: Versions) -> Result<VersionsView, ApiError> {
         let (query, _) = parse_target(&req.target)?;
         self.answer_versions(&query, req.at.as_ref())
+    }
+}
+
+impl crate::app::App {
+    async fn gateways_view(&self) -> GatewaysView {
+        let installed = self.installed_pins().await.unwrap_or_default();
+        let list = self.inner.catalog.gateways(&installed);
+        GatewaysView {
+            gateways: list
+                .into_iter()
+                .map(|g| {
+                    let downloaded = gateways::is_downloaded(&installed, &g, None);
+                    GatewayListItem {
+                        package: crate::resources::package(&g),
+                        downloaded,
+                    }
+                })
+                .collect(),
+        }
+    }
+}
+
+impl Handle<Gateways> for crate::app::App {
+    async fn handle(&self, _req: Gateways) -> Result<GatewaysView, ApiError> {
+        Ok(self.gateways_view().await)
+    }
+}
+
+impl Handle<RefreshGateways> for crate::app::App {
+    async fn handle(&self, _req: RefreshGateways) -> Result<GatewaysView, ApiError> {
+        self.inner
+            .catalog
+            .refresh(RefreshScope::Gateways)
+            .await
+            .map_err(CatalogError::into_api_error)?;
+        Ok(self.gateways_view().await)
     }
 }
 

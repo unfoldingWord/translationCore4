@@ -20,7 +20,7 @@ use tc_door43::{
     RepoRef, Stage, TagName,
 };
 
-use crate::gateways;
+use crate::gateways::{self, StoredGateway};
 use crate::pin::{BookCoverage, ResourcePin};
 use crate::sets::ProjectPins;
 use crate::updates::{LatestReleases, ReleaseInfo};
@@ -215,12 +215,15 @@ impl RepoCatalog {
     }
 }
 
-/// The computer-wide kept list of Door43 source-text versions (`catalog.json`).
+/// The computer-wide kept list of Door43 source-text versions and gateway languages
+/// (`catalog.json`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogList {
     repos: BTreeMap<RepoRef, RepoCatalog>,
-    /// Top-level fields this version does not know (for example #1119's gateway list), kept
-    /// unchanged on rewrite.
+    /// Refreshed gateway languages discovered from Door43 (#1119). `None` until the first
+    /// gateway refresh runs; older `catalog.json` files without this key parse cleanly.
+    gateways: Option<Vec<StoredGateway>>,
+    /// Top-level fields this version does not know, kept unchanged on rewrite.
     extra: Map<String, Value>,
 }
 
@@ -235,6 +238,7 @@ impl CatalogList {
     pub fn new() -> Self {
         Self {
             repos: BTreeMap::new(),
+            gateways: None,
             extra: Map::new(),
         }
     }
@@ -252,6 +256,39 @@ impl CatalogList {
     #[must_use]
     pub fn get(&self, repo: &RepoRef) -> Option<&RepoCatalog> {
         self.repos.get(repo)
+    }
+
+    /// The last refreshed list of gateway languages from Door43, if any.
+    #[must_use]
+    pub fn gateways(&self) -> Option<&[StoredGateway]> {
+        self.gateways.as_deref()
+    }
+
+    /// Replaces the refreshed gateway language list with `fresh`, keeping metadata for any
+    /// previously refreshed gateway whose lowercase `(language, owner)` key is in
+    /// `installed_keys` even when Door43 no longer lists it (#1119).
+    pub fn replace_gateways(
+        &mut self,
+        fresh: Vec<StoredGateway>,
+        installed_keys: &BTreeSet<(String, String)>,
+    ) {
+        let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut merged = Vec::with_capacity(fresh.len());
+        for entry in fresh {
+            if seen.insert(entry.key_lower()) {
+                merged.push(entry);
+            }
+        }
+        if let Some(previous) = &self.gateways {
+            for entry in previous {
+                let key = entry.key_lower();
+                if installed_keys.contains(&key) && seen.insert(key) {
+                    merged.push(entry.clone());
+                }
+            }
+        }
+        merged.sort_by_key(StoredGateway::key_lower);
+        self.gateways = Some(merged);
     }
 
     /// Parses `catalog.json` from disk bytes.
@@ -282,7 +319,20 @@ impl CatalogList {
             repo_cat.sort_and_dedup();
             repos.insert(repo_cat.repo.clone(), repo_cat);
         }
-        Ok(Self { repos, extra: obj })
+        let gateways = match obj.remove("gateways") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(serde_json::from_value::<Vec<StoredGateway>>(value).map_err(
+                |e| CatalogFormatError::InvalidEntry {
+                    repo: "gateways".to_owned(),
+                    reason: e.to_string(),
+                },
+            )?),
+        };
+        Ok(Self {
+            repos,
+            gateways,
+            extra: obj,
+        })
     }
 
     /// Serializes this list to compact JSON with a trailing newline.
@@ -298,6 +348,12 @@ impl CatalogList {
             "repos".to_owned(),
             serde_json::to_value(repos).unwrap_or_else(|_| Value::Array(Vec::new())),
         );
+        if let Some(ref gateways) = self.gateways {
+            obj.insert(
+                "gateways".to_owned(),
+                serde_json::to_value(gateways).unwrap_or_else(|_| Value::Array(Vec::new())),
+            );
+        }
         for (k, v) in &self.extra {
             obj.entry(k.clone()).or_insert_with(|| v.clone());
         }
@@ -365,7 +421,9 @@ impl CatalogList {
                             && owner.as_ref().is_none_or(|o| repo.owner == *o))
                 });
             }
-            RefreshScope::InstalledGateways(_) | RefreshScope::ReposLatest(_) => {}
+            RefreshScope::InstalledGateways(_)
+            | RefreshScope::ReposLatest(_)
+            | RefreshScope::Gateways => {}
         }
         for (repo, mut repo_cat) in grouped {
             repo_cat.sort_and_dedup();
@@ -752,6 +810,8 @@ pub enum RefreshScope {
     },
     /// Opening a list of specific repositories or asking from a pane label: full history.
     ReposHistory(BTreeSet<RepoRef>),
+    /// Opening a gateway list online: discover released tN/tW/tA/(tWL) packages (#1119).
+    Gateways,
 }
 
 impl RefreshScope {
@@ -799,6 +859,17 @@ pub async fn fetch_catalog(
             ..CatalogQuery::default()
         }],
         RefreshScope::ReposHistory(repos) => repo_queries(repos, true),
+        RefreshScope::Gateways => vec![CatalogQuery {
+            subjects: vec![
+                "TSV Translation Notes".to_owned(),
+                "Translation Words".to_owned(),
+                "Translation Academy".to_owned(),
+                "TSV Translation Words Links".to_owned(),
+            ],
+            stage: Some(Stage::Prod),
+            include_history: false,
+            ..CatalogQuery::default()
+        }],
     };
     let mut fetched = FetchedCatalog::default();
     for query in queries {
@@ -891,20 +962,22 @@ pub fn installed_gateway_languages(
         }
         let mut matched = false;
         for gateway in &gateways::GATEWAYS {
-            if !owner.as_str().eq_ignore_ascii_case(gateway.owner) {
+            if !owner.as_str().eq_ignore_ascii_case(&gateway.owner) {
                 continue;
             }
             let prefix = format!("{}_", gateway.language.to_ascii_lowercase());
             let is_literal = gateway
                 .literal
+                .as_deref()
                 .is_some_and(|lit| lit.eq_ignore_ascii_case(name));
             let is_simplified = gateway
                 .simplified
+                .as_deref()
                 .is_some_and(|simp| simp.eq_ignore_ascii_case(name));
             if lower_name.starts_with(&prefix) || is_literal || is_simplified {
                 out.entry(owner.clone())
                     .or_default()
-                    .insert(gateway.language.to_owned());
+                    .insert(gateway.language.as_ref().to_owned());
                 matched = true;
             }
         }
@@ -1440,9 +1513,11 @@ mod tests {
     #[test]
     fn catalog_list_round_trips_and_preserves_unknown_top_level_fields() {
         let mut list = CatalogList::from_bytes(
-            br#"{"schemaVersion":1,"repos":[],"gateways":[{"language":"en","owner":"unfoldingWord"}]}"#,
+            br#"{"schemaVersion":1,"repos":[],"gateways":[{"language":"en","owner":"unfoldingWord"}],"futureField":{"ok":true}}"#,
         )
         .unwrap();
+        assert_eq!(list.gateways().unwrap().len(), 1);
+        assert_eq!(list.gateways().unwrap()[0].language, "en");
         list.merge_latest(&[entry(
             "unfoldingWord",
             "en_tn",
@@ -1455,11 +1530,46 @@ mod tests {
         )]);
         let bytes = list.to_bytes();
         let value: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(
-            value["gateways"],
-            serde_json::json!([{"language":"en","owner":"unfoldingWord"}])
-        );
+        assert_eq!(value["futureField"], serde_json::json!({"ok": true}));
+        assert_eq!(value["gateways"][0]["language"], "en");
+        assert_eq!(value["gateways"][0]["owner"], "unfoldingWord");
         let back = CatalogList::from_bytes(&bytes).unwrap();
         assert_eq!(back, list);
+
+        // Older #1224 catalog.json without a "gateways" key still parses with gateways = None.
+        let older = CatalogList::from_bytes(br#"{"schemaVersion":1,"repos":[]}"#).unwrap();
+        assert!(older.gateways().is_none());
+    }
+
+    #[test]
+    fn replace_gateways_preserves_only_installed_dropouts() {
+        let mut list = CatalogList::new();
+        let gw = |lang: &str, owner: &str, autonym: &str| StoredGateway {
+            language: lang.to_owned(),
+            owner: owner.parse().unwrap(),
+            name: String::new(),
+            autonym: autonym.to_owned(),
+            direction: gateways::Direction::Ltr,
+            has_twl: true,
+            seen_tn: "v1".to_owned(),
+            seen_tw: "v1".to_owned(),
+            seen_ta: "v1".to_owned(),
+        };
+        list.replace_gateways(
+            vec![
+                gw("zz", "KeepOrg", "Zed Kept"),
+                gw("yy", "DropOrg", "Why Dropped"),
+            ],
+            &BTreeSet::new(),
+        );
+        let installed = BTreeSet::from([("zz".to_owned(), "keeporg".to_owned())]);
+        list.replace_gateways(vec![gw("sw", "NewOrg", "Kiswahili")], &installed);
+        let keys: Vec<(&str, &str)> = list
+            .gateways()
+            .unwrap()
+            .iter()
+            .map(|g| (g.language.as_str(), g.owner.as_str()))
+            .collect();
+        assert_eq!(keys, [("sw", "NewOrg"), ("zz", "KeepOrg")]);
     }
 }

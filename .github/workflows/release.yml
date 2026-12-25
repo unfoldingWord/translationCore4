@@ -90,6 +90,7 @@ jobs:
           node scripts/release/fetch-pinned.mjs "$RUNNER_TEMP/bundle-en"
           cargo run --locked --release -p tc-app --example bundle_store -- --from "$RUNNER_TEMP/bundle-en" --out release/bundle | tee bundle.txt
           tail -n 1 bundle.txt | grep -q ', 0 skipped,' || { grep '^skipped' bundle.txt; echo 'the bundle skipped a pin' >&2; exit 1; }
+          node scripts/release/fetch-gateways.mjs release/bundle/gateways.json
       # Here, not in the gates' node step: it reads every crate's source through cargo metadata.
       # The test runs cargo offline, and the builds above leave out test-only crates (adler2).
       - run: cargo fetch --locked && node --test scripts/release/notices.test.mjs

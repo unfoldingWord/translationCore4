@@ -174,6 +174,7 @@ pub(crate) struct LoadedObs {
     pub(crate) pins: Option<ProjectPins>,
     pub(crate) resources: ObsResources,
     packs: Packs,
+    gateways: Vec<tc_resources::gateways::Gateway>,
 }
 
 impl LoadedObs {
@@ -182,6 +183,7 @@ impl LoadedObs {
             helps: &self.resources.helps,
             parts: &self.resources.parts,
             pins: self.pins.as_ref(),
+            gateways: &self.gateways,
         }
     }
 
@@ -249,6 +251,8 @@ impl App {
         })?;
         let app = self.clone();
         let loaded = tokio::task::spawn_blocking(move || {
+            let installed = app.inner.resources.installed_dcs_pins().unwrap_or_default();
+            let gateways = app.inner.catalog.gateways(&installed);
             let read_pins = pins.clone().unwrap_or_default();
             let resources = tc_resources::load_obs(&app.inner.resources, &read_pins);
             app.inner.counters.add(AppCounter::BookResourceLoads, 1);
@@ -258,6 +262,7 @@ impl App {
                 pins,
                 resources,
                 packs,
+                gateways,
             }
         })
         .await
@@ -363,6 +368,7 @@ pub(crate) fn stories_language(loaded: &LoadedObs) -> (Direction, Option<String>
     let language = crate::understand::helps_language(
         loaded.pins.as_ref(),
         Some(&loaded.resources.stories_status),
+        &loaded.gateways,
     );
     (language.dir.unwrap_or(Direction::Ltr), language.lang)
 }

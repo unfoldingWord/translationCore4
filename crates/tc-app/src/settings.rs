@@ -49,7 +49,14 @@ pub fn settings_values(
 /// The primary set's gateway language as `resources.json` names it (tC4 `pinnedGateway`): no
 /// pins, or a file that does not name one, is no current checking language. A file that does not
 /// parse is an error, never "no checking language yet" (tC4 `readJsonSidecarWithMd5` throws).
-pub fn pinned_gateway(resources: Option<&[u8]>) -> Result<Option<CurrentGateway>, String> {
+///
+/// # Errors
+///
+/// Returns an error message if `resources.json` is not valid JSON.
+pub fn pinned_gateway_in(
+    resources: Option<&[u8]>,
+    gateways: &[tc_resources::gateways::Gateway],
+) -> Result<Option<CurrentGateway>, String> {
     let Some(bytes) = resources else {
         return Ok(None);
     };
@@ -60,11 +67,15 @@ pub fn pinned_gateway(resources: Option<&[u8]>) -> Result<Option<CurrentGateway>
         let language = gateway.get("languageId")?.as_str()?.to_owned();
         let owner = gateway.get("owner")?.as_str()?.to_owned();
         Some(CurrentGateway {
-            autonym: tc_resources::gateways::display_name(&language),
+            autonym: tc_resources::gateways::display_name_in(gateways, &language),
             gateway: GatewayRef { language, owner },
         })
     };
     Ok(named())
+}
+
+pub fn pinned_gateway(resources: Option<&[u8]>) -> Result<Option<CurrentGateway>, String> {
+    pinned_gateway_in(resources, &tc_resources::gateways::GATEWAYS)
 }
 
 fn unreadable(reason: String) -> ApiError {
@@ -141,15 +152,22 @@ impl Handle<ViewFromHome> for App {
         } else {
             language_name
         };
-        let current = pinned_gateway(resources.as_deref()).map_err(unreadable)?;
+        let installed = self.installed_pins().await;
+        let known_gateways = self
+            .inner
+            .catalog
+            .gateways(installed.as_deref().unwrap_or_default());
+        let current =
+            pinned_gateway_in(resources.as_deref(), &known_gateways).map_err(unreadable)?;
         let kind = crate::home::api_kind(entry.kind);
         let books = card_facts(&peek.metadata, None, &entry.folder, kind)
             .books
             .unwrap_or_default();
-        let options = match self.installed_pins().await {
+        let options = match &installed {
             Ok(installed) => FromInstalls::Listed(
-                tc_resources::gateway_change::gateways_covering_project(
-                    &installed,
+                tc_resources::gateway_change::gateways_covering_project_in(
+                    &known_gateways,
+                    installed,
                     &self.inner.resources,
                     &books,
                     crate::resources::sets_kind(entry.kind),
@@ -158,7 +176,9 @@ impl Handle<ViewFromHome> for App {
                 .map(package)
                 .collect(),
             ),
-            Err(reason) => FromInstalls::Failed { reason },
+            Err(reason) => FromInstalls::Failed {
+                reason: reason.clone(),
+            },
         };
         Ok(SettingsView {
             language_name,

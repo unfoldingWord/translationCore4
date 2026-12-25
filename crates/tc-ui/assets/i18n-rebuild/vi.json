@@ -651,5 +651,6 @@
   "helps.skippedRowsMany": "Không thể đọc {count} dòng trong tài nguyên này nên đã bỏ qua. Phần còn lại đã được tải.",
   "helps.skippedRowsOne": "Không thể đọc 1 dòng trong tài nguyên này nên đã bỏ qua. Phần còn lại đã được tải.",
   "importer.burritoPaths": "Với dự án mới, dùng Dự án Kinh Thánh mới → Từ một Scripture Burrito. Với dự án đã có, dùng Thêm sách → Từ một Scripture Burrito.",
-  "net.ask.btServant": "gửi câu hỏi của bạn, câu Kinh Thánh hoặc khung liên quan và cuộc trò chuyện này cho đến nay đến BT Servant. BT Servant lưu giữ những gì được gửi. Bản dịch của bạn không được gửi."
+  "net.ask.btServant": "gửi câu hỏi của bạn, câu Kinh Thánh hoặc khung liên quan và cuộc trò chuyện này cho đến nay đến BT Servant. BT Servant lưu giữ những gì được gửi. Bản dịch của bạn không được gửi.",
+  "sources.downloaded": "Đã tải xuống"
 }

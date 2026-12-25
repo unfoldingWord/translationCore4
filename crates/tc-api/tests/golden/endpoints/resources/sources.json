@@ -27,7 +27,8 @@
               "ta": "v89"
             }
           },
-          "installed": 1
+          "installed": 1,
+          "downloaded": true
         }
       ],
       "current": {
