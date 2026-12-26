@@ -115,8 +115,8 @@ use tc_api::prefs::{
 use tc_api::refusal::Message;
 use tc_api::resources::{
     ApplyPlan, BlockReason, BlockedUnit, BookFitView, Carry, Catalog, CatalogVersionView,
-    CatalogView, CheckUpdates, Download, FixFetch, FixRepin, FixSideload, FixState, FixView,
-    FromInstalls, GatewayChange, GatewayListItem, GatewayPackage, GatewayRef, Gateways,
+    CatalogView, CheckUpdates, Download, FetchPane, FixFetch, FixRepin, FixSideload, FixState,
+    FixView, FromInstalls, GatewayChange, GatewayListItem, GatewayPackage, GatewayRef, Gateways,
     GatewaysView, ImageChange, OfferRef, PackageRole, PackageRow, PinLabel, PlanApplied,
     PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat, RefreshGateways, RefreshVersions,
     RepoMove, RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway, Sources as SourceTexts,
@@ -1547,6 +1547,16 @@ impl Example for FixFetch {
             at: scope(),
             tool: Tool::TranslationWords,
             unit: CheckUnit::Book(BookId::Titus),
+        }
+    }
+}
+
+impl Example for FetchPane {
+    fn example() -> Self {
+        FetchPane {
+            request: request(28),
+            at: scope(),
+            target: tc_api::resources::PaneTarget::Pane { id: "ult".into() },
         }
     }
 }
@@ -3339,6 +3349,7 @@ impl Example for CheckItemView {
                 gateway: GatewayView::Pane {
                     pane: "ult".into(),
                     abbreviation: Some("ULT".into()),
+                    version: Some("v91".into()),
                     dir: Direction::Ltr,
                     lang: Some("en".into()),
                     text: GatewayText::Verse {
@@ -4158,6 +4169,7 @@ fn a_write_names_its_scope_exactly_when_its_json_has_at() {
             "prefs/setRailFolded",
             "resources/applyPlan",
             "resources/download",
+            "resources/fetchPane",
             "resources/fixFetch",
             "resources/fixRepin",
             "resources/fixSideload",

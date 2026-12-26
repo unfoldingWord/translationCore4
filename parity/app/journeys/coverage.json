@@ -210,6 +210,13 @@
           "j3_a_download_whose_first_answer_was_lost_is_asked_again_as_the_same_request",
           "j3_a_running_download_shows_with_its_cancel_in_another_projects_source_texts"
         ]
+      },
+      {
+        "file": "parity/app/journeys/pane-download.test.mjs",
+        "tests": [
+          "j3_missing_pane_names_version_asks_internet_and_downloads_exact_pin",
+          "j3_missing_pane_failure_and_cancel_leave_nothing_installed_and_retry_available"
+        ]
       }
     ],
     "J4": [

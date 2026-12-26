@@ -9,15 +9,24 @@
 //! stays, and nothing of the one that did not finish is kept. What a failed version does to
 //! the rest is the caller's [`OnFailure`].
 
-use tc_api::jobs::Phase;
-use tc_api::refusal::PinFailure;
-use tc_api::resources::PinLabel;
+use std::sync::Arc;
+
+use tc_api::ApiError;
+use tc_api::endpoint::NetKind;
+use tc_api::ids::JobId;
+use tc_api::jobs::{JobKind, JobOutcome, Phase};
+use tc_api::refusal::{PinFailure, Refusal, ResourceRefusal};
+use tc_api::resources::{FetchPane, PaneTarget, PinLabel};
 use tc_door43::Door43Error;
-use tc_resources::{InstallError, Packaging, ProjectPins, ResourcePin, install_dcs_watched};
+use tc_resources::{
+    InstallError, Packaging, ProjectPins, ResourcePin, Rung, SetSlot, install_dcs_watched,
+};
 
 use crate::app::App;
-use crate::jobs::JobCtx;
+use crate::dispatch::Handle;
+use crate::jobs::{JobCtx, JobEnd, JobSpec};
 use crate::resources::JobWatch;
+use crate::session::ProjectSession;
 
 /// What a version that was not downloaded does to the versions after it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -211,6 +220,63 @@ pub(crate) fn label(pin: &ResourcePin) -> PinLabel {
 }
 
 impl App {
+    /// Invalidates cached Home resource summaries and every open session's cached books and
+    /// OBS resources after a resource is installed on this computer (#1024).
+    pub(crate) async fn after_resource_installed(&self) {
+        self.invalidate_home_resources();
+        for session in self.sessions().active_sessions() {
+            session.books().forget().await;
+        }
+    }
+
+    /// One owner: download one pinned resource version and refresh open sessions
+    pub(crate) fn start_pinned_download(
+        &self,
+        session: &Arc<ProjectSession>,
+        kind: JobKind,
+        net_kind: NetKind,
+        pin: ResourcePin,
+    ) -> Result<JobId, ApiError> {
+        let client = self.resources_client()?;
+        let repo = pin.repo.repo().name.to_string();
+        let spec = JobSpec::new(kind, Phase::Install { repo: repo.clone() })
+            .project(session.scope().project.clone());
+        let app = self.clone();
+        Ok(self.inner.jobs.start_async(spec, move |ctx| async move {
+            let watch = JobWatch {
+                progress: ctx.progress.clone(),
+                cancel: ctx.cancel.clone(),
+                phase: Phase::Install { repo },
+            };
+            match install_dcs_watched(
+                &app.inner.resources,
+                &client,
+                &pin,
+                Packaging::for_pin(&pin),
+                &watch,
+            )
+            .await
+            {
+                Ok(_) => {}
+                Err(InstallError::Door43(Door43Error::Cancelled { .. })) => {
+                    return Err(JobEnd::Cancelled);
+                }
+                Err(InstallError::Door43(Door43Error::Offline { .. })) => {
+                    return Err(JobEnd::Failed(ApiError::NeedsInternet(net_kind)));
+                }
+                Err(error) => {
+                    return Err(JobEnd::Failed(ApiError::Refused(Refusal::Resources(
+                        ResourceRefusal::FixFailed {
+                            reason: error.to_string(),
+                        },
+                    ))));
+                }
+            }
+            app.after_resource_installed().await;
+            Ok(JobOutcome::Finished)
+        }))
+    }
+
     /// Installs every version `pins` names that this computer lacks, and nothing else: a
     /// version that is here is not asked for again. Each version goes to the job's progress
     /// as [`Phase::PinnedVersion`] when its download begins, with its bytes as they arrive,
@@ -289,6 +355,42 @@ impl App {
                 }
             }
         }
+    }
+}
+
+fn pane_pin(pins: &ProjectPins, target: &PaneTarget) -> Option<ResourcePin> {
+    match target {
+        PaneTarget::Pane { id } => pins
+            .extra_scripture
+            .iter()
+            .find(|pane| pane.id.as_str() == id.as_str())
+            .map(|pane| pane.pin.clone()),
+        PaneTarget::Original { book } => pins.original_language.for_book(*book).cloned(),
+        PaneTarget::ObsStory => pins
+            .set(Rung::Primary)
+            .and_then(|set| set.pin(SetSlot::Obs))
+            .or_else(|| {
+                pins.set(Rung::Fallback)
+                    .and_then(|set| set.pin(SetSlot::Obs))
+            })
+            .cloned(),
+    }
+}
+
+impl Handle<FetchPane> for App {
+    async fn handle(&self, req: FetchPane) -> Result<JobId, ApiError> {
+        let session = self.read(&req.at)?;
+        let pins = crate::resources::project_pins(&session.read())?.ok_or_else(|| {
+            ApiError::Refused(Refusal::Resources(ResourceRefusal::FixFailed {
+                reason: "this project pins no resource for this pane".to_owned(),
+            }))
+        })?;
+        let pin = pane_pin(&pins, &req.target).ok_or_else(|| {
+            ApiError::Refused(Refusal::Resources(ResourceRefusal::FixFailed {
+                reason: "this project pins no resource for this pane".to_owned(),
+            }))
+        })?;
+        self.start_pinned_download(&session, JobKind::FetchPane, NetKind::Sources, pin)
     }
 }
 

@@ -1044,6 +1044,15 @@ impl SessionRegistry {
             .collect()
     }
 
+    /// Every session currently open (screen and side users alike), so a resource install
+    /// clears every session's cached books and OBS resources (#1024).
+    pub(crate) fn active_sessions(&self) -> Vec<Arc<ProjectSession>> {
+        lock(&self.inner.slots)
+            .values()
+            .filter_map(|slot| slot.session().cloned())
+            .collect()
+    }
+
     /// Every folder with an open, a session or a close, with its session once open, screen
     /// and side users alike (`test/validate`).
     #[cfg(feature = "test-hooks")]

@@ -652,5 +652,9 @@
   "helps.skippedRowsOne": "تعذّرت قراءة 1 صف في هذا المورد وتم تخطّيه. وتم تحميل الباقي.",
   "importer.burritoPaths": "لمشروع جديد، استخدم «مشروع كتاب مقدس جديد» → «من Scripture Burrito». ولمشروع لديك بالفعل، استخدم «إضافة سفر» → «من Scripture Burrito».",
   "net.ask.btServant": "إرسال سؤالك، والآية أو الإطار الذي يتعلق به، وهذه المحادثة حتى الآن إلى BT Servant. يحتفظ BT Servant بما يتم إرساله. ولا يتم إرسال ترجمتك.",
-  "sources.downloaded": "تم التنزيل"
+  "sources.downloaded": "تم التنزيل",
+  "source.downloadCancelled": "ألغيت تنزيل {name}.",
+  "source.downloadFailed": "تعذر تنزيل {name}: {reason}",
+  "source.downloadingNamed": "جارٍ تنزيل {name}…",
+  "source.notInstalledNamed": "{name} غير موجود على هذا الكمبيوتر."
 }

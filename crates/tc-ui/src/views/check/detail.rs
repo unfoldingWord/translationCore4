@@ -24,6 +24,8 @@ use tc_api::helps::ArticleView;
 use tc_api::shown::Direction as TextDir;
 use wasm_bindgen::JsCast;
 
+use tc_api::resources::PaneTarget;
+
 use super::icons;
 use super::rail::category_name;
 use crate::app::check::{draft_target, place_parts};
@@ -43,6 +45,7 @@ use crate::views::comment_field::{CommentField, CommentLook};
 use crate::views::helps_panel::{
     block_text, expandable_note, list_indent, number_mark, quoted, with_tables,
 };
+use crate::views::missing_pane::missing_source_pane;
 use crate::views::off_look;
 use crate::views::typed_field::{FocusOnOpen, Hooks, Locked, TypedField, Typing, hook};
 
@@ -208,7 +211,7 @@ fn gateway_verse(
 }
 
 /// The gateway card (tC4's `UltPane`): the project's literal text with the quote's words lit.
-fn gateway_pane(gateway: &GatewayView) -> AnyView {
+fn gateway_pane(s: &AppState, actions: &Actions, gateway: &GatewayView) -> AnyView {
     // Named after its Bible alone (#1045): the abbreviation, else ULT or the pane's id.
     let label = match gateway {
         GatewayView::Pane {
@@ -223,7 +226,12 @@ fn gateway_pane(gateway: &GatewayView) -> AnyView {
         GatewayView::NoPane => pane_absent(t(keys::check::NO_GATEWAY, &[])),
         GatewayView::CrossFrame { .. } => pane_absent(t(keys::check::CROSS_FRAME, &[])),
         GatewayView::Pane {
-            text, dir, lang, ..
+            pane,
+            abbreviation,
+            version,
+            text,
+            dir,
+            lang,
         } => match text {
             GatewayText::Verse { tokens, lit } => gateway_verse(
                 tokens,
@@ -234,7 +242,13 @@ fn gateway_pane(gateway: &GatewayView) -> AnyView {
                 "ult-hl",
             ),
             GatewayText::Absent => pane_absent(t(keys::check::PANE_ABSENT, &[])),
-            GatewayText::NotInstalled => pane_absent(t(keys::source::NOT_INSTALLED, &[])),
+            GatewayText::NotInstalled => missing_source_pane(
+                s,
+                actions,
+                PaneTarget::Pane { id: pane.clone() },
+                bible_name(abbreviation.as_deref(), pane),
+                version.clone(),
+            ),
             GatewayText::Missing => pane_absent(t(keys::source::UNAVAILABLE, &[])),
             GatewayText::Error { reason } => pane_absent(reason.clone()),
         },
@@ -940,7 +954,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
 
     // ---- the compare card (#762)
     let sources = {
-        let detail = detail.clone();
+        let (s, actions, detail) = (s.clone(), actions.clone(), detail.clone());
         move || {
             detail.with(|d| match d {
                 Some(Detail::Ready(view)) => Some(match &view.sources {
@@ -950,7 +964,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                         simplified,
                     } => view! {
                         {original_pane(original)}
-                        {gateway_pane(gateway)}
+                        {gateway_pane(&s, &actions, gateway)}
                         {simplified.as_deref().map(simplified_pane)}
                     }
                     .into_any(),

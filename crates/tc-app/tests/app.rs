@@ -61,6 +61,7 @@ mod app {
     mod language_search;
     mod memory;
     mod p5;
+    mod pane_download;
     mod port_contract;
     mod prefs;
     mod projects_root;

@@ -745,6 +745,8 @@ pub enum GatewayView {
         /// The abbreviation in the pane's metadata (`TPL`): the card's name when present
         /// (#1045).
         abbreviation: Option<String>,
+        /// The pinned version (`v91`), when the pin names one (#1024).
+        version: Option<String>,
         /// The direction and language tag of the pane's text: its metadata's, else its
         /// package's (#1139).
         dir: Direction,

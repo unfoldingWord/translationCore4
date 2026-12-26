@@ -48,6 +48,8 @@ pub enum Pending {
     Catalog,
     /// Get source texts' Download (B9a, tC4 `downloadPackage`).
     Download,
+    /// Inline download of a missing pinned source pane (#1024, J3).
+    PaneDownload,
     /// "Check for updates" (C8, tC4 `checkForUpdates`).
     Updates,
     /// A language set's Upgrade (C8, tC4 `upgradeSet`).
@@ -86,6 +88,7 @@ impl Pending {
             Self::BtServant => NetKind::BtServant,
             Self::Catalog
             | Self::Download
+            | Self::PaneDownload
             | Self::Updates
             | Self::UpgradeSet(_)
             | Self::UpgradeText(_) => NetKind::Sources,

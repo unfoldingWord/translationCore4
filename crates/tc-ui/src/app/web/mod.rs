@@ -23,6 +23,7 @@ mod jobs;
 pub(crate) mod js;
 mod leave;
 mod outside;
+mod pane_download;
 mod panic;
 #[cfg(feature = "test-hooks")]
 pub(crate) mod probe;

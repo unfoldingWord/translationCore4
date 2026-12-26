@@ -31,6 +31,7 @@ mod app {
     mod lint;
     mod offer;
     mod outside;
+    mod pane_download;
     mod print;
     pub mod property;
     mod recovery;

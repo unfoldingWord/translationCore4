@@ -272,6 +272,13 @@ impl Actions {
     /// "Download package" (tC4 `downloadPackage`): the press is taken here, before the internet
     /// question and before the server answers, so a second press starts nothing.
     pub fn download_package(&self) {
+        if self
+            .s()
+            .pane_dl
+            .with_untracked(crate::app::pane_download::PaneDl::is_active)
+        {
+            return;
+        }
         let Some(at) = self.project_scope() else {
             return;
         };

@@ -588,6 +588,40 @@ impl PinLabel {
     }
 }
 
+/// Which missing source pane to download the pinned version for (#1024).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum PaneTarget {
+    /// A source Bible pane in `extraScripture`, by its id (`ult`, `ust`, `glt`, `gst`, …).
+    Pane { id: String },
+    /// The original-language text pinned for `book` (UGNT or UHB).
+    Original {
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::book()"))]
+        book: BookId,
+    },
+    /// The gateway story pinned for an Open Bible Stories project (`SetSlot::Obs`).
+    ObsStory,
+}
+
+/// `resources/fetchPane` [sources] (job `FetchPane`): downloads the exact pinned version for
+/// one missing source pane, checked against its pinned commit before it is installed. It
+/// changes no pin (#1024).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FetchPane {
+    pub request: RequestId,
+    pub at: Scope,
+    pub target: PaneTarget,
+}
+
 /// `resources/fixFetch` [fix] (job `FixFetch`): downloads the pinned resource itself, checked
 /// against the pinned commit before it is installed. It changes no pin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

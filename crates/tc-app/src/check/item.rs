@@ -360,9 +360,11 @@ fn gateway(loaded: &LoadedBook, place: &CheckPlace, item: &CheckItem) -> Gateway
         .map_or((Direction::Ltr, None), |(dir, lang)| {
             (dir, lang.map(str::to_owned))
         });
+    let version = loaded.pane_version(&pane).map(str::to_owned);
     GatewayView::Pane {
         pane,
         abbreviation,
+        version,
         dir,
         lang,
         text,

@@ -249,6 +249,7 @@ macro_rules! endpoint_table {
             query "resources/fixState": $crate::resources::FixState
                 => Option<$crate::resources::FixView>;
             job [Fix] "resources/fixFetch": $crate::resources::FixFetch => $crate::ids::JobId;
+            job [Sources] "resources/fetchPane": $crate::resources::FetchPane => $crate::ids::JobId;
             command "resources/fixSideload": $crate::resources::FixSideload => ();
             command "resources/fixRepin": $crate::resources::FixRepin
                 => $crate::resources::PlanView;

@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use crate::app::pane_download::PaneDl;
 use leptos::prelude::*;
 use tc_api::resources::{
     Downloaded, GatewayPackage, PackageRole, PackageRow, RepoMove, SetOffer, SetRung,
@@ -53,6 +54,7 @@ pub fn SourceTexts() -> impl IntoView {
         return ().into_any();
     };
     let src = s.src.clone();
+    let pane_dl = s.pane_dl.clone();
     let (up, project) = (s.up.clone(), s.project.clone());
     let gateway = {
         let src = src.clone();
@@ -65,20 +67,37 @@ pub fn SourceTexts() -> impl IntoView {
         let src = src.clone();
         Memo::new(move |_| gateway.with(Option::is_some) || src.with(SourcesForm::has_line))
     };
-    (move || sources_modal(&actions, &src, &up, &project, gateway, footed.get())).into_any()
+    (move || {
+        sources_modal(
+            &actions,
+            &src,
+            &pane_dl,
+            &up,
+            &project,
+            gateway,
+            footed.get(),
+        )
+    })
+    .into_any()
 }
 
 fn sources_modal(
     actions: &Actions,
     src: &ArcRwSignal<SourcesForm>,
+    pane_dl: &ArcRwSignal<PaneDl>,
     up: &ArcRwSignal<UpgradeState>,
     project: &ArcRwSignal<Option<CurrentProject>>,
     gateway: Memo<Option<GatewayPackage>>,
     footed: bool,
 ) -> AnyView {
     let footer: Option<ChildrenFn> = footed.then(|| {
-        let (actions, src, project) = (actions.clone(), src.clone(), project.clone());
-        Arc::new(move || footer(&actions, &src, &project).into_any()) as ChildrenFn
+        let (actions, src, pane_dl, project) = (
+            actions.clone(),
+            src.clone(),
+            pane_dl.clone(),
+            project.clone(),
+        );
+        Arc::new(move || footer(&actions, &src, &pane_dl, &project).into_any()) as ChildrenFn
     });
     let children: ChildrenFn = {
         let (actions, src) = (actions.clone(), src.clone());
@@ -690,13 +709,20 @@ fn package_row(actions: &Actions, src: &ArcRwSignal<SourcesForm>, row: PackageRo
 fn footer(
     actions: &Actions,
     src: &ArcRwSignal<SourcesForm>,
+    pane_dl: &ArcRwSignal<PaneDl>,
     project: &ArcRwSignal<Option<CurrentProject>>,
 ) -> impl IntoView + use<> {
     let state = {
-        let (src, project) = (src.clone(), project.clone());
+        let (src, pane_dl, project) = (src.clone(), pane_dl.clone(), project.clone());
         Memo::new(move |_| {
             let here = project.with(|p| p.as_ref().map(|p| p.at.clone()));
-            src.with(|src| (src.dl().clone(), src.can_download(here.as_ref())))
+            let pane_active = pane_dl.with(PaneDl::is_active);
+            src.with(|src| {
+                (
+                    src.dl().clone(),
+                    !pane_active && src.can_download(here.as_ref()),
+                )
+            })
         })
     };
     let line = |testid: &'static str, style: &'static str, text: String| {

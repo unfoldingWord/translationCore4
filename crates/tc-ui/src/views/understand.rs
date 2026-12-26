@@ -16,8 +16,11 @@ use tc_api::editor::{
 };
 use tc_api::helps::{Passage, PassageView, Slot};
 use tc_api::ids::Scope;
+use tc_api::resources::PaneTarget;
 use tc_api::shown::Direction as TextDir;
 use tc_core::BookId;
+
+use super::missing_pane::missing_source_pane;
 
 use super::book_rail::book_rail;
 use super::helps_panel::{HelpsPanel, HelpsToggleButton};
@@ -385,11 +388,11 @@ fn chapter_view(
         })
     };
     let status = {
-        let actions = actions.clone();
+        let (s, actions) = (s.clone(), actions.clone());
         move || {
             let tab = chosen.get();
             sources.with(|loaded| {
-                panes.with(|p| passage_status(&actions, loaded, p.as_ref(), tab.as_deref()))
+                panes.with(|p| passage_status(&s, &actions, loaded, p.as_ref(), tab.as_deref()))
             })
         }
     };
@@ -577,6 +580,7 @@ fn header(actions: &Actions, book: BookId, chapter: u16) -> impl IntoView + use<
 
 /// tC4's `PassageStatus`: no pane, an absent or failed pane, or the passage still loading.
 fn passage_status(
+    s: &AppState,
     actions: &Actions,
     sources: &Load<Arc<SourcesView>>,
     panes: Option<&Arc<SourcesView>>,
@@ -592,10 +596,33 @@ fn passage_status(
         }
     });
     let absent = pane.and_then(|p| match &p.text {
-        PaneText::NotInstalled => Some(keys::source::NOT_INSTALLED),
-        PaneText::Missing => Some(keys::source::UNAVAILABLE),
+        PaneText::NotInstalled => {
+            let body = missing_source_pane(
+                s,
+                actions,
+                PaneTarget::Pane { id: p.id.clone() },
+                bible_name(p.abbreviation.as_deref(), &p.id),
+                p.version.clone(),
+            );
+            Some(
+                view! {
+                    <Callout tone=CalloutTone::Info style=callout.clone()>
+                        {body}
+                    </Callout>
+                }
+                .into_any(),
+            )
+        }
+        PaneText::Missing => Some(
+            view! {
+                <Callout tone=CalloutTone::Info style=callout.clone()>
+                    {t(keys::source::UNAVAILABLE, &[])}
+                </Callout>
+            }
+            .into_any(),
+        ),
         _ => None,
-    }).map(|key| view! { <Callout tone=CalloutTone::Info style=callout.clone()>{t(key, &[])}</Callout> });
+    });
     let error = pane
         .and_then(|p| match &p.text {
             PaneText::Error { reason } => Some(reason.clone()),

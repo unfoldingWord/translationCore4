@@ -157,6 +157,14 @@ impl LoadedBook {
             .and_then(|p| p.abbreviation.as_deref())
     }
 
+    /// The pinned version of the text pane `id` shows (`v91`), when the pin names one (#1024).
+    pub(crate) fn pane_version(&self, id: &str) -> Option<&str> {
+        self.panes
+            .iter()
+            .find(|p| p.id == id)
+            .and_then(|p| p.version.as_deref())
+    }
+
     /// The direction and language tag of the text pane `id` shows.
     pub(crate) fn pane_language(&self, id: &str) -> Option<(Direction, Option<&str>)> {
         self.panes
@@ -621,7 +629,8 @@ fn load(
         .map(|status| LoadedPane {
             id: "orig".to_owned(),
             version: match status {
-                TextStatus::Loaded { pin, .. } => {
+                TextStatus::Loaded { pin, .. }
+                | TextStatus::Missing(Missing::NotInstalled(pin)) => {
                     pin.version.as_ref().map(|v| v.as_str().to_owned())
                 }
                 TextStatus::Missing(_) => None,
