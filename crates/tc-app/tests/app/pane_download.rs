@@ -509,6 +509,41 @@ async fn inv_pane_download_installs_exact_pin_without_changing_pins() {
     .await;
     assert_eq!(s_a.panes[0].text, PaneText::NotInstalled);
 
+    // Open TranslationNotes check before downloading; gateway card shows NotInstalled.
+    let list = CheckListRef {
+        tool: Tool::TranslationNotes,
+        unit: CheckUnit::Book(BookId::Titus),
+    };
+    let _ = ok(
+        &t.app,
+        &CheckOpen {
+            at: at_a.clone(),
+            list,
+            since: None,
+        },
+    )
+    .await;
+    let item_before = ok(
+        &t.app,
+        &Item {
+            at: at_a.clone(),
+            list,
+            index: 0,
+        },
+    )
+    .await;
+    assert!(matches!(
+        item_before.sources,
+        tc_api::check::CheckSources::Verse {
+            gateway: GatewayView::Pane {
+                ref pane,
+                text: GatewayText::NotInstalled,
+                ..
+            },
+            ..
+        } if pane == "ult"
+    ));
+
     // Wrong commit from Door43 installs nothing and fails cleanly.
     fake.inject(FaultRule::once(
         "GET",
@@ -557,6 +592,26 @@ async fn inv_pane_download_installs_exact_pin_without_changing_pins() {
     )
     .await;
     assert!(matches!(s_a_after.panes[0].text, PaneText::Ready(_)));
+    let item_after = ok(
+        &t.app,
+        &Item {
+            at: at_a.clone(),
+            list,
+            index: 0,
+        },
+    )
+    .await;
+    assert!(matches!(
+        item_after.sources,
+        tc_api::check::CheckSources::Verse {
+            gateway: GatewayView::Pane {
+                ref pane,
+                text: GatewayText::Verse { .. },
+                ..
+            },
+            ..
+        } if pane == "ult"
+    ));
 
     // Original-language pane download works too.
     let orig_job = ok(

@@ -26,7 +26,8 @@ impl Actions {
             return;
         };
         let s = self.s();
-        let other = s.src.with_untracked(SourcesForm::downloading);
+        let other =
+            s.src.with_untracked(SourcesForm::downloading) || s.fix_fetch_busy.get_untracked();
         let what = PaneDownloadSelection { at, target, label };
         let pressed = s
             .pane_dl

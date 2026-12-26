@@ -11,6 +11,8 @@ use leptos::prelude::*;
 use tc_api::resources::{FixView, PinLabel};
 
 use crate::app::fix::{Fix, Way};
+use crate::app::pane_download::PaneDl;
+use crate::app::sources::SourcesForm;
 use crate::app::web::{Actions, AppCtx, use_app};
 use crate::attrs::Attrs;
 use crate::ds::{
@@ -94,7 +96,12 @@ impl Doing {
     }
 }
 
-fn options(actions: &Actions, fix: &FixView, doing: Doing) -> AnyView {
+fn options(
+    actions: &Actions,
+    fix: &FixView,
+    doing: Doing,
+    other_download_busy: Signal<bool>,
+) -> AnyView {
     let pin = label(&fix.pin);
     let sha12: String = fix.pin.sha.chars().take(12).collect();
     let Doing {
@@ -200,7 +207,7 @@ fn options(actions: &Actions, fix: &FixView, doing: Doing) -> AnyView {
             <div style="display: flex; gap: 8px;">
                 <Button
                     size=Size::Sm
-                    disabled=Signal::derive(move || busy.get().is_some())
+                    disabled=Signal::derive(move || busy.get().is_some() || other_download_busy.get())
                     on_click=fetch
                     attrs=Attrs::from([("data-testid", "fix-fetch-go")])
                 >
@@ -309,10 +316,18 @@ pub fn GuidedFix() -> impl IntoView {
         })
     };
     let doing = Doing::of(&fix);
+    let other_download_busy = {
+        let (pane_dl, src) = (s.pane_dl.clone(), s.src.clone());
+        Signal::derive(move || {
+            pane_dl.with(PaneDl::is_active) || src.with(SourcesForm::downloading)
+        })
+    };
     let children: ChildrenFn = Arc::new(move || {
         let (actions, doing) = (actions.clone(), doing.clone());
         (move || match shown.get() {
-            Shown::Ready(_, view) => options(&actions, &view, doing.clone()),
+            Shown::Ready(_, view) => {
+                options(&actions, &view, doing.clone(), other_download_busy)
+            }
             Shown::Failed(error) => view! {
                 <Callout tone=CalloutTone::Warn style=crate::css! { "overflow-wrap": "anywhere" } attrs=Attrs::from([("role", "alert"), ("data-testid", "fix-error")])>
                     {error}

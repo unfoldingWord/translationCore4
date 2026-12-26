@@ -68,7 +68,24 @@ struct Asked {
     unit: CheckUnit,
 }
 
+struct ClearOnDrop(ArcRwSignal<bool>);
+
+impl Drop for ClearOnDrop {
+    fn drop(&mut self) {
+        self.0.try_set(false);
+    }
+}
+
 impl Actions {
+    fn another_download_busy(&self) -> bool {
+        let s = self.s();
+        s.pane_dl
+            .with_untracked(crate::app::pane_download::PaneDl::is_active)
+            || s.src
+                .with_untracked(crate::app::sources::SourcesForm::downloading)
+            || s.fix_fetch_busy.get_untracked()
+    }
+
     fn patch_fix<R>(&self, id: u64, change: impl FnOnce(&mut FixScreen) -> R) -> Option<R> {
         self.s()
             .fix_slot()
@@ -97,20 +114,30 @@ impl Actions {
 
     /// "Download it" (tC4 `fixFetch`): asks first while the internet is off.
     pub fn fix_fetch(&self) {
+        if self.another_download_busy() {
+            return;
+        }
         if let Some((id, _)) = self.fix_screen() {
             self.internet_task(Pending::Fix(id));
         }
     }
 
     pub(super) fn fix_fetch_now(&self, id: u64) {
+        if self.another_download_busy() {
+            return;
+        }
         let Some((shown, asked)) = self.fix_screen() else {
             return;
         };
         if shown != id || self.patch_fix(id, FixScreen::start_fetch) != Some(true) {
             return;
         }
+        let busy = self.s().fix_fetch_busy.clone();
+        busy.try_set(true);
+        let guard = ClearOnDrop(busy);
         let this = self.clone();
         spawn_local(async move {
+            let _guard = guard;
             let request = FixFetch {
                 request: js::random_request_id(),
                 at: asked.at.clone(),

@@ -252,6 +252,8 @@ pub struct AppState {
     pub src: ArcRwSignal<crate::app::sources::SourcesForm>,
     /// Inline download of one missing pinned source pane (#1024, J3).
     pub pane_dl: ArcRwSignal<crate::app::pane_download::PaneDl>,
+    /// True while a guided-fix `FixFetch` download is in flight, so downloads never overlap.
+    pub fix_fetch_busy: ArcRwSignal<bool>,
     /// The last receive's form, kept when its dialog closed while it ran, so the next
     /// Receive dialog shows what came of it (E2 step 4b).
     pub rx_last: ArcRwSignal<Option<crate::app::exchange::ReceiveForm>>,
@@ -523,6 +525,7 @@ impl AppState {
             view_error: ArcRwSignal::new(view_error),
             src: ArcRwSignal::new(crate::app::sources::SourcesForm::default()),
             pane_dl: ArcRwSignal::new(crate::app::pane_download::PaneDl::default()),
+            fix_fetch_busy: ArcRwSignal::new(false),
             rx_last: ArcRwSignal::new(None),
             up: ArcRwSignal::new(crate::app::upgrades::UpgradeState::default()),
             gw: ArcRwSignal::new(crate::app::upgrades::GatewayState::default()),

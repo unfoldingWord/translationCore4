@@ -19,7 +19,7 @@ use tc_api::refusal::{PinFailure, Refusal, ResourceRefusal};
 use tc_api::resources::{FetchPane, PaneTarget, PinLabel};
 use tc_door43::Door43Error;
 use tc_resources::{
-    InstallError, Packaging, ProjectPins, ResourcePin, Rung, SetSlot, install_dcs_watched,
+    InstallError, Packaging, ProjectPins, ResourcePin, SetSlot, install_dcs_watched,
 };
 
 use crate::app::App;
@@ -358,7 +358,11 @@ impl App {
     }
 }
 
-fn pane_pin(pins: &ProjectPins, target: &PaneTarget) -> Option<ResourcePin> {
+fn pane_pin(
+    pins: &ProjectPins,
+    target: &PaneTarget,
+    store: &tc_resources::ResourceStore,
+) -> Option<ResourcePin> {
     match target {
         PaneTarget::Pane { id } => pins
             .extra_scripture
@@ -366,14 +370,14 @@ fn pane_pin(pins: &ProjectPins, target: &PaneTarget) -> Option<ResourcePin> {
             .find(|pane| pane.id.as_str() == id.as_str())
             .map(|pane| pane.pin.clone()),
         PaneTarget::Original { book } => pins.original_language.for_book(*book).cloned(),
-        PaneTarget::ObsStory => pins
-            .set(Rung::Primary)
-            .and_then(|set| set.pin(SetSlot::Obs))
-            .or_else(|| {
-                pins.set(Rung::Fallback)
-                    .and_then(|set| set.pin(SetSlot::Obs))
-            })
-            .cloned(),
+        PaneTarget::ObsStory => tc_resources::resolve::resolve_slot(
+            pins,
+            SetSlot::Obs,
+            tc_resources::Collection::Stories,
+            store,
+        )
+        .and_then(tc_resources::resolve::Resolved::usable)
+        .map(|r| r.pin),
     }
 }
 
@@ -385,7 +389,7 @@ impl Handle<FetchPane> for App {
                 reason: "this project pins no resource for this pane".to_owned(),
             }))
         })?;
-        let pin = pane_pin(&pins, &req.target).ok_or_else(|| {
+        let pin = pane_pin(&pins, &req.target, &self.inner.resources).ok_or_else(|| {
             ApiError::Refused(Refusal::Resources(ResourceRefusal::FixFailed {
                 reason: "this project pins no resource for this pane".to_owned(),
             }))

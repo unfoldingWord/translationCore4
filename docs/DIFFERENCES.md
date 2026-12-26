@@ -115,7 +115,8 @@ The project owner ruled on these points on 2026-10-16 (`docs/TC4-DELTA-2026-10-1
   Draft names the resource and its pinned version and offers Download in the pane, installing
   exactly the pinned commit without changing any pin or reloading the project. While the
   internet is off it asks first; while a download runs, its progress line and Cancel stay
-  visible and Download is withheld on other panes and in Get source texts. tC4 4.0 shows
+  visible across panes and Get source texts, and Download is withheld on other panes, Get
+  source texts, and Guided Fix. tC4 4.0 shows
   "This source text is not on this computer." with no version or button (and OBS Story Draft
   only opens Get source texts) (#1024).
 - A sync checks write access before it fetches. One API call reads `permissions.push`.

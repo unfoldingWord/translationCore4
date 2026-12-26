@@ -7,7 +7,7 @@ use leptos::prelude::*;
 use tc_api::resources::PaneTarget;
 
 use crate::app::pane_download::{PaneDl, pane_label};
-use crate::app::sources::SourcesForm;
+use crate::app::sources::Dl;
 use crate::app::web::{Actions, AppState};
 use crate::attrs::Attrs;
 use crate::ds::{Button, ButtonVariant, Size};
@@ -52,11 +52,13 @@ pub fn missing_source_pane(
     };
     let pane_dl = s.pane_dl.clone();
     let src = s.src.clone();
+    let fix_fetch_busy = s.fix_fetch_busy.clone();
     let project = s.project.clone();
     let actions = actions.clone();
     let controls = move || {
         let dl = pane_dl.get();
-        let other_active = src.with(SourcesForm::downloading);
+        let src_dl = src.with(|src| src.dl().clone());
+        let fix_busy = fix_fetch_busy.get();
         let current = project.with(|p| p.as_ref().map(|p| p.at.clone()));
         let here_matches = |what: &crate::app::pane_download::PaneDownloadSelection| {
             current.as_ref().is_some_and(|at| what.matches(at, &target))
@@ -91,6 +93,32 @@ pub fn missing_source_pane(
             }
             .into_any();
         }
+        if matches!(src_dl, Dl::Starting { .. } | Dl::Running { .. }) {
+            let line = match &src_dl {
+                Dl::Running {
+                    repo: Some(repo), ..
+                } => t(keys::sources::PROGRESS, &[("repo", repo)]),
+                _ => t(keys::sources::DOWNLOADING, &[]),
+            };
+            let show_cancel = matches!(src_dl, Dl::Running { .. });
+            let cancel_actions = actions.clone();
+            return view! {
+                <div style=row.to_style()>
+                    <span data-testid="pane-download-progress" style=status_style.to_style()>{line}</span>
+                    {show_cancel.then(|| view! {
+                        <Button
+                            size=Size::Sm
+                            variant=ButtonVariant::Secondary
+                            attrs=Attrs::from([("data-testid", "pane-download-cancel")])
+                            on_click=Callback::new(move |_| cancel_actions.cancel_download())
+                        >
+                            {t(keys::wizard::CANCEL, &[])}
+                        </Button>
+                    })}
+                </div>
+            }
+            .into_any();
+        }
         let feedback = match &dl {
             PaneDl::Failed { what, reason } | PaneDl::Unanswered { what, reason, .. }
                 if here_matches(what) =>
@@ -117,7 +145,7 @@ pub fn missing_source_pane(
         let dl_actions = actions.clone();
         let target_for_click = target.clone();
         let label_for_click = label.clone();
-        let button = (!other_active).then(|| {
+        let button = (!fix_busy).then(|| {
             view! {
                 <Button
                     size=Size::Sm
