@@ -778,20 +778,6 @@ fn footer(
     const DONE: &str = "font-size: var(--fs-caption-lg); letter-spacing: var(--track-12-5); font-weight: var(--fw-heavy); color: var(--tc-valid-strong);";
     const PROGRESS: &str = "font-size: var(--fs-caption-lg); letter-spacing: var(--track-12-5); font-weight: var(--fw-bold); color: var(--text-secondary);";
     let status = move || match state.get() {
-        (Dl::Finished { what, outcome }, _, _) => Some(line(
-            "sources-done",
-            DONE,
-            t(
-                match outcome {
-                    Downloaded::Fetched => keys::sources::READY,
-                    Downloaded::AlreadyHere => keys::sources::ALREADY_HERE,
-                },
-                &[
-                    ("book", &book_name(what.book)),
-                    ("lang", &what.gateway.autonym),
-                ],
-            ),
-        )),
         (
             Dl::Running {
                 repo: Some(repo), ..
@@ -808,9 +794,21 @@ fn footer(
             PROGRESS,
             t(keys::sources::DOWNLOADING, &[]),
         )),
-        (Dl::Idle | Dl::Unanswered { .. }, Some(pane), _) => {
-            Some(line("sources-progress", PROGRESS, pane.line))
-        }
+        (_, Some(pane), _) => Some(line("sources-progress", PROGRESS, pane.line)),
+        (Dl::Finished { what, outcome }, None, _) => Some(line(
+            "sources-done",
+            DONE,
+            t(
+                match outcome {
+                    Downloaded::Fetched => keys::sources::READY,
+                    Downloaded::AlreadyHere => keys::sources::ALREADY_HERE,
+                },
+                &[
+                    ("book", &book_name(what.book)),
+                    ("lang", &what.gateway.autonym),
+                ],
+            ),
+        )),
         (Dl::Idle | Dl::Unanswered { .. }, None, _) => None,
     };
     let (close, download, cancel) = (actions.clone(), actions.clone(), actions.clone());

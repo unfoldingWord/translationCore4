@@ -17,8 +17,8 @@ use std::collections::BTreeSet;
 use leptos::html;
 use leptos::prelude::*;
 use tc_api::check::{
-    CheckNotice, CheckSources, CheckUnit, DecideEdit, DecisionStatus, GatewayText, GatewayView,
-    OriginalVerse, OriginalView, SimplifiedPane, Testament,
+    CheckNotice, CheckPlace, CheckSources, CheckUnit, DecideEdit, DecisionStatus, GatewayText,
+    GatewayView, OriginalVerse, OriginalView, SimplifiedPane, Testament,
 };
 use tc_api::helps::ArticleView;
 use tc_api::shown::Direction as TextDir;
@@ -40,7 +40,7 @@ use crate::ds::{
     ScriptureLook, ScriptureRef, ScriptureStep, ScriptureText, ScriptureTone, Size,
     first_with_letters, scripture_family_plain,
 };
-use crate::i18n::{Key, TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t};
+use crate::i18n::{Key, TextDir as LocaleDir, book_name, keys, locale_of, shown_locale, t, t_dyn};
 use crate::views::comment_field::{CommentField, CommentLook};
 use crate::views::helps_panel::{
     block_text, expandable_note, list_indent, number_mark, quoted, with_tables,
@@ -150,10 +150,16 @@ pub(super) fn source_text(
 }
 
 /// The original-language card (tC4's `OrigPane`).
-fn original_pane(original: &OriginalView) -> AnyView {
+fn original_pane(
+    s: &AppState,
+    actions: &Actions,
+    book: Option<tc_core::BookId>,
+    original: &OriginalView,
+) -> AnyView {
     let testament = match original {
         OriginalView::Ready { testament, .. }
         | OriginalView::CrossFrame { testament }
+        | OriginalView::NotInstalled { testament, .. }
         | OriginalView::Unavailable { testament }
         | OriginalView::Error { testament, .. } => *testament,
     };
@@ -172,6 +178,24 @@ fn original_pane(original: &OriginalView) -> AnyView {
         ),
         OriginalView::Ready { verse: None, .. } => pane_absent(t(keys::check::PANE_ABSENT, &[])),
         OriginalView::CrossFrame { .. } => pane_absent(t(keys::check::CROSS_FRAME, &[])),
+        OriginalView::NotInstalled { version, .. } => match book {
+            Some(book) => missing_source_pane(
+                s,
+                actions,
+                PaneTarget::Original { book },
+                t_dyn(
+                    if ot {
+                        "source.orig.ot"
+                    } else {
+                        "source.orig.nt"
+                    },
+                    &[],
+                    None,
+                ),
+                version.clone(),
+            ),
+            None => pane_absent(t(keys::check::ORIG_UNAVAILABLE, &[])),
+        },
         OriginalView::Unavailable { .. } => pane_absent(t(keys::check::ORIG_UNAVAILABLE, &[])),
         OriginalView::Error { reason, .. } => pane_absent(reason.clone()),
     };
@@ -962,12 +986,18 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                         original,
                         gateway,
                         simplified,
-                    } => view! {
-                        {original_pane(original)}
-                        {gateway_pane(&s, &actions, gateway)}
-                        {simplified.as_deref().map(simplified_pane)}
+                    } => {
+                        let book = match &view.place {
+                            CheckPlace::Verse { book, .. } => Some(*book),
+                            CheckPlace::Frame { .. } => None,
+                        };
+                        view! {
+                            {original_pane(&s, &actions, book, original)}
+                            {gateway_pane(&s, &actions, gateway)}
+                            {simplified.as_deref().map(simplified_pane)}
+                        }
+                        .into_any()
                     }
-                    .into_any(),
                     CheckSources::Story { pane } => super::story::story_pane(pane),
                 }),
                 _ => None,

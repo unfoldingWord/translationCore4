@@ -321,7 +321,11 @@ fn original(
                 ),
             }),
         },
-        LoadedText::NotInstalled | LoadedText::Missing => OriginalView::Unavailable { testament },
+        LoadedText::NotInstalled => OriginalView::NotInstalled {
+            testament,
+            version: loaded.original_version().map(str::to_owned),
+        },
+        LoadedText::Missing => OriginalView::Unavailable { testament },
         LoadedText::Error(reason) => OriginalView::Error {
             testament,
             reason: reason.clone(),

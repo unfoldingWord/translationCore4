@@ -12,7 +12,8 @@ use std::time::Duration;
 
 use tc_api::ApiError;
 use tc_api::check::{
-    CheckListRef, CheckUnit, GatewayText, GatewayView, Item, Open as CheckOpen, Tool,
+    CheckListRef, CheckUnit, GatewayText, GatewayView, Item, Open as CheckOpen, OriginalView,
+    Testament, Tool,
 };
 use tc_api::editor::{PaneText, Sources};
 use tc_api::endpoint::NetKind;
@@ -421,6 +422,11 @@ async fn inv_pane_names_missing_pinned_version() {
     let item = ok(&t.app, &Item { at, list, index: 0 }).await;
     match item.sources {
         tc_api::check::CheckSources::Verse {
+            original:
+                OriginalView::NotInstalled {
+                    testament: Testament::Nt,
+                    version: orig_version,
+                },
             gateway:
                 GatewayView::Pane {
                     pane,
@@ -430,11 +436,12 @@ async fn inv_pane_names_missing_pinned_version() {
                 },
             ..
         } => {
+            assert_eq!(orig_version.as_deref(), Some("v0.34"));
             assert_eq!(pane, "ult");
             assert_eq!(version.as_deref(), Some("v89"));
             assert_eq!(text, GatewayText::NotInstalled);
         }
-        other => panic!("expected verse gateway pane, got {other:?}"),
+        other => panic!("expected verse original + gateway not-installed panes, got {other:?}"),
     }
 }
 
@@ -535,13 +542,17 @@ async fn inv_pane_download_installs_exact_pin_without_changing_pins() {
     assert!(matches!(
         item_before.sources,
         tc_api::check::CheckSources::Verse {
+            original: OriginalView::NotInstalled {
+                testament: Testament::Nt,
+                version: Some(ref orig_version),
+            },
             gateway: GatewayView::Pane {
                 ref pane,
                 text: GatewayText::NotInstalled,
                 ..
             },
             ..
-        } if pane == "ult"
+        } if orig_version == "v0.34" && pane == "ult"
     ));
 
     // Wrong commit from Door43 installs nothing and fails cleanly.
@@ -633,7 +644,7 @@ async fn inv_pane_download_installs_exact_pin_without_changing_pins() {
     let s_orig_after = ok(
         &t.app,
         &Sources {
-            at: at_a,
+            at: at_a.clone(),
             book: BookId::Titus,
             chapter: 1,
         },
@@ -642,6 +653,25 @@ async fn inv_pane_download_installs_exact_pin_without_changing_pins() {
     assert!(matches!(
         s_orig_after.original.as_ref().unwrap().text,
         PaneText::Ready(_)
+    ));
+    let item_orig_after = ok(
+        &t.app,
+        &Item {
+            at: at_a,
+            list,
+            index: 0,
+        },
+    )
+    .await;
+    assert!(matches!(
+        item_orig_after.sources,
+        tc_api::check::CheckSources::Verse {
+            original: OriginalView::Ready {
+                testament: Testament::Nt,
+                verse: Some(_),
+            },
+            ..
+        }
     ));
 
     // A second project pinning the same versions sees them immediately.

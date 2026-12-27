@@ -26,7 +26,7 @@ use tc_api::resources::PaneTarget;
 use tc_api::shown::{Direction as TextDir, PersonLabel};
 use tc_core::{BookId, Testament};
 
-use super::missing_pane::missing_source_pane;
+use super::missing_pane::{active_pane_download, missing_source_pane};
 use wasm_bindgen::JsCast;
 
 use super::book_rail::book_rail;
@@ -671,7 +671,7 @@ fn source_tabs(
         let (s, actions) = (s.clone(), actions.clone());
         move || {
             if !pane_text.with(|t| matches!(t, Some(PaneText::NotInstalled))) {
-                return None;
+                return Some(active_pane_download(&s, &actions));
             }
             let tab = chosen.get()?;
             let (name, version) = panes.with(|p| {
@@ -689,7 +689,7 @@ fn source_tabs(
                 PaneTarget::Pane { id: tab }
             };
             let body = missing_source_pane(&s, &actions, target, name, version);
-            Some(view! { <div style="margin-top: 8px;">{body}</div> })
+            Some(view! { <div style="margin-top: 8px;">{body}</div> }.into_any())
         }
     };
     view! {

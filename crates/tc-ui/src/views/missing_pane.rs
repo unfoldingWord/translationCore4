@@ -35,6 +35,103 @@ enum PaneControlsView {
     },
 }
 
+/// Renders progress, Cancel, and the design-system progress bar for the active inline pane
+/// download, reading `received`/`size` only in the bar's own signal so Cancel stays mounted.
+fn pane_active_view(
+    pane_dl: ArcRwSignal<PaneDl>,
+    actions: Actions,
+    row_style: String,
+    status_style: String,
+    line: String,
+    can_cancel: bool,
+) -> AnyView {
+    let percent = Signal::derive(move || pane_dl.with(PaneDl::percent));
+    let bar_label = line.clone();
+    view! {
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
+            <div style=row_style>
+                <span data-testid="pane-download-progress" style=status_style>{line}</span>
+                {can_cancel.then(|| view! {
+                    <Button
+                        size=Size::Sm
+                        variant=ButtonVariant::Secondary
+                        attrs=Attrs::from([("data-testid", "pane-download-cancel")])
+                        on_click=Callback::new(move |_| actions.cancel_pane_download())
+                    >
+                        {t(keys::wizard::CANCEL, &[])}
+                    </Button>
+                })}
+            </div>
+            <Progress
+                value=percent
+                tone=Tone::Valid
+                height=5.0
+                label=bar_label
+                style=crate::css! { "width": "100%", "max-width": 260 }
+                attrs=Attrs::from([("data-testid", "pane-download-bar")])
+            />
+        </div>
+    }
+    .into_any()
+}
+
+fn pane_active_label(dl: &PaneDl) -> String {
+    match dl {
+        PaneDl::Running {
+            repo: Some(repo), ..
+        } => t(keys::sources::PROGRESS, &[("repo", repo)]),
+        PaneDl::Starting { what, .. }
+        | PaneDl::Running {
+            what, repo: None, ..
+        } => t(keys::source::DOWNLOADING_NAMED, &[("name", &what.label)]),
+        _ => String::new(),
+    }
+}
+
+/// Shows progress, Cancel, and the progress bar for an active inline pane download even when
+/// the person switches to an installed source tab.
+pub fn active_pane_download(s: &AppState, actions: &Actions) -> AnyView {
+    let state = {
+        let pane_dl = s.pane_dl.clone();
+        // Project away byte counts (`received`/`size`) so streaming progress never remounts Cancel.
+        Memo::new(move |_| {
+            pane_dl.with(|dl| {
+                dl.is_active()
+                    .then(|| (pane_active_label(dl), dl.cancellable_job().is_some()))
+            })
+        })
+    };
+    let row_style = crate::css! {
+        "display": "flex",
+        "flex-wrap": "wrap",
+        "align-items": "center",
+        "gap": 8,
+    }
+    .to_style();
+    let status_style = crate::css! {
+        "font-size": "var(--fs-caption-lg)",
+        "color": "var(--text-secondary)",
+        "margin": "4px 0 0",
+        "overflow-wrap": "anywhere",
+    }
+    .to_style();
+    let pane_dl = s.pane_dl.clone();
+    let actions = actions.clone();
+    (move || {
+        state.get().map(|(line, can_cancel)| {
+            pane_active_view(
+                pane_dl.clone(),
+                actions.clone(),
+                row_style.clone(),
+                status_style.clone(),
+                line,
+                can_cancel,
+            )
+        })
+    })
+    .into_any()
+}
+
 /// Renders the missing-pin sentence and its inline Download / progress + Cancel / feedback
 /// controls using tC4's design-system buttons.
 pub fn missing_source_pane(
@@ -85,18 +182,8 @@ pub fn missing_source_pane(
         Memo::new(move |_| {
             let dl = pane_dl.get();
             if dl.is_active() {
-                let line = match &dl {
-                    PaneDl::Running {
-                        repo: Some(repo), ..
-                    } => t(keys::sources::PROGRESS, &[("repo", repo)]),
-                    PaneDl::Starting { what, .. }
-                    | PaneDl::Running {
-                        what, repo: None, ..
-                    } => t(keys::source::DOWNLOADING_NAMED, &[("name", &what.label)]),
-                    _ => String::new(),
-                };
                 return PaneControlsView::PaneActive {
-                    line,
+                    line: pane_active_label(&dl),
                     can_cancel: dl.cancellable_job().is_some(),
                 };
             }
@@ -144,40 +231,14 @@ pub fn missing_source_pane(
     let pane_dl_for_bar = s.pane_dl.clone();
     let actions = actions.clone();
     let controls = move || match view_state.get() {
-        PaneControlsView::PaneActive { line, can_cancel } => {
-            let cancel_actions = actions.clone();
-            let percent = {
-                let pane_dl = pane_dl_for_bar.clone();
-                Signal::derive(move || pane_dl.with(PaneDl::percent))
-            };
-            let bar_label = line.clone();
-            view! {
-                <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
-                    <div style=row_flat.clone()>
-                        <span data-testid="pane-download-progress" style=status_style.to_style()>{line}</span>
-                        {can_cancel.then(|| view! {
-                            <Button
-                                size=Size::Sm
-                                variant=ButtonVariant::Secondary
-                                attrs=Attrs::from([("data-testid", "pane-download-cancel")])
-                                on_click=Callback::new(move |_| cancel_actions.cancel_pane_download())
-                            >
-                                {t(keys::wizard::CANCEL, &[])}
-                            </Button>
-                        })}
-                    </div>
-                    <Progress
-                        value=percent
-                        tone=Tone::Valid
-                        height=5.0
-                        label=bar_label
-                        style=crate::css! { "width": "100%", "max-width": 260 }
-                        attrs=Attrs::from([("data-testid", "pane-download-bar")])
-                    />
-                </div>
-            }
-            .into_any()
-        }
+        PaneControlsView::PaneActive { line, can_cancel } => pane_active_view(
+            pane_dl_for_bar.clone(),
+            actions.clone(),
+            row_flat.clone(),
+            status_style.to_style(),
+            line,
+            can_cancel,
+        ),
         PaneControlsView::PackageActive { line, can_cancel } => {
             let cancel_actions = actions.clone();
             view! {

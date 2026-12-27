@@ -194,6 +194,13 @@ impl LoadedBook {
             .map_or(&LoadedText::Missing, |pane| &pane.text)
     }
 
+    /// The pinned version label of the book's original-language text, when the pin names one.
+    pub(crate) fn original_version(&self) -> Option<&str> {
+        self.original
+            .as_ref()
+            .and_then(|pane| pane.version.as_deref())
+    }
+
     /// The book in the simplified Bible of the project's checking package (the primary set's
     /// gateway), its repository (`id_gst`) and its abbreviation (`GST`), when that is the text
     /// that loaded. The language sets answer with the fallback set's simplified Bible when the

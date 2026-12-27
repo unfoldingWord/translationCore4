@@ -152,7 +152,9 @@ browserTest('j3_missing_pane_failure_and_cancel_leave_nothing_installed_and_retr
     const ult = await prepareMissingUlt(page, env);
     await openSample(page);
 
-    // Cancel a held download: progress + Cancel stay visible, Download is hidden, nothing installs.
+    // Switch to Translate and start a held download on ULT, then switch to the installed UST
+    // tab: progress, bar, and Cancel must stay visible and cancelling there must stop the job.
+    await page.getByRole('tab', { name: en['nav.draft'], exact: true }).click();
     await env.door43.clear();
     await env.door43.fault({
       method: 'GET',
@@ -171,8 +173,14 @@ browserTest('j3_missing_pane_failure_and_cancel_leave_nothing_installed_and_retr
     await page.getByTestId('pane-download-bar').first().waitFor();
     assert.equal(await page.getByTestId('pane-download-go').count(), 0, 'Download hidden while running');
     await until('Door43 holds the pane download', async () => (await env.door43.held()) > 0);
-    await cancel.click();
+    await page.getByTestId('source-tab-ust').click();
+    await page.getByTestId('pane-download-progress').first().waitFor();
+    await page.getByTestId('pane-download-bar').first().waitFor();
+    const ustCancel = page.getByTestId('pane-download-cancel').first();
+    await ustCancel.waitFor();
+    await ustCancel.click();
     await env.door43.release();
+    await page.getByTestId('source-tab-ult').click();
     const cancelled = page.getByTestId('pane-download-cancelled').first();
     await cancelled.waitFor({ timeout: 30_000 });
     assert.match(await cancelled.textContent(), new RegExp(`ULT ${ult.tag_name}`));

@@ -20,7 +20,7 @@ use tc_api::resources::PaneTarget;
 use tc_api::shown::Direction as TextDir;
 use tc_core::BookId;
 
-use super::missing_pane::missing_source_pane;
+use super::missing_pane::{active_pane_download, missing_source_pane};
 
 use super::book_rail::book_rail;
 use super::helps_panel::{HelpsPanel, HelpsToggleButton};
@@ -653,7 +653,8 @@ fn passage_status(
                 };
                 view! { <p style=style.to_style()>{t(keys::understand::LOADING, &[])}</p> }
             });
-    view! { {none} {absent} {error} {loading} }.into_any()
+    let active = absent.is_none().then(|| active_pane_download(s, actions));
+    view! { {none} {absent} {active} {error} {loading} }.into_any()
 }
 
 /// The first note or key word in a unit's verses (tC4's `firstHelpIn`); a word lights its
