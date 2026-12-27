@@ -10,8 +10,30 @@ use crate::app::pane_download::{PaneDl, pane_label};
 use crate::app::sources::Dl;
 use crate::app::web::{Actions, AppState};
 use crate::attrs::Attrs;
-use crate::ds::{Button, ButtonVariant, Size};
+use crate::ds::{Button, ButtonVariant, Progress, Size, Tone};
 use crate::i18n::{keys, t};
+
+#[derive(Clone, PartialEq, Eq)]
+enum PaneFeedback {
+    Failed { label: String, reason: String },
+    Cancelled { label: String },
+}
+
+#[derive(Clone, PartialEq, Eq)]
+enum PaneControlsView {
+    PaneActive {
+        line: String,
+        can_cancel: bool,
+    },
+    PackageActive {
+        line: String,
+        can_cancel: bool,
+    },
+    Idle {
+        show_download: bool,
+        feedback: Option<PaneFeedback>,
+    },
+}
 
 /// Renders the missing-pin sentence and its inline Download / progress + Cancel / feedback
 /// controls using tC4's design-system buttons.
@@ -50,62 +72,118 @@ pub fn missing_source_pane(
         "margin": "4px 0 0",
         "overflow-wrap": "anywhere",
     };
-    let pane_dl = s.pane_dl.clone();
-    let src = s.src.clone();
-    let fix_fetch_busy = s.fix_fetch_busy.clone();
-    let project = s.project.clone();
-    let actions = actions.clone();
-    let controls = move || {
-        let dl = pane_dl.get();
-        let src_dl = src.with(|src| src.dl().clone());
-        let fix_busy = fix_fetch_busy.get();
-        let current = project.with(|p| p.as_ref().map(|p| p.at.clone()));
-        let here_matches = |what: &crate::app::pane_download::PaneDownloadSelection| {
-            current.as_ref().is_some_and(|at| what.matches(at, &target))
-        };
-        if dl.is_active() {
-            let line = match &dl {
-                PaneDl::Running {
-                    repo: Some(repo), ..
-                } => t(keys::sources::PROGRESS, &[("repo", repo)]),
-                PaneDl::Starting { what, .. }
-                | PaneDl::Running {
-                    what, repo: None, ..
-                } => t(keys::source::DOWNLOADING_NAMED, &[("name", &what.label)]),
-                _ => String::new(),
+    let view_state = {
+        let (pane_dl, src, fix_fetch_busy, project, target) = (
+            s.pane_dl.clone(),
+            s.src.clone(),
+            s.fix_fetch_busy.clone(),
+            s.project.clone(),
+            target.clone(),
+        );
+        // Project away byte counts (`received`/`size`) so streaming progress updates never
+        // unmount or recreate the Cancel button while the person clicks it.
+        Memo::new(move |_| {
+            let dl = pane_dl.get();
+            if dl.is_active() {
+                let line = match &dl {
+                    PaneDl::Running {
+                        repo: Some(repo), ..
+                    } => t(keys::sources::PROGRESS, &[("repo", repo)]),
+                    PaneDl::Starting { what, .. }
+                    | PaneDl::Running {
+                        what, repo: None, ..
+                    } => t(keys::source::DOWNLOADING_NAMED, &[("name", &what.label)]),
+                    _ => String::new(),
+                };
+                return PaneControlsView::PaneActive {
+                    line,
+                    can_cancel: dl.cancellable_job().is_some(),
+                };
+            }
+            let src_dl = src.with(|src| src.dl().clone());
+            if matches!(src_dl, Dl::Starting { .. } | Dl::Running { .. }) {
+                let line = match &src_dl {
+                    Dl::Running {
+                        repo: Some(repo), ..
+                    } => t(keys::sources::PROGRESS, &[("repo", repo)]),
+                    _ => t(keys::sources::DOWNLOADING, &[]),
+                };
+                return PaneControlsView::PackageActive {
+                    line,
+                    can_cancel: matches!(src_dl, Dl::Running { .. }),
+                };
+            }
+            let current = project.with(|p| p.as_ref().map(|p| p.at.clone()));
+            let here_matches = |what: &crate::app::pane_download::PaneDownloadSelection| {
+                current.as_ref().is_some_and(|at| what.matches(at, &target))
             };
-            let show_cancel = dl.cancellable_job().is_some();
+            let feedback = match &dl {
+                PaneDl::Failed { what, reason } | PaneDl::Unanswered { what, reason, .. }
+                    if here_matches(what) =>
+                {
+                    Some(PaneFeedback::Failed {
+                        label: what.label.clone(),
+                        reason: reason.clone(),
+                    })
+                }
+                PaneDl::Cancelled { what } if here_matches(what) => Some(PaneFeedback::Cancelled {
+                    label: what.label.clone(),
+                }),
+                _ => None,
+            };
+            PaneControlsView::Idle {
+                show_download: !fix_fetch_busy.get(),
+                feedback,
+            }
+        })
+    };
+    let row_flat = row
+        .clone()
+        .merge(&crate::css! { "margin-top": 0 })
+        .to_style();
+    let pane_dl_for_bar = s.pane_dl.clone();
+    let actions = actions.clone();
+    let controls = move || match view_state.get() {
+        PaneControlsView::PaneActive { line, can_cancel } => {
             let cancel_actions = actions.clone();
-            return view! {
-                <div style=row.to_style()>
-                    <span data-testid="pane-download-progress" style=status_style.to_style()>{line}</span>
-                    {show_cancel.then(|| view! {
-                        <Button
-                            size=Size::Sm
-                            variant=ButtonVariant::Secondary
-                            attrs=Attrs::from([("data-testid", "pane-download-cancel")])
-                            on_click=Callback::new(move |_| cancel_actions.cancel_pane_download())
-                        >
-                            {t(keys::wizard::CANCEL, &[])}
-                        </Button>
-                    })}
+            let percent = {
+                let pane_dl = pane_dl_for_bar.clone();
+                Signal::derive(move || pane_dl.with(PaneDl::percent))
+            };
+            let bar_label = line.clone();
+            view! {
+                <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
+                    <div style=row_flat.clone()>
+                        <span data-testid="pane-download-progress" style=status_style.to_style()>{line}</span>
+                        {can_cancel.then(|| view! {
+                            <Button
+                                size=Size::Sm
+                                variant=ButtonVariant::Secondary
+                                attrs=Attrs::from([("data-testid", "pane-download-cancel")])
+                                on_click=Callback::new(move |_| cancel_actions.cancel_pane_download())
+                            >
+                                {t(keys::wizard::CANCEL, &[])}
+                            </Button>
+                        })}
+                    </div>
+                    <Progress
+                        value=percent
+                        tone=Tone::Valid
+                        height=5.0
+                        label=bar_label
+                        style=crate::css! { "width": "100%", "max-width": 260 }
+                        attrs=Attrs::from([("data-testid", "pane-download-bar")])
+                    />
                 </div>
             }
-            .into_any();
+            .into_any()
         }
-        if matches!(src_dl, Dl::Starting { .. } | Dl::Running { .. }) {
-            let line = match &src_dl {
-                Dl::Running {
-                    repo: Some(repo), ..
-                } => t(keys::sources::PROGRESS, &[("repo", repo)]),
-                _ => t(keys::sources::DOWNLOADING, &[]),
-            };
-            let show_cancel = matches!(src_dl, Dl::Running { .. });
+        PaneControlsView::PackageActive { line, can_cancel } => {
             let cancel_actions = actions.clone();
-            return view! {
+            view! {
                 <div style=row.to_style()>
                     <span data-testid="pane-download-progress" style=status_style.to_style()>{line}</span>
-                    {show_cancel.then(|| view! {
+                    {can_cancel.then(|| view! {
                         <Button
                             size=Size::Sm
                             variant=ButtonVariant::Secondary
@@ -117,55 +195,51 @@ pub fn missing_source_pane(
                     })}
                 </div>
             }
-            .into_any();
+            .into_any()
         }
-        let feedback = match &dl {
-            PaneDl::Failed { what, reason } | PaneDl::Unanswered { what, reason, .. }
-                if here_matches(what) =>
-            {
-                Some(
-                    view! {
-                        <p data-testid="pane-download-error" role="alert" style=err_style.to_style()>
-                            {t(keys::source::DOWNLOAD_FAILED, &[("name", &what.label), ("reason", reason)])}
-                        </p>
-                    }
-                    .into_any(),
-                )
-            }
-            PaneDl::Cancelled { what } if here_matches(what) => Some(
-                view! {
-                    <p data-testid="pane-download-cancelled" style=status_style.to_style()>
-                        {t(keys::source::DOWNLOAD_CANCELLED, &[("name", &what.label)])}
+        PaneControlsView::Idle {
+            show_download,
+            feedback,
+        } => {
+            let feedback = feedback.map(|fb| match fb {
+                PaneFeedback::Failed { label, reason } => view! {
+                    <p data-testid="pane-download-error" role="alert" style=err_style.to_style()>
+                        {t(keys::source::DOWNLOAD_FAILED, &[("name", &label), ("reason", &reason)])}
                     </p>
                 }
                 .into_any(),
-            ),
-            _ => None,
-        };
-        let dl_actions = actions.clone();
-        let target_for_click = target.clone();
-        let label_for_click = label.clone();
-        let button = (!fix_busy).then(|| {
+                PaneFeedback::Cancelled { label } => view! {
+                    <p data-testid="pane-download-cancelled" style=status_style.to_style()>
+                        {t(keys::source::DOWNLOAD_CANCELLED, &[("name", &label)])}
+                    </p>
+                }
+                .into_any(),
+            });
+            let dl_actions = actions.clone();
+            let target_for_click = target.clone();
+            let label_for_click = label.clone();
+            let button = show_download.then(|| {
+                view! {
+                    <Button
+                        size=Size::Sm
+                        variant=ButtonVariant::Secondary
+                        attrs=Attrs::from([("data-testid", "pane-download-go")])
+                        on_click=Callback::new(move |_| {
+                            dl_actions.download_pane(target_for_click.clone(), label_for_click.clone());
+                        })
+                    >
+                        {t(keys::sync_result::DOWNLOAD, &[])}
+                    </Button>
+                }
+            });
             view! {
-                <Button
-                    size=Size::Sm
-                    variant=ButtonVariant::Secondary
-                    attrs=Attrs::from([("data-testid", "pane-download-go")])
-                    on_click=Callback::new(move |_| {
-                        dl_actions.download_pane(target_for_click.clone(), label_for_click.clone());
-                    })
-                >
-                    {t(keys::sync_result::DOWNLOAD, &[])}
-                </Button>
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                    {button.map(|btn| view! { <div style=row.to_style()>{btn}</div> })}
+                    {feedback}
+                </div>
             }
-        });
-        view! {
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-                {button.map(|btn| view! { <div style=row.to_style()>{btn}</div> })}
-                {feedback}
-            </div>
+            .into_any()
         }
-        .into_any()
     };
     view! {
         <div data-testid="missing-source-pane" style="min-width: 0;">

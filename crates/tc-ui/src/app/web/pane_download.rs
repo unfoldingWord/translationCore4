@@ -88,10 +88,14 @@ impl Actions {
                 .follow::<FetchPane>(
                     job,
                     |progress| {
-                        if let Phase::Install { repo } = &progress.phase {
-                            this.s()
-                                .pane_dl
-                                .try_update(|dl| dl.progress(job, repo.clone()));
+                        if let Phase::Install { repo } = &progress.phase
+                            && this.s().pane_dl.with_untracked(|dl| {
+                                dl.needs_progress(job, repo, progress.done, progress.total)
+                            })
+                        {
+                            this.s().pane_dl.try_update(|dl| {
+                                dl.progress(job, repo.clone(), progress.done, progress.total);
+                            });
                         }
                     },
                     || true,

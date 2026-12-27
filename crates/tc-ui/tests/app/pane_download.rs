@@ -45,16 +45,28 @@ fn second_press_and_other_download_are_rejected_while_active() {
     assert_eq!(dl.cancellable_job(), Some(JobId::new(7)));
     assert_eq!(dl.active(), Some(&ult));
 
-    dl.progress(JobId::new(7), "en_ult".to_owned());
+    assert!(dl.needs_progress(JobId::new(7), "en_ult", 50, Some(200)));
+    assert!(dl.progress(JobId::new(7), "en_ult".to_owned(), 50, Some(200)));
     assert_eq!(
         dl,
         PaneDl::Running {
             what: ult.clone(),
             job: JobId::new(7),
             repo: Some("en_ult".to_owned()),
+            received: 50,
+            size: Some(200),
             stopping: false,
         }
     );
+    assert_eq!(dl.percent(), Some(25.0));
+    // Duplicate report changes nothing and must not notify callers.
+    assert!(!dl.needs_progress(JobId::new(7), "en_ult", 50, Some(200)));
+    assert!(!dl.progress(JobId::new(7), "en_ult".to_owned(), 50, Some(200)));
+    // Zero or missing total yields indeterminate progress.
+    assert!(dl.progress(JobId::new(7), "en_ult".to_owned(), 50, Some(0)));
+    assert_eq!(dl.percent(), None);
+    assert!(dl.progress(JobId::new(7), "en_ult".to_owned(), 50, None));
+    assert_eq!(dl.percent(), None);
 
     // Double cancel sends once; failed cancel re-arms it.
     assert_eq!(dl.cancel_pressed(), Some(JobId::new(7)));

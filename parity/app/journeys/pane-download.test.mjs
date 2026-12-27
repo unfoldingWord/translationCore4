@@ -79,15 +79,19 @@ async function prepareMissingUlt(page, env) {
       )?.sha === ult.commit_sha,
     30_000,
   );
+  const pinnedUlt = JSON.parse(fs.readFileSync(pinsPath(env), 'utf8')).extraScripture.find((p) =>
+    p.repoPath.endsWith('unfoldingWord/en_ult'),
+  );
+  assert.ok(pinnedUlt?.version, 'pinned en_ult must carry a version');
   await page.keyboard.press('Escape');
   await page.getByTestId('sources-modal').waitFor({ state: 'detached' });
   fs.rmSync(ultDir(env), { recursive: true, force: true });
   assert.deepEqual(installs(env), []);
   await turnInternetOff(page);
-  await page.getByTestId('switch-project').click();
+  await page.getByTestId('project-switch').click();
   await page.getByTestId(`project-${BIBLE}`).waitFor();
   await env.door43.clear();
-  return ult;
+  return { commit_sha: pinnedUlt.sha, tag_name: pinnedUlt.version };
 }
 
 browserTest('j3_missing_pane_names_version_asks_internet_and_downloads_exact_pin', async () => {
@@ -164,6 +168,7 @@ browserTest('j3_missing_pane_failure_and_cancel_leave_nothing_installed_and_retr
     const cancel = page.getByTestId('pane-download-cancel').first();
     await cancel.waitFor();
     await page.getByTestId('pane-download-progress').first().waitFor();
+    await page.getByTestId('pane-download-bar').first().waitFor();
     assert.equal(await page.getByTestId('pane-download-go').count(), 0, 'Download hidden while running');
     await until('Door43 holds the pane download', async () => (await env.door43.held()) > 0);
     await cancel.click();

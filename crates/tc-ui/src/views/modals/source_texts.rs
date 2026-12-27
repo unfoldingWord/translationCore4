@@ -719,6 +719,12 @@ fn package_row(actions: &Actions, src: &ArcRwSignal<SourcesForm>, row: PackageRo
 
 /// tC4's `SourcesFooter`, with Cancel while a download runs. The line is the download's own:
 /// it names the book and language that were downloaded, whatever the dialog shows now.
+#[derive(Clone, PartialEq, Eq)]
+struct PaneFooterStatus {
+    line: String,
+    can_cancel: bool,
+}
+
 fn footer(
     actions: &Actions,
     src: &ArcRwSignal<SourcesForm>,
@@ -733,15 +739,34 @@ fn footer(
             fix_fetch_busy.clone(),
             project.clone(),
         );
+        // Project away byte counts (`received`/`size`) so streaming progress updates never
+        // rebuild the footer Cancel button while the person clicks it.
         Memo::new(move |_| {
             let here = project.with(|p| p.as_ref().map(|p| p.at.clone()));
-            let pane_state = pane_dl.get();
-            let pane_active = pane_state.is_active();
+            let pane_status = pane_dl.with(|dl| {
+                dl.is_active().then(|| {
+                    let line = match dl {
+                        PaneDl::Running {
+                            repo: Some(repo), ..
+                        } => t(keys::sources::PROGRESS, &[("repo", repo)]),
+                        PaneDl::Starting { what, .. }
+                        | PaneDl::Running {
+                            what, repo: None, ..
+                        } => t(keys::source::DOWNLOADING_NAMED, &[("name", &what.label)]),
+                        _ => String::new(),
+                    };
+                    PaneFooterStatus {
+                        line,
+                        can_cancel: dl.cancellable_job().is_some(),
+                    }
+                })
+            });
+            let pane_active = pane_status.is_some();
             let fix_busy = fix_fetch_busy.get();
             src.with(|src| {
                 (
                     src.dl().clone(),
-                    pane_state,
+                    pane_status,
                     !pane_active && !fix_busy && src.can_download(here.as_ref()),
                 )
             })
@@ -783,37 +808,17 @@ fn footer(
             PROGRESS,
             t(keys::sources::DOWNLOADING, &[]),
         )),
-        (
-            Dl::Idle | Dl::Unanswered { .. },
-            PaneDl::Running {
-                repo: Some(repo), ..
-            },
-            _,
-        ) => Some(line(
-            "sources-progress",
-            PROGRESS,
-            t(keys::sources::PROGRESS, &[("repo", &repo)]),
-        )),
-        (
-            Dl::Idle | Dl::Unanswered { .. },
-            PaneDl::Starting { what, .. }
-            | PaneDl::Running {
-                what, repo: None, ..
-            },
-            _,
-        ) => Some(line(
-            "sources-progress",
-            PROGRESS,
-            t(keys::source::DOWNLOADING_NAMED, &[("name", &what.label)]),
-        )),
-        (Dl::Idle | Dl::Unanswered { .. }, _, _) => None,
+        (Dl::Idle | Dl::Unanswered { .. }, Some(pane), _) => {
+            Some(line("sources-progress", PROGRESS, pane.line))
+        }
+        (Dl::Idle | Dl::Unanswered { .. }, None, _) => None,
     };
     let (close, download, cancel) = (actions.clone(), actions.clone(), actions.clone());
     let cancel_target = move || {
-        let (src_dl, pane_state, _) = state.get();
+        let (src_dl, pane_status, _) = state.get();
         if matches!(src_dl, Dl::Running { .. }) {
             Some(false)
-        } else if pane_state.cancellable_job().is_some() {
+        } else if pane_status.is_some_and(|pane| pane.can_cancel) {
             Some(true)
         } else {
             None

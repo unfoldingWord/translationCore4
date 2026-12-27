@@ -41,6 +41,10 @@ pub enum PaneDl {
         job: JobId,
         /// The repository reported by `Phase::Install`, once known.
         repo: Option<String>,
+        /// Bytes received so far.
+        received: u64,
+        /// Total bytes announced (`Content-Length`), when known.
+        size: Option<u64>,
         /// Cancel was requested; keep the line visible without offering Cancel twice.
         stopping: bool,
     },
@@ -154,22 +158,76 @@ impl PaneDl {
                 what: what.clone(),
                 job,
                 repo: None,
+                received: 0,
+                size: None,
                 stopping: false,
             };
         }
     }
 
-    /// Progress update naming the repository being fetched.
-    pub fn progress(&mut self, job: JobId, repo: String) {
+    /// Download progress from 0 to 100, or `None` when no total size is known yet.
+    #[must_use]
+    pub fn percent(&self) -> Option<f64> {
+        let Self::Running {
+            received,
+            size: Some(size),
+            ..
+        } = self
+        else {
+            return None;
+        };
+        if *size == 0 {
+            return None;
+        }
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "sizes are far below 2^52, so the float holds them exactly"
+        )]
+        Some(((*received).min(*size) as f64 / *size as f64) * 100.0)
+    }
+
+    /// Whether a progress report would change the running download's state.
+    #[must_use]
+    pub fn needs_progress(&self, job: JobId, repo: &str, received: u64, size: Option<u64>) -> bool {
+        matches!(
+            self,
+            Self::Running {
+                job: running,
+                repo: current_repo,
+                received: current_received,
+                size: current_size,
+                ..
+            } if *running == job
+                && (current_repo.as_deref() != Some(repo)
+                    || *current_received != received
+                    || *current_size != size)
+        )
+    }
+
+    /// Progress update naming the repository and bytes received. Returns `false` if nothing
+    /// changed so callers do not trigger unnecessary reactive updates.
+    pub fn progress(&mut self, job: JobId, repo: String, received: u64, size: Option<u64>) -> bool {
         if let Self::Running {
             job: running,
-            repo: current,
+            repo: current_repo,
+            received: current_received,
+            size: current_size,
             ..
         } = self
             && *running == job
         {
-            *current = Some(repo);
+            if current_repo.as_deref() == Some(repo.as_str())
+                && *current_received == received
+                && *current_size == size
+            {
+                return false;
+            }
+            *current_repo = Some(repo);
+            *current_received = received;
+            *current_size = size;
+            return true;
         }
+        false
     }
 
     /// Mark Cancel as pressed for the running job so it cannot be pressed twice.
