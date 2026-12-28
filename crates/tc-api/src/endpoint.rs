@@ -208,6 +208,7 @@ scoped!(
     crate::resources::PlanGateway,
     crate::resources::ApplyPlan,
     crate::resources::FixFetch,
+    crate::resources::FetchPane,
     crate::resources::FixSideload,
     crate::resources::FixRepin,
     crate::align::Open,

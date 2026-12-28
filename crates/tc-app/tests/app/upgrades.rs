@@ -1684,6 +1684,7 @@ async fn an_existing_package_project_adopts_bibles_on_open_and_falls_back_by_boo
             tc_api::check::GatewayView::Pane {
                 pane,
                 abbreviation,
+                version: _,
                 dir: tc_api::shown::Direction::Ltr,
                 lang,
                 text: tc_api::check::GatewayText::Verse { tokens, .. },

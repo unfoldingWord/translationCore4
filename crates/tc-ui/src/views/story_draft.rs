@@ -16,11 +16,13 @@ use leptos::{html, prelude::*};
 use tc_api::buffer::BufferKey;
 use tc_api::helps::{PassageView, Story as HelpsStory};
 use tc_api::ids::{Scope, StoryNo};
+use tc_api::resources::PaneTarget;
 use tc_api::shown::Direction as TextDir;
-use tc_api::story::{List, Open, StoryLine, StoryList, StoryView};
+use tc_api::story::{List, Open, SourceNotice, StoryLine, StoryList, StoryView};
 
 use super::draft_chrome::{CardHeight, FooterPress, editing_card, filling_cell};
 use super::helps_panel::{HelpsPanel, HelpsToggleButton, StoryPanel};
+use super::missing_pane::missing_source_pane;
 use super::panel_icons::rail_icon;
 use super::scripture_editor::{ScriptureEditor, tidy};
 use super::story_rail::story_rail;
@@ -29,8 +31,7 @@ use crate::app::load::Load;
 use crate::app::save::{FieldSave, FieldScope, Pair, View};
 use crate::app::shell::Editing;
 use crate::app::story::{
-    StoryUnit, draft_units, image_note, is_frame_drafted, offers_download, source_notice,
-    story_label, unit_key,
+    StoryUnit, draft_units, image_note, is_frame_drafted, source_notice, story_label, unit_key,
 };
 use crate::app::typed::ScriptureFormat;
 use crate::app::web::{Actions, AppCtx, AppState, use_app, use_runtime};
@@ -250,7 +251,7 @@ fn loaded_screen(
                     <HelpsToggleButton />
                 </div>
                 <div style=scroll.to_style()>
-                    {let actions = actions.clone(); move || view.get().map(|view| notices(&actions, &view))}
+                    {let (s, actions) = (s.clone(), actions.clone()); move || view.get().map(|view| notices(&s, &actions, &view))}
                     <div style=grid.to_style()>
                         {move || source_header(view.with(|view| view.as_ref().and_then(|view| view.source_version.clone())))}
                         <div style=sticky.to_style()>
@@ -347,35 +348,31 @@ fn source_header(version: Option<String>) -> impl IntoView {
 
 /// The two notices above the grid: why the gateway story is absent, and why no frame has a
 /// picture.
-fn notices(actions: &Actions, view: &StoryView) -> AnyView {
+fn notices(s: &AppState, actions: &Actions, view: &StoryView) -> AnyView {
     let source = view.source.as_ref().map(|notice| {
-        let text = source_notice(notice);
-        let install = offers_download(notice).then(|| {
-            let actions = actions.clone();
-            view! {
-                <Button
-                    size=Size::Sm
-                    variant=ButtonVariant::Secondary
-                    attrs=Attrs::from([("data-testid", "story-source-install")])
-                    on_click=Callback::new(move |_| actions.open_sources())
-                >
-                    {t(keys::story_draft::GET_SOURCE, &[])}
-                </Button>
-            }
-        });
         let style = crate::css! {
             "display": "flex",
             "align-items": "center",
             "gap": 10,
             "margin": "14px 26px 0",
         };
+        if let SourceNotice::NotInstalled { pin } = notice {
+            let body = missing_source_pane(s, actions, PaneTarget::ObsStory, pin.clone(), None);
+            return view! {
+                <Callout tone=CalloutTone::Warn style=style attrs=Attrs::from([("data-testid", "story-source-notice")])>
+                    {body}
+                </Callout>
+            }
+            .into_any();
+        }
+        let text = source_notice(notice);
         let text_style = crate::css! { "flex": 1, "overflow-wrap": "anywhere" };
         view! {
             <Callout tone=CalloutTone::Warn style=style attrs=Attrs::from([("data-testid", "story-source-notice")])>
                 <span style=text_style.to_style()>{text}</span>
-                {install}
             </Callout>
         }
+        .into_any()
     });
     let pictures = view.image_note.as_ref().map(|note| {
         let style = crate::css! { "margin": "14px 26px 0", "overflow-wrap": "anywhere" };

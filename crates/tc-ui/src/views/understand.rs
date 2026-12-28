@@ -16,8 +16,11 @@ use tc_api::editor::{
 };
 use tc_api::helps::{Passage, PassageView, Slot};
 use tc_api::ids::Scope;
+use tc_api::resources::PaneTarget;
 use tc_api::shown::Direction as TextDir;
 use tc_core::BookId;
+
+use super::missing_pane::{active_pane_download, missing_source_pane};
 
 use super::book_rail::book_rail;
 use super::helps_panel::{HelpsPanel, HelpsToggleButton};
@@ -385,11 +388,11 @@ fn chapter_view(
         })
     };
     let status = {
-        let actions = actions.clone();
+        let (s, actions) = (s.clone(), actions.clone());
         move || {
             let tab = chosen.get();
             sources.with(|loaded| {
-                panes.with(|p| passage_status(&actions, loaded, p.as_ref(), tab.as_deref()))
+                panes.with(|p| passage_status(&s, &actions, loaded, p.as_ref(), tab.as_deref()))
             })
         }
     };
@@ -577,13 +580,19 @@ fn header(actions: &Actions, book: BookId, chapter: u16) -> impl IntoView + use<
 
 /// tC4's `PassageStatus`: no pane, an absent or failed pane, or the passage still loading.
 fn passage_status(
+    s: &AppState,
     actions: &Actions,
     sources: &Load<Arc<SourcesView>>,
     panes: Option<&Arc<SourcesView>>,
     tab: Option<&str>,
 ) -> AnyView {
     let callout = crate::css! { "margin-top": 10 };
-    let pane = panes.and_then(|v| v.panes.iter().find(|p| Some(p.id.as_str()) == tab));
+    let pane = panes.and_then(|v| {
+        v.panes
+            .iter()
+            .find(|p| Some(p.id.as_str()) == tab)
+            .map(|p| (v.source_book, p))
+    });
     let none = panes.filter(|v| v.panes.is_empty()).map(|_| {
         view! {
             <Callout tone=CalloutTone::Info style=callout.clone() attrs=Attrs::from([("data-testid", "no-source-panes")])>
@@ -591,13 +600,39 @@ fn passage_status(
             </Callout>
         }
     });
-    let absent = pane.and_then(|p| match &p.text {
-        PaneText::NotInstalled => Some(keys::source::NOT_INSTALLED),
-        PaneText::Missing => Some(keys::source::UNAVAILABLE),
+    let absent = pane.and_then(|(source_book, p)| match &p.text {
+        PaneText::NotInstalled => {
+            let body = missing_source_pane(
+                s,
+                actions,
+                PaneTarget::Pane {
+                    id: p.id.clone(),
+                    book: source_book,
+                },
+                bible_name(p.abbreviation.as_deref(), &p.id),
+                p.version.clone(),
+            );
+            Some(
+                view! {
+                    <Callout tone=CalloutTone::Info style=callout.clone()>
+                        {body}
+                    </Callout>
+                }
+                .into_any(),
+            )
+        }
+        PaneText::Missing => Some(
+            view! {
+                <Callout tone=CalloutTone::Info style=callout.clone()>
+                    {t(keys::source::UNAVAILABLE, &[])}
+                </Callout>
+            }
+            .into_any(),
+        ),
         _ => None,
-    }).map(|key| view! { <Callout tone=CalloutTone::Info style=callout.clone()>{t(key, &[])}</Callout> });
+    });
     let error = pane
-        .and_then(|p| match &p.text {
+        .and_then(|(_, p)| match &p.text {
             PaneText::Error { reason } => Some(reason.clone()),
             _ => None,
         })
@@ -626,7 +661,8 @@ fn passage_status(
                 };
                 view! { <p style=style.to_style()>{t(keys::understand::LOADING, &[])}</p> }
             });
-    view! { {none} {absent} {error} {loading} }.into_any()
+    let active = absent.is_none().then(|| active_pane_download(s, actions));
+    view! { {none} {absent} {active} {error} {loading} }.into_any()
 }
 
 /// The first note or key word in a unit's verses (tC4's `firstHelpIn`); a word lights its

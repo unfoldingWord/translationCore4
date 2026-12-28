@@ -111,6 +111,14 @@ The project owner ruled on these points on 2026-10-16 (`docs/TC4-DELTA-2026-10-1
   downloaded; when Door43 does not answer, the download stops at that version. The next sync
   tries again. tC4 4.0's sync counts the missing versions and
   offers Download only (D88 point 6; #1013).
+- A source pane whose pinned version is missing in Translate, Understand, Check or OBS Story
+  Draft names the resource and its pinned version and offers Download in the pane, installing
+  exactly the pinned commit without changing any pin or reloading the project. While the
+  internet is off it asks first; while a download runs, its progress line and Cancel stay
+  visible across panes and Get source texts, and Download is withheld on other panes, Get
+  source texts, and Guided Fix. tC4 4.0 shows
+  "This source text is not on this computer." with no version or button (and OBS Story Draft
+  only opens Get source texts) (#1024).
 - A sync checks write access before it fetches. One API call reads `permissions.push`.
   Without write access the sync refuses, and nothing changes, as in tC4. Other refusals
   after the received work arrived keep that work and say so (Q8).

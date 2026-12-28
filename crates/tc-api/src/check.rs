@@ -692,6 +692,13 @@ pub enum OriginalView {
     },
     /// The project's numbering differs from the original's.
     CrossFrame { testament: Testament },
+    /// The pinned original-language text is not on this computer (#1024).
+    NotInstalled {
+        testament: Testament,
+        /// Pinned version label (`v0.34`), when the pin names one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        version: Option<String>,
+    },
     /// The original-language text is not on this computer.
     Unavailable { testament: Testament },
     Error {
@@ -745,6 +752,8 @@ pub enum GatewayView {
         /// The abbreviation in the pane's metadata (`TPL`): the card's name when present
         /// (#1045).
         abbreviation: Option<String>,
+        /// The pinned version (`v91`), when the pin names one (#1024).
+        version: Option<String>,
         /// The direction and language tag of the pane's text: its metadata's, else its
         /// package's (#1139).
         dir: Direction,

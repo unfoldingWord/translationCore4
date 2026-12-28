@@ -22,8 +22,11 @@ use tc_api::editor::{
 use tc_api::event::{ChangeScope, Event, SessionEvent};
 use tc_api::helps::Passage;
 use tc_api::ids::{Scope, ViewSeq};
+use tc_api::resources::PaneTarget;
 use tc_api::shown::{Direction as TextDir, PersonLabel};
 use tc_core::{BookId, Testament};
+
+use super::missing_pane::{active_pane_download, missing_source_pane};
 use wasm_bindgen::JsCast;
 
 use super::book_rail::book_rail;
@@ -412,7 +415,7 @@ fn chapter_view(
         Callback::new(move |_| actions.toggle_rail())
     };
     let button = review_entry_button(s, actions, open.at.clone(), conflicts.into(), off);
-    let tabs = source_tabs(actions, book_id, panes, chosen);
+    let tabs = source_tabs(s, actions, book_id, panes, chosen, pane_text);
     let head = target_head(s, actions, cross_frame, mode, off);
     let rows = {
         let (s, actions, open) = (s.clone(), actions.clone(), open.clone());
@@ -443,12 +446,45 @@ fn chapter_view(
                             let keys = keys.clone();
                             move || {
                                 let pane = chosen.get().unwrap_or_default();
+                                let plain_missing = panes.with(|p| {
+                                    p.as_ref()
+                                        .and_then(|v| chosen_pane(v, &pane))
+                                        .map(|meta| {
+                                            let name = if pane == "orig" {
+                                                t_dyn(
+                                                    &format!(
+                                                        "source.orig.{}",
+                                                        testament_key(book_id)
+                                                    ),
+                                                    &[],
+                                                    None,
+                                                )
+                                            } else {
+                                                bible_name(meta.abbreviation.as_deref(), &meta.id)
+                                            };
+                                            crate::app::pane_download::pane_label(
+                                                &name,
+                                                meta.version.as_deref(),
+                                            )
+                                        })
+                                });
                                 let place = frame.with(|f| match keys.as_slice() {
                                     [key] => source_place(chapter, key, f),
                                     _ => SourcePlace::Same,
                                 });
                                 pane_text.with(|text| {
-                                    source_cell(book_id, &pane, &pane_look.get(), text.as_ref(), &keys, &label, &place, pane_focus, pick)
+                                    source_cell(
+                                        book_id,
+                                        &pane,
+                                        &pane_look.get(),
+                                        text.as_ref(),
+                                        &keys,
+                                        &label,
+                                        &place,
+                                        pane_focus,
+                                        pick,
+                                        plain_missing.as_deref(),
+                                    )
                                 })
                             }
                         };
@@ -543,12 +579,14 @@ fn dropped_links(
 }
 
 /// tC4's `SourceTabs`: a chip per source pane and the original's, the chosen text's name and
-/// pinned version.
+/// pinned version, and the single inline download banner when that pane's version is missing.
 fn source_tabs(
+    s: &AppState,
     actions: &Actions,
     book: BookId,
     panes: Memo<Option<Arc<SourcesView>>>,
     chosen: Memo<Option<String>>,
+    pane_text: Memo<Option<PaneText>>,
 ) -> impl IntoView + use<> {
     let style = crate::css! {
         "position": "sticky",
@@ -629,10 +667,41 @@ fn source_tabs(
         };
         Some(view! { <span data-testid="source-name" style=style.to_style()>{name}{pinned}</span> })
     };
+    let missing_banner = {
+        let (s, actions) = (s.clone(), actions.clone());
+        move || {
+            if !pane_text.with(|t| matches!(t, Some(PaneText::NotInstalled))) {
+                return Some(active_pane_download(&s, &actions));
+            }
+            let tab = chosen.get()?;
+            let (name, version, source_book) = panes.with(|p| {
+                let v = p.as_ref()?;
+                let meta = chosen_pane(v, &tab)?;
+                let name = if tab == "orig" {
+                    let t_key = testament_key(v.source_book);
+                    t_dyn(&format!("source.orig.{t_key}"), &[], None)
+                } else {
+                    bible_name(meta.abbreviation.as_deref(), &meta.id)
+                };
+                Some((name, meta.version.clone(), v.source_book))
+            })?;
+            let target = if tab == "orig" {
+                PaneTarget::Original { book: source_book }
+            } else {
+                PaneTarget::Pane {
+                    id: tab,
+                    book: source_book,
+                }
+            };
+            let body = missing_source_pane(&s, &actions, target, name, version);
+            Some(view! { <div style="margin-top: 8px;">{body}</div> }.into_any())
+        }
+    };
     view! {
         <div style=style.to_style()>
             <div style=row.to_style()>{chips}</div>
             {caption}
+            {missing_banner}
         </div>
     }
 }
@@ -759,6 +828,7 @@ fn source_cell(
     place: &SourcePlace,
     focus: Memo<Option<HelpFocus>>,
     pick: Callback<Option<String>>,
+    plain_missing_label: Option<&str>,
 ) -> AnyView {
     let mut style = cell();
     style.set("border-inline-end", HAIR);
@@ -801,7 +871,11 @@ fn source_cell(
     }
     let body = match text {
         Some(PaneText::NotInstalled) => {
-            view! { <p style=italic.to_style()>{t(keys::source::NOT_INSTALLED, &[])}</p> }.into_any()
+            let msg = match plain_missing_label {
+                Some(name) => t(keys::source::NOT_INSTALLED_NAMED, &[("name", &name)]),
+                None => t(keys::source::NOT_INSTALLED, &[]),
+            };
+            view! { <p style=italic.to_style()>{msg}</p> }.into_any()
         }
         Some(PaneText::Missing) => {
             view! { <p style=italic.to_style()>{t(keys::source::UNAVAILABLE, &[])}</p> }.into_any()

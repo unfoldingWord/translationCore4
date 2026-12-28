@@ -148,7 +148,10 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - Steps: choose the gateway language · pick the resource set · download.
 - End state: the project's pins name each resource's exact release; the resources are installed
   and match their pins; the helps open with the internet off; a missing resource shows that it is
-  missing. Download is always offered, except while a download runs. While the internet is off
+  missing. A missing source pane in Translate, Understand, Check or OBS Story Draft names the
+  resource and its pinned version and offers Download in the pane, installing exactly the pinned
+  commit without changing the project's pins or reloading the project (#1024). Download is always
+  offered, except while a download runs. While the internet is off
   it asks "Turn on the internet?" first, and Not now sends nothing. A download keeps its progress
   line and its Cancel until it ends, whatever is chosen meanwhile, and its finished line names
   the book and language it downloaded (#982, `docs/DIFFERENCES.md`). The book list, those lines

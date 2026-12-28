@@ -874,6 +874,27 @@ fn load_pane(
     }
 }
 
+/// Resolves the exact pin that [`load_book`] tries to load for source pane `pane_id` in
+/// `book`, including the per-book English fallback when the pane's gateway Bible is
+/// installed without `book` (#1024, #1048).
+pub fn pane_pin(
+    store: &ResourceStore,
+    pins: &ProjectPins,
+    pane_id: &str,
+    book: BookId,
+) -> Option<ResourcePin> {
+    let pane = pins
+        .extra_scripture
+        .iter()
+        .find(|pane| pane.id.as_str() == pane_id)?;
+    match load_pane(store, pins, pane, book) {
+        TextStatus::Missing(Missing::NotInstalled(pin)) | TextStatus::Loaded { pin, .. } => {
+            Some(pin)
+        }
+        TextStatus::Missing(_) => Some(pane.pin.clone()),
+    }
+}
+
 /// What the literal pane has of a book, for a new blank book's chapters, verses and
 /// paragraphs (tC4 `seedInitialUsfm`, #574).
 #[derive(Debug, Clone, PartialEq, Eq)]

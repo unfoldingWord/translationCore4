@@ -20,6 +20,7 @@ pub mod helps_panel;
 pub mod history;
 pub mod home;
 pub mod item_nav;
+pub mod missing_pane;
 pub mod modals;
 pub mod open_progress;
 pub mod panel_icons;

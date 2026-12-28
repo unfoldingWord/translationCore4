@@ -41,6 +41,7 @@ pub enum JobKind {
     UpgradePlan,
     GatewayPlan,
     FixFetch,
+    FetchPane,
     Export,
     /// No screen shows its progress: reports go out once a second at most (A-29).
     HomeSummary,
@@ -425,6 +426,9 @@ starts_job! {
         JobOutcome::BookUpdated(report) => report, report => JobOutcome::BookUpdated(report)
     }
     crate::resources::FixFetch => () {
+        JobOutcome::Finished => (), _done => JobOutcome::Finished
+    }
+    crate::resources::FetchPane => () {
         JobOutcome::Finished => (), _done => JobOutcome::Finished
     }
     crate::export::RunExport => crate::export::Exported {

@@ -13,22 +13,17 @@ use std::sync::Arc;
 use tc_api::ApiError;
 use tc_api::endpoint::NetKind;
 use tc_api::ids::{JobId, UploadId};
-use tc_api::jobs::{JobKind, Phase};
+use tc_api::jobs::JobKind;
 use tc_api::refusal::{Refusal, ResourceRefusal};
 use tc_api::resources::{FixFetch, FixRepin, FixSideload, FixState, FixView, PinLabel, PlanView};
 use tc_check::fix::{self, GuidedFix, Installed, Machine};
 use tc_check::{Coverage, Ladder, ResourceRef};
-use tc_door43::Door43Error;
 use tc_resources::updates::{RepoUpgrade, SetOffer};
-use tc_resources::{
-    InstallError, Packaging, ProjectPins, ResourcePin, install_dcs_watched, install_dcs_zip,
-};
+use tc_resources::{ProjectPins, ResourcePin, install_dcs_zip};
 
 use crate::app::App;
 use crate::dispatch::Handle;
-use crate::jobs::{JobEnd, JobSpec};
 use crate::plans::{core_tool, core_unit};
-use crate::resources::JobWatch;
 use crate::session::ProjectSession;
 use crate::upgrades::{Recipe, api_rung};
 
@@ -175,56 +170,12 @@ impl Handle<FixState> for App {
 impl Handle<FixFetch> for App {
     async fn handle(&self, req: FixFetch) -> Result<JobId, ApiError> {
         let session = self.read(&req.at)?;
-        let client = self.resources_client()?;
         let found = self
             .fix_found(&session, req.tool, req.unit)
             .await?
             .ok_or_else(|| fix_failed("there is nothing to get for this tool"))?;
         let pin = pin_to_get(&found).ok_or_else(|| fix_failed("the pin names no repository"))?;
-        let spec = JobSpec::new(
-            JobKind::FixFetch,
-            Phase::Install {
-                repo: pin.repo.repo().name.to_string(),
-            },
-        )
-        .project(session.scope().project.clone());
-        let app = self.clone();
-        Ok(self
-            .inner
-            .jobs
-            .start_typed::<FixFetch, _, _>(spec, move |ctx| async move {
-                let phase = Phase::Install {
-                    repo: pin.repo.repo().name.to_string(),
-                };
-                let watch = JobWatch {
-                    progress: ctx.progress.clone(),
-                    cancel: ctx.cancel.clone(),
-                    phase,
-                };
-                // The download is checked against the pinned commit before it is installed.
-                match install_dcs_watched(
-                    &app.inner.resources,
-                    &client,
-                    &pin,
-                    Packaging::for_pin(&pin),
-                    &watch,
-                )
-                .await
-                {
-                    Ok(_) => {}
-                    Err(InstallError::Door43(Door43Error::Cancelled { .. })) => {
-                        return Err(JobEnd::Cancelled);
-                    }
-                    Err(InstallError::Door43(Door43Error::Offline { .. })) => {
-                        return Err(JobEnd::Failed(ApiError::NeedsInternet(NetKind::Fix)));
-                    }
-                    Err(e) => return Err(JobEnd::Failed(fix_failed(e))),
-                }
-                // What was missing is here now: the book's panes and helps read again.
-                app.invalidate_home_resources();
-                session.books().forget().await;
-                Ok(())
-            }))
+        self.start_pinned_download(&session, JobKind::FixFetch, NetKind::Fix, pin)
     }
 }
 

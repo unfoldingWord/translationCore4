@@ -135,6 +135,7 @@ const PHASE_0: &[&str] = &[
     "resources/planGateway",
     "resources/applyPlan",
     "resources/fixFetch",
+    "resources/fetchPane",
     "resources/fixSideload",
     "resources/fixRepin",
     // B11: the conflict review, a record's History, and keeping one version.
@@ -291,6 +292,7 @@ fn the_list_and_the_impls_agree() {
                 | "resources/refreshGateways"
                 | "resources/planUpgrade"
                 | "resources/fixFetch"
+                | "resources/fetchPane"
                 | "import/versions"
                 | "app/checkUpdate"
                 | "app/downloadUpdate"

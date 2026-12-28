@@ -157,6 +157,14 @@ impl LoadedBook {
             .and_then(|p| p.abbreviation.as_deref())
     }
 
+    /// The pinned version of the text pane `id` shows (`v91`), when the pin names one (#1024).
+    pub(crate) fn pane_version(&self, id: &str) -> Option<&str> {
+        self.panes
+            .iter()
+            .find(|p| p.id == id)
+            .and_then(|p| p.version.as_deref())
+    }
+
     /// The direction and language tag of the text pane `id` shows.
     pub(crate) fn pane_language(&self, id: &str) -> Option<(Direction, Option<&str>)> {
         self.panes
@@ -184,6 +192,13 @@ impl LoadedBook {
         self.original
             .as_ref()
             .map_or(&LoadedText::Missing, |pane| &pane.text)
+    }
+
+    /// The pinned version label of the book's original-language text, when the pin names one.
+    pub(crate) fn original_version(&self) -> Option<&str> {
+        self.original
+            .as_ref()
+            .and_then(|pane| pane.version.as_deref())
     }
 
     /// The book in the simplified Bible of the project's checking package (the primary set's
@@ -569,7 +584,7 @@ fn load(
         .iter()
         .map(|pane| {
             let status = resources.text(&TextRole::Pane(pane.id.clone()));
-            let (id, version) = match status {
+            let (id, version, fallback_abbr) = match status {
                 Some(TextStatus::Loaded {
                     pin,
                     rung: Some(Rung::Fallback),
@@ -582,10 +597,27 @@ fn load(
                     }
                     .to_owned(),
                     pin.version.as_ref().map(|v| v.as_str().to_owned()),
+                    None,
                 ),
+                Some(TextStatus::Missing(Missing::NotInstalled(pin))) => {
+                    let fallback_abbr = (pin.repo != pane.pin.repo).then(|| {
+                        match pane.id.as_str() {
+                            "glt" | "ult" => "ULT",
+                            "gst" | "ust" => "UST",
+                            other => other,
+                        }
+                        .to_owned()
+                    });
+                    (
+                        pane.id.as_str().to_owned(),
+                        pin.version.as_ref().map(|v| v.as_str().to_owned()),
+                        fallback_abbr,
+                    )
+                }
                 _ => (
                     pane.id.as_str().to_owned(),
                     pane.pin.version.as_ref().map(|v| v.as_str().to_owned()),
+                    None,
                 ),
             };
             let identity = loaded_identity(store, status);
@@ -608,7 +640,8 @@ fn load(
             LoadedPane {
                 id,
                 version,
-                abbreviation: identity.as_ref().and_then(|i| i.abbreviation.clone()),
+                abbreviation: fallback_abbr
+                    .or_else(|| identity.as_ref().and_then(|i| i.abbreviation.clone())),
                 dir,
                 lang,
                 title: identity.and_then(|i| i.title),
@@ -621,7 +654,8 @@ fn load(
         .map(|status| LoadedPane {
             id: "orig".to_owned(),
             version: match status {
-                TextStatus::Loaded { pin, .. } => {
+                TextStatus::Loaded { pin, .. }
+                | TextStatus::Missing(Missing::NotInstalled(pin)) => {
                     pin.version.as_ref().map(|v| v.as_str().to_owned())
                 }
                 TextStatus::Missing(_) => None,
@@ -1249,6 +1283,7 @@ impl Handle<Sources> for App {
             original,
             frame,
             fallback_sections,
+            source_book: primary_book,
         })
     }
 }

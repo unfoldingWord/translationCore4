@@ -250,6 +250,10 @@ pub struct AppState {
     /// Get source texts' form (tC4 `src`, B9a), kept across the dialog's openings as tC4
     /// keeps it.
     pub src: ArcRwSignal<crate::app::sources::SourcesForm>,
+    /// Inline download of one missing pinned source pane (#1024, J3).
+    pub pane_dl: ArcRwSignal<crate::app::pane_download::PaneDl>,
+    /// True while a guided-fix `FixFetch` download is in flight, so downloads never overlap.
+    pub fix_fetch_busy: ArcRwSignal<bool>,
     /// The last receive's form, kept when its dialog closed while it ran, so the next
     /// Receive dialog shows what came of it (E2 step 4b).
     pub rx_last: ArcRwSignal<Option<crate::app::exchange::ReceiveForm>>,
@@ -520,6 +524,8 @@ impl AppState {
             sign_in: ArcRwSignal::new(SignInFlow::Idle),
             view_error: ArcRwSignal::new(view_error),
             src: ArcRwSignal::new(crate::app::sources::SourcesForm::default()),
+            pane_dl: ArcRwSignal::new(crate::app::pane_download::PaneDl::default()),
+            fix_fetch_busy: ArcRwSignal::new(false),
             rx_last: ArcRwSignal::new(None),
             up: ArcRwSignal::new(crate::app::upgrades::UpgradeState::default()),
             gw: ArcRwSignal::new(crate::app::upgrades::GatewayState::default()),
@@ -843,6 +849,7 @@ impl Actions {
             Pending::Sync(project) => self.sync_now(project),
             Pending::Catalog => self.catalog_now(),
             Pending::Download => self.download_now(),
+            Pending::PaneDownload => self.download_pane_now(),
             Pending::Updates => self.check_updates_now(),
             Pending::UpgradeSet(rung) => self.upgrade_set_now(rung),
             Pending::UpgradeText(repo) => self.upgrade_text_now(repo),
@@ -871,6 +878,7 @@ impl Actions {
             Pending::ShareRun => self.patch_sh(ShareForm::not_sent),
             Pending::Catalog => self.catalog_dropped(),
             Pending::Download => self.download_dropped(),
+            Pending::PaneDownload => self.download_pane_dropped(),
             Pending::ImportVersions => self.patch_im(|im| im.versions_not_looked_up()),
             // Not now closes the app update's dialog: nothing was sent.
             Pending::AppUpdateCheck(check) => {

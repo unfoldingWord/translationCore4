@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use crate::app::pane_download::PaneDl;
 use leptos::prelude::*;
 use tc_api::resources::{
     Downloaded, GatewayPackage, PackageRole, PackageRow, RepoMove, SetOffer, SetRung,
@@ -53,6 +54,8 @@ pub fn SourceTexts() -> impl IntoView {
         return ().into_any();
     };
     let src = s.src.clone();
+    let pane_dl = s.pane_dl.clone();
+    let fix_fetch_busy = s.fix_fetch_busy.clone();
     let (up, project) = (s.up.clone(), s.project.clone());
     let gateway = {
         let src = src.clone();
@@ -62,23 +65,52 @@ pub fn SourceTexts() -> impl IntoView {
     // the dialog again. A download keeps its line and its Cancel on step 1 too, and its
     // finished line until the next choice (#982, a declared difference).
     let footed = {
-        let src = src.clone();
-        Memo::new(move |_| gateway.with(Option::is_some) || src.with(SourcesForm::has_line))
+        let (src, pane_dl) = (src.clone(), pane_dl.clone());
+        Memo::new(move |_| {
+            gateway.with(Option::is_some)
+                || src.with(SourcesForm::has_line)
+                || pane_dl.with(PaneDl::is_active)
+        })
     };
-    (move || sources_modal(&actions, &src, &up, &project, gateway, footed.get())).into_any()
+    (move || {
+        sources_modal(
+            &actions,
+            &src,
+            &pane_dl,
+            &fix_fetch_busy,
+            &up,
+            &project,
+            gateway,
+            footed.get(),
+        )
+    })
+    .into_any()
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "modal inputs: actions, shared download signals, upgrade/project state, and footer flag"
+)]
 fn sources_modal(
     actions: &Actions,
     src: &ArcRwSignal<SourcesForm>,
+    pane_dl: &ArcRwSignal<PaneDl>,
+    fix_fetch_busy: &ArcRwSignal<bool>,
     up: &ArcRwSignal<UpgradeState>,
     project: &ArcRwSignal<Option<CurrentProject>>,
     gateway: Memo<Option<GatewayPackage>>,
     footed: bool,
 ) -> AnyView {
     let footer: Option<ChildrenFn> = footed.then(|| {
-        let (actions, src, project) = (actions.clone(), src.clone(), project.clone());
-        Arc::new(move || footer(&actions, &src, &project).into_any()) as ChildrenFn
+        let (actions, src, pane_dl, fix_fetch_busy, project) = (
+            actions.clone(),
+            src.clone(),
+            pane_dl.clone(),
+            fix_fetch_busy.clone(),
+            project.clone(),
+        );
+        Arc::new(move || footer(&actions, &src, &pane_dl, &fix_fetch_busy, &project).into_any())
+            as ChildrenFn
     });
     let children: ChildrenFn = {
         let (actions, src) = (actions.clone(), src.clone());
@@ -687,16 +719,57 @@ fn package_row(actions: &Actions, src: &ArcRwSignal<SourcesForm>, row: PackageRo
 
 /// tC4's `SourcesFooter`, with Cancel while a download runs. The line is the download's own:
 /// it names the book and language that were downloaded, whatever the dialog shows now.
+#[derive(Clone, PartialEq, Eq)]
+struct PaneFooterStatus {
+    line: String,
+    can_cancel: bool,
+}
+
 fn footer(
     actions: &Actions,
     src: &ArcRwSignal<SourcesForm>,
+    pane_dl: &ArcRwSignal<PaneDl>,
+    fix_fetch_busy: &ArcRwSignal<bool>,
     project: &ArcRwSignal<Option<CurrentProject>>,
 ) -> impl IntoView + use<> {
     let state = {
-        let (src, project) = (src.clone(), project.clone());
+        let (src, pane_dl, fix_fetch_busy, project) = (
+            src.clone(),
+            pane_dl.clone(),
+            fix_fetch_busy.clone(),
+            project.clone(),
+        );
+        // Project away byte counts (`received`/`size`) so streaming progress updates never
+        // rebuild the footer Cancel button while the person clicks it.
         Memo::new(move |_| {
             let here = project.with(|p| p.as_ref().map(|p| p.at.clone()));
-            src.with(|src| (src.dl().clone(), src.can_download(here.as_ref())))
+            let pane_status = pane_dl.with(|dl| {
+                dl.is_active().then(|| {
+                    let line = match dl {
+                        PaneDl::Running {
+                            repo: Some(repo), ..
+                        } => t(keys::sources::PROGRESS, &[("repo", repo)]),
+                        PaneDl::Starting { what, .. }
+                        | PaneDl::Running {
+                            what, repo: None, ..
+                        } => t(keys::source::DOWNLOADING_NAMED, &[("name", &what.label)]),
+                        _ => String::new(),
+                    };
+                    PaneFooterStatus {
+                        line,
+                        can_cancel: dl.cancellable_job().is_some(),
+                    }
+                })
+            });
+            let pane_active = pane_status.is_some();
+            let fix_busy = fix_fetch_busy.get();
+            src.with(|src| {
+                (
+                    src.dl().clone(),
+                    pane_status,
+                    !pane_active && !fix_busy && src.can_download(here.as_ref()),
+                )
+            })
         })
     };
     let line = |testid: &'static str, style: &'static str, text: String| {
@@ -705,7 +778,24 @@ fn footer(
     const DONE: &str = "font-size: var(--fs-caption-lg); letter-spacing: var(--track-12-5); font-weight: var(--fw-heavy); color: var(--tc-valid-strong);";
     const PROGRESS: &str = "font-size: var(--fs-caption-lg); letter-spacing: var(--track-12-5); font-weight: var(--fw-bold); color: var(--text-secondary);";
     let status = move || match state.get() {
-        (Dl::Finished { what, outcome }, _) => Some(line(
+        (
+            Dl::Running {
+                repo: Some(repo), ..
+            },
+            _,
+            _,
+        ) => Some(line(
+            "sources-progress",
+            PROGRESS,
+            t(keys::sources::PROGRESS, &[("repo", &repo)]),
+        )),
+        (Dl::Starting { .. } | Dl::Running { repo: None, .. }, _, _) => Some(line(
+            "sources-progress",
+            PROGRESS,
+            t(keys::sources::DOWNLOADING, &[]),
+        )),
+        (_, Some(pane), _) => Some(line("sources-progress", PROGRESS, pane.line)),
+        (Dl::Finished { what, outcome }, None, _) => Some(line(
             "sources-done",
             DONE,
             t(
@@ -719,36 +809,36 @@ fn footer(
                 ],
             ),
         )),
-        (
-            Dl::Running {
-                repo: Some(repo), ..
-            },
-            _,
-        ) => Some(line(
-            "sources-progress",
-            PROGRESS,
-            t(keys::sources::PROGRESS, &[("repo", &repo)]),
-        )),
-        (Dl::Starting { .. } | Dl::Running { repo: None, .. }, _) => Some(line(
-            "sources-progress",
-            PROGRESS,
-            t(keys::sources::DOWNLOADING, &[]),
-        )),
-        (Dl::Idle | Dl::Unanswered { .. }, _) => None,
+        (Dl::Idle | Dl::Unanswered { .. }, None, _) => None,
     };
     let (close, download, cancel) = (actions.clone(), actions.clone(), actions.clone());
-    let run = move || matches!(state.get().0, Dl::Running { .. });
-    let can = move || state.get().1;
+    let cancel_target = move || {
+        let (src_dl, pane_status, _) = state.get();
+        if matches!(src_dl, Dl::Running { .. }) {
+            Some(false)
+        } else if pane_status.is_some_and(|pane| pane.can_cancel) {
+            Some(true)
+        } else {
+            None
+        }
+    };
+    let can = move || state.get().2;
     view! {
         {status}
         <div style="flex: 1 1 0%;"></div>
-        {move || run().then(|| {
+        {move || cancel_target().map(|is_pane| {
             let cancel = cancel.clone();
             view! {
                 <Button
                     variant=ButtonVariant::Secondary
                     attrs=Attrs::from([("data-testid", "sources-cancel")])
-                    on_click=Callback::new(move |_| cancel.cancel_download())
+                    on_click=Callback::new(move |_| {
+                        if is_pane {
+                            cancel.cancel_pane_download();
+                        } else {
+                            cancel.cancel_download();
+                        }
+                    })
                 >
                     {t(keys::wizard::CANCEL, &[])}
                 </Button>
