@@ -817,21 +817,62 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
     .unwrap();
     assert!(!store.has_dcs(&ult));
 
-    // App stopped mid-download: fresh App over the same resource store sees nothing half-installed.
+    // App stopped mid-download: run the downloading App on its own Tokio runtime and shut that
+    // runtime down while Door43 holds the response, so the detached download task actually stops
+    // before Door43 is released and the fresh App checks the resource store.
+    t.app.sessions().close_all().await;
+    drop(t);
+
     fake.inject(FaultRule::once(
         "GET",
         "/unfoldingWord/en_ult/sb/",
         Fault::Hold,
     ));
-    let _crash_job = ok(
-        &t.app,
-        &FetchPane {
-            request: rid(24),
-            at,
-            target: PaneTarget::Pane { id: "ult".into() },
-        },
-    )
-    .await;
+    let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+    let (crash_tx, crash_rx) = tokio::sync::oneshot::channel::<()>();
+    let dir_path = dir.path().to_path_buf();
+    let projects_crash = projects.clone();
+    let door43_url = fake.url().parse().unwrap();
+    let backend_crash = backend_arc.clone();
+    let crashed = tokio::task::spawn_blocking(move || {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let t_crash = TestApp::start_with(&dir_path, &Parts::new(), |config, deps| {
+                config.projects = ProjectsFolder::Given(projects_crash);
+                config.door43 = door43_url;
+                deps.store = StoreChoice::Given(backend_crash);
+            })
+            .await;
+            let at_crash = open_bible(&t_crash.app, "proj_a", 23).await;
+            ok(
+                &t_crash.app,
+                &Set {
+                    request: rid(24),
+                    on: true,
+                },
+            )
+            .await;
+            let _crash_job = ok(
+                &t_crash.app,
+                &FetchPane {
+                    request: rid(25),
+                    at: at_crash,
+                    target: PaneTarget::Pane { id: "ult".into() },
+                },
+            )
+            .await;
+            let _ = started_tx.send(());
+            let _ = crash_rx.await;
+            t_crash.app.sessions().close_all().await;
+            drop(t_crash);
+        });
+        rt.shutdown_timeout(Duration::from_millis(50));
+    });
+    started_rx.await.unwrap();
     tokio::time::timeout(Duration::from_secs(10), async {
         while fake.held() == 0 {
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -839,8 +880,8 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
     })
     .await
     .expect("fake held the download before restart");
-    t.app.sessions().close_all().await;
-    drop(t);
+    let _ = crash_tx.send(());
+    crashed.await.unwrap();
     fake.release_held();
 
     let t2 = TestApp::start_with(dir.path(), &Parts::new(), |config, deps| {
@@ -866,7 +907,7 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
     ok(
         &t2.app,
         &Set {
-            request: rid(25),
+            request: rid(27),
             on: true,
         },
     )
@@ -874,7 +915,7 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
     let retry = ok(
         &t2.app,
         &FetchPane {
-            request: rid(26),
+            request: rid(28),
             at: at2.clone(),
             target: PaneTarget::Pane { id: "ult".into() },
         },
