@@ -235,7 +235,12 @@ fn gateway_verse(
 }
 
 /// The gateway card (tC4's `UltPane`): the project's literal text with the quote's words lit.
-fn gateway_pane(s: &AppState, actions: &Actions, gateway: &GatewayView) -> AnyView {
+fn gateway_pane(
+    s: &AppState,
+    actions: &Actions,
+    book: Option<tc_core::BookId>,
+    gateway: &GatewayView,
+) -> AnyView {
     // Named after its Bible alone (#1045): the abbreviation, else ULT or the pane's id.
     let label = match gateway {
         GatewayView::Pane {
@@ -266,13 +271,19 @@ fn gateway_pane(s: &AppState, actions: &Actions, gateway: &GatewayView) -> AnyVi
                 "ult-hl",
             ),
             GatewayText::Absent => pane_absent(t(keys::check::PANE_ABSENT, &[])),
-            GatewayText::NotInstalled => missing_source_pane(
-                s,
-                actions,
-                PaneTarget::Pane { id: pane.clone() },
-                bible_name(abbreviation.as_deref(), pane),
-                version.clone(),
-            ),
+            GatewayText::NotInstalled => match book {
+                Some(book) => missing_source_pane(
+                    s,
+                    actions,
+                    PaneTarget::Pane {
+                        id: pane.clone(),
+                        book,
+                    },
+                    bible_name(abbreviation.as_deref(), pane),
+                    version.clone(),
+                ),
+                None => pane_absent(t(keys::source::NOT_INSTALLED, &[])),
+            },
             GatewayText::Missing => pane_absent(t(keys::source::UNAVAILABLE, &[])),
             GatewayText::Error { reason } => pane_absent(reason.clone()),
         },
@@ -993,7 +1004,7 @@ fn item_detail(s: &AppState, actions: &Actions, unit: CheckUnit) -> AnyView {
                         };
                         view! {
                             {original_pane(&s, &actions, book, original)}
-                            {gateway_pane(&s, &actions, gateway)}
+                            {gateway_pane(&s, &actions, book, gateway)}
                             {simplified.as_deref().map(simplified_pane)}
                         }
                         .into_any()

@@ -1556,7 +1556,10 @@ impl Example for FetchPane {
         FetchPane {
             request: request(28),
             at: scope(),
-            target: tc_api::resources::PaneTarget::Pane { id: "ult".into() },
+            target: tc_api::resources::PaneTarget::Pane {
+                id: "ult".into(),
+                book: tc_core::BookId::Titus,
+            },
         }
     }
 }

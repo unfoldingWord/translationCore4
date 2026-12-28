@@ -11,7 +11,8 @@
     "target": {
       "type": "pane",
       "value": {
-        "id": "ult"
+        "id": "ult",
+        "book": "TIT"
       }
     }
   },

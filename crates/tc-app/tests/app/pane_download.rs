@@ -566,7 +566,10 @@ async fn inv_pane_download_installs_exact_pin_without_changing_pins() {
         &FetchPane {
             request: rid(10),
             at: at_a.clone(),
-            target: PaneTarget::Pane { id: "ult".into() },
+            target: PaneTarget::Pane {
+                id: "ult".into(),
+                book: BookId::Titus,
+            },
         },
     )
     .await;
@@ -579,7 +582,10 @@ async fn inv_pane_download_installs_exact_pin_without_changing_pins() {
         &FetchPane {
             request: rid(11),
             at: at_a.clone(),
-            target: PaneTarget::Pane { id: "ult".into() },
+            target: PaneTarget::Pane {
+                id: "ult".into(),
+                book: BookId::Titus,
+            },
         },
     )
     .await;
@@ -764,7 +770,10 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
         &FetchPane {
             request: rid(20),
             at: at.clone(),
-            target: PaneTarget::Pane { id: "ult".into() },
+            target: PaneTarget::Pane {
+                id: "ult".into(),
+                book: BookId::Titus,
+            },
         },
     )
     .await;
@@ -790,7 +799,10 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
         &FetchPane {
             request: rid(22),
             at: at.clone(),
-            target: PaneTarget::Pane { id: "ult".into() },
+            target: PaneTarget::Pane {
+                id: "ult".into(),
+                book: BookId::Titus,
+            },
         },
     )
     .await;
@@ -861,7 +873,10 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
                 &FetchPane {
                     request: rid(25),
                     at: at_crash,
-                    target: PaneTarget::Pane { id: "ult".into() },
+                    target: PaneTarget::Pane {
+                        id: "ult".into(),
+                        book: BookId::Titus,
+                    },
                 },
             )
             .await;
@@ -917,7 +932,10 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
         &FetchPane {
             request: rid(28),
             at: at2.clone(),
-            target: PaneTarget::Pane { id: "ult".into() },
+            target: PaneTarget::Pane {
+                id: "ult".into(),
+                book: BookId::Titus,
+            },
         },
     )
     .await;
@@ -926,4 +944,185 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
         JobState::Done(JobOutcome::Finished)
     );
     assert!(store.has_dcs(&ult));
+}
+
+fn install_jonah_only_bible(dir: &Path, pin: &ResourcePin, repo: &str) {
+    use std::io::Write;
+    let usfm = b"\\id JON\n\\c 1\n\\v 1 The word of the Lord came to Jonah.\n";
+    let metadata = serde_json::json!({
+        "format": "scripture burrito",
+        "meta": { "version": "1.0.0", "category": "source", "generator": { "softwareName": "test", "softwareVersion": "1" }, "defaultLocale": "en", "dateCreated": "2026-01-01T00:00:00Z" },
+        "idServers": { "dcs": { "id": "https://git.door43.org" } },
+        "identification": {
+            "primary": {
+                "dcs": {
+                    repo: {
+                        "revision": pin.sha.to_hex(),
+                        "timestamp": "2026-01-01T00:00:00Z"
+                    }
+                }
+            },
+            "name": { "es-419": "GST" },
+            "abbreviation": { "es-419": "GST" }
+        },
+        "languages": [{ "tag": "es-419", "name": { "en": "Latin American Spanish" }, "scriptDirection": "ltr" }],
+        "type": {
+            "flavorType": {
+                "name": "scripture",
+                "flavor": { "name": "textTranslation", "projectType": "standard" }
+            }
+        },
+        "ingredients": {
+            "ingredients/JON.usfm": {
+                "checksum": { "md5": tc_core::Md5::of(usfm).to_hex() },
+                "mimeType": "text/plain",
+                "size": usfm.len(),
+                "scope": { "JON": [] }
+            }
+        }
+    });
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    writer.start_file("metadata.json", options).unwrap();
+    writer
+        .write_all(&serde_json::to_vec_pretty(&metadata).unwrap())
+        .unwrap();
+    writer.start_file("ingredients/JON.usfm", options).unwrap();
+    writer.write_all(usfm).unwrap();
+    let zip_bytes = writer.finish().unwrap().into_inner();
+    let store =
+        tc_resources::ResourceStore::open(dir.join("app-data").join(tc_app::RESOURCES_FOLDER))
+            .unwrap();
+    tc_resources::install_dcs_zip(&store, pin, &zip_bytes, 1 << 30).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inv_pane_download_fetches_missing_english_fallback_for_book() {
+    let fake = FakeDoor43::start_seeded().await.unwrap();
+    let en_ust = {
+        fake.add_repo(RepoSeed {
+            owner: "unfoldingWord".into(),
+            name: "en_ust".into(),
+            subject: "Simplified Text".into(),
+            language: "en".into(),
+            topics: vec!["tc-ready".into()],
+            private: false,
+            commits: vec![CommitSeed {
+                message: "Release v89".into(),
+                files: export("en_ult@v89", "unfoldingWord/en_ust"),
+                tag: Some("v89".into()),
+                release: Some(ReleaseKind::Published),
+            }],
+        })
+        .await
+        .unwrap();
+        release_pin(&fake, "en_ust", "v89", "scripture/textTranslation").await
+    };
+    let es_gst = ResourcePin::new(
+        "git.door43.org/es-419_gl/es-419_gst".parse().unwrap(),
+        "a".repeat(40).parse().unwrap(),
+    )
+    .with_version("v10".parse().unwrap())
+    .with_flavor("scripture/textTranslation")
+    .with_books(BookCoverage::Books(vec![BookId::Jonah]));
+
+    let pins = ProjectPins {
+        primary: Some(
+            LanguageSet::new(GatewayLanguage {
+                language: "es-419".to_owned(),
+                owner: "es-419_gl".parse().unwrap(),
+            })
+            .with(SetSlot::SimplifiedText, es_gst.clone()),
+        ),
+        fallback: Some(
+            LanguageSet::new(GatewayLanguage {
+                language: "en".to_owned(),
+                owner: "unfoldingWord".parse().unwrap(),
+            })
+            .with(SetSlot::SimplifiedText, en_ust.clone()),
+        ),
+        extra_scripture: vec![ScripturePane {
+            id: "gst".parse().unwrap(),
+            pin: es_gst.clone(),
+        }],
+        ..ProjectPins::default()
+    };
+
+    let fs = FaultFs::new();
+    let hooks = Arc::<tc_store::Hooks>::default();
+    let (backend, _watch) = backend_over(&fs, APP, FakePlatform::default(), hooks);
+    let folder = create_bible(&backend, "proj_fb", &pins);
+    let pins_before = read_resources_json(&fs, &folder);
+
+    let dir = tempfile::tempdir().unwrap();
+    let projects = dir.path().join("projects");
+    std::fs::create_dir_all(&projects).unwrap();
+    install_jonah_only_bible(dir.path(), &es_gst, "es-419_gl/es-419_gst");
+
+    let t = TestApp::start_with(dir.path(), &Parts::new(), |config, deps| {
+        config.projects = ProjectsFolder::Given(projects);
+        config.door43 = fake.url().parse().unwrap();
+        deps.store = StoreChoice::Given(Arc::new(backend));
+    })
+    .await;
+    ok(
+        &t.app,
+        &Set {
+            request: rid(30),
+            on: true,
+        },
+    )
+    .await;
+    let store = tc_resources::ResourceStore::open(
+        dir.path().join("app-data").join(tc_app::RESOURCES_FOLDER),
+    )
+    .unwrap();
+    assert!(store.has_dcs(&es_gst));
+    assert!(!store.has_dcs(&en_ust));
+
+    let at = open_bible(&t.app, "proj_fb", 31).await;
+    let before = ok(
+        &t.app,
+        &Sources {
+            at: at.clone(),
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    let pane = before.panes.iter().find(|p| p.id == "gst").unwrap();
+    assert_eq!(pane.text, PaneText::NotInstalled);
+    assert_eq!(pane.version.as_deref(), Some("v89"));
+    assert_eq!(pane.abbreviation.as_deref(), Some("UST"));
+
+    let job = ok(
+        &t.app,
+        &FetchPane {
+            request: rid(32),
+            at: at.clone(),
+            target: PaneTarget::Pane {
+                id: "gst".into(),
+                book: BookId::Titus,
+            },
+        },
+    )
+    .await;
+    assert_eq!(
+        ended(&t.app, job).await,
+        JobState::Done(JobOutcome::Finished)
+    );
+    assert!(store.has_dcs(&en_ust));
+    assert_eq!(read_resources_json(&fs, &folder), pins_before);
+
+    let after = ok(
+        &t.app,
+        &Sources {
+            at,
+            book: BookId::Titus,
+            chapter: 1,
+        },
+    )
+    .await;
+    let pane_after = after.panes.iter().find(|p| p.id == "ust").unwrap();
+    assert!(matches!(pane_after.text, PaneText::Ready(_)));
 }

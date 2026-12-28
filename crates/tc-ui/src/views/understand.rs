@@ -392,7 +392,9 @@ fn chapter_view(
         move || {
             let tab = chosen.get();
             sources.with(|loaded| {
-                panes.with(|p| passage_status(&s, &actions, loaded, p.as_ref(), tab.as_deref()))
+                panes.with(|p| {
+                    passage_status(&s, &actions, book_id, loaded, p.as_ref(), tab.as_deref())
+                })
             })
         }
     };
@@ -582,6 +584,7 @@ fn header(actions: &Actions, book: BookId, chapter: u16) -> impl IntoView + use<
 fn passage_status(
     s: &AppState,
     actions: &Actions,
+    book: BookId,
     sources: &Load<Arc<SourcesView>>,
     panes: Option<&Arc<SourcesView>>,
     tab: Option<&str>,
@@ -600,7 +603,10 @@ fn passage_status(
             let body = missing_source_pane(
                 s,
                 actions,
-                PaneTarget::Pane { id: p.id.clone() },
+                PaneTarget::Pane {
+                    id: p.id.clone(),
+                    book,
+                },
                 bible_name(p.abbreviation.as_deref(), &p.id),
                 p.version.clone(),
             );

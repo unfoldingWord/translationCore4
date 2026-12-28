@@ -16,7 +16,10 @@ fn rid(n: u8) -> RequestId {
 fn sel(project: &str, id: &str, label: &str) -> PaneDownloadSelection {
     PaneDownloadSelection {
         at: scope(project),
-        target: PaneTarget::Pane { id: id.to_owned() },
+        target: PaneTarget::Pane {
+            id: id.to_owned(),
+            book: tc_core::BookId::Titus,
+        },
         label: label.to_owned(),
     }
 }

@@ -599,8 +599,13 @@ impl PinLabel {
     deny_unknown_fields
 )]
 pub enum PaneTarget {
-    /// A source Bible pane in `extraScripture`, by its id (`ult`, `ust`, `glt`, `gst`, …).
-    Pane { id: String },
+    /// A source Bible pane in `extraScripture`, by its id (`ult`, `ust`, `glt`, `gst`, …)
+    /// and the open book (needed to resolve per-book English fallback pins, #1048).
+    Pane {
+        id: String,
+        #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::book()"))]
+        book: BookId,
+    },
     /// The original-language text pinned for `book` (UGNT or UHB).
     Original {
         #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::book()"))]

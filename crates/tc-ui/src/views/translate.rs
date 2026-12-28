@@ -686,7 +686,7 @@ fn source_tabs(
             let target = if tab == "orig" {
                 PaneTarget::Original { book }
             } else {
-                PaneTarget::Pane { id: tab }
+                PaneTarget::Pane { id: tab, book }
             };
             let body = missing_source_pane(&s, &actions, target, name, version);
             Some(view! { <div style="margin-top: 8px;">{body}</div> }.into_any())

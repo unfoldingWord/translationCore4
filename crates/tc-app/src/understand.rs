@@ -584,7 +584,7 @@ fn load(
         .iter()
         .map(|pane| {
             let status = resources.text(&TextRole::Pane(pane.id.clone()));
-            let (id, version) = match status {
+            let (id, version, fallback_abbr) = match status {
                 Some(TextStatus::Loaded {
                     pin,
                     rung: Some(Rung::Fallback),
@@ -597,10 +597,27 @@ fn load(
                     }
                     .to_owned(),
                     pin.version.as_ref().map(|v| v.as_str().to_owned()),
+                    None,
                 ),
+                Some(TextStatus::Missing(Missing::NotInstalled(pin))) => {
+                    let fallback_abbr = (pin.repo != pane.pin.repo).then(|| {
+                        match pane.id.as_str() {
+                            "glt" | "ult" => "ULT",
+                            "gst" | "ust" => "UST",
+                            other => other,
+                        }
+                        .to_owned()
+                    });
+                    (
+                        pane.id.as_str().to_owned(),
+                        pin.version.as_ref().map(|v| v.as_str().to_owned()),
+                        fallback_abbr,
+                    )
+                }
                 _ => (
                     pane.id.as_str().to_owned(),
                     pane.pin.version.as_ref().map(|v| v.as_str().to_owned()),
+                    None,
                 ),
             };
             let identity = loaded_identity(store, status);
@@ -623,7 +640,8 @@ fn load(
             LoadedPane {
                 id,
                 version,
-                abbreviation: identity.as_ref().and_then(|i| i.abbreviation.clone()),
+                abbreviation: fallback_abbr
+                    .or_else(|| identity.as_ref().and_then(|i| i.abbreviation.clone())),
                 dir,
                 lang,
                 title: identity.and_then(|i| i.title),

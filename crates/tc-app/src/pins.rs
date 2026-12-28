@@ -364,11 +364,7 @@ fn pane_pin(
     store: &tc_resources::ResourceStore,
 ) -> Option<ResourcePin> {
     match target {
-        PaneTarget::Pane { id } => pins
-            .extra_scripture
-            .iter()
-            .find(|pane| pane.id.as_str() == id.as_str())
-            .map(|pane| pane.pin.clone()),
+        PaneTarget::Pane { id, book } => tc_resources::pane_pin(store, pins, id, *book),
         PaneTarget::Original { book } => pins.original_language.for_book(*book).cloned(),
         PaneTarget::ObsStory => tc_resources::resolve::resolve_slot(
             pins,
