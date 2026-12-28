@@ -674,19 +674,24 @@ fn source_tabs(
                 return Some(active_pane_download(&s, &actions));
             }
             let tab = chosen.get()?;
-            let (name, version) = panes.with(|p| {
-                let meta = p.as_ref().and_then(|v| chosen_pane(v, &tab))?;
+            let (name, version, source_book) = panes.with(|p| {
+                let v = p.as_ref()?;
+                let meta = chosen_pane(v, &tab)?;
                 let name = if tab == "orig" {
-                    t_dyn(&format!("source.orig.{testament}"), &[], None)
+                    let t_key = testament_key(v.source_book);
+                    t_dyn(&format!("source.orig.{t_key}"), &[], None)
                 } else {
                     bible_name(meta.abbreviation.as_deref(), &meta.id)
                 };
-                Some((name, meta.version.clone()))
+                Some((name, meta.version.clone(), v.source_book))
             })?;
             let target = if tab == "orig" {
-                PaneTarget::Original { book }
+                PaneTarget::Original { book: source_book }
             } else {
-                PaneTarget::Pane { id: tab, book }
+                PaneTarget::Pane {
+                    id: tab,
+                    book: source_book,
+                }
             };
             let body = missing_source_pane(&s, &actions, target, name, version);
             Some(view! { <div style="margin-top: 8px;">{body}</div> }.into_any())

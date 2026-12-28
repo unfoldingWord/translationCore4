@@ -946,9 +946,15 @@ async fn inv_pane_download_offline_cancel_and_stop_leave_nothing_half_installed(
     assert!(store.has_dcs(&ult));
 }
 
-fn install_jonah_only_bible(dir: &Path, pin: &ResourcePin, repo: &str) {
+fn install_single_book_bible(
+    dir: &Path,
+    pin: &ResourcePin,
+    repo: &str,
+    book_code: &str,
+    usfm: &[u8],
+) {
     use std::io::Write;
-    let usfm = b"\\id JON\n\\c 1\n\\v 1 The word of the Lord came to Jonah.\n";
+    let ingredient = format!("ingredients/{book_code}.usfm");
     let metadata = serde_json::json!({
         "format": "scripture burrito",
         "meta": { "version": "1.0.0", "category": "source", "generator": { "softwareName": "test", "softwareVersion": "1" }, "defaultLocale": "en", "dateCreated": "2026-01-01T00:00:00Z" },
@@ -973,11 +979,11 @@ fn install_jonah_only_bible(dir: &Path, pin: &ResourcePin, repo: &str) {
             }
         },
         "ingredients": {
-            "ingredients/JON.usfm": {
+            ingredient.clone(): {
                 "checksum": { "md5": tc_core::Md5::of(usfm).to_hex() },
                 "mimeType": "text/plain",
                 "size": usfm.len(),
-                "scope": { "JON": [] }
+                "scope": { book_code: [] }
             }
         }
     });
@@ -987,7 +993,7 @@ fn install_jonah_only_bible(dir: &Path, pin: &ResourcePin, repo: &str) {
     writer
         .write_all(&serde_json::to_vec_pretty(&metadata).unwrap())
         .unwrap();
-    writer.start_file("ingredients/JON.usfm", options).unwrap();
+    writer.start_file(&ingredient, options).unwrap();
     writer.write_all(usfm).unwrap();
     let zip_bytes = writer.finish().unwrap().into_inner();
     let store =
@@ -1057,7 +1063,13 @@ async fn inv_pane_download_fetches_missing_english_fallback_for_book() {
     let dir = tempfile::tempdir().unwrap();
     let projects = dir.path().join("projects");
     std::fs::create_dir_all(&projects).unwrap();
-    install_jonah_only_bible(dir.path(), &es_gst, "es-419_gl/es-419_gst");
+    install_single_book_bible(
+        dir.path(),
+        &es_gst,
+        "es-419_gl/es-419_gst",
+        "JON",
+        b"\\id JON\n\\c 1\n\\v 1 The word of the Lord came to Jonah.\n",
+    );
 
     let t = TestApp::start_with(dir.path(), &Parts::new(), |config, deps| {
         config.projects = ProjectsFolder::Given(projects);
@@ -1125,4 +1137,232 @@ async fn inv_pane_download_fetches_missing_english_fallback_for_book() {
     .await;
     let pane_after = after.panes.iter().find(|p| p.id == "ust").unwrap();
     assert!(matches!(pane_after.text, PaneText::Ready(_)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inv_pane_download_fetches_missing_english_fallback_for_cross_book_chapter() {
+    let fake = FakeDoor43::start_seeded().await.unwrap();
+    let neh_usfm = b"\\id NEH\n\\c 1\n\\p\n\\v 1 The words of Nehemiah the son of Hacaliah.\n";
+    let en_ust_meta = serde_json::json!({
+        "format": "scripture burrito",
+        "meta": { "version": "1.0.0", "category": "source", "generator": { "softwareName": "test", "softwareVersion": "1" }, "defaultLocale": "en", "dateCreated": "2026-01-01T00:00:00Z" },
+        "idServers": { "dcs": { "id": "https://git.door43.org" } },
+        "identification": {
+            "primary": {
+                "dcs": {
+                    "unfoldingWord/en_ust": {
+                        "revision": "0000000000000000000000000000000000000000",
+                        "timestamp": "2026-01-01T00:00:00Z"
+                    }
+                }
+            },
+            "name": { "en": "unfoldingWord Simplified Text" },
+            "abbreviation": { "en": "UST" }
+        },
+        "languages": [{ "tag": "en", "name": { "en": "English" }, "scriptDirection": "ltr" }],
+        "type": {
+            "flavorType": {
+                "name": "scripture",
+                "flavor": { "name": "textTranslation", "projectType": "standard" }
+            }
+        },
+        "ingredients": {
+            "ingredients/NEH.usfm": {
+                "checksum": { "md5": tc_core::Md5::of(neh_usfm).to_hex() },
+                "mimeType": "text/plain",
+                "size": neh_usfm.len(),
+                "scope": { "NEH": [] }
+            }
+        }
+    });
+    fake.add_repo(RepoSeed {
+        owner: "unfoldingWord".into(),
+        name: "en_ust".into(),
+        subject: "Simplified Text".into(),
+        language: "en".into(),
+        topics: vec!["tc-ready".into()],
+        private: false,
+        commits: vec![CommitSeed {
+            message: "Release v89".into(),
+            files: vec![
+                SeedFile::regular(
+                    "metadata.json",
+                    serde_json::to_vec_pretty(&en_ust_meta).unwrap(),
+                ),
+                SeedFile::regular("ingredients/NEH.usfm", neh_usfm.to_vec()),
+            ],
+            tag: Some("v89".into()),
+            release: Some(ReleaseKind::Published),
+        }],
+    })
+    .await
+    .unwrap();
+    let en_ust = release_pin(&fake, "en_ust", "v89", "scripture/textTranslation").await;
+    let es_gst = ResourcePin::new(
+        "git.door43.org/es-419_gl/es-419_gst".parse().unwrap(),
+        "b".repeat(40).parse().unwrap(),
+    )
+    .with_version("v10".parse().unwrap())
+    .with_flavor("scripture/textTranslation")
+    .with_books(BookCoverage::Books(vec![BookId::Ezra]));
+
+    let pins = ProjectPins {
+        primary: Some(
+            LanguageSet::new(GatewayLanguage {
+                language: "es-419".to_owned(),
+                owner: "es-419_gl".parse().unwrap(),
+            })
+            .with(SetSlot::SimplifiedText, es_gst.clone()),
+        ),
+        fallback: Some(
+            LanguageSet::new(GatewayLanguage {
+                language: "en".to_owned(),
+                owner: "unfoldingWord".parse().unwrap(),
+            })
+            .with(SetSlot::SimplifiedText, en_ust.clone()),
+        ),
+        extra_scripture: vec![ScripturePane {
+            id: "gst".parse().unwrap(),
+            pin: es_gst.clone(),
+        }],
+        ..ProjectPins::default()
+    };
+
+    let fs = FaultFs::new();
+    let hooks = Arc::<tc_store::Hooks>::default();
+    let (backend, _watch) = backend_over(&fs, APP, FakePlatform::default(), hooks);
+    let ezr_project_usfm =
+        b"\\id EZR\n\\c 10\n\\p\n\\v 1 Ezra 10:1.\n\\c 11\n\\p\n\\v 1 Ezra 11:1.\n".to_vec();
+    let mut records = sample_records(
+        &BTreeMap::from([(BookId::Ezra, ezr_project_usfm)]),
+        Some(tc_versification::StandardScheme::Lxx.json().as_bytes()),
+    );
+    for group in PinGroup::ALL {
+        let value = pins
+            .group_value(group)
+            .unwrap_or_else(|e| panic!("group {group:?}: {e}"));
+        records.push(Record::Pins { group, value });
+    }
+    let folder = backend
+        .store()
+        .create(&NewProject {
+            name: "proj_xbook_fb".to_owned(),
+            kind: ProjectKind::Bible,
+            records,
+            books: Vec::new(),
+            texts: Vec::new(),
+            stories: Vec::new(),
+            carried: Vec::new(),
+        })
+        .unwrap();
+    let pins_before = read_resources_json(&fs, &folder);
+
+    let dir = tempfile::tempdir().unwrap();
+    let projects = dir.path().join("projects");
+    std::fs::create_dir_all(&projects).unwrap();
+    install_single_book_bible(
+        dir.path(),
+        &es_gst,
+        "es-419_gl/es-419_gst",
+        "EZR",
+        b"\\id EZR\n\\c 10\n\\p\n\\v 1 Ezra 10:1.\n",
+    );
+
+    let t = TestApp::start_with(dir.path(), &Parts::new(), |config, deps| {
+        config.projects = ProjectsFolder::Given(projects);
+        config.door43 = fake.url().parse().unwrap();
+        deps.store = StoreChoice::Given(Arc::new(backend));
+    })
+    .await;
+    ok(
+        &t.app,
+        &Set {
+            request: rid(40),
+            on: true,
+        },
+    )
+    .await;
+    let store = tc_resources::ResourceStore::open(
+        dir.path().join("app-data").join(tc_app::RESOURCES_FOLDER),
+    )
+    .unwrap();
+    assert!(store.has_dcs(&es_gst));
+    assert!(!store.has_dcs(&en_ust));
+
+    let opened = ok(
+        &t.app,
+        &Open {
+            request: rid(41),
+            project: tc_api::ids::ProjectRef::parse("proj_xbook_fb").unwrap(),
+            unit: Some(OpenUnit::Book(BookId::Ezra)),
+        },
+    )
+    .await;
+    let at = match ended(&t.app, opened).await {
+        JobState::Done(JobOutcome::Opened(opened)) => opened.session.at,
+        other => panic!("open proj_xbook_fb: {other:?}"),
+    };
+
+    let before = ok(
+        &t.app,
+        &Sources {
+            at: at.clone(),
+            book: BookId::Ezra,
+            chapter: 11,
+        },
+    )
+    .await;
+    assert_eq!(before.source_book, BookId::Nehemiah);
+    let pane = before.panes.iter().find(|p| p.id == "gst").unwrap();
+    assert_eq!(pane.text, PaneText::NotInstalled);
+    assert_eq!(pane.version.as_deref(), Some("v89"));
+    assert_eq!(pane.abbreviation.as_deref(), Some("UST"));
+
+    let job = ok(
+        &t.app,
+        &FetchPane {
+            request: rid(42),
+            at: at.clone(),
+            target: PaneTarget::Pane {
+                id: pane.id.clone(),
+                book: before.source_book,
+            },
+        },
+    )
+    .await;
+    assert_eq!(
+        ended(&t.app, job).await,
+        JobState::Done(JobOutcome::Finished)
+    );
+    assert!(store.has_dcs(&en_ust));
+    assert_eq!(read_resources_json(&fs, &folder), pins_before);
+
+    let after = ok(
+        &t.app,
+        &Sources {
+            at,
+            book: BookId::Ezra,
+            chapter: 11,
+        },
+    )
+    .await;
+    assert_eq!(after.source_book, BookId::Nehemiah);
+    let pane_after = after.panes.iter().find(|p| p.id == "ust").unwrap();
+    match &pane_after.text {
+        PaneText::Ready(chapter) => {
+            let verse = chapter
+                .verses
+                .iter()
+                .find(|v| v.key.as_str() == "1")
+                .unwrap();
+            assert!(
+                verse
+                    .text
+                    .contains("The words of Nehemiah the son of Hacaliah."),
+                "unexpected verse text: {}",
+                verse.text
+            );
+        }
+        other => panic!("expected Ready pane, got {other:?}"),
+    }
 }

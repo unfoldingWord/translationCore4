@@ -2544,6 +2544,7 @@ impl Example for SourcesView {
                 ],
             },
             fallback_sections: vec![1, 4],
+            source_book: BookId::Titus,
         }
     }
 }

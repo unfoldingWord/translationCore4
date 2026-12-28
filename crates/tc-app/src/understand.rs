@@ -1283,6 +1283,7 @@ impl Handle<Sources> for App {
             original,
             frame,
             fallback_sections,
+            source_book: primary_book,
         })
     }
 }

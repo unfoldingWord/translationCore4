@@ -90,6 +90,12 @@ pub struct SourcesView {
     #[serde(default)]
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub fallback_sections: Vec<u16>,
+    /// The source book the panes in this view were resolved for: the open book in same-frame
+    /// chapters, or the single mapped source book in cross-book chapters (e.g. LXX Ezra 11 →
+    /// Nehemiah). Used as `book` in `resources/fetchPane` so inline download fetches the exact
+    /// pin that failed to load (#1024).
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::book()"))]
+    pub source_book: BookId,
 }
 
 /// The project's verse numbering against the sources', which are all in `eng` (tC4's

@@ -392,9 +392,7 @@ fn chapter_view(
         move || {
             let tab = chosen.get();
             sources.with(|loaded| {
-                panes.with(|p| {
-                    passage_status(&s, &actions, book_id, loaded, p.as_ref(), tab.as_deref())
-                })
+                panes.with(|p| passage_status(&s, &actions, loaded, p.as_ref(), tab.as_deref()))
             })
         }
     };
@@ -584,13 +582,17 @@ fn header(actions: &Actions, book: BookId, chapter: u16) -> impl IntoView + use<
 fn passage_status(
     s: &AppState,
     actions: &Actions,
-    book: BookId,
     sources: &Load<Arc<SourcesView>>,
     panes: Option<&Arc<SourcesView>>,
     tab: Option<&str>,
 ) -> AnyView {
     let callout = crate::css! { "margin-top": 10 };
-    let pane = panes.and_then(|v| v.panes.iter().find(|p| Some(p.id.as_str()) == tab));
+    let pane = panes.and_then(|v| {
+        v.panes
+            .iter()
+            .find(|p| Some(p.id.as_str()) == tab)
+            .map(|p| (v.source_book, p))
+    });
     let none = panes.filter(|v| v.panes.is_empty()).map(|_| {
         view! {
             <Callout tone=CalloutTone::Info style=callout.clone() attrs=Attrs::from([("data-testid", "no-source-panes")])>
@@ -598,14 +600,14 @@ fn passage_status(
             </Callout>
         }
     });
-    let absent = pane.and_then(|p| match &p.text {
+    let absent = pane.and_then(|(source_book, p)| match &p.text {
         PaneText::NotInstalled => {
             let body = missing_source_pane(
                 s,
                 actions,
                 PaneTarget::Pane {
                     id: p.id.clone(),
-                    book,
+                    book: source_book,
                 },
                 bible_name(p.abbreviation.as_deref(), &p.id),
                 p.version.clone(),
@@ -630,7 +632,7 @@ fn passage_status(
         _ => None,
     });
     let error = pane
-        .and_then(|p| match &p.text {
+        .and_then(|(_, p)| match &p.text {
             PaneText::Error { reason } => Some(reason.clone()),
             _ => None,
         })
