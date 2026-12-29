@@ -10,9 +10,10 @@ use tc_api::create::{
     UsfmFile, UsfmProblem, UsfmVerdict,
 };
 use tc_api::home::{HomeCard, LanguageSuggestion};
-use tc_api::ids::{ProjectRef, RequestId, UploadId};
+use tc_api::ids::{JobId, ProjectRef, RequestId, UploadId};
 use tc_api::import::SchemeGuess;
 use tc_api::refusal::CreateRefusal;
+use tc_api::resources::{GatewayListItem, GatewayPackage, GatewayRef, Seen};
 use tc_api::shown::{Direction, Known};
 use tc_core::BookId;
 
@@ -57,6 +58,56 @@ pub enum NewKind {
     Stories,
 }
 
+/// Typed lifecycle for downloading a chosen gateway language before creating a project (#1120).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum CreateGatewayState {
+    #[default]
+    Idle,
+    /// Waiting for the internet question (`Pending::CreateProject`).
+    AskingInternet,
+    /// `resources/downloadGateway` request is in flight.
+    StartingDownload,
+    /// `resources/downloadGateway` job is running.
+    Downloading {
+        job: JobId,
+        repo: Option<String>,
+        cancelling: bool,
+    },
+    /// `create/bible` or `create/obs` is in flight.
+    Creating,
+}
+
+/// The default gateway language bundled with the app (`en::unfoldingWord`).
+pub fn default_english_gateway() -> GatewayRef {
+    GatewayRef {
+        language: "en".to_owned(),
+        owner: "unfoldingWord".to_owned(),
+    }
+}
+
+/// Whether `gateway` is the bundled English gateway (`en::unfoldingWord`).
+pub fn is_default_english(gateway: &GatewayRef) -> bool {
+    gateway.language.eq_ignore_ascii_case("en")
+        && gateway.owner.eq_ignore_ascii_case("unfoldingWord")
+}
+
+fn default_english_item() -> GatewayListItem {
+    GatewayListItem {
+        package: GatewayPackage {
+            gateway: default_english_gateway(),
+            name: "English".to_owned(),
+            autonym: "English".to_owned(),
+            direction: Direction::Ltr,
+            seen: Seen {
+                tn: String::new(),
+                tw: String::new(),
+                ta: String::new(),
+            },
+        },
+        downloaded: true,
+    }
+}
+
 /// tC4's `np`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewProjectForm {
@@ -95,6 +146,17 @@ pub struct NewProjectForm {
     /// How many Burritos were picked in this opening: an answer for an earlier one, which
     /// comes after Back or another pick, changes nothing.
     burrito_picks: u32,
+    /// The chosen checking (gateway) language (#1120); defaults to bundled English.
+    pub gateway: GatewayRef,
+    /// The effective gateway list loaded on open (and updated after online refresh).
+    pub gateways: Vec<GatewayListItem>,
+    /// Lifecycle of downloading the chosen gateway language and creating the project (#1120).
+    pub gateway_state: CreateGatewayState,
+    /// Whether the most recent gateway download was cancelled by the user.
+    pub gateway_cancelled: bool,
+    /// Gateway key (`language::owner`) whose last download ended incomplete (cancelled or
+    /// failed), so retrying Create re-runs `DownloadGateway` even if required helps landed.
+    gateway_incomplete: Option<String>,
 }
 
 /// New Bible from a Scripture Burrito (J9d): the picked `.zip`, from its upload to its reading.
@@ -432,6 +494,11 @@ impl NewProjectForm {
             guess: None,
             burrito: BurritoPick::None,
             burrito_picks: 0,
+            gateway: default_english_gateway(),
+            gateways: vec![default_english_item()],
+            gateway_state: CreateGatewayState::Idle,
+            gateway_cancelled: false,
+            gateway_incomplete: None,
         }
     }
 
@@ -706,6 +773,188 @@ impl NewProjectForm {
         }
     }
 
+    /// Whether the uploaded Scripture Burrito already carries pin records (#766, #1120).
+    pub fn burrito_has_pins(&self) -> bool {
+        self.burrito_found().is_some_and(|found| found.has_pins)
+    }
+
+    /// Updates the gateway list from the server without overwriting the user's choice.
+    pub fn set_gateways(&mut self, list: Vec<GatewayListItem>) {
+        if !list.is_empty() {
+            self.gateways = list;
+        }
+    }
+
+    /// Selects the gateway matching `key` (`language::owner`).
+    pub fn choose_gateway(&mut self, key: &str) {
+        if let Some(item) = self
+            .gateways
+            .iter()
+            .find(|item| item.package.gateway.key() == key)
+        {
+            self.gateway = item.package.gateway.clone();
+            self.error = None;
+            self.gateway_cancelled = false;
+            self.edited();
+        }
+    }
+
+    /// The currently selected gateway's list entry, if present.
+    pub fn selected_gateway_item(&self) -> Option<&GatewayListItem> {
+        self.gateways
+            .iter()
+            .find(|item| item.package.gateway.is_same_package(&self.gateway))
+    }
+
+    /// Whether the chosen gateway can be used offline without downloading.
+    pub fn selected_gateway_downloaded(&self) -> bool {
+        self.burrito_has_pins()
+            || is_default_english(&self.gateway)
+            || self
+                .selected_gateway_item()
+                .is_some_and(|item| item.downloaded)
+    }
+
+    /// Whether pressing Create must download the chosen gateway package first.
+    pub fn needs_gateway_download(&self) -> bool {
+        if self.burrito_has_pins() || is_default_english(&self.gateway) {
+            return false;
+        }
+        !self.selected_gateway_downloaded()
+            || self.gateway_incomplete.as_deref() == Some(self.gateway.key().as_str())
+    }
+
+    /// The `gateway` field sent with `create/bible` or `create/obs`.
+    pub fn chosen_gateway_for_create(&self) -> Option<GatewayRef> {
+        if self.burrito_has_pins() || is_default_english(&self.gateway) {
+            None
+        } else {
+            Some(self.gateway.clone())
+        }
+    }
+
+    /// Validates the form and enters [`CreateGatewayState::AskingInternet`].
+    pub fn begin_gateway_ask(&mut self) -> Result<GatewayRef, CreateRefusal> {
+        self.details().folder()?;
+        self.busy = true;
+        self.error = None;
+        self.gateway_cancelled = false;
+        self.gateway_state = CreateGatewayState::AskingInternet;
+        Ok(self.gateway.clone())
+    }
+
+    /// Re-enters [`CreateGatewayState::AskingInternet`] if the server asked for internet.
+    pub fn reask_gateway_internet(&mut self) {
+        self.busy = true;
+        self.gateway_state = CreateGatewayState::AskingInternet;
+    }
+
+    /// The user chose "Not now" on the internet question.
+    pub fn gateway_ask_dropped(&mut self) {
+        self.busy = false;
+        self.gateway_state = CreateGatewayState::Idle;
+    }
+
+    /// Moves from waiting on the internet prompt to starting `resources/downloadGateway`.
+    pub fn begin_gateway_download(&mut self) {
+        self.busy = true;
+        self.error = None;
+        self.gateway_cancelled = false;
+        self.gateway_state = CreateGatewayState::StartingDownload;
+    }
+
+    /// Records the running `resources/downloadGateway` job id.
+    pub fn gateway_download_started(&mut self, job: JobId) {
+        self.busy = true;
+        self.gateway_state = CreateGatewayState::Downloading {
+            job,
+            repo: None,
+            cancelling: false,
+        };
+    }
+
+    /// Updates the repository name shown during `DownloadGateway`.
+    pub fn gateway_download_progress(&mut self, job: JobId, repo: String) {
+        if let CreateGatewayState::Downloading {
+            job: cur,
+            repo: cur_repo,
+            ..
+        } = &mut self.gateway_state
+            && *cur == job
+        {
+            *cur_repo = Some(repo);
+        }
+    }
+
+    /// Marks the running download as cancelling and returns its `JobId`.
+    pub fn cancel_gateway_download(&mut self) -> Option<JobId> {
+        let CreateGatewayState::Downloading {
+            job, cancelling, ..
+        } = &mut self.gateway_state
+        else {
+            return None;
+        };
+        if *cancelling {
+            return None;
+        }
+        *cancelling = true;
+        Some(*job)
+    }
+
+    /// Whether the user clicked Cancel on the active download.
+    pub fn is_gateway_cancelling(&self) -> bool {
+        matches!(
+            self.gateway_state,
+            CreateGatewayState::Downloading {
+                cancelling: true,
+                ..
+            }
+        )
+    }
+
+    /// Restores Cancel if `jobs/cancel` failed to reach the server.
+    pub fn cancel_gateway_not_sent(&mut self) {
+        if let CreateGatewayState::Downloading { cancelling, .. } = &mut self.gateway_state {
+            *cancelling = false;
+        }
+    }
+
+    /// Ends a cancelled gateway download without creating a project.
+    pub fn gateway_download_cancelled(&mut self) {
+        self.busy = false;
+        self.gateway_cancelled = true;
+        self.gateway_incomplete = Some(self.gateway.key());
+        self.gateway_state = CreateGatewayState::Idle;
+    }
+
+    /// Ends a failed gateway download without creating a project.
+    pub fn gateway_download_failed(&mut self, error: String) {
+        self.busy = false;
+        self.error = Some(error);
+        self.gateway_incomplete = Some(self.gateway.key());
+        self.gateway_state = CreateGatewayState::Idle;
+    }
+
+    /// Moves straight from a finished download to creating the project without releasing `busy`.
+    pub fn begin_create_after_download(
+        &mut self,
+        fresh: impl FnOnce() -> RequestId,
+    ) -> Result<(RequestId, Details, Option<GatewayRef>), CreateRefusal> {
+        let details = self.details();
+        if let Err(problem) = details.folder() {
+            self.busy = false;
+            self.gateway_state = CreateGatewayState::Idle;
+            return Err(problem);
+        }
+        self.busy = true;
+        self.error = None;
+        self.gateway_cancelled = false;
+        self.gateway_incomplete = None;
+        self.gateway_state = CreateGatewayState::Creating;
+        let request = *self.request.get_or_insert_with(fresh);
+        Ok((request, details, self.chosen_gateway_for_create()))
+    }
+
     /// The press of Create (tC4 `createBible`, `createObs`): nothing while an attempt runs;
     /// the form's own refusal when the name or the code is missing (`problem`); else the
     /// attempt's id and what it sends, the button disabled until the answer. `fresh` makes the
@@ -723,6 +972,8 @@ impl NewProjectForm {
         }
         self.busy = true;
         self.error = None;
+        self.gateway_cancelled = false;
+        self.gateway_state = CreateGatewayState::Creating;
         let request = *self.request.get_or_insert_with(fresh);
         Some(Ok((request, details)))
     }
@@ -732,6 +983,7 @@ impl NewProjectForm {
         self.busy = false;
         self.request = None;
         self.error = error;
+        self.gateway_state = CreateGatewayState::Idle;
     }
 
     /// No answer came (the connection broke): the attempt may have been carried out, so the
@@ -739,6 +991,7 @@ impl NewProjectForm {
     pub fn lost(&mut self, error: String) {
         self.busy = false;
         self.error = Some(error);
+        self.gateway_state = CreateGatewayState::Idle;
     }
 
     /// A field changed: what the next press sends is another request.

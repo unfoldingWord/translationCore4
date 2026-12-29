@@ -656,5 +656,14 @@
   "source.downloadCancelled": "Bạn đã hủy việc tải xuống {name}.",
   "source.downloadFailed": "Không thể tải xuống {name}: {reason}",
   "source.downloadingNamed": "Đang tải xuống {name}…",
-  "source.notInstalledNamed": "{name} không có trên máy tính này."
+  "source.notInstalledNamed": "{name} không có trên máy tính này.",
+  "newBible.findGateway": "Tìm ngôn ngữ kiểm tra…",
+  "newBible.gatewayCancelled": "Đã hủy tải xuống. Không có dự án nào được tạo.",
+  "newBible.gatewayDownloading": "Đang tải xuống {lang} ({repo})…",
+  "newBible.gatewayDownloadingStart": "Đang tải xuống {lang}…",
+  "newBible.gatewayNoMatches": "Không có ngôn ngữ kiểm tra phù hợp",
+  "newBible.gatewayNotDownloaded": "{language} ({owner}) chưa được tải xuống trên máy tính này.",
+  "newBible.gatewayNote": "Nhóm của bạn kiểm tra và căn chỉnh đối chiếu với một ngôn ngữ cầu nối. Tiếng Anh đi kèm với ứng dụng và được chọn mặc định.",
+  "newBible.gatewayWillDownload": "Chưa có trên máy tính này — sẽ được tải xuống khi bạn tạo dự án.",
+  "newObs.gatewayNote": "Nhóm của bạn kiểm tra đối chiếu với một ngôn ngữ cầu nối. Tiếng Anh đi kèm với ứng dụng và được chọn mặc định."
 }

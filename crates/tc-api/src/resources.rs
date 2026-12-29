@@ -113,18 +113,40 @@ pub struct SourceGateway {
 
 /// `resources/gateways`: the effective gateway language list (18 built-in floor, build-time
 /// bundle list, last Door43 refresh, and any gateway installed on this computer), with no
-/// network call (#1119).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// network call (#1119). When `kind` is given, `downloaded` reflects completeness for that
+/// project kind (#1120).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Gateways {}
+pub struct Gateways {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<crate::home::ProjectKind>,
+}
 
 /// `resources/refreshGateways` [sources]: refreshes the computer-wide gateway language list
-/// from Door43 and returns the updated list (#1119).
+/// from Door43 and returns the updated list (#1119). When `kind` is given, `downloaded`
+/// reflects completeness for that project kind (#1120).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RefreshGateways {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<crate::home::ProjectKind>,
+}
+
+/// `resources/downloadGateway` [sources] (job `Download`): installs the repositories of a
+/// gateway language package for `kind` (Bible or Stories) on this computer (#1120).
+/// Required helps slots must succeed; optional Bibles/questions/images listed in the
+/// owner's Door43 catalog are installed alongside them. A cancelled or failed job leaves
+/// no project created.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RefreshGateways {}
+pub struct DownloadGateway {
+    pub request: RequestId,
+    pub gateway: GatewayRef,
+    pub kind: crate::home::ProjectKind,
+}
 
 /// One entry in [`GatewaysView`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

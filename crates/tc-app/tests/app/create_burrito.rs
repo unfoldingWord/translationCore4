@@ -134,6 +134,7 @@ fn create(n: u8, details: Details, burrito: UploadId, meta: BurritoMeta) -> Bibl
             upload: burrito,
             meta,
         }),
+        gateway: None,
     }
 }
 
@@ -174,6 +175,7 @@ async fn burrito_book_review_classifies_without_importing_or_consuming_the_uploa
             versification: "eng".to_owned(),
             files: Vec::new(),
             burrito: None,
+            gateway: None,
         },
     )
     .await
@@ -281,6 +283,7 @@ async fn burrito_add_keeps_the_projects_context_and_imports_whole_book_sidecars(
             versification: "eng".into(),
             files: vec![],
             burrito: None,
+            gateway: None,
         },
     )
     .await
@@ -630,6 +633,7 @@ async fn burrito_adds_two_missing_books_in_the_same_request() {
             versification: "eng".into(),
             files: Vec::new(),
             burrito: None,
+            gateway: None,
         },
     )
     .await

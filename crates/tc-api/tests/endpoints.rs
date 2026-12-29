@@ -113,6 +113,7 @@ const PHASE_0: &[&str] = &[
     "resources/refreshGateways",
     "resources/catalog",
     "resources/download",
+    "resources/downloadGateway",
     // C6: create, add books, and save settings.
     "settings/save",
     "create/bible",
@@ -287,6 +288,7 @@ fn the_list_and_the_impls_agree() {
                 | "door43/share"
                 | "resources/catalog"
                 | "resources/download"
+                | "resources/downloadGateway"
                 | "resources/checkUpdates"
                 | "resources/refreshVersions"
                 | "resources/refreshGateways"

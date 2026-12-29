@@ -253,6 +253,25 @@
   },
   {
     "wire": {
+      "type": "create",
+      "value": {
+        "type": "gatewayNotDownloaded",
+        "value": {
+          "language": "Bahasa Indonesia",
+          "owner": "bahtraku"
+        }
+      }
+    },
+    "code": null,
+    "key": "newBible.gatewayNotDownloaded",
+    "vars": {
+      "language": "Bahasa Indonesia",
+      "owner": "bahtraku"
+    },
+    "detail": null
+  },
+  {
+    "wire": {
       "type": "settings",
       "value": {
         "type": "changed"

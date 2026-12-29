@@ -377,6 +377,7 @@ async fn the_preview_prints_the_words_inside_nested_alignments() {
             versification: "eng".to_owned(),
             files: Vec::new(),
             burrito: None,
+            gateway: None,
         },
     )
     .await

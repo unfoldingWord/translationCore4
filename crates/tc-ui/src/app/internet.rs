@@ -50,6 +50,8 @@ pub enum Pending {
     Download,
     /// Inline download of a missing pinned source pane (#1024, J3).
     PaneDownload,
+    /// Downloading a non-downloaded gateway language at project creation (#1120).
+    CreateProject,
     /// "Check for updates" (C8, tC4 `checkForUpdates`).
     Updates,
     /// A language set's Upgrade (C8, tC4 `upgradeSet`).
@@ -89,6 +91,7 @@ impl Pending {
             Self::Catalog
             | Self::Download
             | Self::PaneDownload
+            | Self::CreateProject
             | Self::Updates
             | Self::UpgradeSet(_)
             | Self::UpgradeText(_) => NetKind::Sources,

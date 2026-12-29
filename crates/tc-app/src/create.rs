@@ -20,12 +20,13 @@ use tc_api::create::{BurritoBookReview, ReviewBurritoBooks};
 use tc_api::ids::{ProjectRef, WallMs};
 use tc_api::jobs::{OpenPhase, Phase};
 use tc_api::refusal::CreateRefusal;
+use tc_api::resources::GatewayRef;
 use tc_api::shown::Direction;
 use tc_api::{ApiError, Refusal};
 use tc_core::BookId;
 use tc_journal::fold::ProjectKind;
-use tc_journal::keys::{MetaField, MetaPath, SettingKey};
-use tc_journal::record::VersificationValue;
+use tc_journal::keys::{MetaField, MetaPath, PinGroup, SettingKey};
+use tc_journal::record::{PinGroupValue, VersificationValue};
 use tc_journal::{Json, Record, RecordKey};
 use tc_resources::PaneBook;
 use tc_versification::{BookCode, StandardScheme, Versification};
@@ -73,9 +74,14 @@ pub fn project_records(
         now,
         listed_name,
         &BTreeSet::new(),
+        crate::backend::store::creation_pins(),
     )
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "internal helper shared by Bible and OBS project creation"
+)]
 fn project_records_skipping(
     details: &Details,
     folder: &ProjectRef,
@@ -84,6 +90,7 @@ fn project_records_skipping(
     now: WallMs,
     listed_name: Option<&str>,
     skip_stories: &BTreeSet<tc_journal::StoryNo>,
+    pins: Vec<(PinGroup, PinGroupValue)>,
 ) -> Result<Vec<Record>, String> {
     let meta = |field, value| -> Result<Record, String> {
         Ok(Record::ProjectMeta {
@@ -144,7 +151,7 @@ fn project_records_skipping(
             json!({ "code": door43, "name": language }),
         )?;
     }
-    for (group, value) in crate::backend::store::creation_pins() {
+    for (group, value) in pins {
         records.push(Record::Pins { group, value });
     }
     if kind == ProjectKind::Stories {
@@ -181,7 +188,50 @@ fn command_failed(error: CommandError) -> ApiError {
     }
 }
 
+fn is_default_english(gateway: &GatewayRef) -> bool {
+    gateway.language.eq_ignore_ascii_case("en")
+        && gateway.owner.eq_ignore_ascii_case("unfoldingWord")
+}
+
 impl App {
+    /// Builds the `Pins` records for a new project (#1120): the bundled English suite when
+    /// none (or default English) is chosen, or the same `apply_gateway_change` +
+    /// `source_panes_for_gateway` + `backfill_coverage` transformation a later gateway
+    /// change writes. Refuses with [`CreateRefusal::GatewayNotDownloaded`] when the chosen
+    /// gateway's required suite is not completely installed.
+    async fn creation_pins_for(
+        &self,
+        gateway: Option<&GatewayRef>,
+        kind: ProjectKind,
+    ) -> Result<Vec<(PinGroup, PinGroupValue)>, ApiError> {
+        let Some(gateway) = gateway.filter(|gw| !is_default_english(gw)) else {
+            return Ok(crate::backend::store::creation_pins());
+        };
+        let found = self.find_gateway(gateway).await?;
+        let installed = self.installed_pins().await.map_err(create_failed)?;
+        let resource_kind = crate::resources::sets_kind(kind);
+        let Some(primary) =
+            tc_resources::gateways::language_set_from_installed(&installed, &found, resource_kind)
+        else {
+            return Err(ApiError::Refused(Refusal::Create(
+                CreateRefusal::GatewayNotDownloaded {
+                    language: found.autonym.into_owned(),
+                    owner: found.owner.into_owned(),
+                },
+            )));
+        };
+        let base = tc_resources::suite::project_pins();
+        let panes = (kind == ProjectKind::Bible).then(|| {
+            tc_resources::gateway_change::source_panes_for_gateway(
+                &base.extra_scripture,
+                &tc_resources::gateways::gateway_bibles_from_installed(&installed, &found),
+            )
+        });
+        let applied = tc_resources::gateway_change::apply_gateway_change(&base, primary, panes);
+        let (filled, _) = tc_resources::resolve::backfill_coverage(&applied, &self.inner.resources);
+        Ok(crate::backend::store::pins_records(&filled))
+    }
+
     /// Whether anything in the projects folder has `folder`'s name, without letter case.
     pub(crate) async fn name_taken(&self, folder: &ProjectRef) -> Result<bool, ApiError> {
         let folder = folder.clone();
@@ -202,6 +252,10 @@ impl App {
     /// form's checks): the folder its name makes must be free, then one `Store::create`. A
     /// project from a Scripture Burrito (J9d) is one `Store::create_imported` of the Burrito's
     /// records, books and files, with the fields the person changed.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "internal helper collecting validated creation inputs"
+    )]
     async fn create_project(
         &self,
         details: Details,
@@ -210,6 +264,7 @@ impl App {
         mut texts: Vec<tc_store::BookText>,
         stories: Vec<tc_store::StoryText>,
         burrito: Option<(Burrito, String, BurritoMeta)>,
+        gateway: Option<GatewayRef>,
     ) -> Result<Created, ApiError> {
         let folder = details
             .folder()
@@ -222,6 +277,14 @@ impl App {
         if self.name_taken(&folder).await? {
             return Err(name_in_use());
         }
+        let burrito_has_pins = burrito
+            .as_ref()
+            .is_some_and(|(burrito, _, _)| burrito.found.has_pins);
+        let pins = if burrito_has_pins {
+            crate::backend::store::creation_pins()
+        } else {
+            self.creation_pins_for(gateway.as_ref(), kind).await?
+        };
         let code = details.code.trim();
         let listed_name = LanguageIndex::shared().ok().and_then(|index| {
             index
@@ -238,6 +301,7 @@ impl App {
             self.inner.clock.now(),
             listed_name.as_deref(),
             &skip_stories,
+            pins,
         )
         .map_err(create_failed)?;
         let mut carried = Vec::new();
@@ -595,6 +659,7 @@ impl Handle<Bible> for App {
                 texts,
                 Vec::new(),
                 burrito,
+                req.gateway,
             )
             .await?;
         crate::uploads::used_up(held);
@@ -760,6 +825,7 @@ impl Handle<Obs> for App {
                 Vec::new(),
                 stories,
                 None,
+                req.gateway,
             )
             .await?;
         crate::uploads::used_up(held);

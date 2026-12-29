@@ -922,7 +922,7 @@ fn search_field(p: Props) -> AnyView {
 fn select(p: Props) -> AnyView {
     Select(SelectProps {
         label: p.str("label").map(Signal::from),
-        options: select_options(&p, "options"),
+        options: Signal::from(select_options(&p, "options")),
         hint: p.str("hint").map(Signal::from),
         id: p.str("id"),
         value: p.str_signal("value"),

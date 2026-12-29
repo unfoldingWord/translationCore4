@@ -656,5 +656,14 @@
   "source.downloadCancelled": "ألغيت تنزيل {name}.",
   "source.downloadFailed": "تعذر تنزيل {name}: {reason}",
   "source.downloadingNamed": "جارٍ تنزيل {name}…",
-  "source.notInstalledNamed": "{name} غير موجود على هذا الكمبيوتر."
+  "source.notInstalledNamed": "{name} غير موجود على هذا الكمبيوتر.",
+  "newBible.findGateway": "ابحث عن لغات المراجعة…",
+  "newBible.gatewayCancelled": "تم إلغاء التنزيل. لم يُنشأ أي مشروع.",
+  "newBible.gatewayDownloading": "جارٍ تنزيل {lang} ({repo})…",
+  "newBible.gatewayDownloadingStart": "جارٍ تنزيل {lang}…",
+  "newBible.gatewayNoMatches": "لا توجد لغات مراجعة مطابقة",
+  "newBible.gatewayNotDownloaded": "{language} ({owner}) غير منزّل على هذا الكمبيوتر بعد.",
+  "newBible.gatewayNote": "يقوم فريقك بالمراجعة والمحاذاة مقابل لغة محورية. تأتي الإنجليزية مدمجة مع التطبيق وهي محددة افتراضيًا.",
+  "newBible.gatewayWillDownload": "غير موجود على هذا الكمبيوتر بعد — سيتم تنزيله عند إنشاء المشروع.",
+  "newObs.gatewayNote": "يراجع فريقك مقابل لغة محورية. تأتي الإنجليزية مدمجة مع التطبيق وهي محددة افتراضيًا."
 }

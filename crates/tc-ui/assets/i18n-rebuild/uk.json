@@ -656,5 +656,14 @@
   "source.downloadCancelled": "Ви скасували завантаження {name}.",
   "source.downloadFailed": "Не вдалося завантажити {name}: {reason}",
   "source.downloadingNamed": "Завантаження {name}…",
-  "source.notInstalledNamed": "{name} немає на цьому комп’ютері."
+  "source.notInstalledNamed": "{name} немає на цьому комп’ютері.",
+  "newBible.findGateway": "Пошук мов перевірки…",
+  "newBible.gatewayCancelled": "Завантаження скасовано. Проєкт не створено.",
+  "newBible.gatewayDownloading": "Завантаження {lang} ({repo})…",
+  "newBible.gatewayDownloadingStart": "Завантаження {lang}…",
+  "newBible.gatewayNoMatches": "Немає відповідних мов перевірки",
+  "newBible.gatewayNotDownloaded": "{language} ({owner}) ще не завантажено на цей комп’ютер.",
+  "newBible.gatewayNote": "Ваша команда перевіряє та вирівнює за мовою-мостом. Англійська постачається разом із програмою і вибрана за замовчуванням.",
+  "newBible.gatewayWillDownload": "Ще немає на цьому комп’ютері — буде завантажено під час створення проєкту.",
+  "newObs.gatewayNote": "Ваша команда перевіряє за мовою-мостом. Англійська постачається разом із програмою і вибрана за замовчуванням."
 }

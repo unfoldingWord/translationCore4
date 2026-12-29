@@ -115,13 +115,14 @@ use tc_api::prefs::{
 use tc_api::refusal::Message;
 use tc_api::resources::{
     ApplyPlan, BlockReason, BlockedUnit, BookFitView, Carry, Catalog, CatalogVersionView,
-    CatalogView, CheckUpdates, Download, FetchPane, FixFetch, FixRepin, FixSideload, FixState,
-    FixView, FromInstalls, GatewayChange, GatewayListItem, GatewayPackage, GatewayRef, Gateways,
-    GatewaysView, ImageChange, OfferRef, PackageRole, PackageRow, PinLabel, PlanApplied,
-    PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat, RefreshGateways, RefreshVersions,
-    RepoMove, RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway, Sources as SourceTexts,
-    SourcesView as SourceTextsView, TextKind, TextOffer, UpdatesView, VersionBooksView,
-    Versions as CatalogVersions, VersionsTarget, VersionsView as CatalogVersionsView,
+    CatalogView, CheckUpdates, Download, DownloadGateway, FetchPane, FixFetch, FixRepin,
+    FixSideload, FixState, FixView, FromInstalls, GatewayChange, GatewayListItem, GatewayPackage,
+    GatewayRef, Gateways, GatewaysView, ImageChange, OfferRef, PackageRole, PackageRow, PinLabel,
+    PlanApplied, PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat, RefreshGateways,
+    RefreshVersions, RepoMove, RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway,
+    Sources as SourceTexts, SourcesView as SourceTextsView, TextKind, TextOffer, UpdatesView,
+    VersionBooksView, Versions as CatalogVersions, VersionsTarget,
+    VersionsView as CatalogVersionsView,
 };
 use tc_api::session::{
     BufferSlot, Close, CopyProject, DiscardDraft, DraftKind, DraftOffer, Drafts, Keep, KeepDraft,
@@ -947,6 +948,7 @@ impl Example for Bible {
             versification: "eng".into(),
             files: vec![usfm_file("57-TIT.usfm")],
             burrito: None,
+            gateway: None,
         }
     }
 }
@@ -957,6 +959,7 @@ impl Example for Obs {
             request: request(42),
             details: details(),
             files: Vec::new(),
+            gateway: None,
         }
     }
 }
@@ -1093,6 +1096,7 @@ impl Example for tc_api::create::BurritoFound {
             guess: None,
             books: vec![BookId::Titus, BookId::Jonah],
             carried: vec!["ingredients/LICENSE.md".into()],
+            has_pins: false,
         }
     }
 }
@@ -1231,13 +1235,26 @@ impl Example for SourceTextsView {
 
 impl Example for Gateways {
     fn example() -> Self {
-        Gateways {}
+        Gateways { kind: None }
     }
 }
 
 impl Example for RefreshGateways {
     fn example() -> Self {
-        RefreshGateways {}
+        RefreshGateways { kind: None }
+    }
+}
+
+impl Example for DownloadGateway {
+    fn example() -> Self {
+        DownloadGateway {
+            request: request(22),
+            gateway: GatewayRef {
+                language: "id".into(),
+                owner: "bahtraku".into(),
+            },
+            kind: ProjectKind::Bible,
+        }
     }
 }
 

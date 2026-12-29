@@ -75,7 +75,12 @@ impl Actions {
                 }
             });
             if this.s().server.internet.get_untracked()
-                && this.runtime().api().call(&RefreshGateways {}).await.is_ok()
+                && this
+                    .runtime()
+                    .api()
+                    .call(&RefreshGateways { kind: None })
+                    .await
+                    .is_ok()
                 && let Ok(refreshed) = this
                     .runtime()
                     .api()
@@ -90,18 +95,6 @@ impl Actions {
                     }
                 });
             }
-        });
-    }
-
-    /// Silently refreshes the gateway language list when the internet switch is already on
-    /// (#1119). Never prompts to go online and ignores failures so the kept list stays.
-    pub(super) fn refresh_gateways_if_online(&self) {
-        if !self.s().server.internet.get_untracked() {
-            return;
-        }
-        let this = self.clone();
-        spawn_local(async move {
-            let _ = this.runtime().api().call(&RefreshGateways {}).await;
         });
     }
 
@@ -170,7 +163,12 @@ impl Actions {
         spawn_local(async move {
             this.read_packages(at.clone()).await;
             if this.s().server.internet.get_untracked()
-                && this.runtime().api().call(&RefreshGateways {}).await.is_ok()
+                && this
+                    .runtime()
+                    .api()
+                    .call(&RefreshGateways { kind: None })
+                    .await
+                    .is_ok()
                 && this.shows(&at)
             {
                 this.read_packages(at).await;

@@ -22,8 +22,9 @@ use tc_api::shown::Direction;
 
 use super::language_name_field::LanguageNameField;
 use crate::app::forms::{
-    BurritoPick, CodeOffer, CopyrightKind, LicenseKind, MdRow, MdRowState, NewKind, NewProjectForm,
-    NewStart, NewStep, SCRIPT_FONTS, code_offer, md_problem_words,
+    BurritoPick, CodeOffer, CopyrightKind, CreateGatewayState, LicenseKind, MdRow, MdRowState,
+    NewKind, NewProjectForm, NewStart, NewStep, SCRIPT_FONTS, code_offer, is_default_english,
+    md_problem_words,
 };
 use crate::app::web::{Actions, AppCtx, use_app, use_runtime};
 use crate::ds::{
@@ -32,21 +33,6 @@ use crate::ds::{
     Surface, Text, TextArea, TextField, TextRole, TextTone,
 };
 use crate::i18n::{book_name, keys, t};
-
-/// The single gateway language row, selected and not interactive (`GlRow`).
-pub fn gl_row() -> impl IntoView {
-    view! {
-        <OptionCard
-            selected=true
-            recommended=true
-            recommended_label=t(keys::new_bible::RECOMMENDED, &[])
-            title=move || t(keys::new_bible::GL_NAME, &[])
-            description=move || t(keys::new_bible::GL_META, &[])
-            trailing=move || t(keys::sym::TICK, &[])
-            style=crate::css! { "cursor": "default" }
-        />
-    }
-}
 
 fn note_style() -> String {
     crate::css! {
@@ -144,8 +130,34 @@ fn new_project(kind: NewKind) -> AnyView {
                 }
                 NewStep::Details => {
                     let (cancel, create) = (actions.clone(), actions.clone());
+                    let gw_state = Signal::derive(move || {
+                        np.with(|np| {
+                            np.as_ref()
+                                .map(|np| np.gateway_state.clone())
+                                .unwrap_or_default()
+                        })
+                    });
+                    let cancel_disabled = Signal::derive(move || match gw_state.get() {
+                        CreateGatewayState::Downloading { cancelling, .. } => cancelling,
+                        CreateGatewayState::StartingDownload
+                        | CreateGatewayState::Creating
+                        | CreateGatewayState::AskingInternet => true,
+                        CreateGatewayState::Idle => false,
+                    });
+                    let cancel_testid = if bible { "nb-cancel" } else { "no-cancel" };
                     view! {
-                        <Button variant=ButtonVariant::Secondary on_click=Callback::new(move |_| cancel.close_modal())>
+                        <Button
+                            variant=ButtonVariant::Secondary
+                            disabled=cancel_disabled
+                            attrs=Attrs::from([("data-testid", cancel_testid)])
+                            on_click=Callback::new(move |_| {
+                                if matches!(gw_state.get_untracked(), CreateGatewayState::Downloading { .. }) {
+                                    cancel.cancel_create_download();
+                                } else {
+                                    cancel.close_modal();
+                                }
+                            })
+                        >
                             {move || t(keys::new_bible::CANCEL, &[])}
                         </Button>
                         <Button
@@ -263,13 +275,7 @@ fn new_project(kind: NewKind) -> AnyView {
                 </div>
                 {offer}
                 {direction(&actions, &np)}
-                <div>
-                    <Overline tag="span" style=crate::css! { "display": "block", "margin-bottom": 6 }>
-                        {move || t(keys::new_bible::CHECKING_LANGUAGE, &[])}
-                    </Overline>
-                    <p style=note_style()>{move || t(if bible { keys::new_bible::GL_NOTE } else { keys::new_obs::GL_NOTE }, &[])}</p>
-                    {gl_row()}
-                </div>
+                {(!np.with_untracked(|np| np.as_ref().is_some_and(NewProjectForm::burrito_has_pins))).then(|| gateway_picker(&actions, &np, bible, busy))}
                 <Select
                     id=id("font")
                     label=Signal::derive(move || t(keys::new_bible::FONT, &[]))
@@ -329,6 +335,7 @@ fn new_project(kind: NewKind) -> AnyView {
         subtitle: Some(subtitle.into()),
         close_label: Some(Signal::derive(|| t(keys::new_bible::CLOSE, &[]))),
         on_close: Some(Callback::new(move |()| close.close_modal())),
+        closable: Signal::derive(move || !busy.get()),
         footer: Some(footer),
         footer_shown: Some(Signal::derive(move || step.get() != NewStep::Start)),
         children: Some(children),
@@ -1258,6 +1265,130 @@ fn from_markdown(np: &Signal<Option<NewProjectForm>>) -> impl IntoView + use<> {
                 </Text>
             })
         })
+    }
+}
+
+fn gateway_picker(
+    actions: &Actions,
+    np: &Signal<Option<NewProjectForm>>,
+    bible: bool,
+    busy: Signal<bool>,
+) -> impl IntoView + use<> {
+    let np = *np;
+    let options = Signal::derive(move || {
+        let downloaded_label = t(keys::sources::DOWNLOADED, &[]);
+        np.with(|np| {
+            let Some(np) = np.as_ref() else {
+                return Vec::new();
+            };
+            np.gateways
+                .iter()
+                .map(|item| {
+                    let pkg = &item.package;
+                    let label = if !pkg.name.is_empty() && pkg.name != pkg.autonym {
+                        format!("{} ({})", pkg.autonym, pkg.name)
+                    } else {
+                        pkg.autonym.clone()
+                    };
+                    let downloaded = item.downloaded || is_default_english(&pkg.gateway);
+                    SelectOption {
+                        value: pkg.gateway.key(),
+                        label,
+                        code: Some(pkg.gateway.language.clone()),
+                        meta: Some(pkg.gateway.owner.clone()),
+                        badge: downloaded.then(|| downloaded_label.clone()),
+                        ..Default::default()
+                    }
+                })
+                .collect()
+        })
+    });
+    let value = Signal::derive(move || np.with(|np| np.as_ref().map(|np| np.gateway.key())));
+    let on_change = {
+        let actions = actions.clone();
+        Callback::new(move |key: String| actions.patch_np(|np| np.choose_gateway(&key)))
+    };
+    let status = move || {
+        np.with(|np| {
+            let np = np.as_ref()?;
+            let lang = np
+                .selected_gateway_item()
+                .map(|item| item.package.autonym.clone())
+                .unwrap_or_else(|| np.gateway.language.clone());
+            match &np.gateway_state {
+                CreateGatewayState::StartingDownload => Some(
+                    view! {
+                        <Callout tone=CalloutTone::Info attrs=Attrs::from([("data-testid", "nb-gateway-progress"), ("role", "status")])>
+                            {t(keys::new_bible::GATEWAY_DOWNLOADING_START, &[("lang", &lang)])}
+                        </Callout>
+                    }
+                    .into_any(),
+                ),
+                CreateGatewayState::Downloading { repo, .. } => {
+                    let text = match repo {
+                        Some(repo) => t(
+                            keys::new_bible::GATEWAY_DOWNLOADING,
+                            &[("lang", &lang), ("repo", repo)],
+                        ),
+                        None => t(keys::new_bible::GATEWAY_DOWNLOADING_START, &[("lang", &lang)]),
+                    };
+                    Some(
+                        view! {
+                            <Callout tone=CalloutTone::Info attrs=Attrs::from([("data-testid", "nb-gateway-progress"), ("role", "status")])>
+                                {text}
+                            </Callout>
+                        }
+                        .into_any(),
+                    )
+                }
+                CreateGatewayState::Idle if np.gateway_cancelled => Some(
+                    view! {
+                        <Callout tone=CalloutTone::Info attrs=Attrs::from([("data-testid", "nb-gateway-cancelled"), ("role", "status")])>
+                            {t(keys::new_bible::GATEWAY_CANCELLED, &[])}
+                        </Callout>
+                    }
+                    .into_any(),
+                ),
+                CreateGatewayState::Idle if np.needs_gateway_download() => Some(
+                    view! {
+                        <Text
+                            role=TextRole::Caption
+                            tone=TextTone::Muted
+                            attrs=Attrs::from([("data-testid", "nb-gateway-will-download")])
+                        >
+                            {t(keys::new_bible::GATEWAY_WILL_DOWNLOAD, &[])}
+                        </Text>
+                    }
+                    .into_any(),
+                ),
+                _ => None,
+            }
+        })
+    };
+    let id = if bible { "nb-gateway" } else { "no-gateway" };
+    view! {
+        <div>
+            <Overline tag="span" style=crate::css! { "display": "block", "margin-bottom": 6 }>
+                {move || t(keys::new_bible::CHECKING_LANGUAGE, &[])}
+            </Overline>
+            <p style=note_style()>{move || t(if bible { keys::new_bible::GATEWAY_NOTE } else { keys::new_obs::GATEWAY_NOTE }, &[])}</p>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <Select
+                    id=id
+                    value=value
+                    options=options
+                    disabled=busy
+                    search_placeholder=Signal::derive(|| t(keys::new_bible::FIND_GATEWAY, &[]))
+                    no_matches_label=Signal::derive(|| t(keys::new_bible::GATEWAY_NO_MATCHES, &[]))
+                    clear_label=Signal::derive(|| t(keys::common::CLEAR, &[]))
+                    on_change=on_change
+                    attrs=Attrs::new()
+                        .with("data-testid", id)
+                        .with("aria-label", untrack(|| t(keys::new_bible::CHECKING_LANGUAGE, &[])))
+                />
+                {status}
+            </div>
+        </div>
     }
 }
 

@@ -656,5 +656,14 @@
   "source.downloadCancelled": "आपने {name} का डाउनलोड रद्द कर दिया।",
   "source.downloadFailed": "{name} डाउनलोड नहीं किया जा सका: {reason}",
   "source.downloadingNamed": "{name} डाउनलोड हो रहा है…",
-  "source.notInstalledNamed": "{name} इस कंप्यूटर पर नहीं है।"
+  "source.notInstalledNamed": "{name} इस कंप्यूटर पर नहीं है।",
+  "newBible.findGateway": "जाँच की भाषाएँ खोजें…",
+  "newBible.gatewayCancelled": "डाउनलोड रद्द किया गया। कोई प्रोजेक्ट नहीं बनाया गया।",
+  "newBible.gatewayDownloading": "{lang} ({repo}) डाउनलोड हो रहा है…",
+  "newBible.gatewayDownloadingStart": "{lang} डाउनलोड हो रहा है…",
+  "newBible.gatewayNoMatches": "कोई मिलती-जुलती जाँच की भाषा नहीं मिली",
+  "newBible.gatewayNotDownloaded": "{language} ({owner}) अभी इस कंप्यूटर पर डाउनलोड नहीं है।",
+  "newBible.gatewayNote": "आपकी टीम एक गेटवे भाषा के विरुद्ध जाँच और संरेखण करती है। अंग्रेज़ी ऐप के साथ आती है और डिफ़ॉल्ट रूप से चुनी गई है।",
+  "newBible.gatewayWillDownload": "अभी इस कंप्यूटर पर नहीं है — प्रोजेक्ट बनाते समय इसे डाउनलोड किया जाएगा।",
+  "newObs.gatewayNote": "आपकी टीम एक गेटवे भाषा के विरुद्ध जाँच करती है। अंग्रेज़ी ऐप के साथ आती है और डिफ़ॉल्ट रूप से चुनी गई है।"
 }

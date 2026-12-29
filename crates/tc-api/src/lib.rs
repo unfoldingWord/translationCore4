@@ -235,6 +235,8 @@ macro_rules! endpoint_table {
             query [Sources] "resources/catalog": $crate::resources::Catalog
                 => $crate::resources::CatalogView;
             job [Sources] "resources/download": $crate::resources::Download => $crate::ids::JobId;
+            job [Sources] "resources/downloadGateway": $crate::resources::DownloadGateway
+                => $crate::ids::JobId;
             query [Sources] "resources/checkUpdates": $crate::resources::CheckUpdates
                 => $crate::resources::UpdatesView;
             query "resources/versions": $crate::resources::Versions

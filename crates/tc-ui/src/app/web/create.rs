@@ -15,16 +15,19 @@ use tc_api::create::{
     ReviewUsfm, UsfmFile, UsfmOutcome,
 };
 use tc_api::refusal::{CreateRefusal, Message};
+use tc_api::resources::{DownloadGateway, Gateways};
 use tc_api::upload::UploadFlow;
 use tc_core::BookId;
 use wasm_bindgen_futures::spawn_local;
 
-use super::app_ctx::{Actions, Dialog, OpenTarget};
+use super::app_ctx::{Actions, Dialog, NetEnd, OpenTarget};
 use super::js;
 use crate::app::client::CallError;
 use crate::app::forms::{
     AddBookForm, AddBookStep, MdState, NewKind, NewStart, UsfmState, problem_words,
 };
+use crate::app::internet::Pending;
+use crate::app::jobs::JobEnd;
 use crate::app::uploads::{Opening, Slot};
 use crate::i18n::{keys, t};
 
@@ -110,6 +113,233 @@ impl Actions {
     }
 
     fn create_project(&self, kind: NewKind) {
+        let check = self.s().np_slot().try_update(|np| {
+            let np = np.as_mut()?;
+            if np.busy {
+                return None;
+            }
+            if let Err(problem) = np.details().folder() {
+                return Some(Err(problem));
+            }
+            if np.needs_gateway_download() {
+                let _ = np.begin_gateway_ask();
+                return Some(Ok(true));
+            }
+            Some(Ok(false))
+        });
+        match check.flatten() {
+            None => {}
+            Some(Err(problem)) => {
+                let error = words(&Refusal::Create(problem));
+                self.s().np_slot().try_update(|np| {
+                    if let Some(np) = np {
+                        np.error = Some(error);
+                    }
+                });
+            }
+            Some(Ok(true)) => self.internet_task(Pending::CreateProject),
+            Some(Ok(false)) => self.send_create_project(kind, false),
+        }
+    }
+
+    pub(super) fn create_project_internet_dropped(&self) {
+        self.s().np_slot().try_update(|np| {
+            if let Some(np) = np {
+                np.gateway_ask_dropped();
+            }
+        });
+    }
+
+    pub(super) fn create_project_after_internet(&self) {
+        let started = self
+            .s()
+            .np_slot()
+            .try_update(|np| {
+                let np = np.as_mut()?;
+                np.begin_gateway_download();
+                Some((np.kind, np.gateway.clone()))
+            })
+            .flatten();
+        let Some((kind, gateway)) = started else {
+            return;
+        };
+        let flow = self.np_flow_current();
+        let api_kind = match kind {
+            NewKind::Bible => tc_api::home::ProjectKind::Bible,
+            NewKind::Stories => tc_api::home::ProjectKind::Stories,
+        };
+        let this = self.clone();
+        spawn_local(async move {
+            let request = DownloadGateway {
+                request: js::random_request_id(),
+                gateway: gateway.clone(),
+                kind: api_kind,
+            };
+            let job = match this.run_net(Pending::CreateProject, &request).await {
+                NetEnd::Ok(job) => job,
+                NetEnd::Asked => {
+                    if this.np_flow_is_current(flow) {
+                        this.s().np_slot().try_update(|np| {
+                            if let Some(np) = np {
+                                np.reask_gateway_internet();
+                            }
+                        });
+                    }
+                    return;
+                }
+                NetEnd::Dropped => {
+                    if this.np_flow_is_current(flow) {
+                        this.create_project_internet_dropped();
+                    }
+                    return;
+                }
+                NetEnd::Failed(error) => {
+                    if this.np_flow_is_current(flow) {
+                        let msg = super::sources::said(&error);
+                        this.s().np_slot().try_update(|np| {
+                            if let Some(np) = np {
+                                np.gateway_download_failed(msg);
+                            }
+                        });
+                    }
+                    return;
+                }
+                NetEnd::Transport(error) => {
+                    if this.np_flow_is_current(flow) {
+                        this.s().np_slot().try_update(|np| {
+                            if let Some(np) = np {
+                                np.gateway_download_failed(error.to_string());
+                            }
+                        });
+                    }
+                    return;
+                }
+            };
+            if this.np_flow_is_current(flow) {
+                this.s().np_slot().try_update(|np| {
+                    if let Some(np) = np {
+                        np.gateway_download_started(job);
+                    }
+                });
+            }
+            let ended = this
+                .follow::<DownloadGateway>(
+                    job,
+                    |progress| {
+                        if let tc_api::jobs::Phase::Install { repo } = &progress.phase
+                            && this.np_flow_is_current(flow)
+                        {
+                            this.s().np_slot().try_update(|np| {
+                                if let Some(np) = np {
+                                    np.gateway_download_progress(job, repo.clone());
+                                }
+                            });
+                        }
+                    },
+                    || this.np_flow_is_current(flow),
+                )
+                .await;
+            if let Ok(view) = this
+                .runtime()
+                .api()
+                .call(&Gateways {
+                    kind: Some(api_kind),
+                })
+                .await
+                && this.np_flow_is_current(flow)
+            {
+                this.s().np_slot().try_update(|np| {
+                    if let Some(np) = np {
+                        np.set_gateways(view.gateways);
+                    }
+                });
+            }
+            if !this.np_flow_is_current(flow) {
+                return;
+            }
+            match ended {
+                JobEnd::Done(_) => {
+                    // If the user clicked Cancel right as the last repo finished, honor Cancel
+                    // instead of silently creating the project anyway (#1120).
+                    let cancelled = this
+                        .s()
+                        .np_slot()
+                        .try_update(|np| {
+                            let np = np.as_mut()?;
+                            if np.is_gateway_cancelling() {
+                                np.gateway_download_cancelled();
+                                Some(true)
+                            } else {
+                                Some(false)
+                            }
+                        })
+                        .flatten()
+                        .unwrap_or(false);
+                    if !cancelled {
+                        this.send_create_project(kind, true);
+                    }
+                }
+                JobEnd::Cancelled => {
+                    this.s().np_slot().try_update(|np| {
+                        if let Some(np) = np {
+                            np.gateway_download_cancelled();
+                        }
+                    });
+                }
+                JobEnd::Lost | JobEnd::Left => {
+                    this.s().np_slot().try_update(|np| {
+                        if let Some(np) = np {
+                            np.gateway_ask_dropped();
+                        }
+                    });
+                }
+                JobEnd::Failed(error) => {
+                    if let Some(error) = this.net_refusal(Pending::CreateProject, error) {
+                        let msg = super::sources::said(&error);
+                        this.s().np_slot().try_update(|np| {
+                            if let Some(np) = np {
+                                np.gateway_download_failed(msg);
+                            }
+                        });
+                    } else {
+                        this.s().np_slot().try_update(|np| {
+                            if let Some(np) = np {
+                                np.reask_gateway_internet();
+                            }
+                        });
+                    }
+                }
+            }
+        });
+    }
+
+    /// Cancels an active gateway download inside New Bible / New OBS (#1120).
+    pub fn cancel_create_download(&self) {
+        let job = self
+            .s()
+            .np_slot()
+            .try_update(|np| np.as_mut()?.cancel_gateway_download())
+            .flatten();
+        let Some(job) = job else {
+            return;
+        };
+        let this = self.clone();
+        spawn_local(async move {
+            let cancel = tc_api::jobs::Cancel {
+                request: js::random_request_id(),
+                job,
+            };
+            if this.runtime().api().call(&cancel).await.is_err() {
+                this.s().np_slot().try_update(|np| {
+                    if let Some(np) = np {
+                        np.cancel_gateway_not_sent();
+                    }
+                });
+            }
+        });
+    }
+
+    fn send_create_project(&self, kind: NewKind, after_download: bool) {
         let pressed = self
             .s()
             .np_slot()
@@ -122,7 +352,14 @@ impl Actions {
                     Some(found) => found.books.clone(),
                     None => np.file_books(),
                 };
-                Some(np.press(js::random_request_id)?.map(|(request, details)| {
+                let start = if after_download {
+                    np.begin_create_after_download(js::random_request_id)
+                } else {
+                    let gateway = np.chosen_gateway_for_create();
+                    np.press(js::random_request_id)?
+                        .map(|(request, details)| (request, details, gateway))
+                };
+                Some(start.map(|(request, details, gateway)| {
                     (
                         request,
                         details,
@@ -131,23 +368,25 @@ impl Actions {
                         md_files,
                         burrito,
                         books,
+                        gateway,
                     )
                 }))
             })
             .flatten();
-        let (request, details, versification, files, md_files, burrito, books) = match pressed {
-            None => return,
-            Some(Err(problem)) => {
-                let error = words(&Refusal::Create(problem));
-                self.s().np_slot().try_update(|np| {
-                    if let Some(np) = np {
-                        np.error = Some(error);
-                    }
-                });
-                return;
-            }
-            Some(Ok(pressed)) => pressed,
-        };
+        let (request, details, versification, files, md_files, burrito, books, gateway) =
+            match pressed {
+                None => return,
+                Some(Err(problem)) => {
+                    let error = words(&Refusal::Create(problem));
+                    self.s().np_slot().try_update(|np| {
+                        if let Some(np) = np {
+                            np.error = Some(error);
+                        }
+                    });
+                    return;
+                }
+                Some(Ok(pressed)) => pressed,
+            };
         // A project from USFM files, Markdown files, or a Burrito sends its files: the server
         // deletes them once it is made.
         let taken = (!files.is_empty() || !md_files.is_empty() || burrito.is_some())
@@ -164,6 +403,7 @@ impl Actions {
                         versification,
                         files,
                         burrito,
+                        gateway,
                     })
                     .await
                 }
@@ -172,6 +412,7 @@ impl Actions {
                         request,
                         details,
                         files: md_files,
+                        gateway,
                     })
                     .await
                 }
