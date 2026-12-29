@@ -154,6 +154,9 @@ pub struct NewProjectForm {
     pub gateway_state: CreateGatewayState,
     /// Whether the most recent gateway download was cancelled by the user.
     pub gateway_cancelled: bool,
+    /// Gateway key (`language::owner`) whose last download ended incomplete (cancelled or
+    /// failed), so retrying Create re-runs `DownloadGateway` even if required helps landed.
+    gateway_incomplete: Option<String>,
 }
 
 /// New Bible from a Scripture Burrito (J9d): the picked `.zip`, from its upload to its reading.
@@ -495,6 +498,7 @@ impl NewProjectForm {
             gateways: vec![default_english_item()],
             gateway_state: CreateGatewayState::Idle,
             gateway_cancelled: false,
+            gateway_incomplete: None,
         }
     }
 
@@ -813,7 +817,11 @@ impl NewProjectForm {
 
     /// Whether pressing Create must download the chosen gateway package first.
     pub fn needs_gateway_download(&self) -> bool {
+        if self.burrito_has_pins() || is_default_english(&self.gateway) {
+            return false;
+        }
         !self.selected_gateway_downloaded()
+            || self.gateway_incomplete.as_deref() == Some(self.gateway.key().as_str())
     }
 
     /// The `gateway` field sent with `create/bible` or `create/obs`.
@@ -893,6 +901,17 @@ impl NewProjectForm {
         Some(*job)
     }
 
+    /// Whether the user clicked Cancel on the active download.
+    pub fn is_gateway_cancelling(&self) -> bool {
+        matches!(
+            self.gateway_state,
+            CreateGatewayState::Downloading {
+                cancelling: true,
+                ..
+            }
+        )
+    }
+
     /// Restores Cancel if `jobs/cancel` failed to reach the server.
     pub fn cancel_gateway_not_sent(&mut self) {
         if let CreateGatewayState::Downloading { cancelling, .. } = &mut self.gateway_state {
@@ -904,6 +923,7 @@ impl NewProjectForm {
     pub fn gateway_download_cancelled(&mut self) {
         self.busy = false;
         self.gateway_cancelled = true;
+        self.gateway_incomplete = Some(self.gateway.key());
         self.gateway_state = CreateGatewayState::Idle;
     }
 
@@ -911,6 +931,7 @@ impl NewProjectForm {
     pub fn gateway_download_failed(&mut self, error: String) {
         self.busy = false;
         self.error = Some(error);
+        self.gateway_incomplete = Some(self.gateway.key());
         self.gateway_state = CreateGatewayState::Idle;
     }
 
@@ -928,6 +949,7 @@ impl NewProjectForm {
         self.busy = true;
         self.error = None;
         self.gateway_cancelled = false;
+        self.gateway_incomplete = None;
         self.gateway_state = CreateGatewayState::Creating;
         let request = *self.request.get_or_insert_with(fresh);
         Ok((request, details, self.chosen_gateway_for_create()))

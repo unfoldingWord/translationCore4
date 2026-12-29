@@ -1568,13 +1568,23 @@ fn create_gateway_state_machine_handles_offline_cancel_fail_and_complete() {
         }
     );
     assert_eq!(form.cancel_gateway_download(), Some(job));
+    assert!(form.is_gateway_cancelling());
     assert_eq!(form.cancel_gateway_download(), None);
     form.cancel_gateway_not_sent();
+    assert!(!form.is_gateway_cancelling());
     assert_eq!(form.cancel_gateway_download(), Some(job));
+    assert!(form.is_gateway_cancelling());
     form.gateway_download_cancelled();
     assert!(!form.busy);
     assert!(form.gateway_cancelled);
+    assert!(!form.is_gateway_cancelling());
     assert_eq!(form.gateway_state, CreateGatewayState::Idle);
+    // Even if required helps already report downloaded, a cancelled/failed download retries.
+    form.set_gateways(vec![
+        gw_item("en", "unfoldingWord", "English", "English", true),
+        gw_item("id", "bahtraku", "Indonesian", "Bahasa Indonesia", true),
+    ]);
+    assert!(form.needs_gateway_download());
 
     // Failed download -> Idle with error, clearing cancelled notice on next press.
     form.begin_gateway_download();
@@ -1583,12 +1593,14 @@ fn create_gateway_state_machine_handles_offline_cancel_fail_and_complete() {
     assert!(!form.busy);
     assert_eq!(form.error.as_deref(), Some("boom"));
     assert_eq!(form.gateway_state, CreateGatewayState::Idle);
+    assert!(form.needs_gateway_download());
 
     // Successful download transitions straight into Creating without releasing busy.
     form.begin_gateway_download();
     let (req, _details, gw) = form
         .begin_create_after_download(|| RequestId::from_bytes([8; 16]))
         .unwrap();
+    assert!(!form.needs_gateway_download());
     assert!(form.busy);
     assert_eq!(form.gateway_state, CreateGatewayState::Creating);
     assert_eq!(gw.map(|g| g.key()), Some("id::bahtraku".to_owned()));

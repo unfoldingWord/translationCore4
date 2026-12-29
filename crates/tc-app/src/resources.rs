@@ -524,11 +524,6 @@ fn gateway_download_paths(
         paths.push(gateway_repo_path(repo)?);
         Ok(())
     };
-    for slot in LanguageSet::required(kind) {
-        if let Some(repo) = gateway.repo_for(*slot) {
-            push_unique(&repo)?;
-        }
-    }
     let ready = |entry: &&CatalogEntry| entry.topics.iter().any(|t| t == TC_READY);
     let in_catalog = |candidate: &RepoRef| {
         items.iter().filter(ready).any(|entry| {
@@ -544,15 +539,23 @@ fn gateway_download_paths(
                     .eq_ignore_ascii_case(candidate.name.as_str())
         })
     };
+    // Download the literal Bible before required helps so a failed or cancelled literal
+    // fetch never leaves `is_downloaded` true while silently falling back to English (#1120).
+    if kind == tc_resources::ProjectKind::Bible
+        && let Some(literal) = gateway
+            .literal_candidates()
+            .into_iter()
+            .find(|c| in_catalog(c))
+    {
+        push_unique(&literal)?;
+    }
+    for slot in LanguageSet::required(kind) {
+        if let Some(repo) = gateway.repo_for(*slot) {
+            push_unique(&repo)?;
+        }
+    }
     match kind {
         tc_resources::ProjectKind::Bible => {
-            if let Some(literal) = gateway
-                .literal_candidates()
-                .into_iter()
-                .find(|c| in_catalog(c))
-            {
-                push_unique(&literal)?;
-            }
             if let Some(simplified) = gateway
                 .simplified_candidates()
                 .into_iter()
@@ -694,7 +697,13 @@ impl Handle<DownloadGateway> for App {
                 }
                 // INV-DOWNLOAD-GATEWAY-COMPLETES-SUITE: only succeed once the required
                 // suite for this project kind is completely installed.
-                let installed_after = app.inner.resources.installed_dcs_pins().unwrap_or_default();
+                let installed_after = app.inner.resources.installed_dcs_pins().map_err(|e| {
+                    JobEnd::Failed(ApiError::Refused(Refusal::Resources(
+                        ResourceRefusal::GatewayFailed {
+                            reason: e.to_string(),
+                        },
+                    )))
+                })?;
                 if gateways::language_set_from_installed(&installed_after, &gateway, project_kind)
                     .is_none()
                 {

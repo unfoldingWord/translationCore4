@@ -258,7 +258,27 @@ impl Actions {
                 return;
             }
             match ended {
-                JobEnd::Done(_) => this.send_create_project(kind, true),
+                JobEnd::Done(_) => {
+                    // If the user clicked Cancel right as the last repo finished, honor Cancel
+                    // instead of silently creating the project anyway (#1120).
+                    let cancelled = this
+                        .s()
+                        .np_slot()
+                        .try_update(|np| {
+                            let np = np.as_mut()?;
+                            if np.is_gateway_cancelling() {
+                                np.gateway_download_cancelled();
+                                Some(true)
+                            } else {
+                                Some(false)
+                            }
+                        })
+                        .flatten()
+                        .unwrap_or(false);
+                    if !cancelled {
+                        this.send_create_project(kind, true);
+                    }
+                }
                 JobEnd::Cancelled => {
                     this.s().np_slot().try_update(|np| {
                         if let Some(np) = np {

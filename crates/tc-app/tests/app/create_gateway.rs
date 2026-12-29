@@ -727,3 +727,99 @@ async fn gateways_endpoint_reports_downloaded_per_project_kind() {
     assert!(find(&bible_view), "Bible package is downloaded");
     assert!(!find(&obs_view), "OBS package is not downloaded");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn failed_literal_bible_keeps_gateway_not_downloaded_until_retry_succeeds() {
+    let fake = FakeDoor43::start().await.unwrap();
+    seed_indonesian_bible(&fake).await;
+    let dir = tempfile::tempdir().unwrap();
+    let (t, world) = start_store_app(dir.path(), &fake).await;
+    set_internet(&t.app, true, 1).await;
+
+    // Fail the literal Bible fetch once; required helps must not land ahead of it and mark the
+    // gateway downloaded before `id_ult` succeeds.
+    fake.inject(FaultRule {
+        method: Some("GET".to_owned()),
+        path_prefix: "/bahtraku/id_ult/".to_owned(),
+        query_holds: None,
+        times: Some(1),
+        skip: 0,
+        fault: Fault::Status {
+            status: 500,
+            message: "boom".to_owned(),
+        },
+    });
+    let job = ok(
+        &t.app,
+        &DownloadGateway {
+            request: rid(40),
+            gateway: indonesian_gateway(),
+            kind: ProjectKind::Bible,
+        },
+    )
+    .await;
+    assert!(
+        matches!(wait_job(&t.app, job).await, JobState::Failed(_)),
+        "failed id_ult must fail DownloadGateway"
+    );
+    let view: GatewaysView = ok(
+        &t.app,
+        &Gateways {
+            kind: Some(ProjectKind::Bible),
+        },
+    )
+    .await;
+    let id_item = view
+        .gateways
+        .iter()
+        .find(|g| g.package.gateway == indonesian_gateway())
+        .unwrap();
+    assert!(
+        !id_item.downloaded,
+        "gateway must not report downloaded when id_ult failed"
+    );
+
+    // Retry succeeds and writes id_ult in extraScripture.
+    let job = ok(
+        &t.app,
+        &DownloadGateway {
+            request: rid(41),
+            gateway: indonesian_gateway(),
+            kind: ProjectKind::Bible,
+        },
+    )
+    .await;
+    assert_eq!(
+        wait_job(&t.app, job).await,
+        JobState::Done(JobOutcome::Downloaded(Downloaded::Fetched))
+    );
+    let created = ok(
+        &t.app,
+        &Bible {
+            request: rid(42),
+            details: id_details("Alkitab Retry"),
+            versification: "eng".to_owned(),
+            files: Vec::new(),
+            burrito: None,
+            gateway: Some(indonesian_gateway()),
+        },
+    )
+    .await;
+    ok(
+        &t.app,
+        &AddBlankBooks {
+            request: rid(43),
+            project: created.project.clone(),
+            books: vec![BookId::Titus],
+        },
+    )
+    .await;
+    let pins = read_pins(&world, &created.project);
+    let extra = pins["extraScripture"].as_array().unwrap();
+    assert!(
+        extra
+            .iter()
+            .any(|p| p["repoPath"] == "git.door43.org/bahtraku/id_ult"),
+        "expected id_ult in extraScripture after retry, got {extra:?}"
+    );
+}
