@@ -599,6 +599,9 @@ struct Inner {
     /// Counts the share flows (tC4's `startShareFlow`): a new Share or a closed dialog ends the
     /// one before, whose late answers then do nothing.
     share_flows: Latest,
+    /// Counts the openings of New Bible / New OBS, so late gateway replies land only in the
+    /// dialog that requested them (independent of `uploads`, whose Effect ticks asynchronously).
+    np_flows: Latest,
     /// Each project's last Sync attempt (UI-3): a press after a lost reply sends the same
     /// request, which the server's reply cache answers.
     sync_attempts: std::cell::RefCell<Vec<(ProjectRef, Submit)>>,
@@ -628,6 +631,7 @@ impl Actions {
             switch: Cell::new(SwitchRequests::default()),
             sign_in_flows: Cell::new(0),
             share_flows: Latest::new(),
+            np_flows: Latest::new(),
             sync_attempts: std::cell::RefCell::default(),
             uploads: std::cell::RefCell::default(),
         })))
@@ -850,6 +854,7 @@ impl Actions {
             Pending::Catalog => self.catalog_now(),
             Pending::Download => self.download_now(),
             Pending::PaneDownload => self.download_pane_now(),
+            Pending::CreateProject => self.create_project_after_internet(),
             Pending::Updates => self.check_updates_now(),
             Pending::UpgradeSet(rung) => self.upgrade_set_now(rung),
             Pending::UpgradeText(repo) => self.upgrade_text_now(repo),
@@ -879,6 +884,7 @@ impl Actions {
             Pending::Catalog => self.catalog_dropped(),
             Pending::Download => self.download_dropped(),
             Pending::PaneDownload => self.download_pane_dropped(),
+            Pending::CreateProject => self.create_project_internet_dropped(),
             Pending::ImportVersions => self.patch_im(|im| im.versions_not_looked_up()),
             // Not now closes the app update's dialog: nothing was sent.
             Pending::AppUpdateCheck(check) => {
@@ -1202,36 +1208,100 @@ impl Actions {
 
     /// "+ Add a project" (tC4 `openAddProject`): the chooser, in place of any dialog.
     pub fn open_add_project(&self) {
+        self.0.np_flows.begin();
         self.s().layers.dialog.try_set(Some(Dialog::AddProject));
     }
 
-    /// New Bible (tC4 `openNewProject`): the versification list first, then the dialog, which
-    /// offers `eng` alone and says so when the list could not be read.
+    pub(super) fn np_flow_current(&self) -> crate::app::latest::Attempt {
+        self.0.np_flows.current()
+    }
+
+    pub(super) fn np_flow_is_current(&self, attempt: crate::app::latest::Attempt) -> bool {
+        self.0.np_flows.is_current(attempt)
+    }
+
+    /// New Bible (tC4 `openNewProject`): the versification list and local gateway list first,
+    /// then the dialog, which refreshes gateways silently if already online (#1119, #1120).
     pub fn open_new_project(&self) {
+        let flow = self.0.np_flows.begin();
         let this = self.clone();
         spawn_local(async move {
-            let names = this
-                .0
-                .runtime
-                .api()
+            let api = this.0.runtime.api();
+            let names = api
                 .call(&tc_api::home::Versifications {})
                 .await
                 .map(|view| view.names)
                 .map_err(|error| error.to_string());
-            let form = NewProjectForm::bible(names);
+            let mut form = NewProjectForm::bible(names);
+            if let Ok(view) = api
+                .call(&tc_api::resources::Gateways {
+                    kind: Some(tc_api::home::ProjectKind::Bible),
+                })
+                .await
+            {
+                form.set_gateways(view.gateways);
+            }
+            if !this.0.np_flows.is_current(flow) {
+                return;
+            }
             this.s()
                 .layers
                 .dialog
                 .try_set(Some(Dialog::NewProject(form)));
-            this.refresh_gateways_if_online();
+            if this.s().server.internet.get_untracked()
+                && let Ok(refreshed) = api
+                    .call(&tc_api::resources::RefreshGateways {
+                        kind: Some(tc_api::home::ProjectKind::Bible),
+                    })
+                    .await
+                && this.0.np_flows.is_current(flow)
+            {
+                this.patch_np(|np| {
+                    if np.kind == crate::app::forms::NewKind::Bible {
+                        np.set_gateways(refreshed.gateways);
+                    }
+                });
+            }
         });
     }
 
-    /// New Open Bible Stories (tC4 `openNewObs`).
+    /// New Open Bible Stories (tC4 `openNewObs`): loads local gateways and refreshes silently
+    /// if already online (#1119, #1120).
     pub fn open_new_obs(&self) {
+        let flow = self.0.np_flows.begin();
         let form = NewProjectForm::stories();
         self.s().layers.dialog.try_set(Some(Dialog::NewObs(form)));
-        self.refresh_gateways_if_online();
+        let this = self.clone();
+        spawn_local(async move {
+            let api = this.0.runtime.api();
+            if let Ok(view) = api
+                .call(&tc_api::resources::Gateways {
+                    kind: Some(tc_api::home::ProjectKind::Stories),
+                })
+                .await
+                && this.0.np_flows.is_current(flow)
+            {
+                this.patch_np(|np| {
+                    if np.kind == crate::app::forms::NewKind::Stories {
+                        np.set_gateways(view.gateways);
+                    }
+                });
+            }
+            if this.s().server.internet.get_untracked()
+                && let Ok(refreshed) = api
+                    .call(&tc_api::resources::RefreshGateways {
+                        kind: Some(tc_api::home::ProjectKind::Stories),
+                    })
+                    .await
+                && this.0.np_flows.is_current(flow)
+            {
+                this.patch_np(|np| {
+                    if np.kind == crate::app::forms::NewKind::Stories {
+                        np.set_gateways(refreshed.gateways);
+                    }
+                });
+            }
+        });
     }
 
     /// Import, at its kind step (tC4 `openImport`).
@@ -1381,6 +1451,7 @@ impl Actions {
         }
         s.layers.dialog.try_set(None);
         self.0.share_flows.begin();
+        self.0.np_flows.begin();
     }
 
     /// The languages that match `query` (`home/languages`, ranked on the server, offline).

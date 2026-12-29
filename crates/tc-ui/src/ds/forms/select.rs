@@ -200,7 +200,7 @@ fn html(el: Option<web_sys::EventTarget>) -> Option<web_sys::HtmlElement> {
 #[component]
 pub fn Select(
     #[prop(optional, into)] label: Option<Signal<String>>,
-    #[prop(optional)] options: Vec<SelectOption>,
+    #[prop(optional, into)] options: Signal<Vec<SelectOption>>,
     #[prop(optional, into)] hint: Option<Signal<String>>,
     #[prop(optional, into)] id: Option<String>,
     #[prop(optional, into)] value: Signal<Option<String>>,
@@ -244,7 +244,7 @@ pub fn Select(
 /// The combobox and its list: everything of Select inside its Field.
 #[component]
 fn Dropdown(
-    options: Vec<SelectOption>,
+    options: Signal<Vec<SelectOption>>,
     value: Signal<Option<String>>,
     on_change: Option<Callback<String>>,
     disabled: MaybeProp<bool>,
@@ -264,12 +264,12 @@ fn Dropdown(
     let hi = RwSignal::new(0usize);
     let width = RwSignal::new(None::<f64>);
 
-    let searchable = options.len() >= SEARCH_AT;
-    let opts = StoredValue::new(options);
-    // Indexes into `opts` of the options the search keeps, in order.
+    let searchable = Memo::new(move |_| options.with(|o| o.len() >= SEARCH_AT));
+    // Indexes into `options` of the options the search keeps, in order.
     let visible = Memo::new(move |_| {
         let q = query.get();
-        opts.with_value(|o| {
+        let searchable = searchable.get();
+        options.with(|o| {
             (0..o.len())
                 .filter(|&i| !searchable || option_matches(&o[i].label, o[i].code.as_deref(), &q))
                 .collect::<Vec<_>>()
@@ -285,7 +285,7 @@ fn Dropdown(
     };
     let current = move || {
         let v = value.get();
-        opts.with_value(|o| o.iter().find(|x| Some(&x.value) == v.as_ref()).cloned())
+        options.with(|o| o.iter().find(|x| Some(&x.value) == v.as_ref()).cloned())
     };
 
     let open_list = move || {
@@ -294,7 +294,7 @@ fn Dropdown(
         }
         query.set(String::new());
         let v = value.get_untracked();
-        let at = opts.with_value(|o| o.iter().position(|x| Some(&x.value) == v.as_ref()));
+        let at = options.with_untracked(|o| o.iter().position(|x| Some(&x.value) == v.as_ref()));
         hi.set(at.unwrap_or(0));
         if let Some(b) = button.get_untracked() {
             width.set(Some(b.get_bounding_client_rect().width()));
@@ -340,7 +340,7 @@ fn Dropdown(
         if disabled() {
             return;
         }
-        let Some(o) = opts.with_value(|o| o.get(i).cloned()) else {
+        let Some(o) = options.with_untracked(|o| o.get(i).cloned()) else {
             return;
         };
         if o.disabled {
@@ -401,7 +401,7 @@ fn Dropdown(
         let from = hi.get_untracked();
         for n in 1..=vis.len() {
             let i = (from + n) % vis.len();
-            if opts.with_value(|o| o[vis[i]].label.to_lowercase().starts_with(&c)) {
+            if options.with_untracked(|o| o[vis[i]].label.to_lowercase().starts_with(&c)) {
                 hi.set(i);
                 return;
             }
@@ -464,7 +464,7 @@ fn Dropdown(
                     choose(i);
                 }
             }
-            k if !searchable
+            k if !searchable.get_untracked()
                 && k.chars().count() == 1
                 && !k.trim().is_empty()
                 && !e.ctrl_key()
@@ -481,7 +481,7 @@ fn Dropdown(
     // until it has measured it, and a hidden element refuses focus, so this retries over the
     // first frames until the focus lands.
     Effect::new(move |_| {
-        if !open.get() || !searchable {
+        if !open.get() || !searchable.get() {
             return;
         }
         let done = StoredValue::new(false);
@@ -589,7 +589,7 @@ fn Dropdown(
     let sections = Memo::new(move |_| {
         let mut sections: Vec<Section> = Vec::new();
         for &i in visible.get().iter() {
-            let g = opts.with_value(|o| o[i].group.clone().filter(|g| !g.is_empty()));
+            let g = options.with(|o| o[i].group.clone().filter(|g| !g.is_empty()));
             match sections.last_mut() {
                 Some(s) if s.name == g => s.rows.push(i),
                 _ => sections.push(Section {
@@ -608,8 +608,7 @@ fn Dropdown(
         Memo::new(move |_| sections.with(|s| Slots::new(s.iter().map(|x| x.key.clone()))));
     // One row, for the option at index `i` of the options, which follows the row's slot.
     let option_row = move |i: Memo<usize>| {
-        let o =
-            Memo::new(move |_| opts.with_value(|o| o.get(i.get()).cloned().unwrap_or_default()));
+        let o = Memo::new(move |_| options.with(|o| o.get(i.get()).cloned().unwrap_or_default()));
         let pos = Memo::new(move |_| {
             let i = i.get();
             visible.with(|vis| vis.iter().position(|&j| j == i))
@@ -648,11 +647,9 @@ fn Dropdown(
         // Rows keyed by value, as React keys them inside their section.
         let row_slots = Memo::new(move |_| {
             this.with(|s| {
-                Slots::new(
-                    s.rows
-                        .iter()
-                        .map(|&i| opts.with_value(|o| o[i].value.clone())),
-                )
+                Slots::new(s.rows.iter().map(|&i| {
+                    options.with(|o| o.get(i).map(|x| x.value.clone()).unwrap_or_default())
+                }))
             })
         });
         let rows = keyed_list(row_slots, move |_, k: Memo<usize>| {
@@ -714,45 +711,49 @@ fn Dropdown(
             s.extend(&css! { "display": "flex", "flex-direction": "column", "overflow": "hidden" });
             s
         };
-        let search = searchable.then(|| {
-            let mut a = Attrs::new();
-            a.set("aria-controls", list_id_panel.clone());
-            let label = Signal::derive(move || search_placeholder.map(|p| p.get()));
-            let field = provide(None::<FieldContext>, move || {
-                crate::ds::SearchField(crate::ds::SearchFieldProps {
-                    value: Some(query.into()),
-                    on_change: Some(Callback::new(move |e: web_sys::Event| {
-                        let v = e
-                            .target()
-                            .and_then(|t| js_sys::Reflect::get(&t, &"value".into()).ok())
-                            .and_then(|v| v.as_string())
-                            .unwrap_or_default();
-                        query.set(v);
-                        hi.set(0);
-                    })),
-                    on_clear: Some(Callback::new(move |_: MouseEvent| {
-                        query.set(String::new());
-                        hi.set(0);
-                        // Clear leaves the field with the empty filter; without this the focus
-                        // falls to the body and the keys stop reaching the list.
-                        let input = panel
-                            .get_untracked()
-                            .and_then(|p| p.query_selector("input").ok().flatten());
-                        if let Some(input) =
-                            input.and_then(|i| i.dyn_into::<web_sys::HtmlElement>().ok())
-                        {
-                            let _ = input.focus();
-                        }
-                    })),
-                    placeholder: search_placeholder,
-                    clear_label,
-                    attrs: a,
-                    live_attrs: vec![("aria-activedescendant", active), ("aria-label", label)],
-                    ..Default::default()
-                })
-            });
-            view! { <div style="padding: 8px 8px 6px;" on:keydown=on_key_down>{field}</div> }
-        });
+        let list_id_search = list_id_panel.clone();
+        let search = move || {
+            let list_id_panel = list_id_search.clone();
+            searchable.get().then(|| {
+                let mut a = Attrs::new();
+                a.set("aria-controls", list_id_panel);
+                let label = Signal::derive(move || search_placeholder.map(|p| p.get()));
+                let field = provide(None::<FieldContext>, move || {
+                    crate::ds::SearchField(crate::ds::SearchFieldProps {
+                        value: Some(query.into()),
+                        on_change: Some(Callback::new(move |e: web_sys::Event| {
+                            let v = e
+                                .target()
+                                .and_then(|t| js_sys::Reflect::get(&t, &"value".into()).ok())
+                                .and_then(|v| v.as_string())
+                                .unwrap_or_default();
+                            query.set(v);
+                            hi.set(0);
+                        })),
+                        on_clear: Some(Callback::new(move |_: MouseEvent| {
+                            query.set(String::new());
+                            hi.set(0);
+                            // Clear leaves the field with the empty filter; without this the focus
+                            // falls to the body and the keys stop reaching the list.
+                            let input = panel
+                                .get_untracked()
+                                .and_then(|p| p.query_selector("input").ok().flatten());
+                            if let Some(input) =
+                                input.and_then(|i| i.dyn_into::<web_sys::HtmlElement>().ok())
+                            {
+                                let _ = input.focus();
+                            }
+                        })),
+                        placeholder: search_placeholder,
+                        clear_label,
+                        attrs: a,
+                        live_attrs: vec![("aria-activedescendant", active), ("aria-label", label)],
+                        ..Default::default()
+                    })
+                });
+                view! { <div style="padding: 8px 8px 6px;" on:keydown=on_key_down>{field}</div> }
+            })
+        };
         let list_id = list_id_panel.clone();
         let listbox = listbox.clone();
         view! {
@@ -817,7 +818,7 @@ fn Dropdown(
             aria-controls=list_id_button
             aria-haspopup="listbox"
             aria-describedby=f.as_ref().and_then(|f| f.described_by.clone())
-            aria-activedescendant=move || if searchable { None } else { active.get() }
+            aria-activedescendant=move || if searchable.get() { None } else { active.get() }
             on:mousedown=move |e: MouseEvent| {
                 // The field is part of the open list: a press on it toggles the list.
                 if open.get_untracked() {

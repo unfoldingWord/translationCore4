@@ -98,7 +98,10 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
 - Must not: touch any other project. A second project is a second folder, and the first stays
   byte for byte the same.
 - Differs from tC4: the book lists of New Bible and Add a book name each book in the interface
-  language, where tC4 shows its English name (#1043, DIFFERENCES).
+  language, where tC4 shows its English name (#1043, DIFFERENCES). New Bible also lets the
+  translator pick the gateway (checking) language from the gateway list (#1119), downloading it
+  when needed or asking to go online first when offline (#1120); this reverses #766's rule of no
+  new source-text choice at creation.
 
 ### J2 Draft verses beside the sources
 
@@ -424,7 +427,10 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   and an empty paragraph; Home shows the project at 0%.
 - Must not: offer a subset of stories; copy source text into a frame; change a picture line.
 - **Differs from tC4:** New Open Bible Stories asks how to start (Blank or From Markdown files,
-  #967, `docs/DIFFERENCES.md`).
+  #967, `docs/DIFFERENCES.md`). New Open Bible Stories also lets the translator pick the gateway
+  (checking) language from the gateway list (#1119), downloading it when needed or asking to go
+  online first when offline (#1120); this reverses #766's rule of no new source-text choice at
+  creation.
 
 ### J21 Translate a story frame by frame
 

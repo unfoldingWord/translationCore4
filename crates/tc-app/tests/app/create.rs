@@ -45,6 +45,7 @@ fn bible(request: u8, details: Details) -> Bible {
         versification: "eng".to_owned(),
         files: Vec::new(),
         burrito: None,
+        gateway: None,
     }
 }
 
@@ -397,6 +398,7 @@ async fn new_obs_makes_fifty_stories() {
                 ..kanuri()
             },
             files: Vec::new(),
+            gateway: None,
         },
     )
     .await
@@ -1125,6 +1127,7 @@ async fn a_new_project_writes_the_presentation_settings_and_no_checking_language
                 ..details
             },
             files: Vec::new(),
+            gateway: None,
         },
     )
     .await
@@ -1207,6 +1210,7 @@ async fn obs_from_markdown_files_imports_stories_and_seeds_rest() {
                 ..kanuri()
             },
             files: vec![file_01.clone()],
+            gateway: None,
         },
     )
     .await
@@ -1299,6 +1303,7 @@ async fn obs_from_markdown_zip_imports_stories_and_skips_front_back_readme_licen
                 ..kanuri()
             },
             files: vec![zip_file],
+            gateway: None,
         },
     )
     .await
@@ -1400,6 +1405,7 @@ async fn obs_from_markdown_refuses_damaged_and_duplicate_files_and_writes_nothin
                     ..kanuri()
                 },
                 files,
+                gateway: None,
             },
         )
         .await

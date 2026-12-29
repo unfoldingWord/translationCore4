@@ -141,6 +141,9 @@ export async function startDoor43Fake(bin) {
     /** Door43 gives the versions the sample pins from now on: an open from Door43 downloads the
      *  ones a computer lacks, and adds no project when one cannot be had (#1013). */
     giveSamplePins: () => control('POST', '/sample-pins', {}),
+    /** Seeds a complete gateway package (Bible helps, literal Bible, and OBS) under `owner`
+     *  for project-creation journeys (#1120). */
+    addGatewayPackage: (body) => control('POST', '/gateway-package', body),
     /** GitHub's releases of `owner/repo` for the app update (J31): `{ owner, repo, releases: [{
      *  tag, draft, prerelease, assets: [{ name, bytes, digest?, size?, paceMs?, uploaded? }] }] }`.
      *  Answers `{ assets: [{ tag, name, size, sha256 }] }`, the served bytes' real size and hash. */

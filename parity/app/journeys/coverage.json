@@ -75,7 +75,9 @@
       {
         "file": "parity/app/journeys/create.test.mjs",
         "tests": [
-          "J1: a Bible is created with its language and direction, then a blank book makes it a valid project"
+          "J1: a Bible is created with its language and direction, then a blank book makes it a valid project",
+          "J1 (#1120): a Bible created with Indonesian chosen asks to go online when offline, downloads it, writes its pins, and Check shows its literal text",
+          "J1 (#1120): a cancelled or failed gateway download leaves no half-made project and lets the translator choose again"
         ]
       },
       {
@@ -615,7 +617,8 @@
     "J20": {
       "file": "parity/app/journeys/create.test.mjs",
       "tests": [
-        "J20: Open Bible Stories are created with fifty stories, and Home shows the project at 0%"
+        "J20: Open Bible Stories are created with fifty stories, and Home shows the project at 0%",
+        "J20 (#1120): an OBS project created with Indonesian chosen downloads the package and writes its OBS pins"
       ]
     },
     "J21": [

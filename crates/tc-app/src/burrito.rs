@@ -147,12 +147,16 @@ pub(crate) fn read(bytes: &[u8], file_name: &str) -> Result<Burrito, CreateRefus
             .collect();
         crate::import::scheme_guess(&shapes)
     });
+    let has_pins = records
+        .iter()
+        .any(|record| matches!(record, Record::Pins { .. }));
     let found = BurritoFound {
         details: details(&doc, setting_text(&records, "textFont")),
         meta: meta(&doc, &carried),
         guess,
         books: texts.iter().map(|text| text.book).collect(),
         carried: carried.iter().map(|(path, _)| path.clone()).collect(),
+        has_pins,
     };
     Ok(Burrito {
         digest: ring::digest::digest(&ring::digest::SHA256, bytes),

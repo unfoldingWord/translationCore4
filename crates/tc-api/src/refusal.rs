@@ -233,6 +233,12 @@ pub enum CreateRefusal {
     BurritoUnusable {
         reason: String,
     },
+    /// The chosen gateway language's required suite is not completely downloaded on this
+    /// computer yet (#1120). Nothing was created.
+    GatewayNotDownloaded {
+        language: String,
+        owner: String,
+    },
 }
 
 impl Message for CreateRefusal {
@@ -253,6 +259,7 @@ impl Message for CreateRefusal {
             Self::BurritoTc4 => "newBible.burritoTc4",
             Self::BurritoFlavor { .. } => "newBible.burritoFlavor",
             Self::BurritoUnusable { .. } => "newBible.burritoUnusable",
+            Self::GatewayNotDownloaded { .. } => "newBible.gatewayNotDownloaded",
         }
     }
     fn vars(&self) -> Vec<(&'static str, String)> {
@@ -260,6 +267,9 @@ impl Message for CreateRefusal {
             Self::NameInUse { abbr } => vec![("abbr", abbr.clone())],
             Self::CodeNotHeld { code, .. } => vec![("code", code.clone())],
             Self::BurritoFlavor { flavor } => vec![("flavor", flavor.clone())],
+            Self::GatewayNotDownloaded { language, owner } => {
+                vec![("language", language.clone()), ("owner", owner.clone())]
+            }
             Self::BurritoForReceive | Self::BurritoTc4 | Self::BurritoUnusable { .. } => Vec::new(),
             Self::NameRequired
             | Self::CodeRequired
@@ -282,7 +292,8 @@ impl Message for CreateRefusal {
             | Self::CopyUnsafe { .. }
             | Self::BurritoForReceive
             | Self::BurritoTc4
-            | Self::BurritoFlavor { .. } => None,
+            | Self::BurritoFlavor { .. }
+            | Self::GatewayNotDownloaded { .. } => None,
         }
     }
 }

@@ -341,3 +341,133 @@ browserTest('J32: create an OBS project from a Door43-like Markdown zip imports 
     assert.match(story(env, folder, '02.md'), /Adam and Eve lived in the garden\./);
   });
 });
+
+async function pickIndonesianGateway(page, obs = false) {
+  const combo = page.getByTestId(obs ? 'no-gateway' : 'nb-gateway');
+  await combo.waitFor();
+  await combo.click();
+  await page.getByPlaceholder(rebuilt['newBible.findGateway']).fill('Bahasa Indonesia');
+  await page.getByRole('option', { name: /Bahasa Indonesia/ }).click();
+  await until('Indonesian is selected', async () => (await combo.textContent()).includes('Bahasa Indonesia'));
+}
+
+async function seedIndonesian(env) {
+  await env.door43.addGatewayPackage({
+    owner: 'bahtraku',
+    language: 'id',
+    autonym: 'Bahasa Indonesia',
+    direction: 'ltr',
+    tag: 'v25',
+    literalText: '\\id TIT\n\\c 1\n\\p\n\\v 1 Paulus, hamba Allah dan rasul Yesus Kristus.\n',
+    obsText: '# 1. Penciptaan\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg)\n\nPada mulanya Allah menciptakan langit dan bumi.\n\n_Sebuah cerita Alkitab dari: Kejadian 1-2_\n',
+  });
+}
+
+browserTest('J1 (#1120): a Bible created with Indonesian chosen asks to go online when offline, downloads it, writes its pins, and Check shows its literal text', async () => {
+  await withApp(async ({ page, env }) => {
+    await seedIndonesian(env);
+    const before = listed(env);
+    await openNew(page, 'bible');
+    await fill(page, { name: 'Alkitab Bahasa', language: 'Bahasa Indonesia', code: 'id' });
+    await pickIndonesianGateway(page, false);
+    await page.getByTestId('nb-gateway-will-download').waitFor();
+
+    // With internet off, pressing Create asks to go online and creates nothing.
+    await createBible(page).click();
+    const ask = page.getByTestId('net-ask');
+    await ask.waitFor();
+    assert.equal(await ask.getAttribute('data-kind'), 'sources');
+    assert.deepEqual(listed(env), before, 'INV-CREATE-GATEWAY-OFFLINE-GATED: nothing created before answering');
+
+    await page.getByTestId('net-cancel').click();
+    await ask.waitFor({ state: 'detached' });
+    await settled(page);
+    assert.deepEqual(listed(env), before, 'INV-CREATE-GATEWAY-OFFLINE-GATED: Not now creates nothing');
+
+    // Confirming turns internet on, downloads Indonesian, creates the Bible, and opens Add a book.
+    await createBible(page).click();
+    await ask.waitFor();
+    await page.getByTestId('net-confirm').click();
+    await page.getByRole('button', { name: en['addBook.blankTitle'] }).waitFor({ timeout: 60_000 });
+    await page.getByRole('button', { name: en['addBook.blankTitle'] }).click();
+    await page.getByRole('combobox', { name: en['addBook.book'], exact: true }).click();
+    await page.getByRole('option', { name: 'Titus' }).click();
+    await page.getByRole('button', { name: en['addBook.create'] }).click();
+    await page.getByTestId('understand').waitFor();
+
+    const created = listed(env).filter((name) => !before.includes(name));
+    assert.deepEqual(created, ['alkitab_bahasa']);
+    const [folder] = created;
+    const pins = json(env, folder, 'ingredients', 'checking', 'resources.json');
+    assert.deepEqual(pins.languageSets.primary.gatewayLanguage, { languageId: 'id', owner: 'bahtraku' });
+    assert.deepEqual(pins.languageSets.fallback.gatewayLanguage, { languageId: 'en', owner: 'unfoldingWord' });
+    assert.ok(pins.extraScripture.some((p) => p.repoPath === 'git.door43.org/bahtraku/id_ult'));
+
+    await page.getByRole('tab', { name: 'Check', exact: true }).click();
+    await page.getByTestId('open-translationNotes').click();
+    await page.getByTestId('check-quote').waitFor();
+    await until('Check shows the Indonesian literal text', async () =>
+      (await page.textContent('body')).includes('Paulus, hamba Allah'), 30_000);
+  }, { door43: true });
+});
+
+browserTest('J20 (#1120): an OBS project created with Indonesian chosen downloads the package and writes its OBS pins', async () => {
+  await withApp(async ({ page, env }) => {
+    await seedIndonesian(env);
+    const before = listed(env);
+    await openNew(page, 'obs');
+    await fill(page, { obs: true, name: 'Cerita Bahasa', language: 'Bahasa Indonesia', code: 'id' });
+    await pickIndonesianGateway(page, true);
+    await page.getByTestId('nb-gateway-will-download').waitFor();
+    await createStories(page).click();
+    await page.getByTestId('net-ask').waitFor();
+    await page.getByTestId('net-confirm').click();
+
+    const [folder] = await until('the Indonesian OBS folder', () => {
+      const made = listed(env).filter((name) => !before.includes(name));
+      return made.length ? made : null;
+    }, 60_000);
+    const card = page.getByTestId(`project-${folder}`);
+    await card.waitFor();
+    const pins = json(env, folder, 'ingredients', 'checking', 'resources.json');
+    assert.deepEqual(pins.languageSets.primary.gatewayLanguage, { languageId: 'id', owner: 'bahtraku' });
+    for (const slot of ['obs', 'obs-tn', 'obs-twl', 'translationWords', 'translationAcademy']) {
+      assert.ok(
+        pins.languageSets.primary[slot]?.repoPath?.startsWith('git.door43.org/bahtraku/'),
+        `expected bahtraku pin for ${slot}`,
+      );
+    }
+    assert.deepEqual(pins.languageSets.fallback.gatewayLanguage, { languageId: 'en', owner: 'unfoldingWord' });
+    await card.getByTestId('story-tile-1').click();
+    await page.getByTestId('story-understand').waitFor();
+  }, { door43: true });
+});
+
+browserTest('J1 (#1120): a cancelled or failed gateway download leaves no half-made project and lets the translator choose again', async () => {
+  await withApp(async ({ page, env }) => {
+    await seedIndonesian(env);
+    const before = listed(env);
+    await env.door43.fault({ method: 'GET', path: '/bahtraku/', times: 1, fault: { type: 'hold' } });
+
+    await openNew(page, 'bible');
+    await fill(page, { name: 'Cancel Test', language: 'Bahasa Indonesia', code: 'id' });
+    await pickIndonesianGateway(page, false);
+    await createBible(page).click();
+    await page.getByTestId('net-ask').waitFor();
+    await page.getByTestId('net-confirm').click();
+
+    await page.getByTestId('nb-gateway-progress').waitFor({ timeout: 30_000 });
+    await until('Door43 holds /bahtraku/', async () => (await env.door43.held()) > 0);
+    await page.getByTestId('nb-cancel').click();
+    await page.getByTestId('nb-gateway-cancelled').waitFor({ timeout: 30_000 });
+    await env.door43.release();
+    assert.deepEqual(listed(env), before, 'INV-CREATE-GATEWAY-ATOMIC: cancelled download created no project');
+
+    // Now simulate a failed download from Door43.
+    await env.door43.fault({ method: 'GET', path: '/bahtraku/', times: null, fault: { type: 'status', status: 500, message: 'boom' } });
+    await createBible(page).click();
+    await page.getByRole('alert').waitFor({ timeout: 30_000 });
+    assert.deepEqual(listed(env), before, 'INV-CREATE-GATEWAY-ATOMIC: failed download created no project');
+    assert.equal(await page.getByTestId('nb-gateway').isEnabled(), true, 'translator can choose again after failure');
+  }, { door43: true });
+});

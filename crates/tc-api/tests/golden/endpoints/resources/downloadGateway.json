@@ -1,0 +1,24 @@
+{
+  "path": "resources/downloadGateway",
+  "kind": "startJob",
+  "net": "sources",
+  "request": {
+    "request": "16161616161616161616161616161616",
+    "gateway": {
+      "language": "id",
+      "owner": "bahtraku"
+    },
+    "kind": "bible"
+  },
+  "reply": {
+    "type": "ok",
+    "value": 21
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "needsInternet",
+      "value": "sources"
+    }
+  }
+}

@@ -706,14 +706,18 @@ impl Handle<Versions> for crate::app::App {
 }
 
 impl crate::app::App {
-    async fn gateways_view(&self) -> GatewaysView {
+    async fn gateways_view(&self, kind: Option<tc_api::home::ProjectKind>) -> GatewaysView {
         let installed = self.installed_pins().await.unwrap_or_default();
+        let resource_kind = kind.map(|kind| match kind {
+            tc_api::home::ProjectKind::Bible => tc_resources::ProjectKind::Bible,
+            tc_api::home::ProjectKind::Stories => tc_resources::ProjectKind::Obs,
+        });
         let list = self.inner.catalog.gateways(&installed);
         GatewaysView {
             gateways: list
                 .into_iter()
                 .map(|g| {
-                    let downloaded = gateways::is_downloaded(&installed, &g, None);
+                    let downloaded = gateways::is_downloaded(&installed, &g, resource_kind);
                     GatewayListItem {
                         package: crate::resources::package(&g),
                         downloaded,
@@ -725,19 +729,19 @@ impl crate::app::App {
 }
 
 impl Handle<Gateways> for crate::app::App {
-    async fn handle(&self, _req: Gateways) -> Result<GatewaysView, ApiError> {
-        Ok(self.gateways_view().await)
+    async fn handle(&self, req: Gateways) -> Result<GatewaysView, ApiError> {
+        Ok(self.gateways_view(req.kind).await)
     }
 }
 
 impl Handle<RefreshGateways> for crate::app::App {
-    async fn handle(&self, _req: RefreshGateways) -> Result<GatewaysView, ApiError> {
+    async fn handle(&self, req: RefreshGateways) -> Result<GatewaysView, ApiError> {
         self.inner
             .catalog
             .refresh(RefreshScope::Gateways)
             .await
             .map_err(CatalogError::into_api_error)?;
-        Ok(self.gateways_view().await)
+        Ok(self.gateways_view(req.kind).await)
     }
 }
 

@@ -650,6 +650,15 @@ And this (#613):
   live in `crates/tc-ui/assets/ds-rebuild/`, beside tC4's design system, which stays byte for
   byte (app-language case l).
 
+And this (#1120, reversing #766):
+
+- New Bible and New Open Bible Stories let the translator choose the checking (gateway) language
+  from the gateway list (#1119), with English selected by default and downloaded packages marked.
+  Choosing a language that is not downloaded downloads it as part of creating the project while
+  online, or asks to go online first when offline; a cancelled or failed download leaves no
+  project created. This reverses #766's rule of no new source-text choice at creation; tC4 4.0
+  fixes the row to English (`d25b7871:src/views/modals/NewBible.jsx`, `NewObs.jsx`).
+
 And this (#844):
 
 - New Bible first asks how to start: Blank, From USFM files, or From a Scripture Burrito (greyed

@@ -129,6 +129,7 @@ fn control_router(fake: Arc<FakeDoor43>) -> Router {
         .route("/users", post(add_user))
         .route("/branch", post(branch))
         .route("/sample-pins", post(sample_pins))
+        .route("/gateway-package", post(gateway_package))
         .route("/tokens/{login}", get(tokens_of))
         .route("/secret/{login}/{name}", get(secret))
         .route("/github-releases", post(github_releases))
@@ -465,4 +466,213 @@ async fn github_releases(State(fake): Fake, body: axum::body::Bytes) -> Response
         })
         .collect();
     axum::Json(json!({ "assets": assets })).into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GatewayPackageBody {
+    owner: String,
+    language: String,
+    autonym: String,
+    direction: String,
+    tag: String,
+    literal_text: Option<String>,
+    obs_text: Option<String>,
+}
+
+fn md5_hex(bytes: &[u8]) -> String {
+    use md5::Digest;
+    let digest = md5::Md5::digest(bytes);
+    let mut out = String::with_capacity(32);
+    for b in digest {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
+fn package_metadata(
+    body: &GatewayPackageBody,
+    name: &str,
+    flavor_type: &str,
+    flavor: &str,
+    ingredient_path: &str,
+    content: &[u8],
+) -> Vec<u8> {
+    let mut scope = serde_json::Map::new();
+    let ingredient_scope =
+        if ingredient_path.ends_with("TIT.tsv") || ingredient_path.ends_with("TIT.usfm") {
+            scope.insert("TIT".to_owned(), json!([]));
+            json!({ "TIT": [] })
+        } else {
+            json!({})
+        };
+    let mime = if ingredient_path.ends_with(".tsv") {
+        "text/tab-separated-values"
+    } else {
+        "text/plain"
+    };
+    let doc = json!({
+        "format": "scripture burrito",
+        "meta": {
+            "version": "1.0.0",
+            "category": "source",
+            "generator": { "softwareName": "tc-door43-fake", "softwareVersion": "1.0" },
+            "defaultLocale": body.language,
+            "dateCreated": "2026-01-01T00:00:00Z",
+            "normalization": "NFC",
+            "comments": []
+        },
+        "idAuthorities": {
+            "dcs": { "id": "https://git.door43.org", "name": { "en": "DCS" } }
+        },
+        "identification": {
+            "name": { "en": name },
+            "abbreviation": { "en": name },
+            "primary": {
+                "dcs": {
+                    format!("{}/{name}", body.owner): {
+                        "revision": "0000000000000000000000000000000000000000",
+                        "timestamp": "2026-01-01T00:00:00Z"
+                    }
+                }
+            }
+        },
+        "languages": [{
+            "tag": body.language,
+            "name": { body.language.clone(): body.autonym },
+            "scriptDirection": body.direction
+        }],
+        "type": {
+            "flavorType": {
+                "name": flavor_type,
+                "flavor": { "name": flavor },
+                "currentScope": scope
+            }
+        },
+        "confidential": false,
+        "agencies": [],
+        "targetAreas": [],
+        "localizedNames": {},
+        "ingredients": {
+            ingredient_path: {
+                "checksum": { "md5": md5_hex(content) },
+                "mimeType": mime,
+                "size": content.len(),
+                "scope": ingredient_scope
+            }
+        },
+        "copyright": { "shortStatements": [] }
+    });
+    serde_json::to_vec(&doc).unwrap_or_default()
+}
+
+/// Seeds a complete gateway package (Bible helps, literal Bible, and OBS) under `owner` for
+/// project-creation journeys (#1120).
+async fn gateway_package(State(fake): Fake, body: axum::body::Bytes) -> Response {
+    let body: GatewayPackageBody = match serde_json::from_slice(&body) {
+        Ok(body) => body,
+        Err(error) => return bad(error.to_string()),
+    };
+    let lang = &body.language;
+    let tn = b"Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote\n1:1\tabc1\t\trc://*/ta/man/translate/figs-metaphor\tPaulus\t1\tTest note\n".as_slice();
+    let twl = b"Reference\tID\tTags\tOrigWords\tOccurrence\tTWLink\n1:1\txyz1\tkeyterm\t\t1\trc://*/tw/dict/bible/kt/god\n".as_slice();
+    let md = b"# Term\nDefinition\n".as_slice();
+    let literal = body.literal_text.clone().unwrap_or_else(|| {
+        "\\id TIT\n\\c 1\n\\p\n\\v 1 Paulus, hamba Allah dan rasul Yesus Kristus.\n".to_owned()
+    });
+    let obs = body.obs_text.clone().unwrap_or_else(|| {
+        "# 1. Penciptaan\n\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg)\n\nPada mulanya Allah menciptakan langit dan bumi.\n\n_Sebuah cerita Alkitab dari: Kejadian 1-2_\n".to_owned()
+    });
+    let obs_tn = b"Reference\tID\tTags\tSupportReference\tQuote\tOccurrence\tNote\n1:1\tobs1\t\t\t\t0\tOBS note\n".as_slice();
+    let obs_twl = b"Reference\tID\tTags\tOrigWords\tOccurrence\tTWLink\n1:1\tobs2\tkeyterm\t\t1\trc://*/tw/dict/bible/kt/god\n".as_slice();
+    let repos = [
+        (
+            format!("{lang}_tn"),
+            "TSV Translation Notes",
+            "parascriptural",
+            "x-bcvnotes",
+            "ingredients/TIT.tsv",
+            tn,
+        ),
+        (
+            format!("{lang}_twl"),
+            "TSV Translation Words Links",
+            "parascriptural",
+            "x-bcvarticles",
+            "ingredients/TIT.tsv",
+            twl,
+        ),
+        (
+            format!("{lang}_tw"),
+            "Translation Words",
+            "peripheral",
+            "x-peripheralArticles",
+            "ingredients/bible/kt/god.md",
+            md,
+        ),
+        (
+            format!("{lang}_ta"),
+            "Translation Academy",
+            "peripheral",
+            "x-peripheralArticles",
+            "ingredients/translate/intro/01.md",
+            md,
+        ),
+        (
+            format!("{lang}_ult"),
+            "Aligned Bible",
+            "scripture",
+            "textTranslation",
+            "ingredients/TIT.usfm",
+            literal.as_bytes(),
+        ),
+        (
+            format!("{lang}_obs"),
+            "Open Bible Stories",
+            "gloss",
+            "textStories",
+            "ingredients/content/01.md",
+            obs.as_bytes(),
+        ),
+        (
+            format!("{lang}_obs-tn"),
+            "TSV OBS Translation Notes",
+            "peripheral",
+            "x-obsnotes",
+            "ingredients/OBS.tsv",
+            obs_tn,
+        ),
+        (
+            format!("{lang}_obs-twl"),
+            "TSV OBS Translation Words Links",
+            "parascriptural",
+            "x-bcvarticles",
+            "ingredients/OBS.tsv",
+            obs_twl,
+        ),
+    ];
+    for (name, subject, flavor_type, flavor, ingredient_path, content) in repos {
+        let meta = package_metadata(&body, &name, flavor_type, flavor, ingredient_path, content);
+        let seed = tc_door43_fake::RepoSeed {
+            owner: body.owner.clone(),
+            name,
+            subject: subject.to_owned(),
+            language: lang.clone(),
+            topics: vec!["tc-ready".to_owned()],
+            private: false,
+            commits: vec![tc_door43_fake::CommitSeed {
+                message: format!("Release {}", body.tag),
+                files: vec![
+                    tc_door43_fake::SeedFile::regular("metadata.json", meta),
+                    tc_door43_fake::SeedFile::regular(ingredient_path, content.to_vec()),
+                ],
+                tag: Some(body.tag.clone()),
+                release: Some(tc_door43_fake::ReleaseKind::Published),
+            }],
+        };
+        if let Err(error) = fake.add_repo(seed).await {
+            return bad(error.to_string());
+        }
+    }
+    axum::Json(json!({})).into_response()
 }

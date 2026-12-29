@@ -58,6 +58,10 @@ pub fn create() -> Vec<CreateRefusal> {
         CreateRefusal::BurritoUnusable {
             reason: s("This file is damaged. Ask for a new copy."),
         },
+        CreateRefusal::GatewayNotDownloaded {
+            language: s("Bahasa Indonesia"),
+            owner: s("bahtraku"),
+        },
     ]
 }
 

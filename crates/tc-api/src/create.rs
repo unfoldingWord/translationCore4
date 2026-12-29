@@ -86,6 +86,10 @@ pub struct Bible {
     /// write. A Burrito with its own versification keeps it, and `versification` is not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub burrito: Option<BurritoCreate>,
+    /// The checking (gateway) language chosen at creation (#1120). `None` uses the bundled
+    /// English suite. Ignored when a Scripture Burrito carries its own pins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway: Option<crate::resources::GatewayRef>,
 }
 
 /// The Burrito upload and the edited abbreviation, copyright and license files sent at Create.
@@ -301,6 +305,10 @@ pub struct BurritoFound {
     /// The other files the project keeps as they are (front matter, a license), by their path.
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub carried: Vec<String>,
+    /// Whether the Burrito already carries pin records (`ingredients/checking/resources.json`).
+    /// When true, New Bible keeps those pins instead of offering a gateway picker (#766, #1120).
+    #[serde(default)]
+    pub has_pins: bool,
 }
 
 /// `create/guessUsfm`: the versification the files' verse counts fit best (ruling H13), which
@@ -323,6 +331,10 @@ pub struct Obs {
     /// Empty for a blank OBS project.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<MarkdownFile>,
+    /// The checking (gateway) language chosen at creation (#1120). `None` uses the bundled
+    /// English suite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway: Option<crate::resources::GatewayRef>,
 }
 
 /// The project a create made.

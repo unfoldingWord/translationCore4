@@ -252,6 +252,7 @@ unscoped!(
     crate::import::Versions,
     crate::import::Run,
     crate::app_update::DownloadUpdate,
+    crate::resources::DownloadGateway,
     crate::bts::Stop,
 );
 #[cfg(feature = "test-hooks")]

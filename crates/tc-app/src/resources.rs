@@ -13,8 +13,8 @@ use tc_api::ids::JobId;
 use tc_api::jobs::{JobKind, Phase};
 use tc_api::refusal::{Refusal, ResourceRefusal};
 use tc_api::resources::{
-    Catalog, CatalogView, Download, FromInstalls, GatewayPackage, GatewayRef, PackageRole,
-    PackageRow, Seen, SourceGateway, Sources, SourcesView,
+    Catalog, CatalogView, Download, DownloadGateway, FromInstalls, GatewayPackage, GatewayRef,
+    PackageRole, PackageRow, Seen, SourceGateway, Sources, SourcesView,
 };
 use tc_api::shown::Direction;
 use tc_api::{ApiError, Scope};
@@ -24,8 +24,8 @@ use tc_door43::{
 };
 use tc_resources::gateways::{self, Gateway};
 use tc_resources::{
-    DCS_HOST, InstallError, Packaging, ProjectPins, RepoPath, ResourcePin, ResourceStore, Rung,
-    SetSlot, install_dcs_watched, pin_release,
+    DCS_HOST, InstallError, LanguageSet, Packaging, ProjectPins, RepoPath, ResourcePin,
+    ResourceStore, Rung, SetSlot, install_dcs_watched, pin_release,
 };
 
 use crate::app::{App, lock};
@@ -191,7 +191,7 @@ pub(crate) fn project_pins(
 }
 
 impl App {
-    async fn find_gateway(&self, gateway: &GatewayRef) -> Result<Gateway, ApiError> {
+    pub(crate) async fn find_gateway(&self, gateway: &GatewayRef) -> Result<Gateway, ApiError> {
         let installed = self.installed_pins().await.unwrap_or_default();
         self.inner
             .catalog
@@ -487,6 +487,231 @@ impl Handle<Download> for App {
                         },
                     ))))
                 }
+            }))
+    }
+}
+
+fn gateway_repo_path(repo: &RepoRef) -> Result<RepoPath, ApiError> {
+    format!("{DCS_HOST}/{}/{}", repo.owner, repo.name)
+        .parse()
+        .map_err(|e: tc_resources::ParseError| ApiError::BadRequest {
+            field: "repos".to_owned(),
+            reason: e.to_string(),
+        })
+}
+
+fn gateway_download_paths(
+    gateway: &Gateway,
+    kind: tc_resources::ProjectKind,
+    items: &[CatalogEntry],
+) -> Result<Vec<RepoPath>, ApiError> {
+    let mut paths: Vec<RepoPath> = Vec::new();
+    let mut push_unique = |repo: &RepoRef| -> Result<(), ApiError> {
+        let key = format!(
+            "{}/{}",
+            repo.owner.as_str().to_ascii_lowercase(),
+            repo.name.as_str().to_ascii_lowercase()
+        );
+        if paths.iter().any(|p| {
+            format!(
+                "{}/{}",
+                p.repo().owner.as_str().to_ascii_lowercase(),
+                p.repo().name.as_str().to_ascii_lowercase()
+            ) == key
+        }) {
+            return Ok(());
+        }
+        paths.push(gateway_repo_path(repo)?);
+        Ok(())
+    };
+    for slot in LanguageSet::required(kind) {
+        if let Some(repo) = gateway.repo_for(*slot) {
+            push_unique(&repo)?;
+        }
+    }
+    let ready = |entry: &&CatalogEntry| entry.topics.iter().any(|t| t == TC_READY);
+    let in_catalog = |candidate: &RepoRef| {
+        items.iter().filter(ready).any(|entry| {
+            entry
+                .repo
+                .owner
+                .as_str()
+                .eq_ignore_ascii_case(candidate.owner.as_str())
+                && entry
+                    .repo
+                    .name
+                    .as_str()
+                    .eq_ignore_ascii_case(candidate.name.as_str())
+        })
+    };
+    match kind {
+        tc_resources::ProjectKind::Bible => {
+            if let Some(literal) = gateway
+                .literal_candidates()
+                .into_iter()
+                .find(|c| in_catalog(c))
+            {
+                push_unique(&literal)?;
+            }
+            if let Some(simplified) = gateway
+                .simplified_candidates()
+                .into_iter()
+                .find(|c| in_catalog(c))
+            {
+                push_unique(&simplified)?;
+            }
+            if let Some(questions) = gateway
+                .repo_for(SetSlot::TranslationQuestions)
+                .filter(|c| in_catalog(c))
+            {
+                push_unique(&questions)?;
+            }
+        }
+        tc_resources::ProjectKind::Obs => {
+            if let Some(questions) = gateway
+                .repo_for(SetSlot::ObsQuestions)
+                .filter(|c| in_catalog(c))
+            {
+                push_unique(&questions)?;
+            }
+            let mut packs = items.iter().filter(ready).filter(|entry| {
+                let f = entry.flavor.to_ascii_lowercase();
+                f == "x-obsimages" || f.ends_with("/x-obsimages")
+            });
+            if let (Some(pack), None) = (packs.next(), packs.next()) {
+                push_unique(&pack.repo)?;
+            }
+        }
+    }
+    Ok(paths)
+}
+
+impl Handle<DownloadGateway> for App {
+    async fn handle(&self, req: DownloadGateway) -> Result<JobId, ApiError> {
+        let gateway = self.find_gateway(&req.gateway).await?;
+        let client = self.resources_client()?;
+        let owner = gateway
+            .owner
+            .as_ref()
+            .parse()
+            .map_err(|e: tc_door43::ParseError| ApiError::BadRequest {
+                field: "gateway".to_owned(),
+                reason: e.to_string(),
+            })?;
+        let project_kind = match req.kind {
+            tc_api::home::ProjectKind::Bible => tc_resources::ProjectKind::Bible,
+            tc_api::home::ProjectKind::Stories => tc_resources::ProjectKind::Obs,
+        };
+        let spec = JobSpec::new(
+            JobKind::Download,
+            Phase::Install {
+                repo: format!("{}_tn", gateway.language),
+            },
+        );
+        let app = self.clone();
+        let runtime = tokio::runtime::Handle::current();
+        Ok(self
+            .inner
+            .jobs
+            .start_typed_blocking::<DownloadGateway, _>(spec, move |ctx: JobCtx| {
+                if ctx.cancel.check().is_err() {
+                    return Err(JobEnd::Cancelled);
+                }
+                let query = CatalogQuery {
+                    owners: vec![owner],
+                    ..CatalogQuery::default()
+                };
+                let listing = runtime.block_on(async {
+                    tokio::select! {
+                        biased;
+                        () = ctx.cancel.cancelled() => Err(JobEnd::Cancelled),
+                        res = client.catalog_search(&query) => res.map_err(|e| JobEnd::Failed(catalog_error(e))),
+                    }
+                })?;
+                let paths = gateway_download_paths(&gateway, project_kind, &listing.items)
+                    .map_err(JobEnd::Failed)?;
+                let installed = app.inner.resources.installed_dcs_pins().unwrap_or_default();
+                let mut fetched_any = false;
+                for path in &paths {
+                    if ctx.cancel.check().is_err() {
+                        if fetched_any {
+                            app.invalidate_home_resources();
+                        }
+                        return Err(JobEnd::Cancelled);
+                    }
+                    if installed
+                        .iter()
+                        .any(|p| p.flavor.is_some() && p.is_repo(path.repo()))
+                    {
+                        continue;
+                    }
+                    let name = path.repo().name.to_string();
+                    let phase = Phase::Install { repo: name.clone() };
+                    ctx.progress.phase(phase.clone(), None);
+                    let watch = JobWatch {
+                        progress: ctx.progress.clone(),
+                        cancel: ctx.cancel.clone(),
+                        phase,
+                    };
+                    let outcome = runtime.block_on(async {
+                        tokio::select! {
+                            biased;
+                            () = ctx.cancel.cancelled() => Err(InstallError::Door43(Door43Error::Cancelled {
+                                route: "download_gateway".to_owned(),
+                            })),
+                            res = fetch_one(&app.inner.resources, &client, path, None, false, &watch) => res,
+                        }
+                    });
+                    match outcome {
+                        Ok(Fetched::Installed) => fetched_any = true,
+                        Ok(Fetched::Present) => {}
+                        Err(InstallError::Door43(Door43Error::Cancelled { .. })) => {
+                            if fetched_any {
+                                app.invalidate_home_resources();
+                            }
+                            return Err(JobEnd::Cancelled);
+                        }
+                        Err(InstallError::Door43(Door43Error::Offline { .. })) => {
+                            if fetched_any {
+                                app.invalidate_home_resources();
+                            }
+                            return Err(JobEnd::Failed(ApiError::NeedsInternet(NetKind::Sources)));
+                        }
+                        Err(e) => {
+                            if fetched_any {
+                                app.invalidate_home_resources();
+                            }
+                            return Err(JobEnd::Failed(ApiError::Refused(Refusal::Resources(
+                                ResourceRefusal::SomeFailed {
+                                    list: format!("{name}: {e}"),
+                                },
+                            ))));
+                        }
+                    }
+                }
+                if fetched_any {
+                    app.invalidate_home_resources();
+                }
+                // INV-DOWNLOAD-GATEWAY-COMPLETES-SUITE: only succeed once the required
+                // suite for this project kind is completely installed.
+                let installed_after = app.inner.resources.installed_dcs_pins().unwrap_or_default();
+                if gateways::language_set_from_installed(&installed_after, &gateway, project_kind)
+                    .is_none()
+                {
+                    return Err(JobEnd::Failed(ApiError::Refused(Refusal::Resources(
+                        ResourceRefusal::GatewayFailed {
+                            reason: format!(
+                                "{} does not have a complete package for this project type",
+                                gateway.autonym
+                            ),
+                        },
+                    ))));
+                }
+                Ok(if fetched_any {
+                    tc_api::resources::Downloaded::Fetched
+                } else {
+                    tc_api::resources::Downloaded::AlreadyHere
+                })
             }))
     }
 }

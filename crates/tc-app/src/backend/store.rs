@@ -1087,13 +1087,16 @@ fn create_failure(
     }
 }
 
-pub(crate) fn creation_pins() -> Vec<(PinGroup, PinGroupValue)> {
-    let pins = tc_resources::suite::project_pins();
+pub(crate) fn pins_records(pins: &tc_resources::ProjectPins) -> Vec<(PinGroup, PinGroupValue)> {
     PinGroup::ALL
         .into_iter()
         .map(|group| Ok((group, pins.group_value(group)?)))
         .collect::<Result<_, tc_resources::GroupError>>()
         .unwrap_or_default()
+}
+
+pub(crate) fn creation_pins() -> Vec<(PinGroup, PinGroupValue)> {
+    pins_records(&tc_resources::suite::project_pins())
 }
 
 /// tc-store's reports of an open, forwarded unchanged into the open's sink: the store's

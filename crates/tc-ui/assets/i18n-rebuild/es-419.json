@@ -656,5 +656,14 @@
   "source.downloadCancelled": "Cancelaste la descarga de {name}.",
   "source.downloadFailed": "No se pudo descargar {name}: {reason}",
   "source.downloadingNamed": "Descargando {name}…",
-  "source.notInstalledNamed": "{name} no está en esta computadora."
+  "source.notInstalledNamed": "{name} no está en esta computadora.",
+  "newBible.findGateway": "Buscar idiomas de revisión…",
+  "newBible.gatewayCancelled": "Descarga cancelada. No se creó ningún proyecto.",
+  "newBible.gatewayDownloading": "Descargando {lang} ({repo})…",
+  "newBible.gatewayDownloadingStart": "Descargando {lang}…",
+  "newBible.gatewayNoMatches": "Ningún idioma de revisión coincide",
+  "newBible.gatewayNotDownloaded": "{language} ({owner}) todavía no está descargado en esta computadora.",
+  "newBible.gatewayNote": "Tu equipo revisa y alinea contra un idioma puente. El inglés viene con la aplicación y está seleccionado de forma predeterminada.",
+  "newBible.gatewayWillDownload": "Aún no está en esta computadora — se descargará cuando crees el proyecto.",
+  "newObs.gatewayNote": "Tu equipo revisa contra un idioma puente. El inglés viene con la aplicación y está seleccionado de forma predeterminada."
 }

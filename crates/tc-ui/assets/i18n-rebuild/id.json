@@ -656,5 +656,14 @@
   "source.downloadCancelled": "Anda membatalkan unduhan {name}.",
   "source.downloadFailed": "Tidak dapat mengunduh {name}: {reason}",
   "source.downloadingNamed": "Mengunduh {name}…",
-  "source.notInstalledNamed": "{name} tidak ada di komputer ini."
+  "source.notInstalledNamed": "{name} tidak ada di komputer ini.",
+  "newBible.findGateway": "Cari bahasa pemeriksaan…",
+  "newBible.gatewayCancelled": "Unduhan dibatalkan. Tidak ada proyek yang dibuat.",
+  "newBible.gatewayDownloading": "Mengunduh {lang} ({repo})…",
+  "newBible.gatewayDownloadingStart": "Mengunduh {lang}…",
+  "newBible.gatewayNoMatches": "Tidak ada bahasa pemeriksaan yang cocok",
+  "newBible.gatewayNotDownloaded": "{language} ({owner}) belum diunduh di komputer ini.",
+  "newBible.gatewayNote": "Tim Anda memeriksa dan menyelaraskan terhadap bahasa gerbang. Bahasa Inggris disertakan bersama aplikasi dan dipilih secara default.",
+  "newBible.gatewayWillDownload": "Belum ada di komputer ini — akan diunduh saat Anda membuat proyek.",
+  "newObs.gatewayNote": "Tim Anda memeriksa terhadap bahasa gerbang. Bahasa Inggris disertakan bersama aplikasi dan dipilih secara default."
 }

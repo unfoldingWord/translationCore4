@@ -458,6 +458,7 @@ fn new_bible_from_a_burrito_fills_the_fields_and_flags_a_name_in_use() {
         guess: None,
         books: vec![BookId::Titus],
         carried: Vec::new(),
+        has_pins: false,
     };
     let upload = UploadId::parse(&format!("{:032x}", 9)).unwrap();
     let second = form.pick_burrito("sb.zip".into());
@@ -1396,6 +1397,7 @@ fn burrito_meta_form_round_trips_and_edits_without_losing_entries() {
         guess: None,
         books: vec![BookId::Titus],
         carried: vec!["ingredients/LICENSE.md".into()],
+        has_pins: false,
     };
     assert!(form.burrito_read(pick, Ok((upload.clone(), found))));
     assert_eq!(
@@ -1455,6 +1457,7 @@ fn burrito_meta_form_round_trips_and_edits_without_losing_entries() {
                 guess: None,
                 books: vec![BookId::Titus],
                 carried: Vec::new(),
+                has_pins: false,
             },
         )),
     ));
@@ -1471,4 +1474,126 @@ fn burrito_meta_form_round_trips_and_edits_without_losing_entries() {
     }
     form2.back_to_start();
     assert!(form2.burrito_meta().is_none());
+}
+
+fn gw_item(
+    lang: &str,
+    owner: &str,
+    name: &str,
+    autonym: &str,
+    downloaded: bool,
+) -> tc_api::resources::GatewayListItem {
+    tc_api::resources::GatewayListItem {
+        package: tc_api::resources::GatewayPackage {
+            gateway: tc_api::resources::GatewayRef {
+                language: lang.to_owned(),
+                owner: owner.to_owned(),
+            },
+            name: name.to_owned(),
+            autonym: autonym.to_owned(),
+            direction: Direction::Ltr,
+            seen: tc_api::resources::Seen {
+                tn: "v1".to_owned(),
+                tw: "v1".to_owned(),
+                ta: "v1".to_owned(),
+            },
+        },
+        downloaded,
+    }
+}
+
+#[test]
+fn gateway_selection_defaults_to_english_and_preserves_choice_across_refresh() {
+    use tc_ui::app::forms::CreateGatewayState;
+    let mut form = NewProjectForm::bible(Ok(vec!["eng".into()]));
+    assert!(tc_ui::app::forms::is_default_english(&form.gateway));
+    assert!(!form.needs_gateway_download());
+    assert_eq!(form.chosen_gateway_for_create(), None);
+    assert_eq!(form.gateway_state, CreateGatewayState::Idle);
+
+    form.set_gateways(vec![
+        gw_item("en", "unfoldingWord", "English", "English", true),
+        gw_item("id", "bahtraku", "Indonesian", "Bahasa Indonesia", false),
+    ]);
+    form.choose_gateway("id::bahtraku");
+    assert_eq!(form.gateway.language, "id");
+    assert_eq!(form.gateway.owner, "bahtraku");
+    assert!(form.needs_gateway_download());
+    assert_eq!(
+        form.chosen_gateway_for_create().map(|g| g.key()),
+        Some("id::bahtraku".to_owned())
+    );
+
+    // Refreshing the list marks it downloaded without overwriting the user's choice.
+    form.set_gateways(vec![
+        gw_item("en", "unfoldingWord", "English", "English", true),
+        gw_item("id", "bahtraku", "Indonesian", "Bahasa Indonesia", true),
+    ]);
+    assert_eq!(form.gateway.language, "id");
+    assert!(!form.needs_gateway_download());
+}
+
+#[test]
+fn create_gateway_state_machine_handles_offline_cancel_fail_and_complete() {
+    use tc_api::ids::JobId;
+    use tc_ui::app::forms::CreateGatewayState;
+
+    let mut form = filled();
+    form.set_gateways(vec![
+        gw_item("en", "unfoldingWord", "English", "English", true),
+        gw_item("id", "bahtraku", "Indonesian", "Bahasa Indonesia", false),
+    ]);
+    form.choose_gateway("id::bahtraku");
+
+    // Offline ask -> Not now -> Idle (nothing created).
+    assert!(form.begin_gateway_ask().is_ok());
+    assert!(form.busy);
+    assert_eq!(form.gateway_state, CreateGatewayState::AskingInternet);
+    form.gateway_ask_dropped();
+    assert!(!form.busy);
+    assert_eq!(form.gateway_state, CreateGatewayState::Idle);
+
+    // Start download -> progress -> cancel -> Idle with cancelled notice.
+    form.begin_gateway_download();
+    assert_eq!(form.gateway_state, CreateGatewayState::StartingDownload);
+    let job = JobId::new(7);
+    form.gateway_download_started(job);
+    form.gateway_download_progress(job, "id_tn".to_owned());
+    assert_eq!(
+        form.gateway_state,
+        CreateGatewayState::Downloading {
+            job,
+            repo: Some("id_tn".to_owned()),
+            cancelling: false,
+        }
+    );
+    assert_eq!(form.cancel_gateway_download(), Some(job));
+    assert_eq!(form.cancel_gateway_download(), None);
+    form.cancel_gateway_not_sent();
+    assert_eq!(form.cancel_gateway_download(), Some(job));
+    form.gateway_download_cancelled();
+    assert!(!form.busy);
+    assert!(form.gateway_cancelled);
+    assert_eq!(form.gateway_state, CreateGatewayState::Idle);
+
+    // Failed download -> Idle with error, clearing cancelled notice on next press.
+    form.begin_gateway_download();
+    assert!(!form.gateway_cancelled);
+    form.gateway_download_failed("boom".to_owned());
+    assert!(!form.busy);
+    assert_eq!(form.error.as_deref(), Some("boom"));
+    assert_eq!(form.gateway_state, CreateGatewayState::Idle);
+
+    // Successful download transitions straight into Creating without releasing busy.
+    form.begin_gateway_download();
+    let (req, _details, gw) = form
+        .begin_create_after_download(|| RequestId::from_bytes([8; 16]))
+        .unwrap();
+    assert!(form.busy);
+    assert_eq!(form.gateway_state, CreateGatewayState::Creating);
+    assert_eq!(gw.map(|g| g.key()), Some("id::bahtraku".to_owned()));
+    assert!(form.awaits(NewKind::Bible, req));
+    form.answered(None);
+    assert!(!form.busy);
+    assert_eq!(form.gateway_state, CreateGatewayState::Idle);
 }

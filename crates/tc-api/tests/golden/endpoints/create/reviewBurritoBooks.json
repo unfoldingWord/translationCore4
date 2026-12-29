@@ -42,7 +42,8 @@
         ],
         "carried": [
           "ingredients/LICENSE.md"
-        ]
+        ],
+        "hasPins": false
       },
       "review": "0000000000000000000000000000000000000000000000000000000000000000",
       "differences": [],

@@ -145,6 +145,7 @@ fn review() -> Box<BurritoBookReview> {
             guess: None,
             books: vec![BookId::Titus, BookId::Jonah],
             carried: vec![],
+            has_pins: false,
         },
         rows: vec![
             UsfmVerdict::Book {

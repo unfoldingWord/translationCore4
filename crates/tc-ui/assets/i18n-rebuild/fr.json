@@ -656,5 +656,14 @@
   "source.downloadCancelled": "Vous avez annulé le téléchargement de {name}.",
   "source.downloadFailed": "Impossible de télécharger {name} : {reason}",
   "source.downloadingNamed": "Téléchargement de {name}…",
-  "source.notInstalledNamed": "{name} n’est pas sur cet ordinateur."
+  "source.notInstalledNamed": "{name} n’est pas sur cet ordinateur.",
+  "newBible.findGateway": "Rechercher des langues de vérification…",
+  "newBible.gatewayCancelled": "Téléchargement annulé. Aucun projet n’a été créé.",
+  "newBible.gatewayDownloading": "Téléchargement de {lang} ({repo})…",
+  "newBible.gatewayDownloadingStart": "Téléchargement de {lang}…",
+  "newBible.gatewayNoMatches": "Aucune langue de vérification correspondante",
+  "newBible.gatewayNotDownloaded": "{language} ({owner}) n’est pas encore téléchargé sur cet ordinateur.",
+  "newBible.gatewayNote": "Votre équipe vérifie et aligne par rapport à une langue passerelle. L’anglais est fourni avec l’application et sélectionné par défaut.",
+  "newBible.gatewayWillDownload": "Pas encore sur cet ordinateur — il sera téléchargé lorsque vous créerez le projet.",
+  "newObs.gatewayNote": "Votre équipe vérifie par rapport à une langue passerelle. L’anglais est fourni avec l’application et sélectionné par défaut."
 }

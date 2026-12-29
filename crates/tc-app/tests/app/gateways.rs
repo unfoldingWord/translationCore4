@@ -374,7 +374,7 @@ async fn discovers_new_rtl_gateway_ignores_incomplete_and_uses_it_end_to_end() {
     let at = open_sample(&t.app).await;
 
     // Offline before any refresh: only the 18 built-in floor entries, 0 catalog requests.
-    let initial: GatewaysView = ok(&t.app, &Gateways {}).await;
+    let initial: GatewaysView = ok(&t.app, &Gateways { kind: None }).await;
     assert_eq!(initial.gateways.len(), 18);
     assert!(find_gw(&initial, "sd-test", "NewRtlOrg").is_none());
     assert!(find_gw(&initial, "en", "unfoldingWord").unwrap().downloaded);
@@ -383,7 +383,7 @@ async fn discovers_new_rtl_gateway_ignores_incomplete_and_uses_it_end_to_end() {
     // Online refresh discovers the new RTL gateway and excludes IncompleteOrg.
     set_internet(&t.app, true, 1).await;
     t.app.catalog().wait_idle().await;
-    let refreshed: GatewaysView = ok(&t.app, &RefreshGateways {}).await;
+    let refreshed: GatewaysView = ok(&t.app, &RefreshGateways { kind: None }).await;
     assert!(find_gw(&refreshed, "zz", "IncompleteOrg").is_none());
     let sd = find_gw(&refreshed, "sd-test", "NewRtlOrg").expect("discovered sd-test");
     assert_eq!(sd.package.autonym, "سنڌي ٽيسٽ");
@@ -443,7 +443,7 @@ async fn discovers_new_rtl_gateway_ignores_incomplete_and_uses_it_end_to_end() {
     );
 
     // Now sd-test is marked downloaded in both Gateways and Sources, and appears in Settings.
-    let after_dl: GatewaysView = ok(&t.app, &Gateways {}).await;
+    let after_dl: GatewaysView = ok(&t.app, &Gateways { kind: None }).await;
     assert!(
         find_gw(&after_dl, "sd-test", "NewRtlOrg")
             .unwrap()
@@ -483,7 +483,7 @@ async fn discovers_new_rtl_gateway_ignores_incomplete_and_uses_it_end_to_end() {
     t.app.quit().await;
     fake.clear_requests();
     let restarted = start_app(dir.path(), Some(&fake), None, true).await;
-    let offline_view: GatewaysView = ok(&restarted.app, &Gateways {}).await;
+    let offline_view: GatewaysView = ok(&restarted.app, &Gateways { kind: None }).await;
     assert!(
         find_gw(&offline_view, "sd-test", "NewRtlOrg")
             .unwrap()
@@ -504,7 +504,7 @@ async fn downloaded_dropout_stays_and_non_downloaded_dropout_leaves() {
     let at = open_sample(&t.app).await;
     set_internet(&t.app, true, 1).await;
     t.app.catalog().wait_idle().await;
-    let first: GatewaysView = ok(&t.app, &RefreshGateways {}).await;
+    let first: GatewaysView = ok(&t.app, &RefreshGateways { kind: None }).await;
     assert!(find_gw(&first, "kp-test", "KeepOrg").is_some());
     assert!(find_gw(&first, "dp-test", "DropOrg").is_some());
 
@@ -549,7 +549,7 @@ async fn downloaded_dropout_stays_and_non_downloaded_dropout_leaves() {
     let t2 = start_app(dir.path(), Some(&fake_other), None, true).await;
     set_internet(&t2.app, true, 2).await;
     t2.app.catalog().wait_idle().await;
-    let second: GatewaysView = ok(&t2.app, &RefreshGateways {}).await;
+    let second: GatewaysView = ok(&t2.app, &RefreshGateways { kind: None }).await;
     let kept = find_gw(&second, "kp-test", "KeepOrg").expect("downloaded dropout must stay");
     assert!(kept.downloaded);
     assert_eq!(kept.package.autonym, "Kept Lang");
@@ -587,7 +587,7 @@ async fn bundled_gateways_file_loads_offline_without_network() {
     .unwrap();
     let fake = FakeDoor43::start().await.unwrap();
     let t = start_app(dir.path(), Some(&fake), Some(bundle), false).await;
-    let view: GatewaysView = ok(&t.app, &Gateways {}).await;
+    let view: GatewaysView = ok(&t.app, &Gateways { kind: None }).await;
     assert_eq!(view.gateways.len(), 19);
     let sw = find_gw(&view, "sw", "BuildOrg").expect("embedded build-time gateway");
     assert_eq!(sw.package.autonym, "Kiswahili");
@@ -604,7 +604,7 @@ async fn failed_refresh_keeps_previous_gateway_list() {
     let t = start_app(dir.path(), Some(&fake), None, true).await;
     set_internet(&t.app, true, 1).await;
     t.app.catalog().wait_idle().await;
-    let first: GatewaysView = ok(&t.app, &RefreshGateways {}).await;
+    let first: GatewaysView = ok(&t.app, &RefreshGateways { kind: None }).await;
     assert!(find_gw(&first, "kp-test", "KeepOrg").is_some());
 
     fake.inject(FaultRule::once(
@@ -615,16 +615,16 @@ async fn failed_refresh_keeps_previous_gateway_list() {
             message: "boom".into(),
         },
     ));
-    let failed = err(&t.app, &RefreshGateways {}).await;
+    let failed = err(&t.app, &RefreshGateways { kind: None }).await;
     assert!(matches!(failed, ApiError::Refused(_)), "{failed:?}");
-    let after: GatewaysView = ok(&t.app, &Gateways {}).await;
+    let after: GatewaysView = ok(&t.app, &Gateways { kind: None }).await;
     assert!(find_gw(&after, "kp-test", "KeepOrg").is_some());
 
     // Internet off refuses refresh cleanly and keeps the list.
     set_internet(&t.app, false, 2).await;
-    let offline = err(&t.app, &RefreshGateways {}).await;
+    let offline = err(&t.app, &RefreshGateways { kind: None }).await;
     assert_eq!(offline, ApiError::NeedsInternet(NetKind::Sources));
-    let still_there: GatewaysView = ok(&t.app, &Gateways {}).await;
+    let still_there: GatewaysView = ok(&t.app, &Gateways { kind: None }).await;
     assert!(find_gw(&still_there, "kp-test", "KeepOrg").is_some());
     t.app.quit().await;
 
@@ -633,9 +633,9 @@ async fn failed_refresh_keeps_previous_gateway_list() {
     let t2 = start_app(dir.path(), Some(&fake_empty), None, true).await;
     set_internet(&t2.app, true, 3).await;
     t2.app.catalog().wait_idle().await;
-    let empty_err = err(&t2.app, &RefreshGateways {}).await;
+    let empty_err = err(&t2.app, &RefreshGateways { kind: None }).await;
     assert!(matches!(empty_err, ApiError::Refused(_)), "{empty_err:?}");
-    let kept: GatewaysView = ok(&t2.app, &Gateways {}).await;
+    let kept: GatewaysView = ok(&t2.app, &Gateways { kind: None }).await;
     assert!(find_gw(&kept, "kp-test", "KeepOrg").is_some());
     t2.app.quit().await;
 }
@@ -652,8 +652,8 @@ async fn concurrent_refresh_gateways_joins_into_one_request() {
 
     fake.inject(FaultRule::once("GET", CATALOG_SEARCH, Fault::Hold));
     let (a, b) = (t.app.clone(), t.app.clone());
-    let h1 = tokio::spawn(async move { ok(&a, &RefreshGateways {}).await });
-    let h2 = tokio::spawn(async move { ok(&b, &RefreshGateways {}).await });
+    let h1 = tokio::spawn(async move { ok(&a, &RefreshGateways { kind: None }).await });
+    let h2 = tokio::spawn(async move { ok(&b, &RefreshGateways { kind: None }).await });
 
     tokio::time::timeout(
         Duration::from_secs(10),
