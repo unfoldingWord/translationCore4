@@ -556,6 +556,7 @@ fn downloaded_package_row(
     let update_control = if is_updating {
         let cancel = actions.clone();
         view! {
+            <span style=OFFER_ROW>{t(keys::sources::PACKAGE_UPDATING, &[])}</span>
             <Button
                 size=Size::Sm
                 variant=ButtonVariant::Secondary
@@ -624,7 +625,7 @@ fn downloaded_package_row(
                     <Button
                         size=Size::Sm
                         variant=ButtonVariant::Ghost
-                        disabled=any_pkg_busy
+                        disabled=any_pkg_busy || other_busy
                         attrs=Attrs::new().with("data-testid", format!("pkg-remove-{key}"))
                         on_click=Callback::new(move |_| remove.remove_package(pkg_for_remove.clone()))
                     >
@@ -939,6 +940,13 @@ struct PaneFooterStatus {
     can_cancel: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FooterCancel {
+    Download,
+    Pane,
+    PackageUpdate,
+}
+
 fn footer(
     actions: &Actions,
     src: &ArcRwSignal<SourcesForm>,
@@ -978,10 +986,16 @@ fn footer(
             let pane_active = pane_status.is_some();
             let fix_busy = fix_fetch_busy.get();
             src.with(|src| {
+                let pkg_action = src.downloaded.action.clone();
+                let pkg_busy = matches!(
+                    pkg_action,
+                    PackageAction::StartingUpdate { .. } | PackageAction::Updating { .. }
+                );
                 (
                     src.dl().clone(),
                     pane_status,
-                    !pane_active && !fix_busy && src.can_download(here.as_ref()),
+                    pkg_action,
+                    !pane_active && !fix_busy && !pkg_busy && src.can_download(here.as_ref()),
                 )
             })
         })
@@ -998,18 +1012,29 @@ fn footer(
             },
             _,
             _,
+            _,
         ) => Some(line(
             "sources-progress",
             PROGRESS,
             t(keys::sources::PROGRESS, &[("repo", &repo)]),
         )),
-        (Dl::Starting { .. } | Dl::Running { repo: None, .. }, _, _) => Some(line(
+        (Dl::Starting { .. } | Dl::Running { repo: None, .. }, _, _, _) => Some(line(
             "sources-progress",
             PROGRESS,
             t(keys::sources::DOWNLOADING, &[]),
         )),
-        (_, Some(pane), _) => Some(line("sources-progress", PROGRESS, pane.line)),
-        (Dl::Finished { what, outcome }, None, _) => Some(line(
+        (_, Some(pane), _, _) => Some(line("sources-progress", PROGRESS, pane.line)),
+        (
+            _,
+            None,
+            PackageAction::StartingUpdate { package, .. } | PackageAction::Updating { package, .. },
+            _,
+        ) => Some(line(
+            "sources-progress",
+            PROGRESS,
+            t(keys::sources::PROGRESS, &[("repo", &package.repo)]),
+        )),
+        (Dl::Finished { what, outcome }, None, _, _) => Some(line(
             "sources-done",
             DONE,
             t(
@@ -1023,35 +1048,35 @@ fn footer(
                 ],
             ),
         )),
-        (Dl::Idle | Dl::Unanswered { .. }, None, _) => None,
+        (Dl::Idle | Dl::Unanswered { .. }, None, _, _) => None,
     };
     let (close, download, cancel) = (actions.clone(), actions.clone(), actions.clone());
     let cancel_target = move || {
-        let (src_dl, pane_status, _) = state.get();
+        let (src_dl, pane_status, pkg_action, _) = state.get();
         if matches!(src_dl, Dl::Running { .. }) {
-            Some(false)
+            Some(FooterCancel::Download)
         } else if pane_status.is_some_and(|pane| pane.can_cancel) {
-            Some(true)
+            Some(FooterCancel::Pane)
+        } else if matches!(pkg_action, PackageAction::Updating { .. }) {
+            Some(FooterCancel::PackageUpdate)
         } else {
             None
         }
     };
-    let can = move || state.get().2;
+    let can = move || state.get().3;
     view! {
         {status}
         <div style="flex: 1 1 0%;"></div>
-        {move || cancel_target().map(|is_pane| {
+        {move || cancel_target().map(|target| {
             let cancel = cancel.clone();
             view! {
                 <Button
                     variant=ButtonVariant::Secondary
                     attrs=Attrs::from([("data-testid", "sources-cancel")])
-                    on_click=Callback::new(move |_| {
-                        if is_pane {
-                            cancel.cancel_pane_download();
-                        } else {
-                            cancel.cancel_download();
-                        }
+                    on_click=Callback::new(move |_| match target {
+                        FooterCancel::Pane => cancel.cancel_pane_download(),
+                        FooterCancel::Download => cancel.cancel_download(),
+                        FooterCancel::PackageUpdate => cancel.cancel_package_update(),
                     })
                 >
                     {t(keys::wizard::CANCEL, &[])}

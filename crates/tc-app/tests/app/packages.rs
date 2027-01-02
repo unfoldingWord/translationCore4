@@ -28,6 +28,7 @@ use super::common::{Parts, TestApp, folder, rid};
 use super::scenario::scenario;
 
 const SAMPLE: &str = "sample_burrito";
+const SAMPLE_NAME: &str = "Equipo Ejemplo — Tito y Jonás";
 const SECOND: &str = "second_project";
 const OTHER_OWNER: &str = "Door43-Catalog";
 const OTHER_REPO: &str = "en_tn";
@@ -302,8 +303,8 @@ async fn inv_remove_package_refuses_when_closed_project_pins_it_naming_project()
     .await;
     match error {
         ApiError::Refused(Refusal::Resources(ResourceRefusal::PackagePinned { projects })) => {
-            assert!(
-                !projects.is_empty(),
+            assert_eq!(
+                projects, SAMPLE_NAME,
                 "refusal names the pinning project: {projects}"
             );
         }
@@ -336,7 +337,7 @@ async fn inv_remove_package_refuses_when_open_project_pins_it_naming_project() {
         matches!(
             error,
             ApiError::Refused(Refusal::Resources(ResourceRefusal::PackagePinned { ref projects }))
-                if !projects.is_empty()
+                if projects == SAMPLE_NAME
         ),
         "{error:?}"
     );
@@ -464,8 +465,9 @@ async fn inv_remove_package_refuses_when_multiple_projects_pin_it_naming_all() {
     .await;
     match error {
         ApiError::Refused(Refusal::Resources(ResourceRefusal::PackagePinned { projects })) => {
-            assert!(
-                projects.contains(", ") && projects.contains("Second Bible"),
+            assert_eq!(
+                projects,
+                format!("{SAMPLE_NAME}, Second Bible"),
                 "both projects are named: {projects}"
             );
         }
@@ -513,6 +515,138 @@ async fn inv_remove_package_fails_closed_when_project_pins_unreadable() {
     );
     let after = ok(&t.app, &Packages {}).await;
     assert!(after.packages.iter().any(|p| p.id == en_ult.id));
+}
+
+/// Wrapper that overrides `DerivedFile::Resources` for one project so a test can verify
+/// removal catches a usable pin sitting in an `unreadable` slot.
+struct PatchPinsStore {
+    inner: Arc<dyn ProjectStore>,
+    patch_for: ProjectRef,
+    bytes: Vec<u8>,
+}
+
+impl ProjectStore for PatchPinsStore {
+    fn installation_secret(&self) -> [u8; 32] {
+        self.inner.installation_secret()
+    }
+    fn list(&self) -> Result<tc_app::backend::Listing, StoreError> {
+        self.inner.list()
+    }
+    fn peek(&self, folder: &ProjectRef) -> Result<tc_app::backend::ProjectPeek, StoreError> {
+        self.inner.peek(folder)
+    }
+    fn summary_files(
+        &self,
+        folder: &ProjectRef,
+        books: &[BookId],
+        watch: &tc_app::backend::SummaryWatch,
+    ) -> Result<tc_app::backend::SummaryFiles, StoreError> {
+        self.inner.summary_files(folder, books, watch)
+    }
+    fn derived_file(
+        &self,
+        folder: &ProjectRef,
+        file: &DerivedFile,
+    ) -> Result<Option<Vec<u8>>, StoreError> {
+        if *folder == self.patch_for && matches!(file, DerivedFile::Resources) {
+            return Ok(Some(self.bytes.clone()));
+        }
+        self.inner.derived_file(folder, file)
+    }
+    fn open(
+        &self,
+        folder: &ProjectRef,
+        progress: tc_app::jobs::ProgressSink,
+    ) -> Result<Arc<dyn tc_app::backend::ProjectHandle>, tc_app::backend::OpenFailure> {
+        self.inner.open(folder, progress)
+    }
+    fn copy(
+        &self,
+        folder: &ProjectRef,
+        name: &ProjectRef,
+    ) -> Result<(), tc_app::backend::CopyFailure> {
+        self.inner.copy(folder, name)
+    }
+    fn trust_lock(&self, folder: &ProjectRef) {
+        self.inner.trust_lock(folder);
+    }
+    fn name_run(&self, run: tc_api::ids::ServerInstance) {
+        self.inner.name_run(run);
+    }
+    fn reset(&self) -> Result<(), StoreError> {
+        self.inner.reset()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inv_remove_package_refuses_usable_pin_in_unreadable_slot() {
+    let fake = FakeDoor43::start_seeded().await.unwrap();
+    seed_repo(
+        &fake,
+        OTHER_OWNER,
+        OTHER_REPO,
+        vec![note_commit("v86", "v86")],
+    )
+    .await;
+    let state = scenario("sample");
+    let (backend, _) = MemoryBackend::from_scenario(state).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let app_data = dir.path().join("app-data");
+    install_resources_into(&app_data, &state.resources().unwrap()).unwrap();
+    let pin = install_from_fake(&app_data, &fake, OTHER_OWNER, OTHER_REPO, "v86").await;
+
+    let raw = backend
+        .derived_file(&folder(SAMPLE), &DerivedFile::Resources)
+        .unwrap()
+        .unwrap();
+    let mut json: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+    // Lowercase book code puts the slot in `set.unreadable`, while `view_of` still resolves it.
+    json["languageSets"]["fallback"]["translationNotes"] = serde_json::json!({
+        "repoPath": format!("{}/{OTHER_OWNER}/{OTHER_REPO}", tc_resources::DCS_HOST),
+        "version": pin.version,
+        "sha": pin.sha.to_hex(),
+        "flavor": "parascriptural/x-bcvnotes",
+        "books": ["tit"],
+    });
+    let patched = serde_json::to_vec(&json).unwrap();
+    let parsed = tc_resources::ProjectPins::from_resources_json(&json).unwrap();
+    assert!(
+        parsed.all_pins().iter().all(|p| !p.same_identity(&pin)),
+        "fixture puts pin only in unreadable slot"
+    );
+    assert!(
+        parsed
+            .all_readable_pins()
+            .iter()
+            .any(|p| p.same_identity(&pin)),
+        "all_readable_pins catches usable pin in unreadable slot"
+    );
+
+    let wrapped = Arc::new(PatchPinsStore {
+        inner: Arc::new(backend),
+        patch_for: folder(SAMPLE),
+        bytes: patched,
+    });
+    let t = TestApp::start_with(dir.path(), &Parts::new(), |_config, deps| {
+        deps.store = StoreChoice::Given(wrapped);
+    })
+    .await;
+    let error = err(
+        &t.app,
+        &RemovePackage {
+            request: rid(15),
+            package: pkg_id(&pin),
+        },
+    )
+    .await;
+    match error {
+        ApiError::Refused(Refusal::Resources(ResourceRefusal::PackagePinned { projects })) => {
+            assert_eq!(projects, SAMPLE_NAME);
+        }
+        other => panic!("expected PackagePinned, got {other:?}"),
+    }
+    let after = ok(&t.app, &Packages {}).await;
+    assert!(after.packages.iter().any(|p| p.id == pkg_id(&pin)));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

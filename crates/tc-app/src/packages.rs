@@ -138,9 +138,11 @@ async fn pinning_projects(app: &App, target: &ResourcePin) -> Result<Vec<String>
                         }
                     }
                 };
-            let is_pinned = pins
-                .as_ref()
-                .is_some_and(|p| p.all_pins().iter().any(|pin| pin.same_identity(&target)));
+            let is_pinned = pins.as_ref().is_some_and(|p| {
+                p.all_readable_pins()
+                    .iter()
+                    .any(|pin| pin.same_identity(&target))
+            });
             if is_pinned {
                 let display = match store.peek(&entry.folder) {
                     Ok(peek) => {
@@ -266,10 +268,7 @@ impl Handle<RemovePackage> for App {
                 }))
             })?;
         if removed {
-            self.invalidate_home_resources();
-            for session in self.inner.sessions.active_sessions() {
-                session.books().forget().await;
-            }
+            self.after_resource_installed().await;
         }
         Ok(())
     }

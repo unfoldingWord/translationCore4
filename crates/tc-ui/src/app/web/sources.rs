@@ -392,6 +392,14 @@ impl Actions {
 
     /// Removes one unpinned downloaded source package from this computer (#1121).
     pub fn remove_package(&self, pkg: DownloadedPackage) {
+        let s = self.s();
+        if s.pane_dl
+            .with_untracked(crate::app::pane_download::PaneDl::is_active)
+            || s.fix_fetch_busy.get_untracked()
+            || s.src.with_untracked(SourcesForm::downloading)
+        {
+            return;
+        }
         let request = js::random_request_id();
         let accepted = self
             .s()
@@ -469,13 +477,13 @@ impl Actions {
                 NetEnd::Dropped => return this.update_package_dropped(),
                 NetEnd::Failed(error) => {
                     return this.patch_src(|src| {
-                        src.downloaded.update_refused(request, Some(said(&error)))
+                        src.downloaded.update_refused(request, Some(said(&error)));
                     });
                 }
                 NetEnd::Transport(error) => {
                     return this.patch_src(|src| {
                         src.downloaded
-                            .update_refused(request, Some(error.to_string()))
+                            .update_refused(request, Some(error.to_string()));
                     });
                 }
             };
@@ -483,17 +491,17 @@ impl Actions {
             let ended = this.follow::<UpdatePackage>(job, |_| {}, || true).await;
             match ended {
                 JobEnd::Done(done) => {
-                    this.patch_src(|src| src.downloaded.update_ended(job, DlEnd::Done(done)));
+                    this.patch_src(|src| src.downloaded.update_ended(job, &DlEnd::Done(done)));
                 }
                 JobEnd::Cancelled | JobEnd::Lost | JobEnd::Left => {
-                    this.patch_src(|src| src.downloaded.update_ended(job, DlEnd::Stopped));
+                    this.patch_src(|src| src.downloaded.update_ended(job, &DlEnd::Stopped));
                 }
                 JobEnd::Failed(error) => {
                     let retry = js::random_request_id();
                     this.patch_src(|src| src.downloaded.update_failed(job, retry));
                     if let Some(error) = this.net_refusal(Pending::UpdatePackage, error) {
                         this.patch_src(|src| {
-                            src.downloaded.update_refused(retry, Some(said(&error)))
+                            src.downloaded.update_refused(retry, Some(said(&error)));
                         });
                     }
                 }

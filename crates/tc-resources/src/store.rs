@@ -817,8 +817,8 @@ impl ResourceStore {
                 io::Error::new(io::ErrorKind::Interrupted, "interrupted"),
             ));
         }
-        // Best-effort pruning of empty `<repo>` and `<owner>` ancestor folders without touching
-        // the source root (`dcs/` or `aquifer/`) or racing concurrent installs.
+        // Best-effort pruning of empty `<repo>` and `<owner>` ancestor folders; if a
+        // concurrent `install_in` races this prune, it recreates `parent` and retries.
         let source_root = self.root.join(match wanted {
             Origin::Dcs { .. } => DCS,
             Origin::Aquifer { .. } => AQUIFER,
@@ -1082,6 +1082,12 @@ impl ResourceStore {
             // Some Windows versions answer a rename onto a folder that exists with "access
             // denied", which looks like a file held open. Waiting would not help.
             Err(e) if target.exists() => Err(io::Error::new(io::ErrorKind::AlreadyExists, e)),
+            // A concurrent removal may have pruned the empty `<repo>`/`<owner>` folder
+            // between `create_dirs` and `try_rename`; recreate it and try once more.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                fs::create_dir_all(parent)?;
+                held::try_rename(&staging, &target)
+            }
             result => result,
         });
         if let Err(e) = renamed {

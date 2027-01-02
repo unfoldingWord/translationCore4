@@ -263,6 +263,7 @@ pub struct DownloadedPackagesState {
 }
 
 impl DownloadedPackagesState {
+    #[must_use]
     pub fn busy(&self) -> bool {
         !matches!(self.action, PackageAction::Idle)
     }
@@ -321,6 +322,7 @@ impl DownloadedPackagesState {
         true
     }
 
+    #[must_use]
     pub fn starting_update(&self) -> Option<(RequestId, PackageId)> {
         match &self.action {
             PackageAction::StartingUpdate { request, package } => Some((*request, package.clone())),
@@ -382,7 +384,7 @@ impl DownloadedPackagesState {
         }
     }
 
-    pub fn update_ended(&mut self, job: JobId, end: DlEnd) {
+    pub fn update_ended(&mut self, job: JobId, end: &DlEnd) {
         let PackageAction::Updating {
             package,
             job: running,
@@ -402,6 +404,7 @@ impl DownloadedPackagesState {
         };
     }
 
+    #[must_use]
     pub fn updating_job(&self) -> Option<JobId> {
         match &self.action {
             PackageAction::Updating { job, .. } => Some(*job),
@@ -619,6 +622,9 @@ impl SourcesForm {
         matches!(
             self.dl,
             Dl::Starting { .. } | Dl::Running { .. } | Dl::Finished { .. }
+        ) || matches!(
+            self.downloaded.action,
+            PackageAction::StartingUpdate { .. } | PackageAction::Updating { .. }
         )
     }
 

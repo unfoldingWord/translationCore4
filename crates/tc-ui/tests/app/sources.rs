@@ -839,7 +839,7 @@ fn downloaded_packages_update_handles_internet_cancel_and_retry() {
     );
     state.update_started(rid(3), JobId::new(7));
     assert_eq!(state.updating_job(), Some(JobId::new(7)));
-    state.update_ended(JobId::new(7), DlEnd::Done(Downloaded::Fetched));
+    state.update_ended(JobId::new(7), &DlEnd::Done(Downloaded::Fetched));
     assert_eq!(state.action, PackageAction::Idle);
     assert_eq!(
         state.notice,
@@ -851,7 +851,7 @@ fn downloaded_packages_update_handles_internet_cancel_and_retry() {
     // AlreadyHere sets AlreadyLatest notice.
     assert!(state.update_pressed(ult.clone(), rid(4)));
     state.update_started(rid(4), JobId::new(8));
-    state.update_ended(JobId::new(8), DlEnd::Done(Downloaded::AlreadyHere));
+    state.update_ended(JobId::new(8), &DlEnd::Done(Downloaded::AlreadyHere));
     assert_eq!(
         state.notice,
         Some(PackageNotice::AlreadyLatest {
@@ -862,7 +862,7 @@ fn downloaded_packages_update_handles_internet_cancel_and_retry() {
     // Cancel clears busy with no notice.
     assert!(state.update_pressed(ult.clone(), rid(5)));
     state.update_started(rid(5), JobId::new(9));
-    state.update_ended(JobId::new(9), DlEnd::Stopped);
+    state.update_ended(JobId::new(9), &DlEnd::Stopped);
     assert_eq!(state.action, PackageAction::Idle);
     assert_eq!(state.notice, None);
 
@@ -870,8 +870,19 @@ fn downloaded_packages_update_handles_internet_cancel_and_retry() {
     assert!(state.update_pressed(ult.clone(), rid(6)));
     state.update_started(rid(6), JobId::new(10));
     state.update_failed(JobId::new(10), rid(7));
-    assert_eq!(state.starting_update(), Some((rid(7), ult)));
+    assert_eq!(state.starting_update(), Some((rid(7), ult.clone())));
     state.update_refused(rid(7), Some("offline".into()));
     assert_eq!(state.action, PackageAction::Idle);
     assert_eq!(state.notice, Some(PackageNotice::Error("offline".into())));
+
+    // SourcesForm::has_line() stays true while a package update is starting or running.
+    let mut form = SourcesForm::default();
+    assert!(!form.has_line());
+    assert!(form.downloaded.update_pressed(ult, rid(8)));
+    assert!(form.has_line());
+    form.downloaded.update_started(rid(8), JobId::new(11));
+    assert!(form.has_line());
+    form.downloaded
+        .update_ended(JobId::new(11), &DlEnd::Stopped);
+    assert!(!form.has_line());
 }
