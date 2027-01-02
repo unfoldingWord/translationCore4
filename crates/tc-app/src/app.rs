@@ -264,6 +264,8 @@ pub(crate) struct Inner {
     pub(crate) startup: Startup,
     /// This machine's resource store, under app data (STORAGE §3.7).
     pub(crate) resources: ResourceStore,
+    /// Serializes package removals so concurrent checks and deletes never race each other.
+    pub(crate) package_remove_lock: Arc<tokio::sync::Mutex<()>>,
     /// The `Seed` job, when this launch started one.
     pub(crate) seed_job: Mutex<Option<JobId>>,
     /// Home's summaries (B2).
@@ -599,6 +601,7 @@ impl App {
             counters,
             startup,
             resources,
+            package_remove_lock: Arc::new(tokio::sync::Mutex::new(())),
             seed_job: Mutex::new(None),
             home: crate::home::SummaryCache::default(),
             import_removed,

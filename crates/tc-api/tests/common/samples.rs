@@ -255,6 +255,15 @@ pub fn resources() -> Vec<ResourceRefusal> {
         ResourceRefusal::AdoptFailed {
             error: s("resources.json is read-only"),
         },
+        ResourceRefusal::PackagePinned {
+            projects: s("Sample Bible"),
+        },
+        ResourceRefusal::PackageRemoveFailed {
+            reason: s("Access is denied"),
+        },
+        ResourceRefusal::PackageUpdateFailed {
+            reason: s("Door43 did not answer"),
+        },
     ]
 }
 

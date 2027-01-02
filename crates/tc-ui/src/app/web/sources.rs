@@ -9,7 +9,10 @@ use tc_api::event::{Aspect, ChangeParts, ChangeScope};
 use tc_api::home::HomeCard;
 use tc_api::jobs::{Cancel, Phase};
 use tc_api::refusal::Message;
-use tc_api::resources::{Catalog, Download, GatewayPackage, PackageRow, RefreshGateways, Sources};
+use tc_api::resources::{
+    Catalog, Download, DownloadedPackage, GatewayPackage, PackageRow, Packages, RefreshGateways,
+    RemovePackage, Sources, UpdatePackage,
+};
 use tc_api::settings::ViewFromHome;
 use tc_core::BookId;
 use wasm_bindgen_futures::spawn_local;
@@ -162,6 +165,7 @@ impl Actions {
         let this = self.clone();
         spawn_local(async move {
             this.read_packages(at.clone()).await;
+            this.load_downloaded_packages().await;
             if this.s().server.internet.get_untracked()
                 && this
                     .runtime()
@@ -174,6 +178,16 @@ impl Actions {
                 this.read_packages(at).await;
             }
         });
+    }
+
+    /// Reads the computer-wide list of downloaded source packages (#1121).
+    pub(super) async fn load_downloaded_packages(&self) {
+        let Some(seq) = self.s().src.try_update(|src| src.downloaded.read_started()) else {
+            return;
+        };
+        if let Ok(view) = self.runtime().api().call(&Packages {}).await {
+            self.patch_src(|src| src.downloaded.read_finished(seq, view));
+        }
     }
 
     /// Reads step 1's packages for `at` (INV-RESOURCE-ANSWER-HAS-AN-OWNER): the one place they
@@ -372,6 +386,153 @@ impl Actions {
                 this.runtime().cache().changed(&now, &installed);
                 this.read_packages(now).await;
             }
+            this.load_downloaded_packages().await;
+        });
+    }
+
+    /// Removes one unpinned downloaded source package from this computer (#1121).
+    pub fn remove_package(&self, pkg: DownloadedPackage) {
+        let s = self.s();
+        if s.pane_dl
+            .with_untracked(crate::app::pane_download::PaneDl::is_active)
+            || s.fix_fetch_busy.get_untracked()
+            || s.src.with_untracked(SourcesForm::downloading)
+        {
+            return;
+        }
+        let request = js::random_request_id();
+        let accepted = self
+            .s()
+            .src
+            .try_update(|src| src.downloaded.remove_pressed(pkg.id.clone(), request))
+            .unwrap_or(false);
+        if !accepted {
+            return;
+        }
+        let this = self.clone();
+        spawn_local(async move {
+            let req = RemovePackage {
+                request,
+                package: pkg.id,
+            };
+            let result = match this.runtime().api().call(&req).await {
+                Ok(()) => Ok((req.package.repo, pkg.version)),
+                Err(error) => Err(said_call(&error)),
+            };
+            let ok = result.is_ok();
+            this.patch_src(|src| src.downloaded.remove_finished(request, result));
+            this.load_downloaded_packages().await;
+            if ok && let Some(now) = this.project_scope() {
+                let installed = ChangeScope::Parts(ChangeParts {
+                    aspects: vec![Aspect::Pins],
+                    ..ChangeParts::default()
+                });
+                this.runtime().cache().changed(&now, &installed);
+                this.read_packages(now).await;
+            }
+        });
+    }
+
+    /// Requests updating one downloaded source package beside the existing folder (#1121).
+    pub fn update_package(&self, pkg: DownloadedPackage) {
+        let s = self.s();
+        if s.pane_dl
+            .with_untracked(crate::app::pane_download::PaneDl::is_active)
+            || s.fix_fetch_busy.get_untracked()
+            || s.src.with_untracked(SourcesForm::downloading)
+        {
+            return;
+        }
+        let request = js::random_request_id();
+        let accepted = s
+            .src
+            .try_update(|src| src.downloaded.update_pressed(pkg.id, request))
+            .unwrap_or(false);
+        if accepted {
+            self.internet_task(Pending::UpdatePackage);
+        }
+    }
+
+    pub(super) fn update_package_dropped(&self) {
+        self.patch_src(|src| src.downloaded.update_not_sent());
+    }
+
+    pub(super) fn update_package_now(&self) {
+        let Some((request, package)) = self
+            .s()
+            .src
+            .with_untracked(|src| src.downloaded.starting_update())
+        else {
+            return;
+        };
+        let this = self.clone();
+        spawn_local(async move {
+            let start = UpdatePackage { request, package };
+            let job = match this.run_net(Pending::UpdatePackage, &start).await {
+                NetEnd::Ok(job) => job,
+                NetEnd::Asked => {
+                    let next = js::random_request_id();
+                    return this.patch_src(|src| src.downloaded.update_asked_again(request, next));
+                }
+                NetEnd::Dropped => return this.update_package_dropped(),
+                NetEnd::Failed(error) => {
+                    return this.patch_src(|src| {
+                        src.downloaded.update_refused(request, Some(said(&error)));
+                    });
+                }
+                NetEnd::Transport(error) => {
+                    return this.patch_src(|src| {
+                        src.downloaded
+                            .update_refused(request, Some(error.to_string()));
+                    });
+                }
+            };
+            this.patch_src(|src| src.downloaded.update_started(request, job));
+            let ended = this.follow::<UpdatePackage>(job, |_| {}, || true).await;
+            match ended {
+                JobEnd::Done(done) => {
+                    this.patch_src(|src| src.downloaded.update_ended(job, &DlEnd::Done(done)));
+                }
+                JobEnd::Cancelled | JobEnd::Lost | JobEnd::Left => {
+                    this.patch_src(|src| src.downloaded.update_ended(job, &DlEnd::Stopped));
+                }
+                JobEnd::Failed(error) => {
+                    let retry = js::random_request_id();
+                    this.patch_src(|src| src.downloaded.update_failed(job, retry));
+                    if let Some(error) = this.net_refusal(Pending::UpdatePackage, error) {
+                        this.patch_src(|src| {
+                            src.downloaded.update_refused(retry, Some(said(&error)));
+                        });
+                    }
+                }
+            }
+            this.load_downloaded_packages().await;
+            if let Some(now) = this.project_scope() {
+                let installed = ChangeScope::Parts(ChangeParts {
+                    aspects: vec![Aspect::Pins],
+                    ..ChangeParts::default()
+                });
+                this.runtime().cache().changed(&now, &installed);
+                this.read_packages(now).await;
+            }
+        });
+    }
+
+    pub fn cancel_package_update(&self) {
+        let Some(job) = self
+            .s()
+            .src
+            .with_untracked(|src| src.downloaded.updating_job())
+        else {
+            return;
+        };
+        let this = self.clone();
+        spawn_local(async move {
+            let cancel = Cancel {
+                request: js::random_request_id(),
+                job,
+            };
+            let _ = this.runtime().api().call(&cancel).await;
         });
     }
 

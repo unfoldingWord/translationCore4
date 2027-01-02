@@ -115,12 +115,13 @@ use tc_api::prefs::{
 use tc_api::refusal::Message;
 use tc_api::resources::{
     ApplyPlan, BlockReason, BlockedUnit, BookFitView, Carry, Catalog, CatalogVersionView,
-    CatalogView, CheckUpdates, Download, DownloadGateway, FetchPane, FixFetch, FixRepin,
-    FixSideload, FixState, FixView, FromInstalls, GatewayChange, GatewayListItem, GatewayPackage,
-    GatewayRef, Gateways, GatewaysView, ImageChange, OfferRef, PackageRole, PackageRow, PinLabel,
-    PlanApplied, PlanGateway, PlanRow, PlanUpgrade, PlanView, PlanWhat, RefreshGateways,
-    RefreshVersions, RepoMove, RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway,
-    Sources as SourceTexts, SourcesView as SourceTextsView, TextKind, TextOffer, UpdatesView,
+    CatalogView, CheckUpdates, Download, DownloadGateway, DownloadedPackage, FetchPane, FixFetch,
+    FixRepin, FixSideload, FixState, FixView, FromInstalls, GatewayChange, GatewayListItem,
+    GatewayPackage, GatewayRef, Gateways, GatewaysView, ImageChange, OfferRef, PackageId,
+    PackageRole, PackageRow, Packages, PackagesView, PinLabel, PlanApplied, PlanGateway, PlanRow,
+    PlanUpgrade, PlanView, PlanWhat, RefreshGateways, RefreshVersions, RemovePackage, RepoMove,
+    RepoVersionsView, Seen, SetOffer, SetRung, SourceGateway, Sources as SourceTexts,
+    SourcesView as SourceTextsView, TextKind, TextOffer, UpdatePackage, UpdatesView,
     VersionBooksView, Versions as CatalogVersions, VersionsTarget,
     VersionsView as CatalogVersionsView,
 };
@@ -1254,6 +1255,57 @@ impl Example for DownloadGateway {
                 owner: "bahtraku".into(),
             },
             kind: ProjectKind::Bible,
+        }
+    }
+}
+
+impl Example for Packages {
+    fn example() -> Self {
+        Packages {}
+    }
+}
+
+impl Example for PackagesView {
+    fn example() -> Self {
+        PackagesView {
+            packages: vec![DownloadedPackage {
+                id: PackageId {
+                    owner: "unfoldingWord".into(),
+                    repo: "en_ult".into(),
+                    sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+                },
+                language: "English".into(),
+                language_code: "en".into(),
+                direction: Direction::Ltr,
+                version: "v92".into(),
+            }],
+            unreadable: 0,
+        }
+    }
+}
+
+impl Example for RemovePackage {
+    fn example() -> Self {
+        RemovePackage {
+            request: request(23),
+            package: PackageId {
+                owner: "unfoldingWord".into(),
+                repo: "en_ult".into(),
+                sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+            },
+        }
+    }
+}
+
+impl Example for UpdatePackage {
+    fn example() -> Self {
+        UpdatePackage {
+            request: request(24),
+            package: PackageId {
+                owner: "unfoldingWord".into(),
+                repo: "en_ult".into(),
+                sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+            },
         }
     }
 }

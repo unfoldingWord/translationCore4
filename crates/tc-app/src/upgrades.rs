@@ -513,6 +513,7 @@ impl App {
         gateway: &Gateway,
         merge: fn(&ProjectPins, &Gateway, &[ResourcePin]) -> Option<ProjectPins>,
     ) -> Result<(), String> {
+        let _guard = self.inner.package_remove_lock.lock().await;
         for _ in 0..4 {
             let read = session.read();
             let Some(current) = crate::resources::project_pins(&read).map_err(|e| e.to_string())?

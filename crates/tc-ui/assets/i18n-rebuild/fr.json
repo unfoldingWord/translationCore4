@@ -665,5 +665,17 @@
   "newBible.gatewayNotDownloaded": "{language} ({owner}) n’est pas encore téléchargé sur cet ordinateur.",
   "newBible.gatewayNote": "Votre équipe vérifie et aligne par rapport à une langue passerelle. L’anglais est fourni avec l’application et sélectionné par défaut.",
   "newBible.gatewayWillDownload": "Pas encore sur cet ordinateur — il sera téléchargé lorsque vous créerez le projet.",
-  "newObs.gatewayNote": "Votre équipe vérifie par rapport à une langue passerelle. L’anglais est fourni avec l’application et sélectionné par défaut."
+  "newObs.gatewayNote": "Votre équipe vérifie par rapport à une langue passerelle. L’anglais est fourni avec l’application et sélectionné par défaut.",
+  "sources.downloadedEmpty": "Aucun paquet source n’est téléchargé sur cet ordinateur.",
+  "sources.downloadedTitle": "Téléchargés sur cet ordinateur",
+  "sources.packageAlreadyLatest": "{repo} est déjà à la dernière version sur cet ordinateur.",
+  "sources.packagePinned": "Impossible de supprimer ce paquet tant que {projects} l’épingle.",
+  "sources.packageRemove": "Supprimer",
+  "sources.packageRemoveFailed": "Impossible de supprimer le paquet : {reason}",
+  "sources.packageRemoved": "{repo} ({version}) supprimé.",
+  "sources.packageRemoving": "Suppression…",
+  "sources.packageUpdate": "Mettre à jour",
+  "sources.packageUpdateFailed": "Impossible de mettre à jour le paquet : {reason}",
+  "sources.packageUpdated": "Version plus récente de {repo} téléchargée à côté de la version existante.",
+  "sources.packageUpdating": "Mise à jour…"
 }

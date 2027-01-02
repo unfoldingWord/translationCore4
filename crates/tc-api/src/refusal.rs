@@ -1017,6 +1017,18 @@ pub enum ResourceRefusal {
     AdoptFailed {
         error: String,
     },
+    /// Removal was refused because one or more projects on this computer pin the package.
+    PackagePinned {
+        projects: String,
+    },
+    /// Removing a downloaded package failed.
+    PackageRemoveFailed {
+        reason: String,
+    },
+    /// Updating a downloaded package failed.
+    PackageUpdateFailed {
+        reason: String,
+    },
 }
 
 /// Why a check for updates could not be made.
@@ -1056,17 +1068,23 @@ impl Message for ResourceRefusal {
             Self::GatewayFailed { .. } => "gateway.failed",
             Self::GatewayBlocked { .. } => "gateway.blockedError",
             Self::AdoptFailed { .. } => "sources.adoptFailed",
+            Self::PackagePinned { .. } => "sources.packagePinned",
+            Self::PackageRemoveFailed { .. } => "sources.packageRemoveFailed",
+            Self::PackageUpdateFailed { .. } => "sources.packageUpdateFailed",
         }
     }
     fn vars(&self) -> Vec<(&'static str, String)> {
         match self {
             Self::CatalogUnreadable { reason }
             | Self::FixFailed { reason }
-            | Self::UpgradeFailed { reason } => vec![("reason", reason.clone())],
+            | Self::UpgradeFailed { reason }
+            | Self::PackageRemoveFailed { reason }
+            | Self::PackageUpdateFailed { reason } => vec![("reason", reason.clone())],
             Self::UpdateCheckFailed { .. } => Vec::new(),
             Self::SomeFailed { list } => vec![("list", list.clone())],
             Self::GatewayBlocked { books } => vec![("books", books.clone())],
             Self::AdoptFailed { error } => vec![("error", error.clone())],
+            Self::PackagePinned { projects } => vec![("projects", projects.clone())],
             Self::GatewayFailed { .. } => Vec::new(),
         }
     }

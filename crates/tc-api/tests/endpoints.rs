@@ -109,6 +109,9 @@ const PHASE_0: &[&str] = &[
     // B9a: Project settings from Home, and Get source texts with its downloads.
     "settings/viewFromHome",
     "resources/sources",
+    "resources/packages",
+    "resources/removePackage",
+    "resources/updatePackage",
     "resources/gateways",
     "resources/refreshGateways",
     "resources/catalog",
@@ -289,6 +292,7 @@ fn the_list_and_the_impls_agree() {
                 | "resources/catalog"
                 | "resources/download"
                 | "resources/downloadGateway"
+                | "resources/updatePackage"
                 | "resources/checkUpdates"
                 | "resources/refreshVersions"
                 | "resources/refreshGateways"

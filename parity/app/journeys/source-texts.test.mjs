@@ -336,3 +336,78 @@ browserTest('j3_a_download_whose_first_answer_was_lost_is_asked_again_as_the_sam
     assert.equal(sent[1].request, sent[0].request, 'INV-ONE-REQUEST-PER-ATTEMPT: the retry is another request, which could start a second download');
   }, { door43: true });
 });
+
+// #1121 (J3): Get source texts lists every package downloaded on this computer with its
+// language, owner and version; Update downloads the newer release beside the old one without
+// moving any project's pins; Remove refuses a pinned package (naming the project) and removes
+// an unpinned one.
+browserTest('j3_see_update_and_remove_downloaded_source_packages', async () => {
+  await withApp(async ({ page, env }) => {
+    const resourcesPath = path.join(env.projectsDir, BIBLE, 'ingredients', 'checking', 'resources.json');
+    const resourcesBefore = fs.readFileSync(resourcesPath);
+    const meta = JSON.parse(fs.readFileSync(path.join(env.projectsDir, BIBLE, 'metadata.json'), 'utf8'));
+    const locale = meta.meta?.defaultLocale ?? 'en';
+    const projectName = meta.identification?.name?.[locale] ?? Object.values(meta.identification?.name ?? {})[0] ?? BIBLE;
+
+    const beforeInstalls = installs(env, 'unfoldingWord', 'en_ult');
+    assert.equal(beforeInstalls.length, 1, 'one en_ult copy installed initially');
+    const oldPin = beforeInstalls[0];
+    const oldKey = `unfoldingWord::en_ult::${oldPin.sha.slice(0, 12)}`;
+
+    await settings(page).click();
+    await page.getByTestId('settings-manage-sources').click();
+    await page.getByTestId('sources-modal').waitFor();
+    const list = page.getByTestId('downloaded-packages');
+    await list.waitFor();
+
+    const oldRow = page.getByTestId(`downloaded-pkg-${oldKey}`);
+    await oldRow.waitFor();
+    assert.equal(await oldRow.getAttribute('data-owner'), 'unfoldingWord');
+    assert.equal(await oldRow.getAttribute('data-repo'), 'en_ult');
+    assert.equal(await oldRow.getAttribute('data-version'), oldPin.version);
+    assert.ok((await oldRow.textContent()).includes('English'), 'row shows language');
+    assert.ok((await oldRow.textContent()).includes('unfoldingWord'), 'row shows owner');
+    assert.ok((await oldRow.textContent()).includes(oldPin.version), 'row shows version');
+
+    // Update downloads the newer release from the fake Door43 beside the old one.
+    await page.getByTestId(`pkg-update-${oldKey}`).click();
+    await page.getByTestId('net-ask').waitFor();
+    await page.getByTestId('net-confirm').click();
+    await page.getByTestId('downloaded-packages-notice').waitFor({ timeout: 60_000 });
+
+    const afterUpdate = installs(env, 'unfoldingWord', 'en_ult');
+    assert.equal(afterUpdate.length, 2, 'newer version downloaded beside the existing copy');
+    const newPin = afterUpdate.find((p) => p.sha !== oldPin.sha);
+    assert.ok(newPin, 'found the newly downloaded commit');
+    const newKey = `unfoldingWord::en_ult::${newPin.sha.slice(0, 12)}`;
+    await page.getByTestId(`downloaded-pkg-${newKey}`).waitFor();
+    assert.deepEqual(
+      fs.readFileSync(resourcesPath),
+      resourcesBefore,
+      'updating a downloaded package never moves any project pin',
+    );
+
+    // Removing the pinned copy is refused and names the project.
+    await page.getByTestId(`pkg-remove-${oldKey}`).click();
+    const errCallout = page.getByTestId('downloaded-packages-error');
+    await errCallout.waitFor();
+    assert.ok(
+      (await errCallout.textContent()).includes(projectName),
+      `refusal names pinning project "${projectName}": ${await errCallout.textContent()}`,
+    );
+    assert.equal(installs(env, 'unfoldingWord', 'en_ult').length, 2, 'pinned copy stays on disk');
+
+    // Removing the unpinned newer copy frees its folder and removes its row.
+    await page.getByTestId(`pkg-remove-${newKey}`).click();
+    await page.getByTestId('downloaded-packages-notice').waitFor();
+    await page.getByTestId(`downloaded-pkg-${newKey}`).waitFor({ state: 'detached' });
+    const afterRemove = installs(env, 'unfoldingWord', 'en_ult');
+    assert.equal(afterRemove.length, 1, 'unpinned copy folder freed');
+    assert.equal(afterRemove[0].sha, oldPin.sha, 'pinned copy remains');
+    assert.deepEqual(
+      fs.readFileSync(resourcesPath),
+      resourcesBefore,
+      'removing an unpinned package leaves project pins untouched',
+    );
+  }, { door43: true });
+});

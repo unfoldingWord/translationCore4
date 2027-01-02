@@ -665,5 +665,17 @@
   "newBible.gatewayNotDownloaded": "{language} ({owner}) chưa được tải xuống trên máy tính này.",
   "newBible.gatewayNote": "Nhóm của bạn kiểm tra và căn chỉnh đối chiếu với một ngôn ngữ cầu nối. Tiếng Anh đi kèm với ứng dụng và được chọn mặc định.",
   "newBible.gatewayWillDownload": "Chưa có trên máy tính này — sẽ được tải xuống khi bạn tạo dự án.",
-  "newObs.gatewayNote": "Nhóm của bạn kiểm tra đối chiếu với một ngôn ngữ cầu nối. Tiếng Anh đi kèm với ứng dụng và được chọn mặc định."
+  "newObs.gatewayNote": "Nhóm của bạn kiểm tra đối chiếu với một ngôn ngữ cầu nối. Tiếng Anh đi kèm với ứng dụng và được chọn mặc định.",
+  "sources.downloadedEmpty": "Chưa có gói nguồn nào được tải xuống trên máy tính này.",
+  "sources.downloadedTitle": "Đã tải xuống trên máy tính này",
+  "sources.packageAlreadyLatest": "{repo} đã ở phiên bản mới nhất trên máy tính này.",
+  "sources.packagePinned": "Không thể xóa gói này khi {projects} đang ghim gói.",
+  "sources.packageRemove": "Xóa",
+  "sources.packageRemoveFailed": "Không thể xóa gói: {reason}",
+  "sources.packageRemoved": "Đã xóa {repo} ({version}).",
+  "sources.packageRemoving": "Đang xóa…",
+  "sources.packageUpdate": "Cập nhật",
+  "sources.packageUpdateFailed": "Không thể cập nhật gói: {reason}",
+  "sources.packageUpdated": "Đã tải phiên bản mới hơn của {repo} bên cạnh bản hiện có.",
+  "sources.packageUpdating": "Đang cập nhật…"
 }

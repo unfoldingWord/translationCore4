@@ -817,3 +817,82 @@ pub struct VersionsView {
     #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
     pub repos: Vec<RepoVersionsView>,
 }
+
+// ---------------------------------------------------------------------------------------
+// Downloaded source packages on this computer (#1121)
+// ---------------------------------------------------------------------------------------
+
+/// Identity of one installed Door43 resource in this computer's shared resource store.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PackageId {
+    pub owner: String,
+    pub repo: String,
+    pub sha: String,
+}
+
+impl PackageId {
+    /// Stable DOM/test key for this installed package version.
+    #[must_use]
+    pub fn key(&self) -> String {
+        let short_sha: String = self.sha.chars().take(12).collect();
+        format!("{}::{}::{}", self.owner, self.repo, short_sha)
+    }
+}
+
+/// One Door43 resource installed on this computer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadedPackage {
+    pub id: PackageId,
+    /// Display name of the language (autonym when known, else the tag).
+    pub language: String,
+    /// BCP 47 language tag inferred from the repository name.
+    pub language_code: String,
+    /// Script direction of `language` for rendering its name.
+    pub direction: Direction,
+    /// Release tag when recorded, else the first 12 hex digits of the commit SHA.
+    pub version: String,
+}
+
+/// `resources/packages`: lists every Door43 source package installed on this computer,
+/// with no network call (#1121).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Packages {}
+
+/// Reply of `resources/packages`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+pub struct PackagesView {
+    #[cfg_attr(feature = "proptest", proptest(strategy = "crate::arb::few()"))]
+    pub packages: Vec<DownloadedPackage>,
+    /// Number of install folders whose receipt could not be read.
+    #[serde(default)]
+    pub unreadable: u32,
+}
+
+/// `resources/removePackage`: removes an installed Door43 source package from this
+/// computer when no project on this computer pins it (#1121).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RemovePackage {
+    pub request: RequestId,
+    pub package: PackageId,
+}
+
+/// `resources/updatePackage` [sources] (job `Download`): downloads the newest published
+/// Door43 release of an installed package beside the existing folder without moving any
+/// project's pins (#1121).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "proptest", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UpdatePackage {
+    pub request: RequestId,
+    pub package: PackageId,
+}

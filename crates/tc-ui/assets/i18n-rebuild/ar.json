@@ -665,5 +665,17 @@
   "newBible.gatewayNotDownloaded": "{language} ({owner}) غير منزّل على هذا الكمبيوتر بعد.",
   "newBible.gatewayNote": "يقوم فريقك بالمراجعة والمحاذاة مقابل لغة محورية. تأتي الإنجليزية مدمجة مع التطبيق وهي محددة افتراضيًا.",
   "newBible.gatewayWillDownload": "غير موجود على هذا الكمبيوتر بعد — سيتم تنزيله عند إنشاء المشروع.",
-  "newObs.gatewayNote": "يراجع فريقك مقابل لغة محورية. تأتي الإنجليزية مدمجة مع التطبيق وهي محددة افتراضيًا."
+  "newObs.gatewayNote": "يراجع فريقك مقابل لغة محورية. تأتي الإنجليزية مدمجة مع التطبيق وهي محددة افتراضيًا.",
+  "sources.downloadedEmpty": "لا توجد حزم مصادر منزّلة على هذا الحاسوب.",
+  "sources.downloadedTitle": "المنزّلة على هذا الحاسوب",
+  "sources.packageAlreadyLatest": "{repo} بأحدث إصدار بالفعل على هذا الحاسوب.",
+  "sources.packagePinned": "لا يمكن إزالة هذه الحزمة ما دام {projects} يعتمدها.",
+  "sources.packageRemove": "إزالة",
+  "sources.packageRemoveFailed": "تعذرت إزالة الحزمة: {reason}",
+  "sources.packageRemoved": "تمت إزالة {repo} ({version}).",
+  "sources.packageRemoving": "جارٍ الإزالة…",
+  "sources.packageUpdate": "تحديث",
+  "sources.packageUpdateFailed": "تعذر تحديث الحزمة: {reason}",
+  "sources.packageUpdated": "تم تنزيل إصدار أحدث من {repo} بجانب الإصدار الحالي.",
+  "sources.packageUpdating": "جارٍ التحديث…"
 }

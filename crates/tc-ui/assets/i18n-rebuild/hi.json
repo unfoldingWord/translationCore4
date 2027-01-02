@@ -665,5 +665,17 @@
   "newBible.gatewayNotDownloaded": "{language} ({owner}) अभी इस कंप्यूटर पर डाउनलोड नहीं है।",
   "newBible.gatewayNote": "आपकी टीम एक गेटवे भाषा के विरुद्ध जाँच और संरेखण करती है। अंग्रेज़ी ऐप के साथ आती है और डिफ़ॉल्ट रूप से चुनी गई है।",
   "newBible.gatewayWillDownload": "अभी इस कंप्यूटर पर नहीं है — प्रोजेक्ट बनाते समय इसे डाउनलोड किया जाएगा।",
-  "newObs.gatewayNote": "आपकी टीम एक गेटवे भाषा के विरुद्ध जाँच करती है। अंग्रेज़ी ऐप के साथ आती है और डिफ़ॉल्ट रूप से चुनी गई है।"
+  "newObs.gatewayNote": "आपकी टीम एक गेटवे भाषा के विरुद्ध जाँच करती है। अंग्रेज़ी ऐप के साथ आती है और डिफ़ॉल्ट रूप से चुनी गई है।",
+  "sources.downloadedEmpty": "इस कंप्यूटर पर कोई स्रोत पैकेज डाउनलोड नहीं है।",
+  "sources.downloadedTitle": "इस कंप्यूटर पर डाउनलोड किए गए",
+  "sources.packageAlreadyLatest": "{repo} पहले से ही इस कंप्यूटर पर नवीनतम संस्करण में है।",
+  "sources.packagePinned": "जब तक {projects} इसे पिन किए हुए है, इस पैकेज को हटाया नहीं जा सकता।",
+  "sources.packageRemove": "हटाएँ",
+  "sources.packageRemoveFailed": "पैकेज हटाया नहीं जा सका: {reason}",
+  "sources.packageRemoved": "{repo} ({version}) हटा दिया गया।",
+  "sources.packageRemoving": "हटाया जा रहा है…",
+  "sources.packageUpdate": "अपडेट करें",
+  "sources.packageUpdateFailed": "पैकेज अपडेट नहीं किया जा सका: {reason}",
+  "sources.packageUpdated": "{repo} का नया संस्करण मौजूदा संस्करण के साथ डाउनलोड हो गया।",
+  "sources.packageUpdating": "अपडेट हो रहा है…"
 }

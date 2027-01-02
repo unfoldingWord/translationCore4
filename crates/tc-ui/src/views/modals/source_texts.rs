@@ -10,15 +10,15 @@ use std::sync::Arc;
 use crate::app::pane_download::PaneDl;
 use leptos::prelude::*;
 use tc_api::resources::{
-    Downloaded, GatewayPackage, PackageRole, PackageRow, RepoMove, SetOffer, SetRung,
-    SourceGateway, TextKind, TextOffer,
+    Downloaded, DownloadedPackage, GatewayPackage, PackageRole, PackageRow, RepoMove, SetOffer,
+    SetRung, SourceGateway, TextKind, TextOffer,
 };
 use tc_api::shown::Direction;
 use tc_core::BookId;
 
 use crate::app::forms::chapters;
 use crate::app::shell::CurrentProject;
-use crate::app::sources::{Dl, SourcesForm};
+use crate::app::sources::{Dl, PackageAction, PackageNotice, SourcesForm};
 use crate::app::upgrades::{Installing, UpgradeState};
 use crate::app::web::{Actions, AppCtx, use_app};
 use crate::ds::{
@@ -113,7 +113,12 @@ fn sources_modal(
             as ChildrenFn
     });
     let children: ChildrenFn = {
-        let (actions, src) = (actions.clone(), src.clone());
+        let (actions, src, pane_dl, fix_fetch_busy) = (
+            actions.clone(),
+            src.clone(),
+            pane_dl.clone(),
+            fix_fetch_busy.clone(),
+        );
         let (up, project) = (up.clone(), project.clone());
         Arc::new(move || {
             let (actions, src) = (actions.clone(), src.clone());
@@ -146,18 +151,22 @@ fn sources_modal(
                     src.with(|src| src.packages(here.as_ref()).cloned())
                 })
             };
-            let body = move || match gateway.get() {
-                None => {
-                    let packages = packages.get();
-                    let pinned = packages.as_ref().is_some_and(|p| p.pinned);
-                    let gateways = packages.map(|p| p.gateways).unwrap_or_default();
-                    view! {
-                        {resource_updates(&actions, &up, &project, pinned)}
-                        {language_step(&actions, gateways)}
+            let body = {
+                let (pane_dl, fix_fetch_busy) = (pane_dl.clone(), fix_fetch_busy.clone());
+                move || match gateway.get() {
+                    None => {
+                        let packages = packages.get();
+                        let pinned = packages.as_ref().is_some_and(|p| p.pinned);
+                        let gateways = packages.map(|p| p.gateways).unwrap_or_default();
+                        view! {
+                            {resource_updates(&actions, &up, &project, pinned)}
+                            {language_step(&actions, gateways)}
+                            {downloaded_packages_section(&actions, &src, &pane_dl, &fix_fetch_busy)}
+                        }
+                        .into_any()
                     }
-                    .into_any()
+                    Some(g) => gateway_step(&actions, &src, &project, g).into_any(),
                 }
-                Some(g) => gateway_step(&actions, &src, &project, g).into_any(),
             };
             view! { {offline} {body} }.into_any()
         })
@@ -421,6 +430,212 @@ fn language_step(actions: &Actions, gateways: Vec<SourceGateway>) -> impl IntoVi
             <div style="display: flex; flex-direction: column; gap: 8px;">{cards}</div>
         </div>
     }
+}
+
+/// Computer-wide list of downloaded source packages, with Update and Remove (#1121).
+/// Rendered below `language_step` so gateway option cards keep their order and focus path.
+fn downloaded_packages_section(
+    actions: &Actions,
+    src: &ArcRwSignal<SourcesForm>,
+    pane_dl: &ArcRwSignal<PaneDl>,
+    fix_fetch_busy: &ArcRwSignal<bool>,
+) -> impl IntoView + use<> {
+    let (actions, src, pane_dl, fix_fetch_busy) = (
+        actions.clone(),
+        src.clone(),
+        pane_dl.clone(),
+        fix_fetch_busy.clone(),
+    );
+    let notice = {
+        let src = src.clone();
+        move || {
+            src.with(|src| src.downloaded.notice.clone()).map(|notice| match notice {
+                PackageNotice::Error(reason) => view! {
+                    <Callout
+                        tone=CalloutTone::Warn
+                        attrs=Attrs::from([("role", "alert"), ("data-testid", "downloaded-packages-error")])
+                        style=crate::css! { "overflow-wrap": "anywhere" }
+                    >
+                        {reason}
+                    </Callout>
+                }
+                .into_any(),
+                PackageNotice::Removed { repo, version } => view! {
+                    <Callout
+                        tone=CalloutTone::Info
+                        attrs=Attrs::from([("data-testid", "downloaded-packages-notice")])
+                    >
+                        {t(keys::sources::PACKAGE_REMOVED, &[("repo", &repo), ("version", &version)])}
+                    </Callout>
+                }
+                .into_any(),
+                PackageNotice::Updated { repo } => view! {
+                    <Callout
+                        tone=CalloutTone::Info
+                        attrs=Attrs::from([("data-testid", "downloaded-packages-notice")])
+                    >
+                        {t(keys::sources::PACKAGE_UPDATED, &[("repo", &repo)])}
+                    </Callout>
+                }
+                .into_any(),
+                PackageNotice::AlreadyLatest { repo } => view! {
+                    <Callout
+                        tone=CalloutTone::Info
+                        attrs=Attrs::from([("data-testid", "downloaded-packages-notice")])
+                    >
+                        {t(keys::sources::PACKAGE_ALREADY_LATEST, &[("repo", &repo)])}
+                    </Callout>
+                }
+                .into_any(),
+            })
+        }
+    };
+    let rows = {
+        let (actions, src, pane_dl, fix_fetch_busy) = (
+            actions.clone(),
+            src.clone(),
+            pane_dl.clone(),
+            fix_fetch_busy.clone(),
+        );
+        move || {
+            let (loaded, list, action, dl_busy) = src.with(|src| {
+                (
+                    src.downloaded.loaded,
+                    src.downloaded.list.clone(),
+                    src.downloaded.action.clone(),
+                    src.downloading(),
+                )
+            });
+            let other_busy = dl_busy || pane_dl.with(PaneDl::is_active) || fix_fetch_busy.get();
+            if !loaded {
+                return ().into_any();
+            }
+            if list.is_empty() {
+                return view! {
+                    <p data-testid="downloaded-packages-empty" style="font-size: var(--fs-caption-lg); color: var(--text-tertiary); margin: 0px;">
+                        {t(keys::sources::DOWNLOADED_EMPTY, &[])}
+                    </p>
+                }
+                .into_any();
+            }
+            let any_pkg_busy = !matches!(action, PackageAction::Idle);
+            let items = list
+                .into_iter()
+                .map(|pkg| downloaded_package_row(&actions, pkg, &action, any_pkg_busy, other_busy))
+                .collect_view();
+            view! { <div style="display: flex; flex-direction: column; gap: 6px;">{items}</div> }
+                .into_any()
+        }
+    };
+    view! {
+        <div data-testid="downloaded-packages" style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 18px;">
+            <Overline tag="span" style=crate::css! { "display": "block" }>
+                {t(keys::sources::DOWNLOADED_TITLE, &[])}
+            </Overline>
+            {notice}
+            {rows}
+        </div>
+    }
+}
+
+fn downloaded_package_row(
+    actions: &Actions,
+    pkg: DownloadedPackage,
+    action: &PackageAction,
+    any_pkg_busy: bool,
+    other_busy: bool,
+) -> AnyView {
+    let key = pkg.id.key();
+    let is_removing =
+        matches!(action, PackageAction::Removing { package, .. } if *package == pkg.id);
+    let is_starting_update =
+        matches!(action, PackageAction::StartingUpdate { package, .. } if *package == pkg.id);
+    let is_updating =
+        matches!(action, PackageAction::Updating { package, .. } if *package == pkg.id);
+    let update_disabled = any_pkg_busy || other_busy;
+    let update_control = if is_updating {
+        let cancel = actions.clone();
+        view! {
+            <span style=OFFER_ROW>{t(keys::sources::PACKAGE_UPDATING, &[])}</span>
+            <Button
+                size=Size::Sm
+                variant=ButtonVariant::Secondary
+                attrs=Attrs::from([("data-testid", "pkg-update-cancel")])
+                on_click=Callback::new(move |_| cancel.cancel_package_update())
+            >
+                {t(keys::wizard::CANCEL, &[])}
+            </Button>
+        }
+        .into_any()
+    } else {
+        let (update, pkg_for_update) = (actions.clone(), pkg.clone());
+        let label = if is_starting_update {
+            t(keys::sources::PACKAGE_UPDATING, &[])
+        } else {
+            t(keys::sources::PACKAGE_UPDATE, &[])
+        };
+        view! {
+            <Button
+                size=Size::Sm
+                variant=ButtonVariant::Secondary
+                disabled=update_disabled
+                attrs=Attrs::new().with("data-testid", format!("pkg-update-{key}"))
+                on_click=Callback::new(move |_| update.update_package(pkg_for_update.clone()))
+            >
+                {label}
+            </Button>
+        }
+        .into_any()
+    };
+    let (remove, pkg_for_remove) = (actions.clone(), pkg.clone());
+    let remove_label = if is_removing {
+        t(keys::sources::PACKAGE_REMOVING, &[])
+    } else {
+        t(keys::sources::PACKAGE_REMOVE, &[])
+    };
+    let testid = format!("downloaded-pkg-{key}");
+    let repo = pkg.id.repo;
+    let owner = pkg.id.owner;
+    let version = pkg.version;
+    let data_repo = repo.clone();
+    let data_owner = owner.clone();
+    let data_version = version.clone();
+    view! {
+        <div
+            data-testid=testid
+            data-repo=data_repo
+            data-owner=data_owner
+            data-version=data_version
+            style=OFFER_BOX
+        >
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 0%;">
+                    <div style="display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;">
+                        <span dir=dir_attr(pkg.direction) style="font-weight: var(--fw-heavy); font-size: var(--fs-ui-sm); color: var(--uw-ocean);">
+                            {pkg.language}
+                        </span>
+                        <span style=OFFER_ROW>{repo}</span>
+                    </div>
+                    <span style=OFFER_ROW>
+                        {owner}" · "{version}
+                    </span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex: none;">
+                    {update_control}
+                    <Button
+                        size=Size::Sm
+                        variant=ButtonVariant::Ghost
+                        disabled=any_pkg_busy || other_busy
+                        attrs=Attrs::new().with("data-testid", format!("pkg-remove-{key}"))
+                        on_click=Callback::new(move |_| remove.remove_package(pkg_for_remove.clone()))
+                    >
+                        {remove_label}
+                    </Button>
+                </div>
+            </div>
+        </div>
+    }
+    .into_any()
 }
 
 fn package_card(actions: &Actions, g: SourceGateway) -> AnyView {
@@ -725,6 +940,13 @@ struct PaneFooterStatus {
     can_cancel: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FooterCancel {
+    Download,
+    Pane,
+    PackageUpdate,
+}
+
 fn footer(
     actions: &Actions,
     src: &ArcRwSignal<SourcesForm>,
@@ -764,10 +986,16 @@ fn footer(
             let pane_active = pane_status.is_some();
             let fix_busy = fix_fetch_busy.get();
             src.with(|src| {
+                let pkg_action = src.downloaded.action.clone();
+                let pkg_busy = matches!(
+                    pkg_action,
+                    PackageAction::StartingUpdate { .. } | PackageAction::Updating { .. }
+                );
                 (
                     src.dl().clone(),
                     pane_status,
-                    !pane_active && !fix_busy && src.can_download(here.as_ref()),
+                    pkg_action,
+                    !pane_active && !fix_busy && !pkg_busy && src.can_download(here.as_ref()),
                 )
             })
         })
@@ -784,18 +1012,29 @@ fn footer(
             },
             _,
             _,
+            _,
         ) => Some(line(
             "sources-progress",
             PROGRESS,
             t(keys::sources::PROGRESS, &[("repo", &repo)]),
         )),
-        (Dl::Starting { .. } | Dl::Running { repo: None, .. }, _, _) => Some(line(
+        (Dl::Starting { .. } | Dl::Running { repo: None, .. }, _, _, _) => Some(line(
             "sources-progress",
             PROGRESS,
             t(keys::sources::DOWNLOADING, &[]),
         )),
-        (_, Some(pane), _) => Some(line("sources-progress", PROGRESS, pane.line)),
-        (Dl::Finished { what, outcome }, None, _) => Some(line(
+        (_, Some(pane), _, _) => Some(line("sources-progress", PROGRESS, pane.line)),
+        (
+            _,
+            None,
+            PackageAction::StartingUpdate { package, .. } | PackageAction::Updating { package, .. },
+            _,
+        ) => Some(line(
+            "sources-progress",
+            PROGRESS,
+            t(keys::sources::PROGRESS, &[("repo", &package.repo)]),
+        )),
+        (Dl::Finished { what, outcome }, None, _, _) => Some(line(
             "sources-done",
             DONE,
             t(
@@ -809,35 +1048,35 @@ fn footer(
                 ],
             ),
         )),
-        (Dl::Idle | Dl::Unanswered { .. }, None, _) => None,
+        (Dl::Idle | Dl::Unanswered { .. }, None, _, _) => None,
     };
     let (close, download, cancel) = (actions.clone(), actions.clone(), actions.clone());
     let cancel_target = move || {
-        let (src_dl, pane_status, _) = state.get();
+        let (src_dl, pane_status, pkg_action, _) = state.get();
         if matches!(src_dl, Dl::Running { .. }) {
-            Some(false)
+            Some(FooterCancel::Download)
         } else if pane_status.is_some_and(|pane| pane.can_cancel) {
-            Some(true)
+            Some(FooterCancel::Pane)
+        } else if matches!(pkg_action, PackageAction::Updating { .. }) {
+            Some(FooterCancel::PackageUpdate)
         } else {
             None
         }
     };
-    let can = move || state.get().2;
+    let can = move || state.get().3;
     view! {
         {status}
         <div style="flex: 1 1 0%;"></div>
-        {move || cancel_target().map(|is_pane| {
+        {move || cancel_target().map(|target| {
             let cancel = cancel.clone();
             view! {
                 <Button
                     variant=ButtonVariant::Secondary
                     attrs=Attrs::from([("data-testid", "sources-cancel")])
-                    on_click=Callback::new(move |_| {
-                        if is_pane {
-                            cancel.cancel_pane_download();
-                        } else {
-                            cancel.cancel_download();
-                        }
+                    on_click=Callback::new(move |_| match target {
+                        FooterCancel::Pane => cancel.cancel_pane_download(),
+                        FooterCancel::Download => cancel.cancel_download(),
+                        FooterCancel::PackageUpdate => cancel.cancel_package_update(),
                     })
                 >
                     {t(keys::wizard::CANCEL, &[])}

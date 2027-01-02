@@ -581,6 +581,27 @@ impl ProjectPins {
         out
     }
 
+    /// Every usable pin the project holds, including pins kept as written in `unreadable`
+    /// slots, groups, or panes that the ladder still resolves through `readable_pin`.
+    #[must_use]
+    pub fn all_readable_pins(&self) -> Vec<ResourcePin> {
+        let mut out: Vec<ResourcePin> = self.all_pins().into_iter().cloned().collect();
+        for rung in Rung::LADDER {
+            if let Some(set) = self.set(rung) {
+                out.extend(set.unreadable.values().filter_map(view_of));
+            }
+        }
+        for group in [&self.original_language, &self.lexicon] {
+            out.extend(group.unreadable.values().filter_map(view_of));
+        }
+        out.extend(
+            self.unreadable_panes
+                .iter()
+                .filter_map(|(_, raw)| view_of(raw)),
+        );
+        out
+    }
+
     /// D97 ruling 6: a `translationWordsLinks` pin must name a repository whose name ends
     /// in `_twl`. A pin in the one-repository form (`<lang>_tw` in the links slot) was
     /// written by a pre-release tC4; no links are read from it. Returns the first such

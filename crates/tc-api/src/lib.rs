@@ -228,6 +228,11 @@ macro_rules! endpoint_table {
             command "uploads/drop": $crate::upload::DropUpload => ();
 
             query "resources/sources": $crate::resources::Sources => $crate::resources::SourcesView;
+            query "resources/packages": $crate::resources::Packages
+                => $crate::resources::PackagesView;
+            command "resources/removePackage": $crate::resources::RemovePackage => ();
+            job [Sources] "resources/updatePackage": $crate::resources::UpdatePackage
+                => $crate::ids::JobId;
             query "resources/gateways": $crate::resources::Gateways
                 => $crate::resources::GatewaysView;
             query [Sources] "resources/refreshGateways": $crate::resources::RefreshGateways
