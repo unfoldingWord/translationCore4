@@ -210,7 +210,8 @@
           "j3_cancel_stops_the_download_it_belongs_to_after_another_book_was_chosen",
           "j3_two_quick_presses_of_download_start_one_download",
           "j3_a_download_whose_first_answer_was_lost_is_asked_again_as_the_same_request",
-          "j3_a_running_download_shows_with_its_cancel_in_another_projects_source_texts"
+          "j3_a_running_download_shows_with_its_cancel_in_another_projects_source_texts",
+          "j3_see_update_and_remove_downloaded_source_packages"
         ]
       },
       {

@@ -1,0 +1,26 @@
+{
+  "path": "resources/removePackage",
+  "kind": "command",
+  "net": null,
+  "request": {
+    "request": "17171717171717171717171717171717",
+    "package": {
+      "owner": "unfoldingWord",
+      "repo": "en_ult",
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "reply": {
+    "type": "ok",
+    "value": null
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}

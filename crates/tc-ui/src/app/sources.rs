@@ -4,7 +4,9 @@
 
 use tc_api::home::{HomeCard, ProjectKind};
 use tc_api::ids::{JobId, ProjectRef, RequestId, Scope};
-use tc_api::resources::{Downloaded, GatewayPackage, PackageRow, SourcesView};
+use tc_api::resources::{
+    Downloaded, DownloadedPackage, GatewayPackage, PackageId, PackageRow, PackagesView, SourcesView,
+};
 use tc_api::settings::{GatewayCard, Save, SettingsView, ShownValues};
 use tc_api::shown::{Direction, Known};
 use tc_core::BookId;
@@ -221,6 +223,195 @@ pub struct CatalogRead {
     attempt: u64,
 }
 
+/// Active action on the computer's downloaded source packages (#1121).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum PackageAction {
+    #[default]
+    Idle,
+    Removing {
+        request: RequestId,
+        package: PackageId,
+    },
+    StartingUpdate {
+        request: RequestId,
+        package: PackageId,
+    },
+    Updating {
+        package: PackageId,
+        job: JobId,
+    },
+}
+
+/// Latest outcome message for the downloaded source packages section (#1121).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PackageNotice {
+    Removed { repo: String, version: String },
+    Updated { repo: String },
+    AlreadyLatest { repo: String },
+    Error(String),
+}
+
+/// Computer-wide list of downloaded source packages and its active remove/update state (#1121).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DownloadedPackagesState {
+    pub loaded: bool,
+    pub list: Vec<DownloadedPackage>,
+    pub unreadable: u32,
+    pub action: PackageAction,
+    pub notice: Option<PackageNotice>,
+    read_seq: u64,
+}
+
+impl DownloadedPackagesState {
+    pub fn busy(&self) -> bool {
+        !matches!(self.action, PackageAction::Idle)
+    }
+
+    pub fn read_started(&mut self) -> u64 {
+        self.read_seq += 1;
+        self.read_seq
+    }
+
+    /// Stores a list reply only if it matches the latest request started.
+    pub fn read_finished(&mut self, seq: u64, view: PackagesView) {
+        if seq != self.read_seq {
+            return;
+        }
+        self.loaded = true;
+        self.list = view.packages;
+        self.unreadable = view.unreadable;
+    }
+
+    pub fn remove_pressed(&mut self, pkg: PackageId, request: RequestId) -> bool {
+        if self.busy() {
+            return false;
+        }
+        self.notice = None;
+        self.action = PackageAction::Removing {
+            request,
+            package: pkg,
+        };
+        true
+    }
+
+    pub fn remove_finished(
+        &mut self,
+        request: RequestId,
+        result: Result<(String, String), String>,
+    ) {
+        if !matches!(&self.action, PackageAction::Removing { request: r, .. } if *r == request) {
+            return;
+        }
+        self.action = PackageAction::Idle;
+        self.notice = Some(match result {
+            Ok((repo, version)) => PackageNotice::Removed { repo, version },
+            Err(reason) => PackageNotice::Error(reason),
+        });
+    }
+
+    pub fn update_pressed(&mut self, pkg: PackageId, request: RequestId) -> bool {
+        if self.busy() {
+            return false;
+        }
+        self.notice = None;
+        self.action = PackageAction::StartingUpdate {
+            request,
+            package: pkg,
+        };
+        true
+    }
+
+    pub fn starting_update(&self) -> Option<(RequestId, PackageId)> {
+        match &self.action {
+            PackageAction::StartingUpdate { request, package } => Some((*request, package.clone())),
+            PackageAction::Idle
+            | PackageAction::Removing { .. }
+            | PackageAction::Updating { .. } => None,
+        }
+    }
+
+    pub fn update_not_sent(&mut self) {
+        if matches!(self.action, PackageAction::StartingUpdate { .. }) {
+            self.action = PackageAction::Idle;
+        }
+    }
+
+    pub fn update_asked_again(&mut self, request: RequestId, next: RequestId) {
+        if let PackageAction::StartingUpdate { request: sent, .. } = &mut self.action
+            && *sent == request
+        {
+            *sent = next;
+        }
+    }
+
+    pub fn update_started(&mut self, request: RequestId, job: JobId) {
+        if let PackageAction::StartingUpdate {
+            request: sent,
+            package,
+        } = &self.action
+            && *sent == request
+        {
+            self.action = PackageAction::Updating {
+                package: package.clone(),
+                job,
+            };
+        }
+    }
+
+    pub fn update_refused(&mut self, request: RequestId, reason: Option<String>) {
+        if matches!(&self.action, PackageAction::StartingUpdate { request: sent, .. } if *sent == request)
+        {
+            self.action = PackageAction::Idle;
+            if let Some(reason) = reason {
+                self.notice = Some(PackageNotice::Error(reason));
+            }
+        }
+    }
+
+    pub fn update_failed(&mut self, job: JobId, retry: RequestId) {
+        if let PackageAction::Updating {
+            package,
+            job: running,
+        } = &self.action
+            && *running == job
+        {
+            self.action = PackageAction::StartingUpdate {
+                request: retry,
+                package: package.clone(),
+            };
+        }
+    }
+
+    pub fn update_ended(&mut self, job: JobId, end: DlEnd) {
+        let PackageAction::Updating {
+            package,
+            job: running,
+        } = &self.action
+        else {
+            return;
+        };
+        if *running != job {
+            return;
+        }
+        let repo = package.repo.clone();
+        self.action = PackageAction::Idle;
+        self.notice = match end {
+            DlEnd::Done(Downloaded::Fetched) => Some(PackageNotice::Updated { repo }),
+            DlEnd::Done(Downloaded::AlreadyHere) => Some(PackageNotice::AlreadyLatest { repo }),
+            DlEnd::Stopped => None,
+        };
+    }
+
+    pub fn updating_job(&self) -> Option<JobId> {
+        match &self.action {
+            PackageAction::Updating { job, .. } => Some(*job),
+            PackageAction::Idle
+            | PackageAction::Removing { .. }
+            | PackageAction::StartingUpdate { .. } => None,
+        }
+    }
+}
+
 /// tC4's `src`: kept across the dialog's openings, as tC4 keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourcesForm {
@@ -230,6 +421,8 @@ pub struct SourcesForm {
     /// Step 1's packages, with the open they were read for
     /// (INV-RESOURCE-ANSWER-HAS-AN-OWNER): another open never reads them as its own.
     packages: Option<(Scope, SourcesView)>,
+    /// Computer-wide downloaded source packages (#1121).
+    pub downloaded: DownloadedPackagesState,
     /// Step 2's package, once one is chosen.
     pub gateway: Option<GatewayPackage>,
     pub book: BookId,
@@ -250,6 +443,7 @@ impl Default for SourcesForm {
         Self {
             open: None,
             packages: None,
+            downloaded: DownloadedPackagesState::default(),
             gateway: None,
             book: BookId::Titus,
             rows: Vec::new(),

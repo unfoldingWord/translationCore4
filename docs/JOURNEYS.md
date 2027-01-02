@@ -158,7 +158,11 @@ This extends tC4's menu accelerators to unshifted plus keys (#976, `docs/DIFFERE
   it asks "Turn on the internet?" first, and Not now sends nothing. A download keeps its progress
   line and its Cancel until it ends, whatever is chosen meanwhile, and its finished line names
   the book and language it downloaded (#982, `docs/DIFFERENCES.md`). The book list, those lines
-  and the guided fix name a book in the interface language (#1043, `docs/DIFFERENCES.md`).
+  and the guided fix name a book in the interface language (#1043, `docs/DIFFERENCES.md`). Get
+  source texts also lists every source package downloaded on this computer with its language,
+  owner and version; updating a package downloads the newer version beside the existing one
+  without moving any project's pins, and removing a package frees its folder when no project
+  pins it or refuses and names every project that pins it (#1121).
 - Must not: install a file of another release than the pin; change the book text.
 
 ### J4 Check a book

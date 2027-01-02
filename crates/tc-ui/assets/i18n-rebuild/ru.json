@@ -665,5 +665,17 @@
   "newBible.gatewayNotDownloaded": "{language} ({owner}) ещё не скачан на этот компьютер.",
   "newBible.gatewayNote": "Ваша команда проверяет и выравнивает по языку-мосту. Английский поставляется вместе с приложением и выбран по умолчанию.",
   "newBible.gatewayWillDownload": "Ещё нет на этом компьютере — он будет скачан при создании проекта.",
-  "newObs.gatewayNote": "Ваша команда проверяет по языку-мосту. Английский поставляется вместе с приложением и выбран по умолчанию."
+  "newObs.gatewayNote": "Ваша команда проверяет по языку-мосту. Английский поставляется вместе с приложением и выбран по умолчанию.",
+  "sources.downloadedEmpty": "На этом компьютере нет скачанных пакетов источников.",
+  "sources.downloadedTitle": "Скачано на этом компьютере",
+  "sources.packageAlreadyLatest": "{repo} уже имеет последнюю версию на этом компьютере.",
+  "sources.packagePinned": "Нельзя удалить этот пакет, пока он закреплён в {projects}.",
+  "sources.packageRemove": "Удалить",
+  "sources.packageRemoveFailed": "Не удалось удалить пакет: {reason}",
+  "sources.packageRemoved": "Удалён пакет {repo} ({version}).",
+  "sources.packageRemoving": "Удаление…",
+  "sources.packageUpdate": "Обновить",
+  "sources.packageUpdateFailed": "Не удалось обновить пакет: {reason}",
+  "sources.packageUpdated": "Новая версия {repo} скачана рядом с существующей.",
+  "sources.packageUpdating": "Обновление…"
 }

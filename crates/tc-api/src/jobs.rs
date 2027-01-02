@@ -413,6 +413,9 @@ starts_job! {
     crate::resources::DownloadGateway => crate::resources::Downloaded {
         JobOutcome::Downloaded(done) => done, done => JobOutcome::Downloaded(done)
     }
+    crate::resources::UpdatePackage => crate::resources::Downloaded {
+        JobOutcome::Downloaded(done) => done, done => JobOutcome::Downloaded(done)
+    }
     crate::resources::PlanUpgrade => Box<crate::resources::PlanView> {
         JobOutcome::PlanReady(plan) => plan, plan => JobOutcome::PlanReady(plan)
     }

@@ -1,0 +1,34 @@
+{
+  "path": "resources/packages",
+  "kind": "query",
+  "net": null,
+  "request": {},
+  "reply": {
+    "type": "ok",
+    "value": {
+      "packages": [
+        {
+          "id": {
+            "owner": "unfoldingWord",
+            "repo": "en_ult",
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "language": "English",
+          "languageCode": "en",
+          "direction": "ltr",
+          "version": "v92"
+        }
+      ],
+      "unreadable": 0
+    }
+  },
+  "error": {
+    "type": "err",
+    "value": {
+      "type": "internal",
+      "value": {
+        "report": 9
+      }
+    }
+  }
+}

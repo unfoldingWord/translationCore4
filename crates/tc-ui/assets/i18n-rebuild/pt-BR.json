@@ -665,5 +665,17 @@
   "newBible.gatewayNotDownloaded": "{language} ({owner}) ainda não foi baixado neste computador.",
   "newBible.gatewayNote": "Sua equipe verifica e alinha em relação a um idioma ponte. O inglês vem com o aplicativo e é selecionado por padrão.",
   "newBible.gatewayWillDownload": "Ainda não está neste computador — será baixado quando você criar o projeto.",
-  "newObs.gatewayNote": "Sua equipe verifica em relação a um idioma ponte. O inglês vem com o aplicativo e é selecionado por padrão."
+  "newObs.gatewayNote": "Sua equipe verifica em relação a um idioma ponte. O inglês vem com o aplicativo e é selecionado por padrão.",
+  "sources.downloadedEmpty": "Nenhum pacote de recursos está baixado neste computador.",
+  "sources.downloadedTitle": "Baixados neste computador",
+  "sources.packageAlreadyLatest": "{repo} já está na versão mais recente neste computador.",
+  "sources.packagePinned": "Não é possível remover este pacote enquanto {projects} o fixa.",
+  "sources.packageRemove": "Remover",
+  "sources.packageRemoveFailed": "Não foi possível remover o pacote: {reason}",
+  "sources.packageRemoved": "{repo} ({version}) removido.",
+  "sources.packageRemoving": "Removendo…",
+  "sources.packageUpdate": "Atualizar",
+  "sources.packageUpdateFailed": "Não foi possível atualizar o pacote: {reason}",
+  "sources.packageUpdated": "Versão mais recente de {repo} baixada ao lado da existente.",
+  "sources.packageUpdating": "Atualizando…"
 }

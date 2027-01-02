@@ -554,6 +554,15 @@ pub(crate) enum Step {
     Renamed,
 }
 
+/// Points a removal can stop at, for crash tests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RemoveStep {
+    /// After the install folder is moved into `.partial/` and both parent dirs are synced.
+    MovedToPartial,
+    /// After the folder under `.partial/` is deleted.
+    RemovedFromPartial,
+}
+
 /// Files and a receipt ready to install. The receipt's file list is computed here.
 pub(crate) struct Staged {
     pub origin: Origin,
@@ -733,6 +742,98 @@ impl ResourceStore {
             return false;
         };
         entries.next().is_some()
+    }
+
+    /// Removes the installed Door43 commit identified by `pin` by moving its folder into
+    /// `.partial/` first, syncing the parent directories, then removing the folder from
+    /// `.partial/` (STORAGE §3.7). A crash mid-removal leaves either the intact install or a
+    /// leftover in `.partial/` that the next [`ResourceStore::open`] clears. Returns
+    /// `Ok(false)` when no install exists at that path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError::Occupied`] when the folder holds a different identity,
+    /// [`StoreError::BadReceipt`] when the receipt cannot be read, or [`StoreError::Io`] if
+    /// moving into `.partial/` fails (leaving the install intact) or clearing `.partial/`
+    /// fails for a reason other than a scanner holding a file open.
+    pub fn remove_dcs(&self, pin: &ResourcePin) -> Result<bool, StoreError> {
+        self.remove_dcs_until(pin, &mut |_| false)
+    }
+
+    pub(crate) fn remove_dcs_until(
+        &self,
+        pin: &ResourcePin,
+        crash: &mut dyn FnMut(RemoveStep) -> bool,
+    ) -> Result<bool, StoreError> {
+        let wanted = Origin::Dcs {
+            pin: pin.clone(),
+            packaging: Packaging::Archive,
+            left_out: Vec::new(),
+            missing_ingredients: Vec::new(),
+        };
+        self.remove_origin_in(&wanted, &staging_name(), crash)
+    }
+
+    fn remove_origin_in(
+        &self,
+        wanted: &Origin,
+        trash_name: &str,
+        crash: &mut dyn FnMut(RemoveStep) -> bool,
+    ) -> Result<bool, StoreError> {
+        let dir = self.dir_of(wanted);
+        if !dir.exists() {
+            return Ok(false);
+        }
+        let installed = read_install(&dir)?;
+        if !installed.receipt.origin.same_identity(wanted) {
+            return Err(StoreError::Occupied {
+                path: dir,
+                holds: installed.receipt.origin.describe(),
+            });
+        }
+        let partial = self.root.join(PARTIAL);
+        create_dirs(&partial)?;
+        let trashing = partial.join(trash_name);
+        held::rename(&dir, &trashing).map_err(|e| StoreError::io("remove", &dir, e))?;
+        let parent = dir.parent().unwrap_or(&self.root);
+        sync_dir(parent)?;
+        sync_dir(&partial)?;
+        if crash(RemoveStep::MovedToPartial) {
+            return Err(StoreError::io(
+                "remove",
+                &trashing,
+                io::Error::new(io::ErrorKind::Interrupted, "interrupted"),
+            ));
+        }
+        if let Err(e) = held::remove_dir_all(&trashing)
+            && !held::is_held(&e)
+        {
+            return Err(StoreError::io("clear", &trashing, e));
+        }
+        if crash(RemoveStep::RemovedFromPartial) {
+            return Err(StoreError::io(
+                "remove",
+                &trashing,
+                io::Error::new(io::ErrorKind::Interrupted, "interrupted"),
+            ));
+        }
+        // Best-effort pruning of empty `<repo>` and `<owner>` ancestor folders without touching
+        // the source root (`dcs/` or `aquifer/`) or racing concurrent installs.
+        let source_root = self.root.join(match wanted {
+            Origin::Dcs { .. } => DCS,
+            Origin::Aquifer { .. } => AQUIFER,
+        });
+        let mut cursor = dir.parent();
+        while let Some(ancestor) = cursor {
+            if ancestor == source_root || ancestor == self.root {
+                break;
+            }
+            if fs::remove_dir(ancestor).is_err() {
+                break;
+            }
+            cursor = ancestor.parent();
+        }
+        Ok(true)
     }
 
     /// Copies into this store every install of `bundled` that it lacks, checking each
@@ -2147,5 +2248,154 @@ mod tests {
         let again = machine.seed_from(&read_only).unwrap();
         assert_eq!(again.already_installed.len(), 1);
         assert!(again.added.is_empty());
+    }
+
+    #[test]
+    fn inv_remove_dcs_frees_folder_and_leaves_siblings_intact() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ResourceStore::open(dir.path()).unwrap();
+        let a = store.install(staged('a')).unwrap();
+        let b = store.install(staged('b')).unwrap();
+        assert!(a.dir().exists());
+        assert!(b.dir().exists());
+
+        assert!(store.remove_dcs(&pin('a')).unwrap());
+        assert!(
+            !a.dir().exists(),
+            "INV-REMOVE-DCS: removed install folder is freed"
+        );
+        assert!(
+            !store.remove_dcs(&pin('a')).unwrap(),
+            "removing an already absent install returns Ok(false)"
+        );
+        assert!(b.dir().exists(), "sibling version folder remains intact");
+        b.verify().unwrap();
+        assert_eq!(store.installed().unwrap().installs.len(), 1);
+        no_staging_folder_left(&store);
+
+        // Removing the last version also prunes empty repo and owner folders.
+        assert!(store.remove_dcs(&pin('b')).unwrap());
+        assert!(
+            !dir.path()
+                .join(DCS)
+                .join("es-419_gl")
+                .join("es-419_tn")
+                .exists()
+        );
+        assert!(!dir.path().join(DCS).join("es-419_gl").exists());
+        assert!(store.installed().unwrap().installs.is_empty());
+    }
+
+    #[test]
+    fn inv_remove_dcs_crash_mid_removal_leaves_store_readable() {
+        for stop in [RemoveStep::MovedToPartial, RemoveStep::RemovedFromPartial] {
+            let dir = tempfile::tempdir().unwrap();
+            let store = ResourceStore::open(dir.path()).unwrap();
+            let a = store.install(staged('a')).unwrap();
+            let b = store.install(staged('b')).unwrap();
+
+            let result = store.remove_dcs_until(&pin('a'), &mut |step| step == stop);
+            assert!(
+                matches!(
+                    result,
+                    Err(StoreError::Io { action: "remove", ref source, .. })
+                        if source.kind() == io::ErrorKind::Interrupted
+                ),
+                "{stop:?}: {result:?}"
+            );
+
+            let reopened = ResourceStore::open(dir.path()).unwrap();
+            assert!(
+                !dir.path().join(PARTIAL).exists(),
+                "INV-REMOVE-DCS: next open clears .partial/ after crash at {stop:?}"
+            );
+            let inventory = reopened.installed().unwrap();
+            assert!(
+                inventory.unreadable.is_empty(),
+                "store remains readable after crash at {stop:?}: {:?}",
+                inventory.unreadable
+            );
+            assert!(
+                !a.dir().exists() && reopened.dcs(&pin('a')).unwrap().is_none(),
+                "removed install is gone after crash at {stop:?}"
+            );
+            assert!(b.dir().exists());
+            reopened.dcs(&pin('b')).unwrap().unwrap().verify().unwrap();
+        }
+    }
+
+    #[test]
+    fn inv_remove_dcs_refuses_occupied_collision() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ResourceStore::open(dir.path()).unwrap();
+        let mut a = staged('a');
+        if let Origin::Dcs { pin, .. } = &mut a.origin {
+            pin.repo = "git.door43.org/_con/x_tn".parse().unwrap();
+        }
+        let installed = store.install(a).unwrap();
+        let other = ResourcePin::new(
+            "git.door43.org/con/x_tn".parse().unwrap(),
+            "a".repeat(40).parse().unwrap(),
+        );
+        assert!(matches!(
+            store.remove_dcs(&other),
+            Err(StoreError::Occupied { .. })
+        ));
+        assert!(installed.dir().exists());
+        installed.verify().unwrap();
+    }
+
+    #[test]
+    fn inv_remove_dcs_handles_windows_scanner_holds() {
+        use crate::held::scanner::Scanner;
+
+        // Brief hold during rename succeeds after retrying.
+        let dir = tempfile::tempdir().unwrap();
+        let store = ResourceStore::open(dir.path()).unwrap();
+        let a = store.install(staged('a')).unwrap();
+        let scanner = Scanner::new();
+        scanner.holds_for(&a.dir().join(CONTENT).join("metadata.json"), 2);
+        assert!(store.remove_dcs(&pin('a')).unwrap());
+        assert!(!a.dir().exists());
+        assert_eq!(scanner.waited().len(), 2);
+        no_staging_folder_left(&store);
+
+        // Persistent hold during rename fails and leaves the install intact.
+        let b = store.install(staged('b')).unwrap();
+        let b_meta = b.dir().join(CONTENT).join("metadata.json");
+        scanner.holds(&b_meta);
+        let err = store.remove_dcs(&pin('b')).unwrap_err();
+        assert!(
+            matches!(err, StoreError::Io { action: "remove", ref source, .. } if held::is_held(source)),
+            "{err:?}"
+        );
+        assert!(b.dir().exists());
+        scanner.lets_go(&b_meta);
+        b.verify().unwrap();
+
+        // Persistent hold during .partial/ cleanup leaves the install removed from dcs/,
+        // and the next open clears .partial/ once the scanner releases it.
+        let c = store.install(staged('c')).unwrap();
+        let mut held_partial = None;
+        let result = store.remove_dcs_until(&pin('c'), &mut |step| {
+            if step == RemoveStep::MovedToPartial {
+                let staged_dir = the_staging_folder(dir.path());
+                let meta = staged_dir.join(CONTENT).join("metadata.json");
+                scanner.holds(&meta);
+                held_partial = Some(meta);
+            }
+            false
+        });
+        assert!(
+            matches!(result, Ok(true)),
+            "held .partial/ leftover does not fail removal: {result:?}"
+        );
+        assert!(!c.dir().exists());
+        assert!(store.dcs(&pin('c')).unwrap().is_none());
+        let held_partial = held_partial.unwrap();
+        assert!(held_partial.exists());
+        scanner.lets_go(&held_partial);
+        ResourceStore::open(dir.path()).unwrap();
+        assert!(!dir.path().join(PARTIAL).exists());
     }
 }

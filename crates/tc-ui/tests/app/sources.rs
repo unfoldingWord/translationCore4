@@ -737,3 +737,141 @@ fn save_sends_what_was_shown_and_what_was_chosen_once() {
     st.answered(&bet, None);
     assert!(st.busy);
 }
+
+fn pkg(repo: &str, sha: &str) -> tc_api::resources::PackageId {
+    tc_api::resources::PackageId {
+        owner: "unfoldingWord".into(),
+        repo: repo.into(),
+        sha: sha.into(),
+    }
+}
+
+fn downloaded_pkg(repo: &str, version: &str, sha: &str) -> tc_api::resources::DownloadedPackage {
+    tc_api::resources::DownloadedPackage {
+        id: pkg(repo, sha),
+        language: "English".into(),
+        language_code: "en".into(),
+        direction: Direction::Ltr,
+        version: version.into(),
+    }
+}
+
+#[test]
+fn downloaded_packages_drops_stale_list_replies_and_guards_concurrent_actions() {
+    use tc_api::resources::PackagesView;
+    use tc_ui::app::sources::{DownloadedPackagesState, PackageAction, PackageNotice};
+
+    let mut state = DownloadedPackagesState::default();
+    let first = state.read_started();
+    let second = state.read_started();
+    state.read_finished(
+        second,
+        PackagesView {
+            packages: vec![downloaded_pkg("en_ult", "v92", &"b".repeat(40))],
+            unreadable: 0,
+        },
+    );
+    state.read_finished(
+        first,
+        PackagesView {
+            packages: vec![downloaded_pkg("en_ust", "v91", &"a".repeat(40))],
+            unreadable: 1,
+        },
+    );
+    assert!(state.loaded);
+    assert_eq!(state.list.len(), 1);
+    assert_eq!(state.list[0].id.repo, "en_ult");
+    assert_eq!(state.unreadable, 0);
+
+    // Concurrent remove/update presses are ignored while an action is in flight.
+    let ult = pkg("en_ult", &"b".repeat(40));
+    let ust = pkg("en_ust", &"a".repeat(40));
+    assert!(state.remove_pressed(ult.clone(), rid(1)));
+    assert!(!state.remove_pressed(ust.clone(), rid(2)));
+    assert!(!state.update_pressed(ust.clone(), rid(3)));
+
+    // Stale completion does not clear the active action.
+    state.remove_finished(rid(99), Err("ignored".into()));
+    assert!(state.busy());
+
+    state.remove_finished(rid(1), Err("Cannot remove while Sample pins it.".into()));
+    assert!(!state.busy());
+    assert_eq!(
+        state.notice,
+        Some(PackageNotice::Error(
+            "Cannot remove while Sample pins it.".into()
+        ))
+    );
+
+    // Success remove clears busy and sets Removed notice.
+    assert!(state.remove_pressed(ult.clone(), rid(4)));
+    state.remove_finished(rid(4), Ok(("en_ult".into(), "v92".into())));
+    assert_eq!(state.action, PackageAction::Idle);
+    assert_eq!(
+        state.notice,
+        Some(PackageNotice::Removed {
+            repo: "en_ult".into(),
+            version: "v92".into(),
+        })
+    );
+}
+
+#[test]
+fn downloaded_packages_update_handles_internet_cancel_and_retry() {
+    use tc_ui::app::sources::{DownloadedPackagesState, PackageAction, PackageNotice};
+
+    let mut state = DownloadedPackagesState::default();
+    let ult = pkg("en_ult", &"b".repeat(40));
+
+    // Press -> Not now returns to Idle.
+    assert!(state.update_pressed(ult.clone(), rid(1)));
+    assert_eq!(state.starting_update(), Some((rid(1), ult.clone())));
+    state.update_not_sent();
+    assert_eq!(state.action, PackageAction::Idle);
+
+    // Press -> asked again -> started -> ended (Fetched).
+    assert!(state.update_pressed(ult.clone(), rid(2)));
+    state.update_asked_again(rid(2), rid(3));
+    state.update_started(rid(2), JobId::new(7));
+    assert!(
+        matches!(state.action, PackageAction::StartingUpdate { .. }),
+        "old request id ignored"
+    );
+    state.update_started(rid(3), JobId::new(7));
+    assert_eq!(state.updating_job(), Some(JobId::new(7)));
+    state.update_ended(JobId::new(7), DlEnd::Done(Downloaded::Fetched));
+    assert_eq!(state.action, PackageAction::Idle);
+    assert_eq!(
+        state.notice,
+        Some(PackageNotice::Updated {
+            repo: "en_ult".into()
+        })
+    );
+
+    // AlreadyHere sets AlreadyLatest notice.
+    assert!(state.update_pressed(ult.clone(), rid(4)));
+    state.update_started(rid(4), JobId::new(8));
+    state.update_ended(JobId::new(8), DlEnd::Done(Downloaded::AlreadyHere));
+    assert_eq!(
+        state.notice,
+        Some(PackageNotice::AlreadyLatest {
+            repo: "en_ult".into()
+        })
+    );
+
+    // Cancel clears busy with no notice.
+    assert!(state.update_pressed(ult.clone(), rid(5)));
+    state.update_started(rid(5), JobId::new(9));
+    state.update_ended(JobId::new(9), DlEnd::Stopped);
+    assert_eq!(state.action, PackageAction::Idle);
+    assert_eq!(state.notice, None);
+
+    // Failure moves to StartingUpdate(retry) then refusal sets Error.
+    assert!(state.update_pressed(ult.clone(), rid(6)));
+    state.update_started(rid(6), JobId::new(10));
+    state.update_failed(JobId::new(10), rid(7));
+    assert_eq!(state.starting_update(), Some((rid(7), ult)));
+    state.update_refused(rid(7), Some("offline".into()));
+    assert_eq!(state.action, PackageAction::Idle);
+    assert_eq!(state.notice, Some(PackageNotice::Error("offline".into())));
+}

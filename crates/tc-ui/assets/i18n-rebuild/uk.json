@@ -665,5 +665,17 @@
   "newBible.gatewayNotDownloaded": "{language} ({owner}) ще не завантажено на цей комп’ютер.",
   "newBible.gatewayNote": "Ваша команда перевіряє та вирівнює за мовою-мостом. Англійська постачається разом із програмою і вибрана за замовчуванням.",
   "newBible.gatewayWillDownload": "Ще немає на цьому комп’ютері — буде завантажено під час створення проєкту.",
-  "newObs.gatewayNote": "Ваша команда перевіряє за мовою-мостом. Англійська постачається разом із програмою і вибрана за замовчуванням."
+  "newObs.gatewayNote": "Ваша команда перевіряє за мовою-мостом. Англійська постачається разом із програмою і вибрана за замовчуванням.",
+  "sources.downloadedEmpty": "На цьому комп’ютері немає завантажених пакетів джерел.",
+  "sources.downloadedTitle": "Завантажено на цьому комп’ютері",
+  "sources.packageAlreadyLatest": "{repo} уже має найновішу версію на цьому комп’ютері.",
+  "sources.packagePinned": "Не можна видалити цей пакет, поки {projects} тримає його закріпленим.",
+  "sources.packageRemove": "Видалити",
+  "sources.packageRemoveFailed": "Не вдалося видалити пакет: {reason}",
+  "sources.packageRemoved": "Видалено {repo} ({version}).",
+  "sources.packageRemoving": "Видалення…",
+  "sources.packageUpdate": "Оновити",
+  "sources.packageUpdateFailed": "Не вдалося оновити пакет: {reason}",
+  "sources.packageUpdated": "Завантажено новішу версію {repo} поруч із наявною.",
+  "sources.packageUpdating": "Оновлення…"
 }

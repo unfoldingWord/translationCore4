@@ -1499,6 +1499,57 @@
   },
   {
     "wire": {
+      "type": "resources",
+      "value": {
+        "type": "packagePinned",
+        "value": {
+          "projects": "Sample Bible"
+        }
+      }
+    },
+    "code": null,
+    "key": "sources.packagePinned",
+    "vars": {
+      "projects": "Sample Bible"
+    },
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "resources",
+      "value": {
+        "type": "packageRemoveFailed",
+        "value": {
+          "reason": "Access is denied"
+        }
+      }
+    },
+    "code": null,
+    "key": "sources.packageRemoveFailed",
+    "vars": {
+      "reason": "Access is denied"
+    },
+    "detail": null
+  },
+  {
+    "wire": {
+      "type": "resources",
+      "value": {
+        "type": "packageUpdateFailed",
+        "value": {
+          "reason": "Door43 did not answer"
+        }
+      }
+    },
+    "code": null,
+    "key": "sources.packageUpdateFailed",
+    "vars": {
+      "reason": "Door43 did not answer"
+    },
+    "detail": null
+  },
+  {
+    "wire": {
       "type": "exchange",
       "value": {
         "type": "damaged"

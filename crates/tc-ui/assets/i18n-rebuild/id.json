@@ -665,5 +665,17 @@
   "newBible.gatewayNotDownloaded": "{language} ({owner}) belum diunduh di komputer ini.",
   "newBible.gatewayNote": "Tim Anda memeriksa dan menyelaraskan terhadap bahasa gerbang. Bahasa Inggris disertakan bersama aplikasi dan dipilih secara default.",
   "newBible.gatewayWillDownload": "Belum ada di komputer ini — akan diunduh saat Anda membuat proyek.",
-  "newObs.gatewayNote": "Tim Anda memeriksa terhadap bahasa gerbang. Bahasa Inggris disertakan bersama aplikasi dan dipilih secara default."
+  "newObs.gatewayNote": "Tim Anda memeriksa terhadap bahasa gerbang. Bahasa Inggris disertakan bersama aplikasi dan dipilih secara default.",
+  "sources.downloadedEmpty": "Tidak ada paket sumber yang diunduh di komputer ini.",
+  "sources.downloadedTitle": "Diunduh di komputer ini",
+  "sources.packageAlreadyLatest": "{repo} sudah berada di versi terbaru di komputer ini.",
+  "sources.packagePinned": "Paket ini tidak dapat dihapus selama masih disematkan oleh {projects}.",
+  "sources.packageRemove": "Hapus",
+  "sources.packageRemoveFailed": "Tidak dapat menghapus paket: {reason}",
+  "sources.packageRemoved": "{repo} ({version}) telah dihapus.",
+  "sources.packageRemoving": "Menghapus…",
+  "sources.packageUpdate": "Perbarui",
+  "sources.packageUpdateFailed": "Tidak dapat memperbarui paket: {reason}",
+  "sources.packageUpdated": "Versi terbaru {repo} telah diunduh di samping versi yang ada.",
+  "sources.packageUpdating": "Memperbarui…"
 }

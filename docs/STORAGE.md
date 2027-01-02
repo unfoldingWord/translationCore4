@@ -1242,7 +1242,7 @@ would miss damage that keeps them.
 | `bts/<projectId>/obs.json` | this person's BT Servant conversation for a story project (at most 200 pairs and 2 MB, J33); removed with `bts/<projectId>/` when the project is removed from this computer |
 | `resources/dcs/<owner>/<repo>/<sha>/` | an installed Door43 resource at its full commit sha, with its `receipt.json` and `checked.json` and its files under `content/` (`tc-resources`, `ResourceStore`); owner and repository folders in lower case, as Door43 resolves names without regard to case (the receipt keeps the pin's casing); nested, not joined as `<owner>--<repo>`, because both names may hold `--` |
 | `resources/aquifer/<owner>/<repo>/<commit>/<lang>-<16 hex of the asset's SHA-256>/` | an installed Aquifer release asset, laid out the same way |
-| `resources/.partial/` | installs and downloads in progress; removed when the store opens (on Windows, a rename or removal that another program such as a virus scanner blocks is tried again for about two seconds, and a leftover it still holds open is kept until a later open) |
+| `resources/.partial/` | installs, downloads and removals in progress; removed when the store opens (on Windows, a rename or removal that another program such as a virus scanner blocks is tried again for about two seconds, and a leftover it still holds open is kept until a later open) |
 | OS keychain | the Door43 token, only when the person chose "Stay signed in" |
 
 BT Servant conversations are not the translator's work, so they live in app data rather than in the project folder, never enter History, sync or exchange files, and are removed with `bts/<projectId>/` when a project is removed from this computer.
